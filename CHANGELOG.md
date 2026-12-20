@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.911
+
+- Corrige el falso error «Este episodio no coincide con la ficha abierta» al consultar protocolos operatorios en Ficha Clínica: `pabellon-client.js` ahora evalúa correctamente el retorno booleano de `authorizeEpisode`, verifica la sesión de Pabellón antes de solicitar la cabecera del paciente cuando aún no está conectado, conserva el estado real de conexión ante errores sin mostrar «Sin cirugías registradas» y añade una prueba integrada de extremo a extremo sobre el service worker real (`background.js`).
+
 ## 0.48.910
 
 - Integra la consulta de protocolos operatorios desde Gestión Quirúrgica (`gestionquirurgica.eloisa.cl`) directo en el Resumen de Ficha Clínica: muestra en una franja compacta las cirugías del episodio actual y el historial quirúrgico previo plegable (fecha, intervención, diagnóstico postoperatorio y 1° cirujano) con acceso en un clic a «Ver protocolo» (resumen estructurado extraído del PDF oficial más vista previa, impresión y descarga de `Protocolo_Operatorio.pdf`) y «Copiar resumen» para Evolución o Epicrisis. Reutiliza automáticamente una sesión ya abierta en `gestionquirurgica.eloisa.cl` o permite conectar una vez por turno (12 h) mediante un diálogo aislado propio (`pabellon-login.html`) con usuario prellenado y autocompletado del navegador, sin almacenar contraseñas y con verificación estricta por RUN y episodio.

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import zlib from 'node:zlib';
 import { describe, expect, it, vi } from 'vitest';
+import { fichaSender as workerFichaSender, loadWorker } from '../support/workerHarness.js';
 
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/pabellon/pabellon-protocol-parser.js';
@@ -213,7 +214,7 @@ describe('HhrPabellonClient', () => {
 
     const client = HhrPabellonClient.create({
       pabellonAuth: { resolveSession: vi.fn(async () => session), revoke, begin: vi.fn() },
-      authorizeEpisode: vi.fn(async () => ({ ok: true })),
+      authorizeEpisode: vi.fn(async () => true),
       getClinicalReportContext: vi.fn(async () => ({ patientId: '500', patient: { run: '11.111.111-1', name: 'Paciente Prueba' } })),
       fetchImpl,
     });
@@ -250,7 +251,7 @@ describe('HhrPabellonClient', () => {
         revoke,
         begin: vi.fn(),
       },
-      authorizeEpisode: vi.fn(async () => ({ ok: true })),
+      authorizeEpisode: vi.fn(async () => true),
       getClinicalReportContext: vi.fn(async () => ({ patientId: '500', patient: { run: '11111111-1' } })),
       fetchImpl: vi.fn(async () => ({ ok: false, status: 401 })),
     });
@@ -260,5 +261,169 @@ describe('HhrPabellonClient', () => {
     expect(listed.connected).toBe(false);
     expect(listed.expired).toBe(true);
     expect(revoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects when authorizeEpisode returns boolean false', async () => {
+    const client = HhrPabellonClient.create({
+      pabellonAuth: { resolveSession: vi.fn(async () => null), revoke: vi.fn(), begin: vi.fn() },
+      authorizeEpisode: vi.fn(async () => false),
+      getClinicalReportContext: vi.fn(),
+      fetchImpl: vi.fn(),
+    });
+    const listed = await client.handleRequest({ action: 'list', encId: '555' }, fichaSender);
+    expect(listed.ok).toBe(false);
+    const begun = await client.handleRequest({ action: 'begin-login', encId: '555' }, fichaSender);
+    expect(begun.ok).toBe(false);
+  });
+
+  it('authorizes and completes end-to-end list, begin-login, login, and read through the real background.js worker', async () => {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const fichaToken = makeJwt({ aud: 'FichaMedico', exp: nowSec + 3600, unique_name: '12345678' });
+    const pabToken = makeJwt({ aud: 'Pabellon', exp: nowSec + 43200, unique_name: '12345678' });
+    const sessionStore = new Map();
+    const validPdf = makeSyntheticProtocolPdf('11111111-1');
+
+    const worker = loadWorker({
+      afterImport: (_name, ctx) => {
+        if (ctx.chrome && !ctx.__pabPatched) {
+          ctx.__pabPatched = true;
+          ctx.DecompressionStream = globalThis.DecompressionStream;
+          const baseChrome = ctx.chrome;
+          ctx.chrome = new Proxy(baseChrome, {
+            get(target, prop) {
+              if (prop === 'runtime') {
+                return new Proxy(target.runtime, {
+                  get(rt, key) {
+                    if (key === 'id') return 'ext-real-worker';
+                    if (key === 'getURL') return p => `chrome-extension://ext-real-worker/${p}`;
+                    return rt[key];
+                  },
+                });
+              }
+              if (prop === 'storage') {
+                return {
+                  local: target.storage.local,
+                  session: {
+                    get: async k => (typeof k === 'string'
+                      ? (sessionStore.has(k) ? { [k]: sessionStore.get(k) } : {})
+                      : Object.fromEntries([...sessionStore.entries()])),
+                    set: async obj => { for (const [k, v] of Object.entries(obj)) sessionStore.set(k, v); },
+                    remove: async k => { sessionStore.delete(k); },
+                  },
+                };
+              }
+              if (prop === 'tabs') {
+                return new Proxy(target.tabs, {
+                  get(tb, key) {
+                    if (key === 'query') return async () => [];
+                    if (key === 'sendMessage') {
+                      return async (_tabId, msg) => {
+                        if (msg?.type === 'RAYEN_FM_GET_FETCH_INFO') {
+                          return {
+                            info: {
+                              token: fichaToken,
+                              apiOrigin: 'https://fichamedicoback.rayensalud.cl',
+                              facId: '1342',
+                              practitionerId: '88',
+                            },
+                          };
+                        }
+                        return { ready: true };
+                      };
+                    }
+                    return tb[key];
+                  },
+                });
+              }
+              return target[prop];
+            },
+          });
+          ctx.fetch = async url => {
+            const targetUrl = String(url);
+            if (targetUrl.includes('/api/loginpabellon')) {
+              return {
+                ok: true,
+                status: 200,
+                json: async () => ({
+                  responseStatus: 0,
+                  token: 'first-tok',
+                  userId: 301,
+                  user: '12345678',
+                  facilitiesRol: [{
+                    facility: { id: 1342, name: 'Hospital Hanga Roa', domain: 'HHR' },
+                    practitionerRoleList: [{ id: 10, name: 'Medico', active: true, deleted: false }],
+                  }],
+                }),
+              };
+            }
+            if (targetUrl.includes('/api/login/AccessFacilityPab')) {
+              return { ok: true, status: 200, json: async () => ({ mfaAuthenticator: null, token: pabToken, userId: 301, user: '12345678' }) };
+            }
+            if (targetUrl.includes('/api/encounter/patientHeaderData/')) {
+              return {
+                ok: true,
+                status: 200,
+                text: async () => JSON.stringify({ patID: 500, preferredIdentifierCode: '11111111-1', patName: 'Paciente Prueba' }),
+                json: async () => ({ patID: 500, preferredIdentifierCode: '11111111-1', patName: 'Paciente Prueba' }),
+                headers: new Headers({ 'content-type': 'application/json' }),
+              };
+            }
+            if (targetUrl.includes('/api/InterventionDischarge/Facilty/1342')) {
+              return {
+                ok: true,
+                status: 200,
+                json: async () => ([{
+                  patientPreferredIdentifierCode: '111111111',
+                  patientId: 500,
+                  encounterId: 141336,
+                  operativeProtocolEntryId: 4077,
+                  operationTheaterRequestEntryId: 9001,
+                  interventionDateOperativeProtocol: '2026-12-18',
+                  intervencion: 'Osteosintesis BI',
+                  postDiagnosisName: 'Fractura',
+                  healthCarePractitionerSurgeonName: 'Dra. Prueba',
+                }]),
+              };
+            }
+            if (targetUrl.includes('/api/InterventionInPabellon/') || targetUrl.includes('/api/InterventionInRecovery/')) {
+              return { ok: true, status: 204 };
+            }
+            if (targetUrl.includes('/api/report/Protocolo_Operatorio.pdf?opre_id=4077')) {
+              return { ok: true, status: 200, arrayBuffer: async () => validPdf.buffer.slice(validPdf.byteOffset, validPdf.byteOffset + validPdf.byteLength) };
+            }
+            throw new Error(`Unexpected URL in worker test: ${targetUrl}`);
+          };
+        }
+      },
+    });
+
+    const sender = workerFichaSender('141336', 7);
+    const initial = await worker.send({ type: worker.types.SURGICAL_PROTOCOL_REQUEST, encId: '141336', action: 'list' }, sender);
+    expect(initial).toEqual({ ok: true, connected: false, surgeries: [] });
+
+    const begun = await worker.send({ type: worker.types.SURGICAL_PROTOCOL_REQUEST, encId: '141336', action: 'begin-login' }, sender);
+    expect(begun.ok).toBe(true);
+    expect(begun.url).toContain('pabellon-login.html?flow=');
+
+    const dialogSender = { id: 'ext-real-worker', url: begun.url, tab: { id: 7 } };
+    const authRes = await worker.send({
+      type: worker.types.PABELLON_AUTH_REQUEST,
+      flowId: begun.flowId,
+      operation: 'login',
+      username: '12345678',
+      password: 'pw',
+    }, dialogSender);
+    expect(authRes.ok).toBe(true);
+    expect(authRes.state).toBe('authenticated');
+
+    const listed = await worker.send({ type: worker.types.SURGICAL_PROTOCOL_REQUEST, encId: '141336', action: 'list' }, sender);
+    expect(listed.ok).toBe(true);
+    expect(listed.connected).toBe(true);
+    expect(listed.surgeries).toHaveLength(1);
+    expect(listed.surgeries[0].opreId).toBe('4077');
+
+    const read = await worker.send({ type: worker.types.SURGICAL_PROTOCOL_REQUEST, encId: '141336', action: 'read', opreId: '4077' }, sender);
+    expect(read.ok).toBe(true);
+    expect(read.parsed.run).toBe('111111111');
   });
 });

@@ -106,8 +106,8 @@
 
     const resolvePatient = async (encId, sender) => {
       const allowed = await authorizeEpisode(sender, encId);
-      if (!allowed?.ok) {
-        return { error: allowed?.error || 'Este episodio no coincide con la ficha abierta.' };
+      if (allowed !== true) {
+        return { error: 'Este episodio no coincide con la ficha abierta.' };
       }
       const context = await getClinicalReportContext(encId, null, null, sender);
       if (!context || context.error) {
@@ -125,11 +125,16 @@
     };
 
     const listSurgeries = async ({ encId, refresh = false, sender }) => {
-      const patient = await resolvePatient(encId, sender);
-      if (patient.error) return { ok: false, error: patient.error };
+      const allowed = await authorizeEpisode(sender, encId);
+      if (allowed !== true) {
+        return { ok: false, error: 'Este episodio no coincide con la ficha abierta.' };
+      }
 
       const session = await pabellonAuth.resolveSession(sender);
       if (!session) return { ok: true, connected: false, surgeries: [] };
+
+      const patient = await resolvePatient(encId, sender);
+      if (patient.error) return { ok: false, connected: true, error: patient.error };
 
       const facId = encodeURIComponent(String(session.facilityId));
       const runQuery = encodeURIComponent(patient.patientRun);
@@ -262,8 +267,8 @@
       }
       if (action === 'begin-login') {
         const allowed = await authorizeEpisode(sender, message.encId);
-        if (!allowed?.ok) {
-          return { ok: false, error: allowed?.error || 'Este episodio no coincide con la ficha abierta.' };
+        if (allowed !== true) {
+          return { ok: false, error: 'Este episodio no coincide con la ficha abierta.' };
         }
         try {
           return await pabellonAuth.begin(sender);
