@@ -369,18 +369,38 @@
       if (sender && root.HhrEloisaMap?.isFichaMedico(sender.url)) {
         return root.HhrSharedUtils.sendPrint(chromeApi, sender, result.pdfBase64);
       }
+      const sessionStore = chromeApi.storage && chromeApi.storage.session;
+      if (typeof sessionStore?.get === 'function' && typeof sessionStore?.remove === 'function') {
+        try {
+          const existing = await sessionStore.get(null);
+          const cutoff = Date.now() - 5 * 60 * 1000;
+          const staleKeys = Object.entries(existing || {})
+            .filter(([key, val]) => key.startsWith('hhr-pdf-print-') && (!val?.createdAt || val.createdAt <= cutoff))
+            .map(([key]) => key);
+          if (staleKeys.length) await sessionStore.remove(staleKeys);
+        } catch { /* Non-fatal cleanup before storing print job. */ }
+      }
       const jobId = crypto.randomUUID();
+      const storageKey = `hhr-pdf-print-${jobId}`;
       await chromeApi.storage.session.set({
-        [`hhr-pdf-print-${jobId}`]: {
+        [storageKey]: {
           base64: result.pdfBase64,
           filename: syslabPdfBundle.buildFilename({ exams: result.exams, rutDisplay: result.rutDisplay }),
           createdAt: Date.now(),
         },
       });
-      const tab = await chromeApi.tabs.create({
-        url: chromeApi.runtime.getURL(`print-pdf.html?job=${encodeURIComponent(jobId)}`),
-        active: true,
-      });
+      let tab;
+      try {
+        tab = await chromeApi.tabs.create({
+          url: chromeApi.runtime.getURL(`print-pdf.html?job=${encodeURIComponent(jobId)}`),
+          active: true,
+        });
+      } catch (tabError) {
+        if (typeof sessionStore?.remove === 'function') {
+          await Promise.resolve(sessionStore.remove(storageKey)).catch(() => {});
+        }
+        throw tabError;
+      }
       return { ok: true, viewerTabId: tab && tab.id };
     };
 

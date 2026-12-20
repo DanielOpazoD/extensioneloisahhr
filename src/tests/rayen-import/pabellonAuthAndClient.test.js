@@ -173,6 +173,35 @@ describe('HhrPabellonAuth', () => {
     );
     expect(foreign.ok).toBe(false);
   });
+
+  it('rejects open-tab reuse when facility or JWT clinician mismatches Ficha session', async () => {
+    const nowMs = 1_750_000_000_000;
+    const otherUserJwt = makeJwt({ aud: 'Pabellon', exp: Math.floor(nowMs / 1000) + 43200, unique_name: '99999999' });
+    const fichaToken = makeJwt({ aud: 'FichaMedico', exp: Math.floor(nowMs / 1000) + 3600, unique_name: '12345678' });
+    const storage = makeStorage();
+    const chromeOtherUser = makeChromeMock(storage, {
+      openTabSession: { token: otherUserJwt, facilityId: 1342, userId: 0, facilityName: 'Hospital Hanga Roa' },
+    });
+    const authOtherUser = HhrPabellonAuth.create({
+      chrome: chromeOtherUser,
+      fetchImpl: vi.fn(),
+      resolveFichaSession: async () => ({ info: { token: fichaToken, facId: 1342, practitionerId: 88 } }),
+      now: () => nowMs,
+    });
+    expect(await authOtherUser.resolveSession(fichaSender)).toBeNull();
+
+    const sameUserJwt = makeJwt({ aud: 'Pabellon', exp: Math.floor(nowMs / 1000) + 43200, unique_name: '12345678' });
+    const chromeOtherFac = makeChromeMock(storage, {
+      openTabSession: { token: sameUserJwt, facilityId: 9999, userId: 0, facilityName: 'Otro Hospital' },
+    });
+    const authOtherFac = HhrPabellonAuth.create({
+      chrome: chromeOtherFac,
+      fetchImpl: vi.fn(),
+      resolveFichaSession: async () => ({ info: { token: fichaToken, facId: 1342, practitionerId: 88 } }),
+      now: () => nowMs,
+    });
+    expect(await authOtherFac.resolveSession(fichaSender)).toBeNull();
+  });
 });
 
 describe('HhrPabellonClient', () => {
@@ -247,6 +276,94 @@ describe('HhrPabellonClient', () => {
     const mismatch = await client.handleRequest({ action: 'read', encId: '555', opreId: '4077' }, fichaSender);
     expect(mismatch.ok).toBe(false);
     expect(mismatch.error).toContain('RUN');
+
+    // If the downloaded PDF has a valid signature but no readable/verifiable RUN, reject fail-closed.
+    const unreadablePdf = Buffer.from('%PDF-1.5\n%%EOF\n', 'latin1');
+    fetchImpl.mockImplementationOnce(async () => ({
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => unreadablePdf.buffer.slice(unreadablePdf.byteOffset, unreadablePdf.byteOffset + unreadablePdf.byteLength),
+    }));
+    const unreadable = await client.handleRequest({ action: 'read', encId: '555', opreId: '4077' }, fichaSender);
+    expect(unreadable.ok).toBe(false);
+    expect(unreadable.error).toContain('RUN');
+  });
+
+  it('fails fast on HTTP 503 outage without cascading retries or reporting empty surgeries, and blocks Passport patients', async () => {
+    const session = { token: 'jwt-pab', facilityId: 1342, userId: 0, practitionerId: 88, professionalKey: 'prof-1' };
+    const fetch503 = vi.fn(async () => ({ ok: false, status: 503 }));
+    const client503 = HhrPabellonClient.create({
+      pabellonAuth: { resolveSession: vi.fn(async () => session), revoke: vi.fn(), begin: vi.fn() },
+      authorizeEpisode: vi.fn(async () => true),
+      getClinicalReportContext: vi.fn(async () => ({
+        patientId: '500',
+        admissionDatetime: '2026-12-18',
+        patient: { run: '11.111.111-1', documentType: 'RUN' },
+      })),
+      fetchImpl: fetch503,
+    });
+    const outage = await client503.handleRequest({ action: 'list', encId: '555' }, fichaSender);
+    expect(outage.ok).toBe(false);
+    expect(outage.connected).toBe(true);
+    // Only the 3 initial parallel calls (discharge + pabellon + recovery), never 10 cascaded retries.
+    expect(fetch503).toHaveBeenCalledTimes(3);
+
+    // Passport patient must be rejected before issuing any Pabellon HTTP call.
+    const fetchPassport = vi.fn();
+    const clientPassport = HhrPabellonClient.create({
+      pabellonAuth: { resolveSession: vi.fn(async () => session), revoke: vi.fn(), begin: vi.fn() },
+      authorizeEpisode: vi.fn(async () => true),
+      getClinicalReportContext: vi.fn(async () => ({
+        patientId: '501',
+        patient: { run: 'AB1234567', documentType: 'Pasaporte' },
+      })),
+      fetchImpl: fetchPassport,
+    });
+    const passportRes = await clientPassport.handleRequest({ action: 'list', encId: '556' }, fichaSender);
+    expect(passportRes.ok).toBe(false);
+    expect(passportRes.error).toContain('pasaporte');
+    expect(fetchPassport).not.toHaveBeenCalled();
+  });
+
+  it('isolates active-stage cache across professionals even with userId 0 and coalesces concurrent reads', async () => {
+    let activeProf = 'prof-A';
+    const fetchImpl = vi.fn(async url => {
+      if (url.includes('/api/InterventionDischarge/')) return { ok: true, status: 200, json: async () => [] };
+      return { ok: true, status: 200, json: async () => [] };
+    });
+    const client = HhrPabellonClient.create({
+      pabellonAuth: {
+        resolveSession: vi.fn(async () => ({
+          token: `tok-${activeProf}`,
+          facilityId: 1342,
+          userId: 0,
+          practitionerId: 88,
+          professionalKey: activeProf,
+        })),
+        revoke: vi.fn(),
+        begin: vi.fn(),
+      },
+      authorizeEpisode: vi.fn(async () => true),
+      getClinicalReportContext: vi.fn(async () => ({
+        patientId: '500',
+        patient: { run: '11.111.111-1', documentType: 'RUN' },
+      })),
+      fetchImpl,
+    });
+
+    // Two concurrent list calls for prof-A share the 2 active-stage calls instead of issuing 4.
+    await Promise.all([
+      client.handleRequest({ action: 'list', encId: '555' }, fichaSender),
+      client.handleRequest({ action: 'list', encId: '555' }, fichaSender),
+    ]);
+    const activeCallsA = fetchImpl.mock.calls.filter(([u]) => u.includes('InPabellon') || u.includes('InRecovery'));
+    expect(activeCallsA).toHaveLength(2);
+
+    // Switching to prof-B must not reuse prof-A's active-stage cache.
+    activeProf = 'prof-B';
+    await client.handleRequest({ action: 'list', encId: '555' }, fichaSender);
+    const activeCallsTotal = fetchImpl.mock.calls.filter(([u]) => u.includes('InPabellon') || u.includes('InRecovery'));
+    expect(activeCallsTotal).toHaveLength(4);
   });
 
   it('falls back to single-day discharge query without hasta when range queries return HTTP 204', async () => {

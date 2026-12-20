@@ -18,8 +18,11 @@
   const DAY_MS = 86_400_000;
   const ACTIVE_CACHE_TTL_MS = 60_000;
   const VERIFIED_OPRE_TTL_MS = 900_000;
+  const MAX_VERIFIED_ENTRIES = 60;
+  const MAX_ACTIVE_ENTRIES = 24;
   const MAX_PDF_BYTES = 15 * 1024 * 1024;
   const REQUEST_TIMEOUT_MS = 20_000;
+  const LIST_DEADLINE_MS = 35_000;
   const EASTER_ISO_DATE = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Pacific/Easter',
     year: 'numeric',
@@ -27,7 +30,17 @@
     day: '2-digit',
   });
 
-  const isoDayOffset = (nowMs, deltaDays = 0) => EASTER_ISO_DATE.format(new Date(nowMs + deltaDays * DAY_MS));
+  // DST-safe Pacific/Easter calendar-day arithmetic (avoids repeating or skipping days across DST).
+  const calendarDayIso = nowMs => {
+    const fn = root.HhrClinicalDayRuntime?.calendarDayAt;
+    return typeof fn === 'function' ? fn(new Date(nowMs)) : EASTER_ISO_DATE.format(new Date(nowMs));
+  };
+
+  const isoDayOffset = (nowMs, deltaDays = 0) => {
+    const todayIso = calendarDayIso(nowMs);
+    if (!deltaDays) return todayIso;
+    return new Date(Date.parse(`${todayIso}T00:00:00Z`) + deltaDays * DAY_MS).toISOString().slice(0, 10);
+  };
 
   const bytesToBase64 = bytes => {
     let binary = '';
@@ -53,121 +66,202 @@
     now = Date.now,
   }) => {
     const activeCache = new Map();
+    const inFlightActive = new Map();
     const verifiedSurgeries = new Map();
+    let sessionEpoch = 0;
 
     const cacheKey = (tabId, encId, run) => `${tabId}:${encId}:${run}`;
+    const sessionScopeOf = session =>
+      String(session.professionalKey || `${session.facilityId}:${String(session.token || '').slice(-16)}`);
 
-    const fetchWithAbort = async (url, headers, expectPdf = false) => {
+    const pruneMap = (map, maxSize) => {
+      const currentMs = now();
+      for (const [key, value] of map.entries()) {
+        if (!value || value.expiresAt <= currentMs) map.delete(key);
+      }
+      while (map.size >= maxSize) {
+        const oldest = map.keys().next().value;
+        if (oldest === undefined) break;
+        map.delete(oldest);
+      }
+    };
+
+    const resetSessionState = () => {
+      sessionEpoch += 1;
+      activeCache.clear();
+      inFlightActive.clear();
+      verifiedSurgeries.clear();
+    };
+
+    const readEndpointTimed = async (url, headers, mode, timeoutMs = REQUEST_TIMEOUT_MS) => {
       const controller = typeof AbortController === 'function' ? new AbortController() : null;
-      const timer = controller ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS) : null;
+      const bounded = Math.max(1000, Math.min(REQUEST_TIMEOUT_MS, timeoutMs));
+      const timer = controller ? setTimeout(() => controller.abort(), bounded) : null;
       try {
-        return await fetchImpl(url, {
+        const response = await fetchImpl(url, {
           method: 'GET',
-          headers: { ...headers, Accept: expectPdf ? 'application/pdf' : 'application/json' },
+          headers: { ...headers, Accept: mode === 'pdf' ? 'application/pdf' : 'application/json' },
           credentials: 'omit',
           ...(controller ? { signal: controller.signal } : {}),
         });
+        if (response.status === 401 || response.status === 403) {
+          const err = new Error('SESSION_EXPIRED');
+          err.authExpired = true;
+          throw err;
+        }
+        if (mode === 'pdf') {
+          if (!response.ok) return { status: response.status, ok: false, buffer: null };
+          const buffer = await response.arrayBuffer();
+          return { status: response.status, ok: true, buffer };
+        }
+        if (response.status === 204 || response.status === 404) return { status: response.status, rows: [] };
+        if (!response.ok) {
+          const err = new Error(`HTTP ${response.status}`);
+          err.status = response.status;
+          throw err;
+        }
+        const data = await response.json();
+        return { status: response.status, rows: Array.isArray(data) ? data : [] };
       } finally {
         if (timer) clearTimeout(timer);
       }
     };
 
-    const readJsonEndpointWithStatus = async (path, session) => {
-      const response = await fetchWithAbort(`${BACKEND_ORIGIN}${path}`, pabellonHeaders(session), false);
-      if (response.status === 401 || response.status === 403) {
-        const err = new Error('SESSION_EXPIRED');
-        err.authExpired = true;
+    const readJsonEndpointWithStatus = (path, session, timeoutMs) =>
+      readEndpointTimed(`${BACKEND_ORIGIN}${path}`, pabellonHeaders(session), 'json', timeoutMs);
+
+    const tryDischargeQuery = async (path, session, trace, deadlineMs) => {
+      const remaining = deadlineMs - now();
+      if (remaining <= 0) {
+        const err = new Error('DEADLINE_EXCEEDED');
+        err.transient = true;
         throw err;
       }
-      if (response.status === 204 || response.status === 404) return { status: response.status, rows: [] };
-      if (!response.ok) {
-        const err = new Error(`HTTP ${response.status}`);
-        err.status = response.status;
-        throw err;
-      }
-      const data = await response.json();
-      return { status: response.status, rows: Array.isArray(data) ? data : [] };
-    };
-
-    const readJsonEndpoint = async (path, session) => (await readJsonEndpointWithStatus(path, session)).rows;
-
-    const tryDischargeQuery = async (path, session, trace) => {
       try {
-        const { status, rows } = await readJsonEndpointWithStatus(path, session);
+        const { status, rows } = await readJsonEndpointWithStatus(path, session, remaining);
         trace.push(status);
-        return rows;
+        return { status, rows };
       } catch (error) {
         if (error?.authExpired) throw error;
+        // Only HTTP 400 is a known Rayen wide-range rejection; transport, timeout, 429 and 5xx fail fast.
+        if (error?.status === 400) {
+          trace.push(400);
+          return { status: 400, rows: [] };
+        }
         trace.push(error?.status || 'err');
-        return [];
+        throw error;
       }
     };
 
     const readDischargeHistory = async (facId, runQuery, admissionDateIso, session) => {
       // Exact parameter order from gestionquirurgica.eloisa.cl: ?desde=...&hasta=...&busqueda=...
-      // Try full history first; narrow gracefully if Rayen returns 204/400 on wide date ranges or hasta.
+      // Try full history first; narrow only on Rayen 204/400 range quirks and fail fast on outages.
       const todayIso = isoDayOffset(now(), 0);
       const yesterdayIso = isoDayOffset(now(), -1);
       const twoDaysAgoIso = isoDayOffset(now(), -2);
       const yearAgoIso = isoDayOffset(now(), -365);
       const monthAgoIso = isoDayOffset(now(), -30);
+      const deadlineMs = now() + LIST_DEADLINE_MS;
       const trace = [];
       const endpoint = `/api/InterventionDischarge/Facilty/${facId}`;
 
-      const full = await tryDischargeQuery(`${endpoint}?desde=${HISTORY_SINCE}&hasta=${todayIso}&busqueda=${runQuery}`, session, trace);
-      if (full.length) return { rows: full, tier: 'full', trace };
+      const full = await tryDischargeQuery(
+        `${endpoint}?desde=${HISTORY_SINCE}&hasta=${todayIso}&busqueda=${runQuery}`,
+        session,
+        trace,
+        deadlineMs
+      );
+      if (full.rows.length) return { rows: full.rows, tier: 'full', trace };
 
-      const yearly = await tryDischargeQuery(`${endpoint}?desde=${yearAgoIso}&hasta=${todayIso}&busqueda=${runQuery}`, session, trace);
-      if (yearly.length) return { rows: yearly, tier: '365d', trace };
-
-      const recentDesde = admissionDateIso && admissionDateIso < monthAgoIso && admissionDateIso >= yearAgoIso
-        ? admissionDateIso
-        : monthAgoIso;
-      const recent = await tryDischargeQuery(`${endpoint}?desde=${recentDesde}&hasta=${todayIso}&busqueda=${runQuery}`, session, trace);
-      if (recent.length) return { rows: recent, tier: 'recent', trace };
-
-      // Last-resort single-day queries without &hasta= (exact format used by Lista de Intervenciones).
-      const singleDays = [...new Set([admissionDateIso, todayIso, yesterdayIso, twoDaysAgoIso].filter(Boolean))];
-      if (singleDays.length) {
-        const batches = await Promise.all(
-          singleDays.map(day => tryDischargeQuery(`${endpoint}?desde=${day}&busqueda=${runQuery}`, session, trace))
+      // When Rayen answers HTTP 200 [], the full date range succeeded; skip narrower date retries.
+      const rangeAcceptedEmpty = full.status === 200;
+      if (!rangeAcceptedEmpty) {
+        const yearly = await tryDischargeQuery(
+          `${endpoint}?desde=${yearAgoIso}&hasta=${todayIso}&busqueda=${runQuery}`,
+          session,
+          trace,
+          deadlineMs
         );
-        const flat = batches.flat();
-        if (flat.length) return { rows: flat, tier: 'single-day', trace };
+        if (yearly.rows.length) return { rows: yearly.rows, tier: '365d', trace };
+
+        if (yearly.status !== 200) {
+          const recentDesde = admissionDateIso && admissionDateIso < monthAgoIso && admissionDateIso >= yearAgoIso
+            ? admissionDateIso
+            : monthAgoIso;
+          const recent = await tryDischargeQuery(
+            `${endpoint}?desde=${recentDesde}&hasta=${todayIso}&busqueda=${runQuery}`,
+            session,
+            trace,
+            deadlineMs
+          );
+          if (recent.rows.length) return { rows: recent.rows, tier: 'recent', trace };
+
+          // Last-resort single-day queries without &hasta= (exact format used by Lista de Intervenciones).
+          const singleDays = [...new Set([admissionDateIso, todayIso, yesterdayIso, twoDaysAgoIso].filter(Boolean))];
+          if (singleDays.length) {
+            const batches = await Promise.all(
+              singleDays.map(day => tryDischargeQuery(`${endpoint}?desde=${day}&busqueda=${runQuery}`, session, trace, deadlineMs))
+            );
+            const flat = batches.flatMap(b => b.rows);
+            if (flat.length) return { rows: flat, tier: 'single-day', trace };
+          }
+        }
       }
 
       // If RUN is stored with a dash in Pabellon, body without check-digit matches both formats.
       const bodyOnly = runQuery.length >= 7 ? runQuery.slice(0, -1) : '';
       if (bodyOnly && bodyOnly !== runQuery) {
-        const byBody = await tryDischargeQuery(`${endpoint}?desde=${yearAgoIso}&hasta=${todayIso}&busqueda=${bodyOnly}`, session, trace);
-        if (byBody.length) return { rows: byBody, tier: '365d-body', trace };
+        const bodySince = rangeAcceptedEmpty ? HISTORY_SINCE : yearAgoIso;
+        const byBody = await tryDischargeQuery(
+          `${endpoint}?desde=${bodySince}&hasta=${todayIso}&busqueda=${bodyOnly}`,
+          session,
+          trace,
+          deadlineMs
+        );
+        if (byBody.rows.length) return { rows: byBody.rows, tier: '365d-body', trace };
       }
 
       return { rows: [], tier: 'empty', trace };
     };
 
     const readActiveStageList = async (stage, path, session, bypassCache) => {
-      const key = `${stage}:${session.facilityId}:${session.userId}`;
+      const epoch = sessionEpoch;
+      const key = `${stage}:${session.facilityId}:${sessionScopeOf(session)}`;
       const hit = activeCache.get(key);
-      if (!bypassCache && hit && hit.expiresAt > now()) return hit.rows;
-      try {
-        const rows = await readJsonEndpoint(path, session);
-        activeCache.set(key, { rows, expiresAt: now() + ACTIVE_CACHE_TTL_MS });
-        return rows;
-      } catch (error) {
-        if (error?.authExpired) throw error;
-        return [];
-      }
+      if (!bypassCache && hit && hit.expiresAt > now()) return { rows: hit.rows, failed: false };
+      if (!bypassCache && inFlightActive.has(key)) return inFlightActive.get(key);
+      const pending = (async () => {
+        try {
+          const { rows } = await readJsonEndpointWithStatus(path, session);
+          if (epoch === sessionEpoch) {
+            pruneMap(activeCache, MAX_ACTIVE_ENTRIES);
+            activeCache.set(key, { rows, expiresAt: now() + ACTIVE_CACHE_TTL_MS });
+          }
+          return { rows, failed: false };
+        } catch (error) {
+          if (error?.authExpired) throw error;
+          return { rows: [], failed: true };
+        } finally {
+          if (inFlightActive.get(key) === pending) inFlightActive.delete(key);
+        }
+      })();
+      inFlightActive.set(key, pending);
+      return pending;
     };
 
-    const resolvePatient = async (encId, sender) => {
-      const allowed = await authorizeEpisode(sender, encId);
-      if (allowed !== true) {
-        return { error: 'Este episodio no coincide con la ficha abierta.' };
+    const resolvePatient = async (encId, sender, { skipAuthorize = false } = {}) => {
+      if (!skipAuthorize) {
+        const allowed = await authorizeEpisode(sender, encId);
+        if (allowed !== true) {
+          return { error: 'Este episodio no coincide con la ficha abierta.' };
+        }
       }
       const context = await getClinicalReportContext(encId, null, null, sender);
       if (!context || context.error) {
         return { error: context?.error || 'No se pudo identificar al paciente.' };
+      }
+      if (/^pasaporte$/i.test(String(context.patient?.documentType || '').trim())) {
+        return { error: 'Los pacientes identificados con pasaporte no se consultan por RUN en Pabellón.' };
       }
       const patientRun = parser.normalizeRun(context.patient?.run);
       if (!patientRun) {
@@ -190,9 +284,10 @@
       const session = await pabellonAuth.resolveSession(sender);
       if (!session) return { ok: true, connected: false, surgeries: [] };
 
-      const patient = await resolvePatient(encId, sender);
+      const patient = await resolvePatient(encId, sender, { skipAuthorize: true });
       if (patient.error) return { ok: false, connected: true, error: patient.error };
 
+      const epoch = sessionEpoch;
       const facId = encodeURIComponent(String(session.facilityId));
       const runQuery = encodeURIComponent(patient.patientRun);
       // Note: Rayen's production route literally spells /Facilty/ (missing second "i").
@@ -200,12 +295,14 @@
       const recoveryPath = `/api/InterventionInRecovery/Facilty/${facId}`;
 
       try {
-        const [dischargeResult, pabellon, recovery] = await Promise.all([
+        const [dischargeResult, pabellonRes, recoveryRes] = await Promise.all([
           readDischargeHistory(facId, runQuery, patient.admissionDateIso, session),
           readActiveStageList('pabellon', pabellonPath, session, refresh),
           readActiveStageList('recovery', recoveryPath, session, refresh),
         ]);
         const discharge = dischargeResult.rows;
+        const pabellon = pabellonRes.rows;
+        const recovery = recoveryRes.rows;
         const surgeries = parser.mergeSurgeries(
           { discharge, recovery, pabellon },
           {
@@ -215,18 +312,31 @@
             admissionDateIso: patient.admissionDateIso,
           }
         );
+        // Never misreport a failed active-stage read as empty surgical history.
+        if (!surgeries.length && (pabellonRes.failed || recoveryRes.failed)) {
+          return {
+            ok: false,
+            connected: true,
+            error: 'No se pudieron verificar las etapas activas en Gestión Quirúrgica.',
+          };
+        }
         const tabId = sender?.tab?.id ?? 'none';
         const byOpre = new Map();
         for (const item of surgeries) {
           if (item.opreId) byOpre.set(item.opreId, item);
         }
-        verifiedSurgeries.set(cacheKey(tabId, encId, patient.patientRun), {
-          byOpre,
-          expiresAt: now() + VERIFIED_OPRE_TTL_MS,
-        });
+        if (epoch === sessionEpoch) {
+          pruneMap(verifiedSurgeries, MAX_VERIFIED_ENTRIES);
+          verifiedSurgeries.set(cacheKey(tabId, encId, patient.patientRun), {
+            byOpre,
+            scope: sessionScopeOf(session),
+            expiresAt: now() + VERIFIED_OPRE_TTL_MS,
+          });
+        }
         return {
           ok: true,
           connected: true,
+          partial: pabellonRes.failed || recoveryRes.failed,
           facilityName: session.facilityName || '',
           surgeries,
           diag: {
@@ -241,7 +351,7 @@
       } catch (error) {
         if (error?.authExpired) {
           await pabellonAuth.revoke();
-          activeCache.clear();
+          resetSessionState();
           return { ok: true, connected: false, expired: true, surgeries: [] };
         }
         return { ok: false, connected: true, error: 'No se pudieron consultar las cirugías en Gestión Quirúrgica.' };
@@ -256,10 +366,16 @@
       const patient = await resolvePatient(encId, sender);
       if (patient.error) return { ok: false, error: patient.error };
 
+      const session = await pabellonAuth.resolveSession(sender);
+      if (!session) {
+        return { ok: false, connected: false, error: 'Tu sesión de Pabellón expiró. Vuelve a conectar.' };
+      }
+      const scope = sessionScopeOf(session);
+
       const tabId = sender?.tab?.id ?? 'none';
       const vKey = cacheKey(tabId, encId, patient.patientRun);
       let entry = verifiedSurgeries.get(vKey);
-      if (!entry || entry.expiresAt <= now() || !entry.byOpre.has(cleanOpreId)) {
+      if (!entry || entry.expiresAt <= now() || entry.scope !== scope || !entry.byOpre.has(cleanOpreId)) {
         const refreshed = await listSurgeries({ encId, refresh: true, sender });
         if (!refreshed.ok) return refreshed;
         if (!refreshed.connected) {
@@ -277,34 +393,29 @@
         return { ok: false, error: 'El protocolo solicitado no corresponde al paciente de esta ficha.' };
       }
 
-      const session = await pabellonAuth.resolveSession(sender);
-      if (!session) {
-        return { ok: false, connected: false, error: 'Tu sesión de Pabellón expiró. Vuelve a conectar.' };
-      }
-
       const pdfUrl =
         `${BACKEND_ORIGIN}/api/report/Protocolo_Operatorio.pdf?opre_id=${encodeURIComponent(cleanOpreId)}`;
-      let response;
+      let pdfRes;
       try {
-        response = await fetchWithAbort(pdfUrl, pabellonHeaders(session), true);
-      } catch (_error) {
+        pdfRes = await readEndpointTimed(pdfUrl, pabellonHeaders(session), 'pdf');
+      } catch (error) {
+        if (error?.authExpired) {
+          await pabellonAuth.revoke();
+          resetSessionState();
+          return {
+            ok: false,
+            connected: false,
+            expired: true,
+            error: 'Tu sesión de Pabellón expiró. Vuelve a conectar.',
+          };
+        }
         return { ok: false, error: 'No se pudo descargar el protocolo operatorio.' };
       }
-      if (response.status === 401 || response.status === 403) {
-        await pabellonAuth.revoke();
-        activeCache.clear();
-        return {
-          ok: false,
-          connected: false,
-          expired: true,
-          error: 'Tu sesión de Pabellón expiró. Vuelve a conectar.',
-        };
+      if (!pdfRes.ok) {
+        return { ok: false, error: `Gestión Quirúrgica respondió HTTP ${pdfRes.status} al descargar el protocolo.` };
       }
-      if (!response.ok) {
-        return { ok: false, error: `Gestión Quirúrgica respondió HTTP ${response.status} al descargar el protocolo.` };
-      }
-      const buffer = await response.arrayBuffer();
-      if (!buffer.byteLength || buffer.byteLength > MAX_PDF_BYTES) {
+      const buffer = pdfRes.buffer;
+      if (!buffer || !buffer.byteLength || buffer.byteLength > MAX_PDF_BYTES) {
         return { ok: false, error: 'El PDF recibido tiene un tamaño no válido.' };
       }
       const bytes = new Uint8Array(buffer);
@@ -313,8 +424,11 @@
       }
       const parsedResult = await parser.parsePdfBuffer(bytes);
       const parsed = parsedResult.ok ? parsedResult.parsed : null;
-      // Fail-closed cross-patient check on the official PDF itself.
-      if (parsed?.run && parsed.run !== patient.patientRun) {
+      // Fail-closed cross-patient check on the official PDF itself: require verifiable RUN match.
+      if (!parsed?.run) {
+        return { ok: false, error: 'No se pudo verificar el RUN del paciente en el protocolo descargado.' };
+      }
+      if (parsed.run !== patient.patientRun) {
         return { ok: false, error: 'El RUN del protocolo descargado no coincide con el paciente actual.' };
       }
       return {
@@ -348,16 +462,14 @@
       }
       if (action === 'disconnect') {
         await pabellonAuth.revoke();
-        activeCache.clear();
-        verifiedSurgeries.clear();
+        resetSessionState();
         return { ok: true, connected: false };
       }
       return { ok: false, error: 'La acción de protocolo operatorio no es válida.' };
     };
 
     const clearCaches = () => {
-      activeCache.clear();
-      verifiedSurgeries.clear();
+      resetSessionState();
     };
 
     return { handleRequest, listSurgeries, readProtocol, clearCaches };

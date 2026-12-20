@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.914
+
+- Ola 1 de estabilidad clínica, memoria y eficiencia (sin cambios visuales ni sobreingeniería):
+  - **Protocolo operatorio (Pabellón):** corta en seco las caídas (`5xx`/`429`/red) sin encadenar hasta 10 consultas ni mostrar erróneamente «Sin cirugías registradas»; evita reintentos redundantes cuando el rango completo responde `200 []`; rechaza pacientes con pasaporte antes de consultar y exige RUN verificable dentro del PDF oficial; corrige fechas ISO con desfase a `Pacific/Easter` y aritmética de días segura ante cambios horarios; sustituye el regex cuadrático del lector PDF por barrido lineal O(N); acota y aísla por profesional las cachés en memoria y extiende los timeouts hasta completar la descarga del cuerpo; impide que lecturas pendientes abran el visor o copien al portapapeles tras pulsar «Salir» o cambiar de ficha, y deduplica lecturas simultáneas.
+  - **Estabilidad del Service Worker y almacenamiento:** corrige el acuse de recibo (`CLINICAL_WRITE_ACK`) de entregas médicas (`handoff:medical:<encId>`) para liberar la protección local sin bloqueos residuales; espera el borrado de PDFs temporales en `chrome.storage.session` antes de redirigir en `print-pdf.js` y barre trabajos vencidos/fallidos para evitar agotar la cuota de 10 MB; acota el sondeo de descargas en `handleDeviceReportSave` (30 s); evita escrituras innecesarias y poda pestañas expiradas en `HhrTabEncounterAuthorization`; y conserva contadores previos de degradaciones tras reinicios del service worker.
+
 ## 0.48.913
 
 - Endurece la recuperación de cirugías de alta en Gestión Quirúrgica (`InterventionDischarge/Facilty/{facId}`): envía el orden exacto de parámetros de la app (`?desde=...&hasta={hoy}&busqueda=...`), aplica repliegue adaptativo cuando Rayen devuelve vacío (`204`/`400`) en rangos amplios (historial completo → 365 días → 30 días/ingreso → consulta puntual por día sin `&hasta=` en fecha de ingreso y últimos 3 días → búsqueda por cuerpo del RUN), elimina el descarte silencioso por diferencias de `patientId` entre Ficha Médico y Pabellón manteniendo validación estricta por RUN en listado y PDF oficial, clasifica cirugías desde la fecha de ingreso dentro del episodio actual y añade diagnóstico técnico sin datos personales al pasar el cursor sobre «Sin cirugías registradas».

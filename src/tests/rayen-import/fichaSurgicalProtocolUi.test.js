@@ -183,6 +183,58 @@ describe('HhrFichaSurgicalProtocol UI', () => {
     expect(caption?.title).toBe('Pabellón fac:1342 · tab · empty · HTTP 204,204 · raw:0');
   });
 
+  it('cancels pending protocol viewer and clipboard copy on disconnect or episode change and deduplicates simultaneous reads', async () => {
+    let resolveRead;
+    let readCalls = 0;
+    let currentRouteEnc = '555';
+    globalThis.HhrEloisaMap.episodeOf = () => currentRouteEnc;
+    const send = vi.fn(msg => {
+      if (msg.action === 'list') {
+        return Promise.resolve({
+          ok: true,
+          connected: true,
+          surgeries: [{ opreId: '4077', isCurrentEpisode: true, dateDisplay: '18-12-2026', intervention: 'Apendicectomia' }],
+        });
+      }
+      if (msg.action === 'read') {
+        readCalls += 1;
+        return new Promise(resolve => { resolveRead = resolve; });
+      }
+      return Promise.resolve({ ok: true, connected: false });
+    });
+
+    const view = globalThis.HhrFichaSurgicalProtocol.create({ send });
+    view.refresh('555', main);
+    await flush();
+
+    // Clicking Ver protocolo and Copiar resumen simultaneously issues only 1 read.
+    const viewBtn = [...card.querySelectorAll('button')].find(b => b.textContent === 'Ver protocolo');
+    const copyBtn = [...card.querySelectorAll('button')].find(b => b.textContent === 'Copiar resumen');
+    const salirBtn = [...card.querySelectorAll('button')].find(b => b.textContent === 'Salir');
+    viewBtn.click();
+    copyBtn.click();
+    expect(readCalls).toBe(1);
+
+    // Clicking Salir invalidates pending read so neither viewer nor clipboard triggers.
+    salirBtn.click();
+    await flush();
+    resolveRead({ ok: true, opreId: '4077', pdfBase64: btoa('%PDF-1.5\n%%EOF'), summaryText: 'Resumen privado' });
+    await flush();
+    expect(document.querySelector('dialog.hhr-surgical-viewer')).toBeNull();
+    expect(copiedTexts).toHaveLength(0);
+
+    // Route change while copy is in flight also suppresses clipboard write.
+    view.refresh('556', main);
+    currentRouteEnc = '556';
+    await flush();
+    const copyBtn2 = [...card.querySelectorAll('button')].find(b => b.textContent === 'Copiar resumen');
+    copyBtn2.click();
+    currentRouteEnc = '999';
+    resolveRead({ ok: true, opreId: '4077', pdfBase64: btoa('%PDF-1.5\n%%EOF'), summaryText: 'Resumen otro episodio' });
+    await flush();
+    expect(copiedTexts).toHaveLength(0);
+  });
+
   it('keeps disconnected state and omits empty caption when an error omits connected flag', async () => {
     const send = vi.fn(async () => ({ ok: false, error: 'Error de prueba.' }));
     const view = globalThis.HhrFichaSurgicalProtocol.create({ send });

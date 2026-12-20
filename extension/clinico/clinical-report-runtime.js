@@ -185,6 +185,17 @@
         }
         extensionRuntime.ensurePdf();
         const printableBuffer = await pdfPrint.preparePdfForBrowserPrint(buffer, filename);
+        const sessionStore = chromeApi.storage && chromeApi.storage.session;
+        if (typeof sessionStore?.get === 'function' && typeof sessionStore?.remove === 'function') {
+          try {
+            const existing = await sessionStore.get(null);
+            const cutoff = now() - 5 * 60 * 1000;
+            const staleKeys = Object.entries(existing || {})
+              .filter(([key, val]) => key.startsWith('hhr-pdf-print-') && (!val?.createdAt || val.createdAt <= cutoff))
+              .map(([key]) => key);
+            if (staleKeys.length) await sessionStore.remove(staleKeys);
+          } catch { /* Non-fatal cleanup before storing print job. */ }
+        }
         const jobId = cryptoApi.randomUUID();
         const storageKey = `hhr-pdf-print-${jobId}`;
         await chromeApi.storage.session.set({
@@ -194,10 +205,18 @@
             createdAt: now(),
           },
         });
-        const tab = await chromeApi.tabs.create({
-          url: chromeApi.runtime.getURL(`print-pdf.html?job=${encodeURIComponent(jobId)}`),
-          active: true,
-        });
+        let tab;
+        try {
+          tab = await chromeApi.tabs.create({
+            url: chromeApi.runtime.getURL(`print-pdf.html?job=${encodeURIComponent(jobId)}`),
+            active: true,
+          });
+        } catch (tabError) {
+          if (typeof sessionStore?.remove === 'function') {
+            await Promise.resolve(sessionStore.remove(storageKey)).catch(() => {});
+          }
+          throw tabError;
+        }
         return { ok: true, printTabId: tab && tab.id };
       } catch (error) {
         return {

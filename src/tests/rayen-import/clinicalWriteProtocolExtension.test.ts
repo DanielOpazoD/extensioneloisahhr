@@ -260,6 +260,22 @@ describe('extension clinical write protocol', () => {
 
     await expect(protocol.acknowledge(receipt)).resolves.toEqual({ ok: true });
     expect(harness.records.has(storageKey)).toBe(false);
+
+    // Medical handoff receipts use the handoff:medical:<encId> lock key and must also acknowledge cleanly.
+    const medicalKey = 'handoff:medical:141437';
+    const medicalRes = await protocol.withWriteLock(medicalKey, async guard => {
+      await guard.beginWrite();
+      return { ok: true, verified: true };
+    });
+    const medicalReceipt = medicalRes.clinicalWriteReceipt as {
+      key: string;
+      generationId: string;
+      receiptId: string;
+    };
+    const { storageKey: medStorageKey } = markerFor(harness, medicalKey);
+    expect(harness.records.has(medStorageKey)).toBe(true);
+    await expect(protocol.acknowledge(medicalReceipt)).resolves.toEqual({ ok: true });
+    expect(harness.records.has(medStorageKey)).toBe(false);
   });
 
   it('never stores the clinical payload in its duplicate-protection marker', async () => {
