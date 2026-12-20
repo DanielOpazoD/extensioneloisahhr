@@ -27,6 +27,8 @@
     'worklist_sorted_fallback',
     'worklist_nursing_fallback',
     'medication_units_fallback',
+    'pabellon_payload_drift',
+    'prescription_dialog_drift',
   ]);
   const SAFE_TOKEN_RE = /^[a-z0-9._:-]{1,64}$/i;
   const SAFE_ROUTE_RE = /^\/(?:[a-z0-9:_-]{1,40}(?:\/[a-z0-9:_-]{1,40}){0,7})?$/i;
@@ -129,6 +131,16 @@
     const inFlight = new Set();
     let saving = Promise.resolve();
 
+    const summaryFromReport = report => (report && typeof report === 'object' && ALLOWED_CODES.has(String(report.failureCode || ''))
+      ? Object.freeze({
+          eloisaBuildId: String(report.eloisaBuildId || 'unknown'),
+          failureCode: String(report.failureCode),
+          target: String(report.target || 'unknown'),
+          routePattern: String(report.routePattern || '/'),
+          at: report.capturedAt || null,
+        })
+      : null);
+
     const isAllowedSender = sender => {
       if (!sender || sender.id !== chromeApi?.runtime?.id) return false;
       const url = String(sender.url || sender.tab?.url || '');
@@ -145,6 +157,12 @@
         return undefined;
       }
     };
+
+    const hydration = readStorage(LAST_REPORT_STORAGE_KEY)
+      .then(stored => {
+        if (!lastSummary) lastSummary = summaryFromReport(stored);
+      })
+      .catch(() => undefined);
 
     const writeStorage = async entries => {
       const local = chromeApi?.storage?.local;
@@ -241,6 +259,7 @@
     return Object.freeze({
       handleReport,
       getLastSummary: () => lastSummary,
+      getLastSummaryAsync: async () => { await hydration; return lastSummary; },
       readLastReport: () => readStorage(LAST_REPORT_STORAGE_KEY),
     });
   };

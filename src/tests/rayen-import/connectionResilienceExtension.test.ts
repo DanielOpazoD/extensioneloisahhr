@@ -571,7 +571,7 @@ describe('Resiliencia de conexión y captura Eloísa ↔ HHR', () => {
       },
     });
 
-    const hhrSender = { id: 'extension', frameId: 0, url: 'https://hhr-censo.web.app/', origin: 'https://hhr-censo.web.app', tab: { id: 99 } };
+    const hhrSender = { id: 'extension', frameId: 0, url: 'https://hhr-hospitalizados.app/', origin: 'https://hhr-hospitalizados.app', tab: { id: 99 } };
     const response = (await runtime.send({ type: runtime.types.SNAPSHOT_REQUEST }, hhrSender)) as Record<string, any>;
     expect(response.error).toBeUndefined();
     expect(response.snapshot?.isComplete).toBe(true);

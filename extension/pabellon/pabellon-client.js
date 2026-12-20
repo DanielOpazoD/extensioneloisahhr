@@ -63,6 +63,7 @@
     getClinicalReportContext,
     fetchImpl = fetch,
     parser = root.HhrPabellonProtocolParser,
+    onDegradation = () => undefined,
     now = Date.now,
   }) => {
     const activeCache = new Map();
@@ -122,6 +123,7 @@
         }
         const data = await response.json();
         if (!Array.isArray(data)) {
+          try { onDegradation('pabellon_payload_drift'); } catch { /* ignore */ }
           const err = new Error('INVALID_PAYLOAD');
           err.status = response.status;
           err.invalidPayload = true;
@@ -444,6 +446,7 @@
       const parsed = parsedResult.ok ? parsedResult.parsed : null;
       // Fail-closed cross-patient check on the official PDF itself: require verifiable RUN match.
       if (!parsed?.run) {
+        try { onDegradation('pabellon_payload_drift'); } catch { /* ignore */ }
         return { ok: false, error: 'No se pudo verificar el RUN del paciente en el protocolo descargado.' };
       }
       if (parsed.run !== patient.patientRun) {

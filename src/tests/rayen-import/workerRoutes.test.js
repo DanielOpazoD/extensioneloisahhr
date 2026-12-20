@@ -27,7 +27,7 @@ describe('service worker', () => {
 
   it('responde la lista de hospitalizados solo a la propia ficha', async () => {
     expect(await worker.send({ type: worker.types.HOSPITALIZED_ROSTER_REQUEST }, { frameId: 0, url: 'https://example.test/dashboard/' }))
-      .toEqual({ error: 'Lista de hospitalizados no disponible.' });
+      .toEqual({ code: 'SOURCE_NOT_ALLOWED', error: 'Origen no autorizado para esta operación de la extensión.' });
     // From the ficha, it asks that tab for its session: with no relay answering, it says so.
     expect(await worker.send({ type: worker.types.HOSPITALIZED_ROSTER_REQUEST }, fichaSender()))
       .toEqual({ error: 'La pestaña emisora no entregó una sesión clínica válida.' });

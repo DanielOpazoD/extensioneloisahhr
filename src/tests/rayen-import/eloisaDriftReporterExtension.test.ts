@@ -265,6 +265,18 @@ describe('0-PHI Eloísa drift skeleton, worker reporter, and serverless alert te
     expect(fetchMock).toHaveBeenCalledTimes(3);
     await concurrent();
     expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    // Simula reinicio del Service Worker: una instancia nueva rehidrata lastSummary desde storage.local.
+    const restarted = reporterApi().create({
+      chromeApi,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      onDegradation,
+    }) as { getLastSummaryAsync: () => Promise<Record<string, unknown> | null> };
+    const rehydrated = await restarted.getLastSummaryAsync();
+    expect(rehydrated).toMatchObject({
+      eloisaBuildId: 'next-build-42',
+      failureCode: 'webpack_drift',
+    });
   });
 
   it('validates, deduplicates, analyzes via LLM, and emails alerts cleanly in the serverless webhook template', async () => {

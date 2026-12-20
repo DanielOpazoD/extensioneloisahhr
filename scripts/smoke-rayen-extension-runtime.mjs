@@ -1473,6 +1473,52 @@ try {
     noClinicalReads: true,
     opened: false,
   });
+
+  // Live MV3 Pabellón smoke: verify disconnected list, fail-closed sender/episode guards, and login flow bootstrap.
+  const pabellonSmoke = await reloadedWorker.evaluate(async (hhrUrl) => {
+    const [tab] = await chrome.tabs.query({
+      url: "https://fichamedico.rayensalud.cl/*",
+    });
+    const [hhrTab] = await chrome.tabs.query({ url: hhrUrl });
+    if (!tab?.url || !hhrTab?.url) throw new Error("Missing Ficha/HHR tab for Pabellon smoke");
+    const encMatch = tab.url.match(/\/encounter-list(?:-nurse)?\/(\d+)/);
+    const encId = encMatch ? encMatch[1] : "141121";
+    const sender = {
+      id: chrome.runtime.id,
+      frameId: 0,
+      tab,
+      url: tab.url,
+      origin: new URL(tab.url).origin,
+    };
+    const foreignHhrSender = {
+      id: chrome.runtime.id,
+      frameId: 0,
+      tab: hhrTab,
+      url: hhrUrl,
+      origin: new URL(hhrUrl).origin,
+    };
+    const route = runtimeMessageRoutes[RUNTIME_MESSAGES.SURGICAL_PROTOCOL_REQUEST];
+    const disconnected = await route.handle({ action: "list", encId }, sender);
+    const deniedList = await route.handle({ action: "list", encId: "999999" }, foreignHhrSender);
+    const deniedDisconnect = await route.handle({ action: "disconnect", encId: "999999" }, foreignHhrSender);
+    const begun = await route.handle({ action: "begin-login", encId }, sender);
+    const closed = await route.handle({ action: "disconnect", encId }, sender);
+    return {
+      disconnectedOk: disconnected?.ok === true && disconnected?.connected === false,
+      deniedList: deniedList?.ok === false,
+      deniedDisconnect: deniedDisconnect?.ok === false,
+      loginUrlValid: Boolean(begun?.ok && String(begun?.url || "").includes("pabellon-login.html?flow=")),
+      closedOk: closed?.ok === true && closed?.connected === false,
+    };
+  }, hhrFixtureUrl);
+  assert.deepEqual(pabellonSmoke, {
+    disconnectedOk: true,
+    deniedList: true,
+    deniedDisconnect: true,
+    loginUrlValid: true,
+    closedOk: true,
+  });
+  console.log("[pabellón] MV3 disconnected list, episode guards and login flow verified");
   console.log(
     "[DAU] missing native session prompts for login before any HCC clinical read",
   );

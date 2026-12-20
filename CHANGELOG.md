@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.918
+
+- Ola 5 de blindaje de CI, observabilidad de deriva y seguridad de enrutamiento (sin sobreingeniería ni cambios visuales):
+  - **Paridad total de CI y smoke MV3 de Pabellón (`.github/workflows/ci.yml`, `scripts/verify.mjs`, `scripts/smoke-rayen-extension-runtime.mjs`):** incorpora en GitHub CI las 3 capturas que faltaban respecto a `verify.mjs` (`capture-nursing-summary`, `capture-nurse-templates` y `capture-medical-round escritorio`), alinea `verify.mjs --runtime` para ejecutar ambos smoke tests MV3 (`smoke-rayen-extension-runtime.mjs` y `smoke-exalab-connect-runtime.mjs`), y agrega verificación MV3 real en Chromium para el flujo de Protocolo Operatorio (estado desconectado, barreras por episodio en `list`/`disconnect` y arranque de `pabellon-login.html`).
+  - **Observabilidad 0-PHI persistente tras reinicio del Service Worker (`eloisa-drift-reporter.js`, `extension-diagnostic-snapshot.js`, `pabellon-client.js`, `background.js`):** rehidrata `lastSummary` desde `chrome.storage.local` al despertar el SW y añade degradación `pabellon_payload_drift` ante respuestas malformadas o PDFs sin RUN legible en Gestión Quirúrgica.
+  - **Enrutamiento central (`message-contract.js`, `background.js`):** rechaza centralmente orígenes externos no autorizados fuera de Eloísa/HHR/extensión en `permittedSource()` antes de despachar cualquier ruta del Service Worker.
+
 ## 0.48.917
 
 - Ola 4 de integridad clínica y resiliencia en turnos de 12 horas (sin sobreingeniería ni cambios visuales innecesarios):

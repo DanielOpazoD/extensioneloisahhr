@@ -357,7 +357,13 @@
       return !fromHhr && sender?.frameId === 0 && sources?.isFichaMedico(sender.url) &&
         sources.isFichaMedico(sender.tab?.url);
     }
-    if (!fromHhr) return true;
+    if (!fromHhr) {
+      if (typeof sources?.isAllowedNonHhrUrl === 'function') {
+        const rawUrl = sender?.url || sender?.origin || sender?.tab?.url || '';
+        if (rawUrl && !sources.isAllowedNonHhrUrl(rawUrl)) return false;
+      }
+      return true;
+    }
     if (type === types.NURSING_HANDOFF_EDITOR) return action === 'hosted-result';
     if (action !== undefined) return false;
     if (type === types.CLINICAL_ANTECEDENTS_REQUEST) return ['list', 'detail', 'attachment', 'urgency', 'dau'].includes(operation);
@@ -379,7 +385,11 @@
       );
     }
     if (!permittedSource(validation.type, message, sender, sources)) {
-      const error = 'Esta operación no está disponible desde fuera de Eloísa.';
+      const fromHhr = [sender?.url, sender?.origin, sender?.tab?.url, sender?.tab?.pendingUrl]
+        .some(url => sources?.isHhrUrl(url));
+      const error = fromHhr
+        ? 'Esta operación no está disponible desde fuera de Eloísa.'
+        : 'Origen no autorizado para esta operación de la extensión.';
       return respondAsync(responses.error(error, 'SOURCE_NOT_ALLOWED'), sendResponse, error);
     }
     let operation;

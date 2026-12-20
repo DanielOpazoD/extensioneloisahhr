@@ -649,6 +649,7 @@ describe('HhrPabellonClient', () => {
 
     // Malformed 200 (object instead of array), HTTP 404, and all-400 must fail closed (never "empty").
     const session = { token: pabToken, facilityId: 1342, userId: 301, practitionerId: 88 };
+    const driftSpy = vi.fn();
     for (const badResponse of [
       { ok: true, status: 200, json: async () => ({ unexpected: true }) },
       { ok: false, status: 404 },
@@ -658,11 +659,13 @@ describe('HhrPabellonClient', () => {
         pabellonAuth: { resolveSession: vi.fn(async () => session), revoke: vi.fn(), begin: vi.fn() },
         authorizeEpisode: vi.fn(async () => true),
         getClinicalReportContext: vi.fn(async () => ({ patientId: '500', patient: { run: '11.111.111-1' } })),
+        onDegradation: driftSpy,
         fetchImpl: vi.fn(async () => badResponse),
       });
       const res = await client.handleRequest({ action: 'list', encId: '555' }, fichaSender);
       expect(res.ok).toBe(false);
     }
+    expect(driftSpy).toHaveBeenCalledWith('pabellon_payload_drift');
 
     // Disconnect requires episode authorization.
     const revokeSpy = vi.fn();

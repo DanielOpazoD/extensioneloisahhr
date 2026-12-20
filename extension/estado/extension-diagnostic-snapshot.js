@@ -25,6 +25,8 @@
     'medication_units_fallback',
     'webpack_drift',
     'view_unrecognized',
+    'pabellon_payload_drift',
+    'prescription_dialog_drift',
     'lazy_bundle_failed',
     'tab_uninjectable',
   ]);
@@ -330,9 +332,10 @@
         };
       }
       await hydrateDegradations();
-      const [runtimeContext, health] = await Promise.all([
+      const [runtimeContext, health, lastDrift] = await Promise.all([
         getRuntimeContext(),
         readHealth().catch(() => ({})),
+        Promise.resolve(typeof getLastDrift === 'function' ? getLastDrift() : null).catch(() => null),
       ]);
       const diagnostic = build({
         manifest: chromeApi.runtime.getManifest(),
@@ -342,7 +345,7 @@
         offscreen: typeof getOffscreenDiagnostics === 'function' ? getOffscreenDiagnostics() : {},
         lastCensus,
         degradations,
-        lastDrift: typeof getLastDrift === 'function' ? getLastDrift() : null,
+        lastDrift,
         now,
       });
       return { ok: true, diagnostic, text: format(diagnostic) };

@@ -267,7 +267,7 @@ const extensionDiagnosticTracker = self.HhrExtensionDiagnosticSnapshot.createTra
   chromeApi: chrome, protocolVersion: EXTENSION_PROTOCOL_VERSION,
   getRuntimeContext, readHealth: () => healthReportCache.read(),
   getOffscreenDiagnostics: () => offscreenCoordinator.getDiagnostics(),
-  getLastDrift: () => eloisaDriftReporter?.getLastSummary?.() || null,
+  getLastDrift: () => eloisaDriftReporter?.getLastSummaryAsync?.() ?? eloisaDriftReporter?.getLastSummary?.() ?? null,
 });
 eloisaDriftReporter = self.HhrEloisaDriftReporter.create({
   chromeApi: chrome,
@@ -624,6 +624,7 @@ const authorizeEpisode = async (sender, encId) => {
 };
 const pabellonClient = self.HhrPabellonClient.create({
   pabellonAuth, authorizeEpisode, getClinicalReportContext, fetchImpl: fetch,
+  onDegradation: code => extensionDiagnosticTracker.recordDegradation(code),
 });
 // What the per-episode clinical reads share: who may read, the session, the reader and the clinical day.
 const episodeReadOptions = Object.freeze({
@@ -718,7 +719,18 @@ const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
   acknowledgeClinicalWrite, handleClinicalWriteRecoveryRequest,
 });
 
+const ALLOWED_NON_HHR_ORIGINS = new Set([
+  'https://fichamedico.rayensalud.cl', 'https://hospitalizado.rayensalud.cl',
+  'https://gestionquirurgica.eloisa.cl', 'https://urgencia.eloisa.cl', 'http://10.4.69.90',
+]);
+const isAllowedNonHhrUrl = url => {
+  const raw = String(url || '');
+  const runtimeId = typeof chrome.runtime?.id === 'string' ? chrome.runtime.id : '';
+  if (runtimeId && raw.startsWith(`chrome-extension://${runtimeId}/`)) return true;
+  try { return ALLOWED_NON_HHR_ORIGINS.has(new URL(raw).origin); } catch { return false; }
+};
 chrome.runtime.onMessage.addListener(messageContract.createRuntimeRouter(runtimeMessageRoutes, {
   isHhrUrl: self.HhrAppOrigins.matchesUrl,
   isFichaMedico: self.HhrEloisaMap.isFichaMedico,
+  isAllowedNonHhrUrl,
 }));
