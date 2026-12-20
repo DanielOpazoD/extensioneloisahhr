@@ -359,8 +359,8 @@
     }
     if (!fromHhr) {
       if (typeof sources?.isAllowedNonHhrUrl === 'function') {
-        const rawUrl = sender?.url || sender?.origin || sender?.tab?.url || '';
-        if (rawUrl && !sources.isAllowedNonHhrUrl(rawUrl)) return false;
+        const urls = [sender?.url, sender?.origin, sender?.tab?.url].filter(Boolean);
+        if (urls.some(url => !sources.isAllowedNonHhrUrl(url))) return false;
       }
       return true;
     }

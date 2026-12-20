@@ -197,40 +197,43 @@
             code: 'HHR_CAPTURE_ABORTED',
           });
         }
-        let res;
         try {
-          res = await scheduleFetch(() =>
-            fetchWithTimeout(
+          return await scheduleFetch(async () => {
+            const timeoutMsg = 'Tiempo de espera agotado leyendo Rayen.';
+            const res = await fetchWithTimeout(
               url,
               {
                 headers: { Authorization: auth, Accept: 'application/json' },
                 credentials: 'omit',
                 cache: 'no-store',
+                ...(controller ? { signal: controller.signal } : {}),
               },
               Math.max(1, deadlineAt - now()),
-              'Tiempo de espera agotado leyendo Rayen.'
-            )
-          );
+              timeoutMsg
+            );
+            if (controller?.signal?.aborted) {
+              throw Object.assign(new Error(timeoutMsg), { code: 'HHR_CAPTURE_ABORTED' });
+            }
+            if (!res || !res.ok) {
+              const status = Number(res && res.status) || 0;
+              throw Object.assign(new Error(root.HhrClinicalReadErrors.formatHttpErrorMessage(status, url)), { status });
+            }
+            const reader = root.HhrExtensionRuntime?.readBodyTimed;
+            return typeof reader === 'function'
+              ? await reader(res, 'json', deadlineAt - now(), timeoutMsg)
+              : await res.json();
+          });
         } catch (error) {
-          if (controller?.signal?.aborted || error?.code === 'source_timeout') {
+          if (controller?.signal?.aborted || error?.code === 'source_timeout' || error?.code === 'HHR_CAPTURE_ABORTED') {
             throw Object.assign(new Error('Tiempo de espera agotado leyendo Rayen.'), {
               code: 'HHR_CAPTURE_ABORTED',
             });
           }
+          if (error?.status) throw error;
           throw resilience.isNetworkFailure(error)
             ? resilience.describeNetworkFailure(error, url)
             : error;
         }
-        if (controller?.signal?.aborted) {
-          throw Object.assign(new Error('Tiempo de espera agotado leyendo Rayen.'), {
-            code: 'HHR_CAPTURE_ABORTED',
-          });
-        }
-        if (!res || !res.ok) {
-          const status = Number(res && res.status) || 0;
-          throw Object.assign(new Error(root.HhrClinicalReadErrors.formatHttpErrorMessage(status, url)), { status });
-        }
-        return res.json();
       };
 
       try {

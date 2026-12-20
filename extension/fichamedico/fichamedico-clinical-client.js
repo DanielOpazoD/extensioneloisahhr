@@ -87,11 +87,10 @@
     };
     const readBodyTimed = (response, responseType, remainingMs, timeoutMessage) => {
       if (root.HhrExtensionRuntime?.readBodyTimed) return root.HhrExtensionRuntime.readBodyTimed(response, responseType, remainingMs, timeoutMessage);
-      const abortBody = () => { try { response?.__hhrAbortController?.abort ? response.__hhrAbortController.abort() : response.body?.cancel?.(); } catch {} };
-      if (remainingMs <= 0) { abortBody(); return Promise.reject(Object.assign(new Error(timeoutMessage), { code: 'source_timeout' })); }
+      if (remainingMs <= 0) return Promise.reject(Object.assign(new Error(timeoutMessage), { code: 'source_timeout' }));
       const reading = responseType === 'arrayBuffer' ? response.arrayBuffer() : response.json();
       return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => { abortBody(); reject(Object.assign(new Error(timeoutMessage), { code: 'source_timeout' })); }, remainingMs);
+        const timer = setTimeout(() => reject(Object.assign(new Error(timeoutMessage), { code: 'source_timeout' })), remainingMs);
         Promise.resolve(reading).then(v => { clearTimeout(timer); resolve(v); }, e => { clearTimeout(timer); reject(e); });
       });
     };

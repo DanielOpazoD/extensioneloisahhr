@@ -1474,51 +1474,51 @@ try {
     opened: false,
   });
 
-  // Live MV3 Pabellón smoke: verify disconnected list, fail-closed sender/episode guards, and login flow bootstrap.
-  const pabellonSmoke = await reloadedWorker.evaluate(async (hhrUrl) => {
-    const [tab] = await chrome.tabs.query({
+  // Live MV3 Pabellón smoke: real chrome.runtime.sendMessage from Ficha + HHR tabs through createRuntimeRouter.
+  const pabellonSmoke = await reloadedStatusPage.evaluate(async (hhrUrl) => {
+    const [fichaTab] = await chrome.tabs.query({
       url: "https://fichamedico.rayensalud.cl/*",
     });
     const [hhrTab] = await chrome.tabs.query({ url: hhrUrl });
-    if (!tab?.url || !hhrTab?.url) throw new Error("Missing Ficha/HHR tab for Pabellon smoke");
-    const encMatch = tab.url.match(/\/encounter-list(?:-nurse)?\/(\d+)/);
+    if (!fichaTab?.id || !fichaTab?.url || !hhrTab?.id) {
+      throw new Error("Missing Ficha/HHR tab for Pabellon smoke");
+    }
+    const encMatch = fichaTab.url.match(/\/encounter-list(?:-nurse)?\/(\d+)/);
     const encId = encMatch ? encMatch[1] : "141121";
-    const sender = {
-      id: chrome.runtime.id,
-      frameId: 0,
-      tab,
-      url: tab.url,
-      origin: new URL(tab.url).origin,
+    const sendFromTab = async (tabId, payload) => {
+      const [{ result }] = await chrome.scripting.executeScript({
+        target: { tabId, allFrames: false },
+        world: "ISOLATED",
+        args: [payload],
+        func: (msg) => chrome.runtime.sendMessage(msg),
+      });
+      return result;
     };
-    const foreignHhrSender = {
-      id: chrome.runtime.id,
-      frameId: 0,
-      tab: hhrTab,
-      url: hhrUrl,
-      origin: new URL(hhrUrl).origin,
-    };
-    const route = runtimeMessageRoutes[RUNTIME_MESSAGES.SURGICAL_PROTOCOL_REQUEST];
-    const disconnected = await route.handle({ action: "list", encId }, sender);
-    const deniedList = await route.handle({ action: "list", encId: "999999" }, foreignHhrSender);
-    const deniedDisconnect = await route.handle({ action: "disconnect", encId: "999999" }, foreignHhrSender);
-    const begun = await route.handle({ action: "begin-login", encId }, sender);
-    const closed = await route.handle({ action: "disconnect", encId }, sender);
+    const msgType = "RAYEN_SURGICAL_PROTOCOL_REQUEST";
+    const disconnected = await sendFromTab(fichaTab.id, { type: msgType, action: "list", encId });
+    const deniedOtherEpisode = await sendFromTab(fichaTab.id, { type: msgType, action: "list", encId: "999999" });
+    const deniedOtherDisconnect = await sendFromTab(fichaTab.id, { type: msgType, action: "disconnect", encId: "999999" });
+    const deniedFromHhr = await sendFromTab(hhrTab.id, { type: msgType, action: "list", encId });
+    const begun = await sendFromTab(fichaTab.id, { type: msgType, action: "begin-login", encId });
+    const closed = await sendFromTab(fichaTab.id, { type: msgType, action: "disconnect", encId });
     return {
       disconnectedOk: disconnected?.ok === true && disconnected?.connected === false,
-      deniedList: deniedList?.ok === false,
-      deniedDisconnect: deniedDisconnect?.ok === false,
+      deniedOtherEpisode: deniedOtherEpisode?.ok === false,
+      deniedOtherDisconnect: deniedOtherDisconnect?.ok === false,
+      deniedFromHhr: deniedFromHhr?.ok !== true && deniedFromHhr?.code === "SOURCE_NOT_ALLOWED",
       loginUrlValid: Boolean(begun?.ok && String(begun?.url || "").includes("pabellon-login.html?flow=")),
       closedOk: closed?.ok === true && closed?.connected === false,
     };
   }, hhrFixtureUrl);
   assert.deepEqual(pabellonSmoke, {
     disconnectedOk: true,
-    deniedList: true,
-    deniedDisconnect: true,
+    deniedOtherEpisode: true,
+    deniedOtherDisconnect: true,
+    deniedFromHhr: true,
     loginUrlValid: true,
     closedOk: true,
   });
-  console.log("[pabellón] MV3 disconnected list, episode guards and login flow verified");
+  console.log("[pabellón] MV3 IPC router, exact chart episode guards, HHR source block and login flow verified");
   console.log(
     "[DAU] missing native session prompts for login before any HCC clinical read",
   );

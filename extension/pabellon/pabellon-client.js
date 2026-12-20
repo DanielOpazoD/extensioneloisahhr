@@ -121,7 +121,15 @@
           err.status = response.status;
           throw err;
         }
-        const data = await response.json();
+        let data;
+        try {
+          data = await response.json();
+        } catch (error) {
+          if (error instanceof SyntaxError) {
+            try { onDegradation('pabellon_payload_drift'); } catch { /* ignore */ }
+          }
+          throw error;
+        }
         if (!Array.isArray(data)) {
           try { onDegradation('pabellon_payload_drift'); } catch { /* ignore */ }
           const err = new Error('INVALID_PAYLOAD');
@@ -173,42 +181,47 @@
       const trace = [];
       const endpoint = `/api/InterventionDischarge/Facilty/${facId}`;
 
-      let confirmedEmpty = false;
-      const trackConfirmed = res => {
-        if (res && (res.status === 200 || res.status === 204)) confirmedEmpty = true;
+      let historicalConfirmed = false;
+      let singleDayConfirmed = false;
+      const trackHistorical = res => {
+        if (res && (res.status === 200 || res.status === 204)) historicalConfirmed = true;
+        return res;
+      };
+      const trackSingleDay = res => {
+        if (res && (res.status === 200 || res.status === 204)) singleDayConfirmed = true;
         return res;
       };
 
-      const full = trackConfirmed(await tryDischargeQuery(
+      const full = trackHistorical(await tryDischargeQuery(
         `${endpoint}?desde=${HISTORY_SINCE}&hasta=${todayIso}&busqueda=${runQuery}`,
         session,
         trace,
         deadlineMs
       ));
-      if (full.rows.length) return { rows: full.rows, tier: 'full', trace };
+      if (full.rows.length) return { rows: full.rows, tier: 'full', partial: false, trace };
 
       // When Rayen answers HTTP 200 [], the full date range succeeded; skip narrower date retries.
       const rangeAcceptedEmpty = full.status === 200;
       if (!rangeAcceptedEmpty) {
-        const yearly = trackConfirmed(await tryDischargeQuery(
+        const yearly = trackHistorical(await tryDischargeQuery(
           `${endpoint}?desde=${yearAgoIso}&hasta=${todayIso}&busqueda=${runQuery}`,
           session,
           trace,
           deadlineMs
         ));
-        if (yearly.rows.length) return { rows: yearly.rows, tier: '365d', trace };
+        if (yearly.rows.length) return { rows: yearly.rows, tier: '365d', partial: false, trace };
 
         if (yearly.status !== 200) {
           const recentDesde = admissionDateIso && admissionDateIso < monthAgoIso && admissionDateIso >= yearAgoIso
             ? admissionDateIso
             : monthAgoIso;
-          const recent = trackConfirmed(await tryDischargeQuery(
+          const recent = trackHistorical(await tryDischargeQuery(
             `${endpoint}?desde=${recentDesde}&hasta=${todayIso}&busqueda=${runQuery}`,
             session,
             trace,
             deadlineMs
           ));
-          if (recent.rows.length) return { rows: recent.rows, tier: 'recent', trace };
+          if (recent.rows.length) return { rows: recent.rows, tier: 'recent', partial: false, trace };
 
           // Last-resort single-day queries without &hasta= (exact format used by Lista de Intervenciones).
           const singleDays = [...new Set([admissionDateIso, todayIso, yesterdayIso, twoDaysAgoIso].filter(Boolean))];
@@ -216,9 +229,9 @@
             const batches = await Promise.all(
               singleDays.map(day => tryDischargeQuery(`${endpoint}?desde=${day}&busqueda=${runQuery}`, session, trace, deadlineMs))
             );
-            batches.forEach(trackConfirmed);
+            batches.forEach(trackSingleDay);
             const flat = batches.flatMap(b => b.rows);
-            if (flat.length) return { rows: flat, tier: 'single-day', trace };
+            if (flat.length) return { rows: flat, tier: 'single-day', partial: !historicalConfirmed, trace };
           }
         }
       }
@@ -227,21 +240,21 @@
       const bodyOnly = runQuery.length >= 7 ? runQuery.slice(0, -1) : '';
       if (bodyOnly && bodyOnly !== runQuery) {
         const bodySince = rangeAcceptedEmpty ? HISTORY_SINCE : yearAgoIso;
-        const byBody = trackConfirmed(await tryDischargeQuery(
+        const byBody = trackHistorical(await tryDischargeQuery(
           `${endpoint}?desde=${bodySince}&hasta=${todayIso}&busqueda=${bodyOnly}`,
           session,
           trace,
           deadlineMs
         ));
-        if (byBody.rows.length) return { rows: byBody.rows, tier: '365d-body', trace };
+        if (byBody.rows.length) return { rows: byBody.rows, tier: '365d-body', partial: false, trace };
       }
 
-      if (!confirmedEmpty) {
+      if (!historicalConfirmed && !singleDayConfirmed) {
         const err = new Error('DISCHARGE_QUERY_REJECTED');
         err.status = 400;
         throw err;
       }
-      return { rows: [], tier: 'empty', trace };
+      return { rows: [], tier: historicalConfirmed ? 'empty' : 'single-day-empty', partial: !historicalConfirmed, trace };
     };
 
     const readActiveStageList = async (stage, path, session, bypassCache) => {
@@ -323,6 +336,19 @@
         const discharge = dischargeResult.rows;
         const pabellon = pabellonRes.rows;
         const recovery = recoveryRes.rows;
+        const hasRecognizableRun = rows => rows.some(
+          row => row && typeof row === 'object' && Boolean(parser.normalizeRun(row.patientPreferredIdentifierCode || row.patientRun || row.run))
+        );
+        if ((discharge.length && !hasRecognizableRun(discharge)) ||
+            (pabellon.length && !hasRecognizableRun(pabellon)) ||
+            (recovery.length && !hasRecognizableRun(recovery))) {
+          try { onDegradation('pabellon_payload_drift'); } catch { /* ignore */ }
+          return {
+            ok: false,
+            connected: true,
+            error: 'Gestión Quirúrgica devolvió registros con un formato no reconocido.',
+          };
+        }
         const surgeries = parser.mergeSurgeries(
           { discharge, recovery, pabellon },
           {
@@ -332,12 +358,14 @@
             admissionDateIso: patient.admissionDateIso,
           }
         );
-        // Never misreport a failed active-stage read as empty surgical history.
-        if (!surgeries.length && (pabellonRes.failed || recoveryRes.failed)) {
+        // Never misreport a failed active-stage or incomplete historical read as empty surgical history.
+        if (!surgeries.length && (pabellonRes.failed || recoveryRes.failed || dischargeResult.partial)) {
           return {
             ok: false,
             connected: true,
-            error: 'No se pudieron verificar las etapas activas en Gestión Quirúrgica.',
+            error: dischargeResult.partial
+              ? 'No se pudo verificar el historial completo en Gestión Quirúrgica.'
+              : 'No se pudieron verificar las etapas activas en Gestión Quirúrgica.',
           };
         }
         const tabId = sender?.tab?.id ?? 'none';
@@ -356,7 +384,7 @@
         return {
           ok: true,
           connected: true,
-          partial: pabellonRes.failed || recoveryRes.failed,
+          partial: pabellonRes.failed || recoveryRes.failed || dischargeResult.partial === true,
           facilityName: session.facilityName || '',
           surgeries,
           diag: {

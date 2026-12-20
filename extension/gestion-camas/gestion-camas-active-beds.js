@@ -73,6 +73,7 @@
       const session = await gestionCamasRuntime.resolveSession();
       if (!session.record) return { cribAssignments: [], activeBedAssignments: [] };
       const record = session.record;
+      const startedAt = Date.now();
       const response = await fetchWithTimeout(
         `${record.apiBase}/facility/${encodeURIComponent(record.facId)}/beds`,
         {
@@ -84,7 +85,10 @@
         await gestionCamasRuntime.classifyRejection(response, record);
         return { cribAssignments: [], activeBedAssignments: [] };
       }
-      const payload = await response.json();
+      const reader = root.HhrExtensionRuntime?.readBodyTimed;
+      const payload = typeof reader === 'function'
+        ? await reader(response, 'json', Math.max(1000, 45000 - (Date.now() - startedAt)))
+        : await response.json();
       const verified = await gestionCamasRuntime.markSessionVerified(record);
       if (verified && Array.isArray(payload) && typeof onBedsCaptured === 'function') {
         onBedsCaptured(record, payload);

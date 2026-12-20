@@ -71,7 +71,7 @@
     let activeFlowId = '';
     let generation = 0;
     let state = { status: 'idle', connected: false, expired: false, surgeries: [], error: '' };
-    const MAX_CACHED_PROTOCOLS = 3;
+    const MAX_CACHED_PROTOCOLS = 1;
     const protocolCache = new Map();
     const inFlightProtocols = new Map();
     let lastFocusCheckAt = 0;
@@ -130,6 +130,14 @@
 
     const requestType = () => globalThis.HhrRayenMessageContract?.types?.SURGICAL_PROTOCOL_REQUEST;
 
+    const resetDisconnected = ({ expired = false, error = '' } = {}) => {
+      closeModal();
+      protocolCache.clear();
+      inFlightProtocols.clear();
+      state = { status: 'ready', connected: false, expired: Boolean(expired), partial: false, surgeries: [], error };
+      paint();
+    };
+
     const loadList = async (refreshList = false) => {
       if (!episode || !box || !hasRuntime) return;
       const type = requestType();
@@ -150,24 +158,11 @@
       }
       if (ticket !== generation || !box || episode !== currentEnc || !onEpisode(currentEnc)) return;
       if (!response) {
-        protocolCache.clear();
-        inFlightProtocols.clear();
-        state = { status: 'ready', connected: false, expired: false, partial: false, surgeries: [], error: '' };
-        paint();
+        resetDisconnected();
         return;
       }
       if (response.connected === false) {
-        protocolCache.clear();
-        inFlightProtocols.clear();
-        state = {
-          status: 'ready',
-          connected: false,
-          expired: response.expired === true,
-          partial: false,
-          surgeries: [],
-          error: '',
-        };
-        paint();
+        resetDisconnected({ expired: response.expired === true });
         return;
       }
       if (!response.ok) {
@@ -234,14 +229,16 @@
       const type = requestType();
       if (!type || !episode) return;
       const currentEnc = episode;
-      generation += 1;
-      closeModal();
-      protocolCache.clear();
-      inFlightProtocols.clear();
-      try { await send({ type, encId: currentEnc, action: 'disconnect' }); } catch { /* ignore */ }
-      if (!box || episode !== currentEnc) return;
-      state = { status: 'ready', connected: false, expired: false, surgeries: [], error: '' };
-      paint();
+      const ticket = ++generation;
+      let res;
+      try { res = await send({ type, encId: currentEnc, action: 'disconnect' }); } catch { res = null; }
+      if (ticket !== generation || !box || episode !== currentEnc) return;
+      if (!res || res.ok === false) {
+        state = { ...state, error: res?.error || 'No se pudo desconectar Gestión Quirúrgica.' };
+        paint();
+        return;
+      }
+      resetDisconnected();
     };
 
     const cacheProtocol = (key, response) => {
@@ -338,8 +335,7 @@
       }
       if (ticket !== generation || !box?.isConnected || episode !== currentEnc || !onEpisode(currentEnc)) return;
       if (result?.connected === false) {
-        state = { status: 'ready', connected: false, expired: Boolean(result.expired), surgeries: [], error: '' };
-        paint();
+        resetDisconnected({ expired: Boolean(result.expired) });
         return;
       }
       if (!result?.ok || !result.pdfBase64) {
@@ -406,8 +402,7 @@
       btn.disabled = false;
       if (result?.connected === false) {
         btn.textContent = 'Copiar resumen';
-        state = { status: 'ready', connected: false, expired: Boolean(result.expired), surgeries: [], error: '' };
-        paint();
+        resetDisconnected({ expired: Boolean(result.expired) });
         return;
       }
       if (!result?.ok || !result.summaryText) {

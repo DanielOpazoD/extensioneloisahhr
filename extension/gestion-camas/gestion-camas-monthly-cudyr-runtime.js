@@ -47,6 +47,7 @@
           ? `${info.apiBase}/report/Censo_Diario_de_Pacientes.xls?DATE=${censusDate}&FAC_ID=${encodeURIComponent(info.facId)}`
           : `${info.apiBase}/report/Categorizacion_Riesgo_Dependencia.xls?start_Date=${month}-01&FAC_ID=${encodeURIComponent(info.facId)}`;
         try {
+          const startedAt = Date.now();
           const response = await fetchReportOnceWithRetry(
             fetchWithTimeout,
             url,
@@ -61,7 +62,10 @@
             }
             return { error: `No se pudo consultar el informe (HTTP ${response.status}).` };
           }
-          const buffer = await response.arrayBuffer();
+          const reader = root.HhrExtensionRuntime?.readBodyTimed;
+          const buffer = typeof reader === 'function'
+            ? await reader(response, 'arrayBuffer', Math.max(1000, 45000 - (Date.now() - startedAt)))
+            : await response.arrayBuffer();
           const bytes = new Uint8Array(buffer);
           if (bytes.length > 262144 || !XLS_SIGNATURE.every((b, i) => bytes[i] === b))
             return { error: 'Eloísa no entregó un XLS válido de hasta 256 KiB.' };

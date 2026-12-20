@@ -608,6 +608,76 @@ describe('HhrPabellonClient', () => {
     const read = await worker.send({ type: worker.types.SURGICAL_PROTOCOL_REQUEST, encId: '141336', action: 'read', opreId: '4077' }, sender);
     expect(read.ok).toBe(true);
     expect(read.parsed.run).toBe('111111111');
+
+    // A Ficha tab open on 141336 cannot query or disconnect a different patient's episode (999999).
+    const crossList = await worker.send({ type: worker.types.SURGICAL_PROTOCOL_REQUEST, encId: '999999', action: 'list' }, sender);
+    expect(crossList.ok).toBe(false);
+    const crossDisc = await worker.send({ type: worker.types.SURGICAL_PROTOCOL_REQUEST, encId: '999999', action: 'disconnect' }, sender);
+    expect(crossDisc.ok).toBe(false);
+  });
+
+  it('detects schema-drifted 200 [{}] rows, incomplete single-day-only 204 coverage, and isolates tokenless professional keys', async () => {
+    const nowMs = 1_750_000_000_000;
+    const pabToken = makeJwt({ aud: 'Pabellon', exp: Math.floor(nowMs / 1000) + 43200 });
+    const session = { token: pabToken, facilityId: 1342, userId: 301, practitionerId: 88 };
+    const driftSpy = vi.fn();
+
+    // 200 [{}] (non-empty array with zero recognizable RUNs) must report drift and fail closed.
+    const driftedClient = HhrPabellonClient.create({
+      pabellonAuth: { resolveSession: vi.fn(async () => session), revoke: vi.fn(), begin: vi.fn() },
+      authorizeEpisode: vi.fn(async () => true),
+      getClinicalReportContext: vi.fn(async () => ({ patientId: '500', patient: { run: '11.111.111-1' } })),
+      onDegradation: driftSpy,
+      fetchImpl: vi.fn(async url => (url.includes('Discharge')
+        ? { ok: true, status: 200, json: async () => [{ unknownField: 1 }] }
+        : { ok: true, status: 204 })),
+    });
+    const driftedRes = await driftedClient.handleRequest({ action: 'list', encId: '555' }, fichaSender);
+    expect(driftedRes.ok).toBe(false);
+    expect(driftSpy).toHaveBeenCalledWith('pabellon_payload_drift');
+
+    // When all historical ranges fail with 400 and only single-day returns 204 empty, never claim confirmed empty.
+    const partialClient = HhrPabellonClient.create({
+      pabellonAuth: { resolveSession: vi.fn(async () => session), revoke: vi.fn(), begin: vi.fn() },
+      authorizeEpisode: vi.fn(async () => true),
+      getClinicalReportContext: vi.fn(async () => ({
+        patientId: '500',
+        admissionDatetime: '2026-12-18',
+        patient: { run: '11.111.111-1' },
+      })),
+      fetchImpl: vi.fn(async url => {
+        if (url.includes('Discharge') && url.includes('hasta=')) return { ok: false, status: 400 };
+        return { ok: true, status: 204 };
+      }),
+    });
+    const partialEmpty = await partialClient.handleRequest({ action: 'list', encId: '555' }, fichaSender);
+    expect(partialEmpty.ok).toBe(false);
+
+    // Two clinicians sharing facilityId with opaque tokens and empty practitionerId/unique_name must not share Pabellon session.
+    const storage = makeStorage();
+    let activeToken = 'opaque-clinician-token-AAAA-1111111111111111';
+    const auth = HhrPabellonAuth.create({
+      chrome: makeChromeMock(storage),
+      fetchImpl: vi.fn(async url => (url.endsWith('/api/loginpabellon')
+        ? {
+            ok: true, status: 200,
+            json: async () => ({
+              responseStatus: 0, token: 'first-tok', userId: 301, user: 'u1',
+              facilitiesRol: [{ facility: { id: 1342, name: 'HHR', domain: 'HHR' }, practitionerRoleList: [{ id: 10, name: 'Med', active: true }] }],
+            }),
+          }
+        : { ok: true, status: 200, json: async () => ({ mfaAuthenticator: null, token: pabToken, userId: 301, user: 'u1' }) })),
+      resolveFichaSession: async () => ({ info: { token: activeToken, facId: 1342, practitionerId: '' } }),
+      now: () => nowMs,
+    });
+    const begun = await auth.begin(fichaSender);
+    const login = await auth.handle(
+      { flowId: begun.flowId, operation: 'login', username: 'u1', password: 'pw' },
+      { id: 'ext-id-test', url: begun.url, tab: { id: 42 } }
+    );
+    expect(login.ok).toBe(true);
+    activeToken = 'opaque-clinician-token-BBBB-2222222222222222';
+    expect(await auth.resolveSession(fichaSender)).toBeNull();
   });
 
   it('keeps Pabellon session across Ficha JWT rotation, never masks 404/all-400/malformed-200 as empty, and authorizes disconnect', async () => {

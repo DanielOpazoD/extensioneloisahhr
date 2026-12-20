@@ -68,6 +68,9 @@
       throw new Error('No se pudo inicializar el runtime clínico de entrega de turno.');
     }
 
+    const readTimed = (res, mode) => (typeof root.HhrExtensionRuntime?.readBodyTimed === 'function'
+      ? root.HhrExtensionRuntime.readBodyTimed(res, mode, 45000) : res[mode]());
+
     const fetchShiftChangeEntries = async (encId, info) => {
       if (!/^\d+$/.test(String(encId || '')) || !info || !info.practitionerId) {
         return { error: 'Faltan datos para leer la entrega de turno.' };
@@ -86,7 +89,7 @@
         if (!response.ok) {
           return { error: 'Eloísa respondió HTTP ' + response.status + ' al leer la entrega.' };
         }
-        const payload = await response.json();
+        const payload = await readTimed(response, 'json');
         return { entries: Array.isArray(payload) ? payload : payload ? [payload] : [] };
       } catch (error) {
         return {
@@ -107,7 +110,7 @@
           cache: 'no-store',
         });
         if (!response.ok) return [];
-        const rows = await response.json();
+        const rows = await readTimed(response, 'json');
         return (Array.isArray(rows) ? rows : []).map(row => ({
           id: String(row && row.id || ''),
           name: String(row && (row.name || row.shortName) || '').trim(),
@@ -254,7 +257,7 @@
               ' al preparar la confirmación final.',
           };
         }
-        const raw = (await response.text()).trim();
+        const raw = (await readTimed(response, 'text')).trim();
         if (!raw || raw === 'false' || raw === 'null') return { event: null };
         let parsed = null;
         try { parsed = JSON.parse(raw); } catch (_error) {
@@ -422,7 +425,7 @@
           uncertainPostError = message;
         } else {
           postAcknowledged = true;
-          const raw = await response.text();
+          const raw = await readTimed(response, 'text');
           if (raw) {
             try { created = JSON.parse(raw); } catch (_error) { created = null; }
           }

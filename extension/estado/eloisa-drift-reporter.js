@@ -28,7 +28,6 @@
     'worklist_nursing_fallback',
     'medication_units_fallback',
     'pabellon_payload_drift',
-    'prescription_dialog_drift',
   ]);
   const SAFE_TOKEN_RE = /^[a-z0-9._:-]{1,64}$/i;
   const SAFE_ROUTE_RE = /^\/(?:[a-z0-9:_-]{1,40}(?:\/[a-z0-9:_-]{1,40}){0,7})?$/i;
