@@ -152,6 +152,12 @@
       }
     };
     const acc = { token: '', facilityId: 0, userId: 0, facilityName: '' };
+    const directBearer = window.localStorage?.getItem('bearer');
+    const directFac = window.localStorage?.getItem('facilityId');
+    const directFacName = window.localStorage?.getItem('facilityName');
+    if (directBearer && isPabJwt(directBearer)) acc.token = directBearer;
+    if (directFac && /^\d+$/.test(directFac.trim())) acc.facilityId = Number(directFac.trim());
+    if (directFacName && directFacName.trim()) acc.facilityName = directFacName.trim();
     for (const store of [window.localStorage, window.sessionStorage]) {
       if (!store) continue;
       for (let i = 0; i < store.length; i += 1) {
@@ -171,7 +177,7 @@
         }
       }
     }
-    if (!acc.token || !acc.facilityId || !acc.userId) return null;
+    if (!acc.token || !acc.facilityId) return null;
     return acc;
   };
 
@@ -191,6 +197,7 @@
         professionalKey,
         username: usernameFromFichaSession(result.info),
         fichaFacId: Number(result.info.facId) || 0,
+        practitionerId: Number(result.info.practitionerId) || 0,
       };
     };
 
@@ -246,7 +253,8 @@
       const session = {
         token: data.token,
         facilityId: Number(data.facilityId),
-        userId: Number(data.userId),
+        userId: Number(data.userId || 0),
+        practitionerId: Number(data.practitionerId || data.userId || 0),
         facilityName: String(data.facilityName || '').trim(),
         user: String(data.user || '').trim(),
         expiresAt: validated.expiresAt,
@@ -273,6 +281,7 @@
         token: data.token,
         facilityId: choice.facilityId,
         userId: Number(data.userId || flow.userId),
+        practitionerId: Number(flow.practitionerId || data.userId || flow.userId),
         facilityName: choice.facilityName,
         user: data.user || flow.username,
         source: 'dialog',
@@ -303,6 +312,7 @@
         state: 'profiles',
         firstToken: data.token,
         userId: Number(data.userId),
+        practitionerId: Number(data.healthCarePractitioner?.id) || flow.practitionerId || Number(data.userId),
         username: String(data.user || username),
         choices,
       };
@@ -320,7 +330,7 @@
       const tabId = sender?.tab?.id;
       const url = sender?.url || sender?.tab?.url;
       if (!Number.isInteger(tabId) || !root.HhrEloisaMap.isFichaMedico(url)) fail('SESSION');
-      const { professionalKey, username, fichaFacId } = await resolveProfessional(sender);
+      const { professionalKey, username, fichaFacId, practitionerId } = await resolveProfessional(sender);
       const id = crypto.randomUUID();
       const flow = {
         id,
@@ -329,6 +339,7 @@
         professionalKey,
         prefillUsername: username,
         fichaFacId,
+        practitionerId,
         parentOrigin: new URL(url).origin,
         state: 'credentials',
         expiresAt: now() + FLOW_TTL_MS,
@@ -382,7 +393,7 @@
       }
     };
 
-    const reuseOpenTabSession = async professionalKey => {
+    const reuseOpenTabSession = async (professionalKey, practitionerId) => {
       if (typeof chrome.tabs?.query !== 'function' || typeof chrome.scripting?.executeScript !== 'function') {
         return null;
       }
@@ -398,8 +409,12 @@
             func: probeOpenTabSessionInPage,
           });
           const found = results?.[0]?.result;
-          if (found?.token && found.facilityId && found.userId && isValidPabellonJwt(found.token, now())) {
-            return await saveSession(professionalKey, { ...found, source: 'tab' });
+          if (found?.token && found.facilityId && isValidPabellonJwt(found.token, now())) {
+            return await saveSession(professionalKey, {
+              ...found,
+              practitionerId: Number(found.userId || practitionerId || 0),
+              source: 'tab',
+            });
           }
         } catch (_error) {
           // Tab might still be loading or discarded; continue checking others.
@@ -410,13 +425,17 @@
 
     const resolveSession = async sender => {
       let professionalKey;
-      try { ({ professionalKey } = await resolveProfessional(sender)); } catch (_error) { return null; }
+      let practitionerId;
+      try { ({ professionalKey, practitionerId } = await resolveProfessional(sender)); } catch (_error) { return null; }
       const cached = await getKey(SESSION_KEY);
       if (cached && cached.professionalKey === professionalKey && isValidPabellonJwt(cached.token, now())) {
+        if (!cached.practitionerId && practitionerId) {
+          return { ...cached, practitionerId };
+        }
         return cached;
       }
       if (cached) await storage.remove(SESSION_KEY);
-      return reuseOpenTabSession(professionalKey);
+      return reuseOpenTabSession(professionalKey, practitionerId);
     };
 
     const revoke = async () => {
