@@ -150,11 +150,48 @@
       }, eventDebounceMs);
     };
 
+    const SOURCE_TABS_KEY = 'hhrHealthSourceTabIdsV1';
     const knownNonRelevantTabs = new Set();
-    const rememberTab = (tabId, url) => {
+    let primedPersistedIds = null;
+    let primePromise = null;
+    const sessionStore = () => chromeApi.storage && chromeApi.storage.session;
+    const readPersistedSourceTabs = async () => {
+      const store = sessionStore();
+      if (!store || typeof store.get !== 'function') return null;
+      try {
+        const stored = await store.get(SOURCE_TABS_KEY);
+        return Array.isArray(stored && stored[SOURCE_TABS_KEY]) ? stored[SOURCE_TABS_KEY] : null;
+      } catch {
+        return null;
+      }
+    };
+    const persistSourceTabs = () => {
+      const store = sessionStore();
+      if (!store || typeof store.set !== 'function') return;
+      try {
+        Promise.resolve(store.set({ [SOURCE_TABS_KEY]: [...relevantTabUrls.keys()] })).catch(() => {});
+      } catch { /* Non-fatal persistence of active source tab IDs. */ }
+    };
+    const wasPersistedSourceTab = async tabId => {
+      if (primePromise) await primePromise;
+      if (primedPersistedIds instanceof Set) {
+        if (primedPersistedIds.delete(tabId)) return true;
+        return false;
+      }
+      const ids = await readPersistedSourceTabs();
+      if (!Array.isArray(ids)) return true;
+      if (!ids.includes(tabId)) return false;
+      const store = sessionStore();
+      if (typeof store?.set === 'function') {
+        Promise.resolve(store.set({ [SOURCE_TABS_KEY]: ids.filter(id => id !== tabId) })).catch(() => {});
+      }
+      return true;
+    };
+    const rememberTab = (tabId, url, { persist = true } = {}) => {
       if (tabId == null) return false;
       const nextUrl = String(url || '');
       const relevant = matchesSourceUrl(nextUrl);
+      const had = relevantTabUrls.has(tabId);
       if (relevant) {
         knownNonRelevantTabs.delete(tabId);
         relevantTabUrls.set(tabId, nextUrl);
@@ -165,13 +202,18 @@
           knownNonRelevantTabs.add(tabId);
         }
       }
+      if (persist && had !== relevant) persistSourceTabs();
       return relevant;
     };
 
     const prime = async () => {
       try {
+        const persistedRead = readPersistedSourceTabs();
         const tabs = await chromeApi.tabs.query({ url: sourceMatchPatterns });
-        tabs.forEach(tab => rememberTab(tab.id, tab.url));
+        tabs.forEach(tab => rememberTab(tab.id, tab.url, { persist: false }));
+        const persisted = await persistedRead;
+        if (Array.isArray(persisted)) primedPersistedIds = new Set(persisted);
+        persistSourceTabs();
       } catch (error) {
         log('[HHR] No se pudieron registrar las pestañas Eloísa abiertas:', error);
       }
@@ -203,10 +245,22 @@
         }
       });
       tabs.onRemoved?.addListener(tabId => {
-        // onRemoved puede despertar un worker nuevo sin URL; solo omitimos pestañas ya conocidas como ajenas.
         const wasKnownUnrelated = knownNonRelevantTabs.delete(tabId);
         const wasRelevant = relevantTabUrls.delete(tabId);
-        if (wasRelevant || !wasKnownUnrelated) schedulePush('source-tab-removed');
+        if (wasRelevant) {
+          persistSourceTabs();
+          schedulePush('source-tab-removed');
+          return;
+        }
+        if (wasKnownUnrelated) return;
+        const store = sessionStore();
+        if (!store || typeof store.get !== 'function') {
+          schedulePush('source-tab-removed');
+          return;
+        }
+        void wasPersistedSourceTab(tabId).then(shouldPush => {
+          if (shouldPush) schedulePush('source-tab-removed');
+        });
       });
       tabs.onActivated?.addListener(activeInfo => {
         const tabId = activeInfo && activeInfo.tabId;
@@ -227,7 +281,7 @@
           })
           .catch(() => undefined);
       });
-      void prime();
+      primePromise = prime();
       return true;
     };
 

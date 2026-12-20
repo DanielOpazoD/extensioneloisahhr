@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.922
+
+- Bloque 4 de recorte de JS eager, eliminación de temporizadores ociosos y persistencia de pestañas fuente en el Service Worker (sin cambios visuales):
+  - **Colector liviano sin temporizador ocioso y panel diferido (`hhr-eloisa-speed.js`, `hhr-eloisa-speed-panel.js`, `center-bundle-contract.js`, `hhr-center-settings.js`):** separa el gráfico SVG, formateo de reportes e historial de experiencia (~10 KB) hacia el paquete diferido `center`, reduciendo en ~65 % el código de velocidad evaluado en `document_end`; elimina el `setInterval` de 15 s cuando no hay suscriptor activo (evitando ~2.880 despertares ociosos por pestaña en un turno de 12 h) y poda muestras al leer.
+  - **Persistencia de pestañas Eloísa activas tras reposo del Service Worker (`health-worker-runtime.js`):** guarda los `tabId` fuente en `chrome.storage.session` (`hhrHealthSourceTabIdsV1`) para que `tabs.onRemoved` omita sondeos de salud y broadcasts al cerrar pestañas ajenas incluso después de que el worker despierte del reposo MV3.
+
 ## 0.48.921
 
 - Bloque 3 de consolidación estructural de micro-relés HHR y dieta de `importScripts` del Service Worker (-28 archivos en total, sin cambios de contrato ni visuales):

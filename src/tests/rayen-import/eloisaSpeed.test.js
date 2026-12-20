@@ -1,6 +1,7 @@
 // Eloísa's speed in Centro HHR settings: which answers count, the median, the colour and the words.
 import { describe, expect, it, vi } from 'vitest';
 import '../../../extension/centro/hhr-eloisa-speed.js';
+import '../../../extension/centro/hhr-eloisa-speed-panel.js';
 
 const speed = globalThis.HhrEloisaSpeed;
 const api = 'https://saludteintegrachileapi.rayensalud.cl/api/encounter/1';
@@ -64,6 +65,25 @@ describe('velocidad de Eloísa', () => {
     stop();
     expect(seen).toEqual(['none', 'very-slow', 'fast', 'none']);
     expect(disconnected).toBe(true);
+  });
+
+  it('omite el temporizador ocioso de 15 s cuando no hay suscriptor y poda al leer', () => {
+    let now = 1000, deliver;
+    const setTimer = vi.fn(() => 99);
+    const clearTimer = vi.fn();
+    class Observer {
+      constructor(callback) { deliver = entries => callback({getEntries: () => entries}); }
+      observe() {}
+      disconnect() {}
+    }
+    const timing = speed.watch(null, {Observer, performanceApi: {timeOrigin: 0}, now: () => now, setTimer, clearTimer});
+    expect(setTimer).not.toHaveBeenCalled();
+    deliver([entry(2400, {end: 1000})]);
+    expect(timing.recent()).toMatchObject({level: 'slow', count: 1});
+    now += speed.WINDOW_MS + 1;
+    expect(timing.recent()).toEqual({level: 'none', count: 0, median: null, slowest: null});
+    timing.stop();
+    expect(clearTimer).not.toHaveBeenCalled();
   });
 
   it('guarda la última hora por minuto, con su mediana, la más lenta y su color', () => {
