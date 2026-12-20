@@ -4,6 +4,7 @@ import '../../../extension/contratos/shared-text-dom.js';
 import '../../../extension/contratos/clinical-read-error-contract.js';
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/contratos/clinical-formatters.js';
+import '../../../extension/salud/runtime-loader.js';
 import '../../../extension/gestion-camas/gestion-camas-session.js';
 import '../../../extension/gestion-camas/gestion-camas-active-beds.js';
 import '../../../extension/gestion-camas/gestion-camas-clinical-cribs.js';

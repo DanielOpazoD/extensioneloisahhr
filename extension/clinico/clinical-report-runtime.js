@@ -41,7 +41,7 @@
       typeof getClinicalReportContext !== 'function' || typeof getFichaFetchInfo !== 'function' ||
       typeof mapWithConcurrency !== 'function' || typeof bufferToBase64 !== 'function' ||
       typeof base64ToArrayBuffer !== 'function' ||
-      !extensionRuntime || typeof extensionRuntime.ensurePdf !== 'function' ||
+      !extensionRuntime ||
       !pdfPrint || typeof pdfPrint.preparePdfForBrowserPrint !== 'function' ||
       !prescriptionPrint ||
       typeof prescriptionPrint.buildPrescriptionReportUrl !== 'function' ||
@@ -188,19 +188,10 @@
         if (sender && root.HhrEloisaMap.isFichaMedico(sender.url)) {
           return root.HhrSharedUtils.sendPrint(chromeApi, sender, bufferToBase64(buffer));
         }
-        extensionRuntime.ensurePdf();
         const printableBuffer = await pdfPrint.preparePdfForBrowserPrint(buffer, filename);
         const sessionStore = chromeApi.storage && chromeApi.storage.session;
-        if (typeof sessionStore?.get === 'function' && typeof sessionStore?.remove === 'function') {
-          try {
-            const existing = await sessionStore.get(null);
-            const cutoff = now() - 5 * 60 * 1000;
-            const staleKeys = Object.entries(existing || {})
-              .filter(([key, val]) => key.startsWith('hhr-pdf-print-') && (!val?.createdAt || val.createdAt <= cutoff))
-              .map(([key]) => key);
-            if (staleKeys.length) await sessionStore.remove(staleKeys);
-          } catch { /* Non-fatal cleanup before storing print job. */ }
-        }
+        const sweep = extensionRuntime.sweepSessionPrefix || root.HhrExtensionRuntime?.sweepSessionPrefix;
+        if (typeof sweep === 'function') await sweep(sessionStore, 'hhr-pdf-print-', 5 * 60 * 1000, { now });
         const jobId = cryptoApi.randomUUID();
         const storageKey = `hhr-pdf-print-${jobId}`;
         await chromeApi.storage.session.set({
@@ -478,7 +469,6 @@
         };
       }
 
-      extensionRuntime.ensurePdf();
       const compactFailure = message => allowOfficialFallback
         ? { buffer: officialResult.buffer, compactFallbackReason: message }
         : { error: message };

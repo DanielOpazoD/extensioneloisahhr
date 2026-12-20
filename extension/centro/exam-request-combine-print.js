@@ -36,7 +36,6 @@
       .replace(/[^a-z0-9k]+/g, '');
 
     const handleExamRequestCombinePrint = async ({ encId, diteIds, requests, sender }) => {
-      self.HhrExtensionRuntime.ensurePdf();
       const senderEncounterId = resolveFichaEncounterId(
         sender && sender.tab && sender.tab.url || sender && sender.url
       );

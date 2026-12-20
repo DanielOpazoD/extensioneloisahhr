@@ -1072,7 +1072,6 @@ try {
     globalThis.__hhrGcProbeRequests = 0;
     globalThis.__hhrGcReportRequests = 0;
     globalThis.__hhrGcProbeAvailable = true;
-    HhrExtensionRuntime.ensureSpreadsheet();
     const report = new Uint8Array(rawReportBytes);
     globalThis.__hhrGcOriginalFetch = globalThis.fetch;
     globalThis.fetch = (input, init) => {

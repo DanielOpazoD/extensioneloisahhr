@@ -181,17 +181,12 @@
         }),
       ]);
       const canWrite = hasFichaClaim(claimsResult, 'Ingresar_Cambio_Turno');
-      const sessionStore = chromeApi.storage && chromeApi.storage.session;
-      if (typeof sessionStore?.get === 'function' && typeof sessionStore?.remove === 'function') {
-        try {
-          const all = await sessionStore.get(null);
-          const cutoff = now() - HANDOFF_BATCH_TTL_MS;
-          const stale = Object.entries(all || {})
-            .filter(([k, v]) => k.startsWith(HANDOFF_BATCH_PREFIX) && (!v?.createdAt || Number(v.createdAt) <= cutoff))
-            .map(([k]) => k);
-          if (stale.length) await sessionStore.remove(stale);
-        } catch { /* Non-fatal cleanup before storing handoff batch. */ }
-      }
+      await root.HhrExtensionRuntime?.sweepSessionPrefix?.(
+        chromeApi.storage?.session,
+        HANDOFF_BATCH_PREFIX,
+        HANDOFF_BATCH_TTL_MS,
+        { now }
+      );
       const batchId = cryptoApi.randomUUID();
       await chromeApi.storage.session.set({
         [`${HANDOFF_BATCH_PREFIX}${batchId}`]: {

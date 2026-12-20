@@ -77,7 +77,6 @@
     var handlePrescriptionPrintRequest = async function (request) {
       var encId = request.encId, selectionKey = request.selectionKey, sender = request.sender;
       var preview = request.preview === undefined ? false : request.preview;
-      deps.ensurePdf();
       var format = request.printFormat === 'compact' ? 'compact' : 'standard';
       if (!selectionKey || selectionKey === 'complete') {
         var complete = await deps.createCompletePrescriptionPdf({ encId: encId, printFormat: format });

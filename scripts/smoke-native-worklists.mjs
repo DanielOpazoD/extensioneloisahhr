@@ -242,7 +242,6 @@ export const verifyNativeWorklists = async (context, origin, worker) => {
   fixturePdf.addPage();
   const fixturePdfBytes = Array.from(await fixturePdf.save());
   await worker.evaluate(async rawPdfBytes => {
-    self.HhrExtensionRuntime.ensurePdf();
     const bytes = new Uint8Array(rawPdfBytes);
     self.__worklistOriginalFetch = self.fetch;
     self.__worklistReports = [];

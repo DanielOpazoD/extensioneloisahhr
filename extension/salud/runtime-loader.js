@@ -1,43 +1,9 @@
 /**
- * Verifies runtimes registered during the initial MV3 service-worker evaluation.
- * Heavy Excel/PDF vendors live in the shared offscreen document; the worker verifies either
- * its offscreen client or direct modules (unit tests).
+ * Shared MV3 service-worker helpers: bounded HTTP/body timeouts, Base64/JWT utilities,
+ * session storage sweeps, and deferred bundle loading.
  */
 (function (root) {
   'use strict';
-
-  var requireGroup = function (name, ready) {
-    if (!ready()) {
-      throw new Error(
-        'No se pudo inicializar el módulo ' + name + '. Recarga la extensión y vuelve a intentarlo.'
-      );
-    }
-  };
-
-  var hasOffscreenClient = function () {
-    return Boolean(root.HhrOffscreenDocumentClient && typeof root.HhrOffscreenDocumentClient.create === 'function');
-  };
-
-  var ensurePdf = function () {
-    requireGroup(
-      'PDF',
-      function () {
-        return hasOffscreenClient() || Boolean(
-          root.HhrPrescriptionPdf &&
-          root.HhrPdfPrint &&
-          root.HhrExamRequestPrintUi &&
-          root.HhrExamRequestPdf
-        );
-      }
-    );
-  };
-
-  var ensureSpreadsheet = function () {
-    requireGroup(
-      'XLS',
-      function () { return hasOffscreenClient() || Boolean(root.XLSX && root.RayenReportParser); }
-    );
-  };
 
   var withTimeout = function (promise, timeoutMs, message) {
     return new Promise(function (resolve, reject) {
@@ -189,6 +155,61 @@
     return bytes.buffer;
   };
 
+  var decodeJwtPayload = function (token) {
+    try {
+      var clean = String(token || '').trim().replace(/^Bearer\s+/i, '');
+      var parts = clean.split('.');
+      if (parts.length !== 3 || !parts[1]) return null;
+      var base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      var padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+      var raw = atob(padded);
+      var bytes = Uint8Array.from(raw, function (ch) { return ch.charCodeAt(0); });
+      var parsed = JSON.parse(new TextDecoder('utf-8').decode(bytes));
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch (_error) {
+      return null;
+    }
+  };
+
+  var sweepSessionPrefix = async function (storage, prefix, maxAgeMs, options) {
+    if (!storage || typeof storage.get !== 'function' || typeof storage.remove !== 'function') return 0;
+    var opts = options || {};
+    var nowMs = typeof opts.now === 'function' ? opts.now() : Date.now();
+    var limit = Number(opts.limit) || 0;
+    var removeAll = opts.removeAll === true;
+    var isExpired = typeof opts.isExpired === 'function'
+      ? opts.isExpired
+      : function (val) {
+          var ts = Number(val && val.createdAt);
+          return !val || !Number.isFinite(ts) || nowMs - ts > maxAgeMs;
+        };
+    try {
+      var stored = await storage.get(null);
+      var entries = Object.entries(stored || {}).filter(function (entry) { return entry[0].startsWith(prefix); });
+      if (!entries.length) return 0;
+      var expiredKeys = entries
+        .filter(function (entry) { return removeAll || isExpired(entry[1], nowMs); })
+        .map(function (entry) { return entry[0]; });
+      var removable = expiredKeys;
+      if (limit > 0 && !removeAll) {
+        var expiredSet = new Set(expiredKeys);
+        var overflow = entries
+          .filter(function (entry) { return !expiredSet.has(entry[0]); })
+          .sort(function (a, b) {
+            return Number((b[1] && (b[1].lastUsedAt || b[1].createdAt)) || 0) -
+              Number((a[1] && (a[1].lastUsedAt || a[1].createdAt)) || 0);
+          })
+          .slice(limit)
+          .map(function (entry) { return entry[0]; });
+        removable = expiredKeys.concat(overflow);
+      }
+      if (removable.length) await storage.remove(removable);
+      return removable.length;
+    } catch (_error) {
+      return 0;
+    }
+  };
+
   var createDeferredBundleLoader = function (options) {
     var getChrome = options.getChrome;
     var getContract = options.getContract;
@@ -245,13 +266,13 @@
   };
 
   root.HhrExtensionRuntime = {
-    ensurePdf: ensurePdf,
-    ensureSpreadsheet: ensureSpreadsheet,
     withTimeout: withTimeout,
     fetchWithTimeout: fetchWithTimeout,
     readBodyTimed: readBodyTimed,
     bufferToBase64: bufferToBase64,
     base64ToArrayBuffer: base64ToArrayBuffer,
+    decodeJwtPayload: decodeJwtPayload,
+    sweepSessionPrefix: sweepSessionPrefix,
     createDeferredBundleLoader: createDeferredBundleLoader,
   };
 

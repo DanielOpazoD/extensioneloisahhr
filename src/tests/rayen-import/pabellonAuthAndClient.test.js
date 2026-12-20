@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fichaSender as workerFichaSender, loadWorker } from '../support/workerHarness.js';
 
 import '../../../extension/contratos/eloisa-map.js';
+import '../../../extension/salud/runtime-loader.js';
 import '../../../extension/pabellon/pabellon-protocol-parser.js';
 import '../../../extension/pabellon/pabellon-auth.js';
 import '../../../extension/pabellon/pabellon-client.js';

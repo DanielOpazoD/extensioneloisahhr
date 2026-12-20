@@ -40,19 +40,8 @@
     throw error;
   };
 
-  const decodeJwtPayload = token => {
-    try {
-      const parts = String(token || '').split('.');
-      if (parts.length !== 3 || !parts[1]) return null;
-      const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-      const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
-      const raw = atob(padded);
-      const bytes = Uint8Array.from(raw, ch => ch.charCodeAt(0));
-      return JSON.parse(new TextDecoder('utf-8').decode(bytes));
-    } catch (_error) {
-      return null;
-    }
-  };
+  const decodeJwtPayload = token => (typeof root.HhrExtensionRuntime?.decodeJwtPayload === 'function'
+    ? root.HhrExtensionRuntime.decodeJwtPayload(token) : null);
 
   const isValidPabellonJwt = (token, nowMs) => {
     const payload = decodeJwtPayload(token);
@@ -192,17 +181,12 @@
     const getKey = async key => (await storage.get(key))[key];
     const removeFlow = id => storage.remove(FLOW_PREFIX + id);
 
-    const sweepFlows = async (removeAll = false) => {
-      if (typeof storage?.get !== 'function') return;
-      try {
-        const all = await storage.get(null);
-        const nowMs = now();
-        const stale = Object.entries(all || {})
-          .filter(([key, val]) => key.startsWith(FLOW_PREFIX) && (removeAll || !val?.expiresAt || val.expiresAt <= nowMs))
-          .map(([key]) => key);
-        if (stale.length) await storage.remove(stale);
-      } catch (_error) { /* Ignore non-fatal sweep errors. */ }
-    };
+    const sweepFlows = (removeAll = false) =>
+      root.HhrExtensionRuntime?.sweepSessionPrefix?.(storage, FLOW_PREFIX, 0, {
+        now,
+        removeAll,
+        isExpired: (val, nowMs) => !val?.expiresAt || val.expiresAt <= nowMs,
+      }) || Promise.resolve();
 
     const resolveProfessional = async sender => {
       const result = await resolveFichaSession({ sender });

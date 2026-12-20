@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { readExtensionAsset } from '../support/extensionAssets.js';
 
 const runtimeSource = readExtensionAsset('clinico/clinical-batch-print-runtime.js');
+const runtimeLoaderSource = readExtensionAsset('salud/runtime-loader.js');
 const backgroundSource = readExtensionAsset('background.js');
 
 type RuntimeDependencies = Record<string, unknown>;
@@ -28,6 +29,7 @@ const loadFactory = () => {
     Number,
     String,
   });
+  vm.runInContext(runtimeLoaderSource, context, { filename: 'salud/runtime-loader.js' });
   vm.runInContext(runtimeSource, context, { filename: 'clinico/clinical-batch-print-runtime.js' });
   return (
     context as unknown as {
