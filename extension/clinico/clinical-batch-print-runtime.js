@@ -70,7 +70,7 @@
       typeof createCompletePrescriptionPdf !== 'function' ||
       typeof fetchIndicationsReportBuffer !== 'function' ||
       typeof openPdfPrintDialog !== 'function' ||
-      !extensionRuntime || typeof extensionRuntime.ensurePdf !== 'function' ||
+      !extensionRuntime ||
       !pdfPrint || typeof pdfPrint.mergePdfBuffers !== 'function' ||
       !prescriptionPrint ||
       typeof prescriptionPrint.activeHospitalizedEncounters !== 'function' ||
@@ -131,51 +131,28 @@
       };
     };
 
+    const sweepSession = (prefix, maxAgeMs, options) => {
+      const fn = extensionRuntime.sweepSessionPrefix || root.HhrExtensionRuntime?.sweepSessionPrefix;
+      return typeof fn === 'function' ? fn(chromeApi.storage.session, prefix, maxAgeMs, options) : Promise.resolve(0);
+    };
+
     const sweepPrescriptionBatches = async (timestamp = now()) => {
-      const stored = await chromeApi.storage.session.get(null);
-      const entries = Object.entries(stored || {})
-        .filter(([key]) => key.startsWith(PRESCRIPTION_BATCH_PREFIX));
-      const expiredKeys = entries
-        .filter(([, batch]) => {
+      await sweepSession(PRESCRIPTION_BATCH_PREFIX, 0, {
+        now: () => timestamp,
+        limit: Math.max(0, PRESCRIPTION_BATCH_LIMIT),
+        isExpired: (batch, ts) => {
           const expiresAt = Number(batch && batch.expiresAt || 0);
           return !batch || !batch.sessionKey || !Number.isFinite(Number(batch.createdAt)) ||
-            expiresAt > 0 && timestamp >= expiresAt;
-        })
-        .map(([key]) => key);
-      const expired = new Set(expiredKeys);
-      const overflowKeys = entries
-        .filter(([key]) => !expired.has(key))
-        .sort((left, right) =>
-          Number(right[1].lastUsedAt || right[1].createdAt || 0) -
-          Number(left[1].lastUsedAt || left[1].createdAt || 0)
-        )
-        .slice(Math.max(0, PRESCRIPTION_BATCH_LIMIT))
-        .map(([key]) => key);
-      const removable = [...expiredKeys, ...overflowKeys];
-      if (removable.length) await chromeApi.storage.session.remove(removable);
+            (expiresAt > 0 && ts >= expiresAt);
+        },
+      });
     };
 
     const sweepIndicationsBatches = async (timestamp = now()) => {
-      const stored = await chromeApi.storage.session.get(null);
-      const entries = Object.entries(stored || {})
-        .filter(([key]) => key.startsWith(INDICATIONS_BATCH_PREFIX));
-      const expiredKeys = entries
-        .filter(([, batch]) => {
-          const createdAt = Number(batch && batch.createdAt);
-          return !batch || !Number.isFinite(createdAt) || timestamp - createdAt > INDICATIONS_BATCH_TTL_MS;
-        })
-        .map(([key]) => key);
-      const expired = new Set(expiredKeys);
-      const overflowKeys = entries
-        .filter(([key]) => !expired.has(key))
-        .sort((left, right) =>
-          Number(right[1].lastUsedAt || right[1].createdAt || 0) -
-          Number(left[1].lastUsedAt || left[1].createdAt || 0)
-        )
-        .slice(Math.max(0, INDICATIONS_BATCH_LIMIT))
-        .map(([key]) => key);
-      const removable = [...expiredKeys, ...overflowKeys];
-      if (removable.length) await chromeApi.storage.session.remove(removable);
+      await sweepSession(INDICATIONS_BATCH_PREFIX, INDICATIONS_BATCH_TTL_MS, {
+        now: () => timestamp,
+        limit: Math.max(0, INDICATIONS_BATCH_LIMIT),
+      });
     };
 
     const handleHospitalizedPrescriptionOptionsRequest = async ({ currentEncId, sender }) => {
@@ -237,7 +214,6 @@
       printFormat, preview = false,
       sender,
     }) => {
-      extensionRuntime.ensurePdf();
       if (!/^[a-f0-9-]{20,}$/i.test(String(batchId || ''))) {
         return { error: 'La selección de pacientes expiró. Actualiza la lista y vuelve a intentarlo.' };
       }
@@ -340,7 +316,6 @@
     };
 
     const handleHospitalizedIndicationsPrintRequest = async ({ batchId, encIds, sender }) => {
-      extensionRuntime.ensurePdf();
       if (!/^[a-f0-9-]{20,}$/i.test(String(batchId || ''))) {
         return { error: 'La selección de pacientes expiró. Actualiza la lista y vuelve a intentarlo.' };
       }
@@ -420,7 +395,6 @@
     };
 
     const handleHospitalizedRegimenPrintRequest = async (sender) => {
-      extensionRuntime.ensurePdf();
       const infoResult = await getFichaFetchInfo();
       if (infoResult.error) return infoResult;
       const patientResult = await fetchActiveHospitalizedPatients(infoResult.info);

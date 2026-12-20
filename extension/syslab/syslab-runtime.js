@@ -130,16 +130,9 @@
       return sessionTransport.send(session, { type: 'RAYEN_SYSLAB_READ_RESULTS', rutBody }, LAB_BRIDGE_TIMEOUT_MS);
     };
 
-    const sweepExpiredLabBatches = async () => {
-      const stored = await chromeApi.storage.session.get(null);
-      const now = Date.now();
-      const expiredKeys = Object.entries(stored || {})
-        .filter(([key, value]) => key.startsWith(LAB_BATCH_PREFIX) && (
-          !value || !Number.isFinite(value.createdAt) || now - value.createdAt > LAB_BATCH_TTL_MS
-        ))
-        .map(([key]) => key);
-      if (expiredKeys.length) await chromeApi.storage.session.remove(expiredKeys);
-    };
+    const sweepExpiredLabBatches = () =>
+      root.HhrExtensionRuntime?.sweepSessionPrefix?.(chromeApi.storage?.session, LAB_BATCH_PREFIX, LAB_BATCH_TTL_MS) ||
+      Promise.resolve();
 
     // Use the same tab binding and lifetime on either network. A remote list
     // contains no PDF, credential or link and cannot be sent to the LAN reader.
@@ -370,16 +363,7 @@
         return root.HhrSharedUtils.sendPrint(chromeApi, sender, result.pdfBase64);
       }
       const sessionStore = chromeApi.storage && chromeApi.storage.session;
-      if (typeof sessionStore?.get === 'function' && typeof sessionStore?.remove === 'function') {
-        try {
-          const existing = await sessionStore.get(null);
-          const cutoff = Date.now() - 5 * 60 * 1000;
-          const staleKeys = Object.entries(existing || {})
-            .filter(([key, val]) => key.startsWith('hhr-pdf-print-') && (!val?.createdAt || val.createdAt <= cutoff))
-            .map(([key]) => key);
-          if (staleKeys.length) await sessionStore.remove(staleKeys);
-        } catch { /* Non-fatal cleanup before storing print job. */ }
-      }
+      await root.HhrExtensionRuntime?.sweepSessionPrefix?.(sessionStore, 'hhr-pdf-print-', 5 * 60 * 1000);
       const jobId = crypto.randomUUID();
       const storageKey = `hhr-pdf-print-${jobId}`;
       await chromeApi.storage.session.set({

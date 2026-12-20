@@ -42,14 +42,7 @@
     return new Date(Date.parse(`${todayIso}T00:00:00Z`) + deltaDays * DAY_MS).toISOString().slice(0, 10);
   };
 
-  const bytesToBase64 = bytes => {
-    let binary = '';
-    const chunk = 0x8000;
-    for (let i = 0; i < bytes.length; i += chunk) {
-      binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-    }
-    return btoa(binary);
-  };
+  const bytesToBase64 = bytes => root.HhrExtensionRuntime.bufferToBase64(bytes);
 
   const pabellonHeaders = session => ({
     bearer: session.token,

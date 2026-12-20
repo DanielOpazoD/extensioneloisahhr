@@ -6,7 +6,7 @@
   const create = dependencies => {
     const {
       downloads, reportFile, resolveSession, classifyRejection, markSessionVerified,
-      fetchWithTimeout, ensureSpreadsheet, parseWorkbook, spreadsheet, bufferToBase64,
+      fetchWithTimeout, parseWorkbook, spreadsheet, bufferToBase64,
     } = dependencies;
     const fetchBuffer = async ({ dateStart, dateEnd }) => {
       if (!dateStart || !dateEnd) return { error: 'Faltan fechas para el reporte.' };
@@ -54,7 +54,6 @@
       const result = await fetchBuffer(args);
       if (result.error) return { error: result.error };
       try {
-        ensureSpreadsheet();
         const rows = await parseWorkbook(spreadsheet, new Uint8Array(result.buffer));
         return {
           ok: true,

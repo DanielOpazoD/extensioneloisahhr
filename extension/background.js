@@ -310,7 +310,6 @@ const egresoReportRuntime = self.HhrGestionCamasEgresoReportRuntime.create({
   classifyRejection: classifyGestionCamasRejection,
   markSessionVerified: markGestionCamasSessionVerified,
   fetchWithTimeout,
-  ensureSpreadsheet: self.HhrExtensionRuntime.ensureSpreadsheet,
   parseWorkbook: offscreenDocuments.parseWorkbook,
   spreadsheet: null,
   bufferToBase64,
@@ -588,7 +587,7 @@ const {
 // The prescription menu of Centro HHR: centro/prescription-print-runtime.js.
 const prescriptionPrintRuntime = self.HhrPrescriptionPrintRuntime.create({
   prescriptionPrint: self.HhrPrescriptionPrint, getPrescriptionPdf: () => offscreenDocuments.prescriptionPdf,
-  ensurePdf: () => self.HhrExtensionRuntime.ensurePdf(), resolveSession: () => resolveFichaClinicalSession(),
+  resolveSession: () => resolveFichaClinicalSession(),
   getFichaFetchInfo: () => getFichaFetchInfo(), getClinicalReportContext, fetchPrescriptionEvents, fetchTreatmentValidation,
   fetchCurrentMedicationEntries, fetchPrescriptionReportBuffer, fetchIndicationsReportBuffer, createCompletePrescriptionPdf,
   openPdfPrintDialog, downloadPdfBuffer,

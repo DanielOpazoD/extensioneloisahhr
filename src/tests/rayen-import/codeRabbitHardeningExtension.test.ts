@@ -15,6 +15,7 @@ import '../../../extension/salud/hhr-connection-action-model.js';
 import '../../../extension/salud/hhr-connection-repair-controls.js';
 import '../../../extension/salud/hhr-connection-presentation.js';
 import '../../../extension/salud/hhr-connection-center-runtime.js';
+import '../../../extension/salud/runtime-loader.js';
 import '../../../extension/gestion-camas/gestion-camas-session.js';
 import '../../../extension/gestion-camas/gestion-camas-session-verification.js';
 import '../../../extension/gestion-camas/gestion-camas-session-health.js';

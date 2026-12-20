@@ -284,4 +284,32 @@ describe('eficiencia en turnos largos y cierre de fugas (DEC-155)', () => {
     expect(globalThis.HhrClinicalReadErrors.retryDelayFor(350, res429Huge, 4000)).toBe(4000);
     expect(globalThis.HhrClinicalReadErrors.retryDelayFor(0, res429, 4000)).toBe(0);
   });
+
+  it('decodeJwtPayload y sweepSessionPrefix unifican decodificación JWT y limpieza de lotes con tope', async () => {
+    const b64 = obj => Buffer.from(JSON.stringify(obj), 'utf8').toString('base64url');
+    const tok = `Bearer ${b64({ alg: 'HS256' })}.${b64({ unique_name: '12345678', name: 'Médico Prueba' })}.sig`;
+    expect(globalThis.HhrExtensionRuntime.decodeJwtPayload(tok)).toEqual({
+      unique_name: '12345678',
+      name: 'Médico Prueba',
+    });
+    expect(globalThis.HhrExtensionRuntime.decodeJwtPayload('malformed')).toBeNull();
+
+    const store = new Map([
+      ['pref-expired', { createdAt: 100 }],
+      ['pref-old', { createdAt: 900, lastUsedAt: 910 }],
+      ['pref-mid', { createdAt: 920, lastUsedAt: 950 }],
+      ['pref-new', { createdAt: 940, lastUsedAt: 990 }],
+      ['other-key', { createdAt: 1 }],
+    ]);
+    const storage = {
+      get: async () => Object.fromEntries(store.entries()),
+      remove: async keys => { for (const k of [].concat(keys)) store.delete(k); },
+    };
+    const removed = await globalThis.HhrExtensionRuntime.sweepSessionPrefix(storage, 'pref-', 500, {
+      now: () => 1000,
+      limit: 2,
+    });
+    expect(removed).toBe(2);
+    expect([...store.keys()].sort()).toEqual(['other-key', 'pref-mid', 'pref-new']);
+  });
 });

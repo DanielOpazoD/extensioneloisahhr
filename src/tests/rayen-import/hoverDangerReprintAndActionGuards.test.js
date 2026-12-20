@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import '../../../extension/contratos/eloisa-map.js';
+import '../../../extension/salud/runtime-loader.js';
 import '../../../extension/centro/hhr-center-modules-styles.js';
 import '../../../extension/clinico/clinical-batch-print-runtime.js';
 import '../../../extension/centro/hhr-hospitalized-documents-center.js';

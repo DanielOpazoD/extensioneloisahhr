@@ -15,23 +15,9 @@
   const authorizationToken = value => cleanText(value);
   const jwtValue = value => authorizationToken(value).replace(/^Bearer\s+/i, '');
 
-  const decodeBase64Url = value => {
-    const normalized = String(value || '').replace(/-/g, '+').replace(/_/g, '/');
-    const padded = normalized + '='.repeat((4 - normalized.length % 4) % 4);
-    const binary = root.atob(padded);
-    const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
-    return new TextDecoder().decode(bytes);
-  };
-
   const parseJwtClaims = token => {
-    try {
-      const parts = jwtValue(token).split('.');
-      if (parts.length !== 3) return {};
-      const claims = JSON.parse(decodeBase64Url(parts[1]));
-      return claims && typeof claims === 'object' ? claims : {};
-    } catch (_error) {
-      return {};
-    }
+    const claims = root.HhrExtensionRuntime?.decodeJwtPayload?.(jwtValue(token));
+    return claims && typeof claims === 'object' ? claims : {};
   };
 
   const normalizeApiBase = value => {

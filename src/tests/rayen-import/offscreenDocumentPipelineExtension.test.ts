@@ -34,8 +34,6 @@ describe('Pipeline offscreen de Excel y PDFs (Ola 2)', () => {
     expect(worker.context.jspdf).toBeUndefined();
     expect(worker.context.PDFLib).toBeUndefined();
     expect(worker.context.HhrOffscreenDocumentClient).toBeDefined();
-    expect(() => worker.context.HhrExtensionRuntime.ensurePdf()).not.toThrow();
-    expect(() => worker.context.HhrExtensionRuntime.ensureSpreadsheet()).not.toThrow();
   });
 
   it('parsea planillas XLS de egresos a través del canal spreadsheet del documento offscreen', async () => {

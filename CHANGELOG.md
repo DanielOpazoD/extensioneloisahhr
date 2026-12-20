@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.920
+
+- Bloque 2 de eliminación de chequeos muertos y utilidades duplicadas en el Service Worker (sin cambios visuales; conserva `eloisa-map-main.js` como resguardo obligatorio contra `crbug/1457040` en `document_start`):
+  - **Retiro de chequeos muertos `ensurePdf()` y `ensureSpreadsheet()` (`runtime-loader.js`, `background.js`, `gestion-camas-egreso-report-runtime.js`, `clinical-report-runtime.js`, `clinical-batch-print-runtime.js`, `exam-request-combine-print.js`, `prescription-print-runtime.js`):** elimina los restos de validación síncrona de vendors que ya viven bajo demanda en el documento offscreen.
+  - **Unificación de utilidades repetidas del Service Worker (`runtime-loader.js`, `clinical-report-runtime.js`, `clinical-batch-print-runtime.js`, `clinical-handoff-runtime.js`, `clinical-score-runtime.js`, `syslab-runtime.js`, `pabellon-auth.js`, `pabellon-client.js`, `gestion-camas-session.js`):** centraliza `sweepSessionPrefix` (reemplazando 7 barridos duplicados de `chrome.storage.session`), `decodeJwtPayload` (compartido por Pabellón y Gestión de Camas) y la reutilización directa de `bufferToBase64`.
+
 ## 0.48.919
 
 - Bloque 1 de bordes clínicos, timeouts unificados de cuerpo HTTP, enrutamiento y smoke MV3 real (sin cambios visuales):

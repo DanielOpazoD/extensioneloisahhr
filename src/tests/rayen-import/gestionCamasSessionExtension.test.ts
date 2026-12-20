@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import '../../../extension/salud/runtime-loader.js';
 import '../../../extension/gestion-camas/gestion-camas-session.js';
 
 interface SessionRecord {

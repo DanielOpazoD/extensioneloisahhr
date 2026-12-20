@@ -667,16 +667,12 @@
       });
       const canWriteEvaluation = clinicalRoleKind === 'nursing' &&
         hasFichaClaim(claimsResult, 'Ingresar_Instrumento_Evaluacion');
-      const sessionStore = chromeApi.storage && chromeApi.storage.session;
-      if (typeof sessionStore?.get === 'function' && typeof sessionStore?.remove === 'function') {
-        try {
-          const all = await sessionStore.get(null), cutoff = now() - 30 * 60 * 1000;
-          const stale = Object.entries(all || {})
-            .filter(([k, v]) => k.startsWith('hhr-scores-batch-') && (!v?.createdAt || Number(v.createdAt) <= cutoff))
-            .map(([k]) => k);
-          if (stale.length) await sessionStore.remove(stale);
-        } catch { /* Non-fatal cleanup before storing scores batch. */ }
-      }
+      await root.HhrExtensionRuntime?.sweepSessionPrefix?.(
+        chromeApi.storage?.session,
+        'hhr-scores-batch-',
+        30 * 60 * 1000,
+        { now }
+      );
       const batchId = cryptoApi.randomUUID();
       await chromeApi.storage.session.set({
         [`hhr-scores-batch-${batchId}`]: {
