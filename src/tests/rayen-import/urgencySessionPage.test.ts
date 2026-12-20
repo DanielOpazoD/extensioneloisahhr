@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import '../../../extension/urgencia/urgency-session-page.js';
+import '../../../extension/urgencia/urgency-auth-runtime.js';
+import '../../../extension/urgencia/urgency-dau-runtime.js';
 
 declare global {
   var HhrUrgencySessionPage: { isUsable: () => Promise<boolean> };

@@ -6,7 +6,7 @@ import { loadWorker } from '../support/workerHarness.js';
 import '../../../extension/contratos/hhr-origin-policy.js';
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/contratos/message-contract.js';
-import '../../../extension/gestion-camas/gestion-camas-statistical-report-fetcher.js';
+import '../../../extension/gestion-camas/gestion-camas-discharge-report-runtime.js';
 
 interface ValidationResult {
   ok: boolean;
@@ -466,11 +466,6 @@ describe('shared Rayen runtime-message contract', () => {
       'contenido/content-fichamedico.js',
       'contenido/content-gestioncamas.js',
       'contenido/content-hhr.js',
-      'contenido/content-hhr-patient-flow.js',
-      'contenido/content-hhr-epicrisis.js',
-      'contenido/content-hhr-patient-documents.js',
-      'contenido/content-hhr-statistical-discharge.js',
-      'contenido/content-hhr-statistical-evidence.js',
       'contenido/content-hhr-syslab.js',
       'contenido/content-exam-request-print.js',
       'contenido/content-prescription-print.js',
@@ -493,7 +488,7 @@ describe('shared Rayen runtime-message contract', () => {
       expect(scripts[0]).toBe('contratos/message-contract.js');
     }
     const patientFlowEntry = manifest.content_scripts?.find(entry =>
-      entry.js?.includes('contenido/content-hhr-patient-flow.js')
+      entry.js?.includes('contenido/content-hhr.js')
     );
     expect(patientFlowEntry?.matches).toEqual([
       ...['localhost', '127.0.0.1'].flatMap(host =>

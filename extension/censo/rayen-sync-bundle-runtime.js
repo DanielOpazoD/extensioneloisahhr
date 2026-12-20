@@ -1,3 +1,169 @@
+/** Coordinated Rayen sync bundle: horizon, capture recovery, cancellation, and orchestration. */
+
+/** Date validity shared by capture; historical evidence is verified per episode in HHR. */
+(function (root) {
+  'use strict';
+  const MILLISECONDS_PER_DAY = 86_400_000;
+  const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+  const localDayFmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Pacific/Easter', year: 'numeric', month: '2-digit', day: '2-digit',
+  });
+  const localDayAt = date => {
+    const parts = localDayFmt.formatToParts(date);
+    const value = type => parts.find(part => part.type === type)?.value || '';
+    return `${value('year')}-${value('month')}-${value('day')}`;
+  };
+  const isoDayNumber = iso => {
+    if (!ISO_DAY.test(String(iso || ''))) return null;
+    const [year, month, day] = iso.split('-').map(Number);
+    const timestamp = Date.UTC(year, month - 1, day);
+    return new Date(timestamp).toISOString().slice(0, 10) === iso
+      ? timestamp / MILLISECONDS_PER_DAY
+      : null;
+  };
+  const isSupportedTargetDay = (targetDay, at) => {
+    const clinicalDay = root.HhrClinicalDayRuntime?.clinicalDayAt(at);
+    const calendarDay = root.HhrClinicalDayRuntime?.calendarDayAt(at);
+    const target = isoDayNumber(targetDay), current = isoDayNumber(clinicalDay);
+    if (target === null || current === null) return false;
+    if (targetDay === calendarDay) return true;
+    const lookbackDays = current - target;
+    return lookbackDays >= 0;
+  };
+  const validateCaptureBoundary = (started, completed) => {
+    if (localDayAt(completed) !== localDayAt(started)) {
+      return 'El día cambió durante la captura. Vuelve a sincronizar para conservar una referencia temporal única.';
+    }
+    if (root.HhrClinicalDayRuntime?.clinicalDayAt(completed) !==
+      root.HhrClinicalDayRuntime?.clinicalDayAt(started)) {
+      return 'El turno de enfermería cambió durante la captura. Vuelve a sincronizar para conservar un único corte temporal.';
+    }
+    return null;
+  };
+  root.HhrCensusSyncHorizonRuntime = Object.freeze({ isSupportedTargetDay, validateCaptureBoundary });
+})(typeof self !== 'undefined' ? self : globalThis);
+
+/** Read-only recovery for one atomic census capture. No retries of writes or expired reads. */
+(function (root) {
+  'use strict';
+  // Retry only fast network failures, never permissions, malformed evidence or exhausted reads.
+  const isTransientRead = result =>
+    Boolean(result?.error && !result.snapshot && result.ok !== true && !result.timeoutStage) &&
+    root.HhrClinicalReadErrors.isTransientErrorMessage(result.error);
+  const readSafely = async read => {
+    try { return await read(); }
+    catch (error) { return { error: String(error?.message || error) }; }
+  };
+  const knownTimeoutStage = value => value === 'ficha_main_relay' || value === 'ficha_tab_relay';
+  const validateReadResults = (snapshotResult, reportResult) => {
+    const snapshot = snapshotResult && snapshotResult.snapshot;
+    if (!snapshot) {
+      return {
+        error: snapshotResult && snapshotResult.error || 'Ficha Médico no entregó el censo.',
+        ...(knownTimeoutStage(snapshotResult?.timeoutStage) ? { timeoutStage: snapshotResult.timeoutStage } : {}),
+      };
+    }
+    if (snapshot.isComplete !== true) {
+      const coverage = snapshot.clinicalCoverage;
+      const detail = coverage && Number(coverage.errors) > 0
+        ? ` Fallaron lecturas clínicas de ${coverage.errors} de ${coverage.total} pacientes.`
+        : '';
+      return {
+        error: `Ficha Médico entregó un censo parcial; no se inició la sincronización.${detail}`,
+      };
+    }
+    if (!reportResult || reportResult.ok !== true || !Array.isArray(reportResult.rows)) {
+      return {
+        error: reportResult && reportResult.error ||
+          'Gestión de Camas no entregó el informe de egresos.',
+      };
+    }
+    return {
+      snapshot,
+      report: reportResult,
+      capturePhasesMs: snapshotResult.capturePhasesMs,
+      fromWorkerFallback: snapshotResult.fromWorkerFallback === true,
+    };
+  };
+  const canRecover = (snapshot, report, retryFicha, retryGestion) =>
+    (retryFicha || retryGestion) &&
+    (retryFicha || snapshot?.snapshot?.isComplete === true) &&
+    (retryGestion || (report?.ok === true && Array.isArray(report.rows)));
+  const wait = ms => (ms > 0 && typeof setTimeout === 'function'
+    ? new Promise(resolve => setTimeout(resolve, ms)) : Promise.resolve());
+  const cancelled = () => ({ error: 'Sincronización cancelada desde HHR.', cancelled: true });
+  const read = async ({ readFicha, readGestion, readHealth, healthError, isCancelled, withinBudget, retryDelayMs = 0 }) => {
+    let [snapshotResult, reportResult] = await Promise.all([
+      readSafely(readFicha), readSafely(readGestion),
+    ]);
+    const retryFicha = isTransientRead(snapshotResult), retryGestion = isTransientRead(reportResult);
+    let captureRetries = 0;
+    if (isCancelled()) return cancelled();
+    if (canRecover(snapshotResult, reportResult, retryFicha, retryGestion) && withinBudget()) {
+      const health = await readHealth();
+      if (isCancelled()) return cancelled();
+      const error = healthError(health);
+      if (error) return { error };
+      await wait(retryDelayMs);
+      if (isCancelled()) return cancelled();
+      if (withinBudget()) {
+        captureRetries = Number(retryFicha) + Number(retryGestion);
+        [snapshotResult, reportResult] = await Promise.all([
+          retryFicha ? readSafely(readFicha) : snapshotResult,
+          retryGestion ? readSafely(readGestion) : reportResult,
+        ]);
+      }
+    }
+    return isCancelled() ? cancelled() : { snapshotResult, reportResult, captureRetries };
+  };
+  root.HhrCaptureReadRecovery = Object.freeze({ read, validate: validateReadResults });
+})(typeof self !== 'undefined' ? self : globalThis);
+
+/**
+ * sync-bundle-cancellation-runtime.js (extension — importScripts in the SW, require() in tests)
+ *
+ * HHR cancels a capture when the operator changes the date or leaves mid-run. The tab-side
+ * census read cannot be interrupted cheaply, but the worker must not finish the job for a
+ * client that already moved on: the capture is skipped when the cancel arrived first, its
+ * result is dropped when it arrived meanwhile, and the relay silences the `cancelled` reply.
+ */
+(function (root) {
+  'use strict';
+
+  const CANCELLED_MESSAGE = 'Sincronización cancelada desde HHR.';
+  const MAX_TRACKED = 32;
+
+  const create = () => {
+    const cancelled = new Set();
+    const isValid = requestId => typeof requestId === 'string' && requestId.length > 0;
+    const cancel = requestId => {
+      if (!isValid(requestId)) return { ok: false };
+      cancelled.add(requestId);
+      while (cancelled.size > MAX_TRACKED) cancelled.delete(cancelled.values().next().value);
+      return { ok: true };
+    };
+    const isCancelled = requestId => cancelled.has(requestId);
+    const release = requestId => cancelled.delete(requestId);
+    const cancelledResult = () => ({ error: CANCELLED_MESSAGE, cancelled: true });
+    /** Runs one capture unless it was cancelled before or while it ran. */
+    const run = async (requestId, capture) => {
+      if (isCancelled(requestId)) {
+        release(requestId);
+        return cancelledResult();
+      }
+      try {
+        const result = await capture();
+        return isCancelled(requestId) ? cancelledResult() : result;
+      } finally {
+        release(requestId);
+      }
+    };
+    return Object.freeze({ cancel, isCancelled, release, run });
+  };
+
+  root.HhrSyncBundleCancellationRuntime = Object.freeze({ CANCELLED_MESSAGE, MAX_TRACKED, create });
+})(typeof self !== 'undefined' ? self : globalThis);
+
 /** Atomic read coordinator for one Rayen census synchronization (classic UMD for MV3). */
 (function (root) {
   'use strict';

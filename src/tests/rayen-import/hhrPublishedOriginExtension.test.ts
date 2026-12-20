@@ -44,27 +44,27 @@ const rejectedOrigins = [
 ];
 const routes = [
   [
-    'contenido/content-hhr-epicrisis.js',
+    'contenido/content-hhr.js',
     'HHR_RAYEN_EPICRISIS_DOWNLOAD_REQUEST',
     'RAYEN_NURSING_MEDICAL_EPICRISIS_PRINT_REQUEST',
   ],
   [
-    'contenido/content-hhr-patient-flow.js',
+    'contenido/content-hhr.js',
     'HHR_RAYEN_PATIENT_FLOW_REQUEST',
     'RAYEN_PATIENT_FLOW_REPORT_REQUEST',
   ],
   [
-    'contenido/content-hhr-patient-documents.js',
+    'contenido/content-hhr.js',
     'HHR_RAYEN_PATIENT_DOCUMENT_OPEN_REQUEST',
     'RAYEN_PATIENT_DOCUMENT_MANAGER_REQUEST',
   ],
   [
-    'contenido/content-hhr-statistical-discharge.js',
+    'contenido/content-hhr.js',
     'HHR_RAYEN_STATISTICAL_DISCHARGE_DOWNLOAD_REQUEST',
     'RAYEN_STATISTICAL_DISCHARGE_REPORT_REQUEST',
   ],
   [
-    'contenido/content-hhr-statistical-evidence.js',
+    'contenido/content-hhr.js',
     'HHR_RAYEN_STATISTICAL_DISCHARGE_EVIDENCE_REQUEST',
     'RAYEN_STATISTICAL_DISCHARGE_EVIDENCE_REQUEST',
   ],
@@ -78,13 +78,24 @@ function harness(file: string, origin: string) {
   const window = {
     location: { origin },
     removeEventListener: () => undefined,
-    addEventListener: (_type: string, listener: (event: object) => void) =>
-      listeners.push(listener),
+    addEventListener: (type: string, listener: (event: object) => void) => {
+      if (type === 'message') listeners.push(listener);
+    },
     postMessage,
   };
   const context = vm.createContext({
     window,
-    chrome: { runtime: { id: 'fixture', sendMessage, onMessage: { addListener: vi.fn() } } },
+    setTimeout,
+    clearTimeout,
+    HhrBridgeGeneration: { createRelay: () => ({ getContext: async () => null }) },
+    chrome: {
+      runtime: {
+        id: 'fixture',
+        getManifest: () => ({ version: '0.0.0' }),
+        sendMessage,
+        onMessage: { addListener: vi.fn(), removeListener: vi.fn() },
+      },
+    },
   });
   vm.runInContext(read('contratos/hhr-origin-policy.js'), context);
   vm.runInContext(read('contratos/message-contract.js'), context);
@@ -149,7 +160,6 @@ describe('published HHR origin contract', () => {
   describe.each([
     'contenido/content-hhr.js',
     'contenido/content-hhr-sync-bundle.js',
-    'contenido/content-hhr-connection-repair.js',
   ])('%s shared relays', file => {
     it.each(rejectedOrigins)('does not install on %s', origin => {
       expect(harness(file, origin).listeners).toHaveLength(0);

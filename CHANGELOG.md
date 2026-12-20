@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.921
+
+- Bloque 3 de consolidación estructural de micro-relés HHR y dieta de `importScripts` del Service Worker (-28 archivos en total, sin cambios de contrato ni visuales):
+  - **Consolidación de micro-relés `content-hhr-*.js` (-7 archivos y -7 listeners `window.message` por pestaña HHR):** absorbe 6 relés passthrough (`patient-flow`, `epicrisis`, `patient-documents`, `statistical-discharge`, `statistical-evidence`, `connection-repair`) en `contenido/content-hhr.js` y unifica `content-hhr-exalab-auto.js` en `contenido/content-hhr-exalab.js`, actualizando `manifest.json` y `relay-reinjection-runtime.js`.
+  - **Dieta de `importScripts` en el Service Worker (-21 archivos en arranque frío del worker):** consolida Gestión de Camas estadístico (3 → 1 en `gestion-camas-discharge-report-runtime.js`), ExaLab worker (2 → 1 en `exalab-background.js`), Antecedentes clínicos (8 → 2 en `clinical-antecedents-model.js` y `clinical-antecedents-runtime.js`), Urgencia/DAU (9 → 2 en `urgency-dau-runtime.js` y `urgency-auth-runtime.js`), Censo (6 → 2 en `rayen-sync-bundle-runtime.js` y `patient-clinical-bundle-runtime.js`) y calendario clínico (`clinical-history-coverage.js` → `clinical-day-runtime.js`).
+
 ## 0.48.920
 
 - Bloque 2 de eliminación de chequeos muertos y utilidades duplicadas en el Service Worker (sin cambios visuales; conserva `eloisa-map-main.js` como resguardo obligatorio contra `crbug/1457040` en `document_start`):
