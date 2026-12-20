@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.919
+
+- Bloque 1 de bordes clínicos, timeouts unificados de cuerpo HTTP, enrutamiento y smoke MV3 real (sin cambios visuales):
+  - **Cancelación y timeout unificados en lectura de cuerpos HTTP (`runtime-loader.js`, `fichamedico-worker-census-runtime.js`, `fichamedico-clinical-client.js`, `gestion-camas-egreso-report-runtime.js`, `gestion-camas-active-beds.js`, `gestion-camas-monthly-cudyr-runtime.js`, `clinical-handoff-runtime.js`, `clinical-score-runtime.js`, `clinical-score-write-runtime.js`):** mantiene `callerSignal` conectado hasta concluir la lectura del cuerpo en `readBodyTimed`, rechaza al instante si el llamador cancela, propaga `controller.signal` y lee `.json()` dentro del gate de concurrencia en el censo del worker, y aplica `readBodyTimed` en descargas de Gestión de Camas, Entrega de Turno y Scores.
+  - **Cierre de bordes clínicos y de seguridad (`tab-encounter-authorization.js`, `background.js`, `pabellon-auth.js`, `pabellon-client.js`, `hhr-ficha-surgical-protocol.js`):** aplica purga fail-closed en `chrome.storage.session` también cuando `authorizeResponse()` invalida o reduce permisos bajo error de cuota; exige coincidencia exacta con el episodio abierto en ficha para consultas y desconexión de Pabellón (`authorizeChartEpisode`); evita claves de profesional vacías cuando faltan `practitionerId` y `unique_name`; detecta payloads con deriva (`200 [{}]` sin RUN reconocible y `SyntaxError` JSON) e historial incompleto cuando solo respondieron consultas de un día; verifica la respuesta de `disconnect` en la tarjeta de ficha, limpia caché en toda desconexión/expiración y reduce la caché local de PDFs en Base64 de 3 a 1.
+  - **Enrutamiento, origen de Urgencia, limpieza de deriva y smoke MV3 real (`message-contract.js`, `background.js`, `eloisa-drift-reporter.js`, `extension-diagnostic-snapshot.js`, `scripts/smoke-rayen-extension-runtime.mjs`):** valida todos los campos de URL presentes en `sender` (`url`, `origin`, `tab.url`), corrige el origen permitido de Urgencia a `https://urgencia.saludenred.cl`, espera `getLastSummaryAsync()` en salud del worker, retira el código muerto `prescription_dialog_drift`, y ejercita Pabellón mediante `chrome.runtime.sendMessage` real desde pestañas Ficha y HHR en el smoke MV3 de Chromium.
+
 ## 0.48.918
 
 - Ola 5 de blindaje de CI, observabilidad de deriva y seguridad de enrutamiento (sin sobreingeniería ni cambios visuales):

@@ -120,7 +120,8 @@
     }
 
     const parseJsonResponseSafely = async response => {
-      const raw = await response.text();
+      const reader = root.HhrExtensionRuntime?.readBodyTimed;
+      const raw = typeof reader === 'function' ? await reader(response, 'text', 45000) : await response.text();
       if (!raw) return null;
       try { return JSON.parse(raw); } catch (_error) { return null; }
     };

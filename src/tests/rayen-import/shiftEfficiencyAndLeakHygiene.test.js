@@ -230,6 +230,31 @@ describe('eficiencia en turnos largos y cierre de fugas (DEC-155)', () => {
     const auth2 = globalThis.HhrTabEncounterAuthorization.create({ trustedOrigins, storage });
     await auth2.ready;
     expect(auth2.has(sender, '141336')).toBe(false);
+
+    // authorizeResponse que reduce o invalida permisos bajo cuota llena también purga fail-closed.
+    failSet = false;
+    storage.remove.mockClear();
+    expect(auth2.add(sender, '141336')).toBe(true);
+    await vi.waitFor(() => expect(store.has('hhrTabEncounterAuthorization')).toBe(true));
+    failSet = true;
+    await auth2.authorizeResponse(sender, Promise.resolve({ snapshot: null }), r => r?.snapshot);
+    await vi.waitFor(() => expect(storage.remove).toHaveBeenCalledWith('hhrTabEncounterAuthorization'));
+  });
+
+  it('fetchWithTimeout mantiene callerSignal activo durante readBodyTimed y aborta el cuerpo bloqueado', async () => {
+    let capturedSignal = null;
+    const stream = new ReadableStream({ start() {} });
+    vi.stubGlobal('fetch', vi.fn(async (_url, init) => {
+      capturedSignal = init.signal;
+      return new Response(stream, { status: 200, headers: { 'content-type': 'application/json' } });
+    }));
+    const caller = new AbortController();
+    const res = await globalThis.HhrExtensionRuntime.fetchWithTimeout('https://example.test/stream', { signal: caller.signal }, 5000);
+    expect(capturedSignal.aborted).toBe(false);
+    const reading = globalThis.HhrExtensionRuntime.readBodyTimed(res, 'json', 5000, 'Timeout cuerpo');
+    caller.abort(new Error('cancelled'));
+    expect(capturedSignal.aborted).toBe(true);
+    await expect(reading).rejects.toThrow('cancelled');
   });
 
   it('fetchWithTimeout + readBodyTimed abortan el AbortSignal subyacente al vencer el cuerpo bloqueado y retryDelayFor respeta Retry-After', async () => {

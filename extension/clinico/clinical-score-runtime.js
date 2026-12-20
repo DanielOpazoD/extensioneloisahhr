@@ -8,6 +8,8 @@
   'use strict';
 
   const CLINICAL_FORMS_ORIGIN = 'https://formulariosclinicosback.rayensalud.cl';
+  const readJsonTimed = res => (typeof root.HhrExtensionRuntime?.readBodyTimed === 'function'
+    ? root.HhrExtensionRuntime.readBodyTimed(res, 'json', 45000) : res.json());
   const CUDYR_MENTAL_DEPARTMENT_IDS = new Set(['45', '46', '47', '49', '50', '51']);
   const resolveCudyrFormId = departmentId =>
     CUDYR_MENTAL_DEPARTMENT_IDS.has(String(departmentId || '')) ? '2' : '1';
@@ -121,7 +123,7 @@
           }
         );
         if (!response.ok) throw new Error('CUDYR worklist unavailable');
-        const rows = await response.json();
+        const rows = await readJsonTimed(response);
         if (!Array.isArray(rows)) throw new Error('Invalid CUDYR worklist');
         return rows;
       }));
@@ -194,7 +196,7 @@
         const url = `${info.apiBase}/facility/${encodeURIComponent(info.facId)}/healthCarePractitioners?tid=${now()}`;
         const response = await readOfficialCudyr(url, options);
         if (!response.ok) return outcome.rows;
-        const rows = await response.json();
+        const rows = await readJsonTimed(response);
         if (Array.isArray(rows) && rows.length) {
           metadataCache.remember(scopeKey, 'practitioners', rows);
           return rows;
@@ -238,7 +240,7 @@
         const rejection = await classifyGestionCamasRejection(bedsResult.value, info);
         return { rejected: true, rejection, status: bedsResult.value.status };
       }
-      const allBeds = bedsResult.value.cachedBeds || await bedsResult.value.json();
+      const allBeds = bedsResult.value.cachedBeds || await readJsonTimed(bedsResult.value);
       if (!Array.isArray(allBeds)) throw new Error('Respuesta de camas inválida.');
       const beds = target ? gestionCamasCudyr.forActiveEpisode(allBeds, target) : allBeds;
       const metadataWarnings = [];
@@ -358,7 +360,7 @@
           }
         );
         if (!response.ok) return { error: 'Eloísa respondió HTTP ' + response.status + ' al leer CUDYR.' };
-        const rows = await response.json();
+        const rows = await readJsonTimed(response);
         return { rows: Array.isArray(rows) ? rows : [] };
       } catch (error) {
         return { error: 'No se pudo leer el formulario CUDYR: ' + String((error && error.message) || error) };
@@ -383,7 +385,7 @@
           cache: 'no-store',
         });
         if (!response.ok) return { error: 'Formularios Clínicos respondió HTTP ' + response.status + '.' };
-        return { forms: normalizeApiArray(await response.json()) };
+        return { forms: normalizeApiArray(await readJsonTimed(response)) };
       } catch (error) {
         return { error: 'No se pudo leer el catálogo de instrumentos: ' + String((error && error.message) || error) };
       }
@@ -398,7 +400,7 @@
           cache: 'no-store',
         });
         if (!response.ok) return { error: 'Formularios Clínicos respondió HTTP ' + response.status + '.' };
-        const payload = await response.json();
+        const payload = await readJsonTimed(response);
         return { schema: payload && payload.data ? payload.data : payload };
       } catch (error) {
         return { error: 'No se pudo leer el instrumento: ' + String((error && error.message) || error) };

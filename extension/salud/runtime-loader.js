@@ -62,6 +62,11 @@
     var controller = new AbortController();
     var callerSignal = options && options.signal;
     var onCallerAbort = function () { controller.abort(callerSignal.reason); };
+    var detachCaller = function () {
+      if (callerSignal && typeof callerSignal.removeEventListener === 'function') {
+        callerSignal.removeEventListener('abort', onCallerAbort);
+      }
+    };
     if (callerSignal) {
       if (callerSignal.aborted) controller.abort(callerSignal.reason);
       else if (typeof callerSignal.addEventListener === 'function') {
@@ -71,49 +76,93 @@
     var timeout = setTimeout(function () { controller.abort(); }, ms);
     try {
       var res = await fetch(url, Object.assign({}, options || {}, { signal: controller.signal }));
-      // Keep the AbortController attached so body-read timeouts abort the live transport even on locked streams.
+      // Keep controller + callerSignal cleanup attached until body-read settles so caller aborts cancel locked streams too.
       try {
         if (res && typeof res === 'object') {
           Object.defineProperty(res, '__hhrAbortController', { value: controller, configurable: true });
+          Object.defineProperty(res, '__hhrAbortCleanup', { value: detachCaller, configurable: true });
+        } else {
+          detachCaller();
         }
-      } catch (_e) {}
+      } catch (_e) {
+        detachCaller();
+      }
       return res;
     } catch (error) {
+      detachCaller();
       if (controller.signal.aborted && !(callerSignal && callerSignal.aborted)) {
         throw Object.assign(new Error(msg), { code: 'source_timeout' });
       }
       throw error;
     } finally {
       clearTimeout(timeout);
-      if (callerSignal && typeof callerSignal.removeEventListener === 'function') {
-        callerSignal.removeEventListener('abort', onCallerAbort);
-      }
     }
   };
 
   var readBodyTimed = function (response, mode, remainingMs, timeoutMessage) {
+    var ms = remainingMs == null ? 45000 : remainingMs;
     var msg = timeoutMessage || 'Tiempo de espera agotado consultando Eloísa. Reintenta la operación.';
     var abortCtrl = response && response.__hhrAbortController;
+    var cleanup = response && response.__hhrAbortCleanup;
+    var finishCleanup = function () {
+      if (typeof cleanup === 'function') {
+        try { cleanup(); } catch (_e) {}
+      }
+    };
+    var cancelUnlockedBody = function () {
+      try {
+        if (response && response.body && !response.body.locked && typeof response.body.cancel === 'function') {
+          Promise.resolve(response.body.cancel()).catch(function () {});
+        }
+      } catch (_e) {}
+    };
     var abortBody = function () {
       if (abortCtrl && typeof abortCtrl.abort === 'function') {
         try { abortCtrl.abort(); } catch (_e) {}
       } else {
-        try { if (response && response.body && typeof response.body.cancel === 'function') response.body.cancel(); } catch (_e) {}
+        cancelUnlockedBody();
       }
+      finishCleanup();
     };
-    if (remainingMs <= 0) {
+    if (ms <= 0) {
       abortBody();
       return Promise.reject(Object.assign(new Error(msg), { code: 'source_timeout' }));
     }
+    var ctrlSignal = abortCtrl && abortCtrl.signal;
+    if (ctrlSignal && ctrlSignal.aborted) {
+      finishCleanup();
+      return Promise.reject(ctrlSignal.reason || Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+    }
     var reading = mode === 'arrayBuffer' ? response.arrayBuffer() : mode === 'text' ? response.text() : response.json();
     return new Promise(function (resolve, reject) {
+      var settled = false;
+      var done = function (fn, arg) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (ctrlSignal && typeof ctrlSignal.removeEventListener === 'function') {
+          ctrlSignal.removeEventListener('abort', onCtrlAbort);
+        }
+        finishCleanup();
+        fn(arg);
+      };
+      var onCtrlAbort = function () {
+        cancelUnlockedBody();
+        done(reject, (ctrlSignal && ctrlSignal.reason) || Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+      };
+      if (ctrlSignal && typeof ctrlSignal.addEventListener === 'function') {
+        ctrlSignal.addEventListener('abort', onCtrlAbort, { once: true });
+      }
       var timer = setTimeout(function () {
+        if (ctrlSignal && typeof ctrlSignal.removeEventListener === 'function') {
+          ctrlSignal.removeEventListener('abort', onCtrlAbort);
+        }
         abortBody();
-        reject(Object.assign(new Error(msg), { code: 'source_timeout' }));
-      }, remainingMs);
+        done(reject, Object.assign(new Error(msg), { code: 'source_timeout' }));
+      }, ms);
       Promise.resolve(reading).then(
-        function (val) { clearTimeout(timer); resolve(val); },
-        function (err) { clearTimeout(timer); reject(err); }
+        function (val) { done(resolve, val); },
+        function (err) { done(reject, err); }
       );
     });
   };

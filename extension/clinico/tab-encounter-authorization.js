@@ -10,7 +10,7 @@
     const authorizedByTab = new Map();
     const generationByTab = new Map();
     let writeChain = Promise.resolve();
-    const persist = () => {
+    const persist = (failClosedOnError = false) => {
       const run = async () => {
         const nowMs = Date.now();
         for (const [tabId, grant] of authorizedByTab) {
@@ -23,6 +23,10 @@
           await storage.set({ [STORAGE_KEY]: stored });
           return true;
         } catch {
+          // Fail-closed under quota/storage write failure: purge stored grants so removed/shrunk grants cannot resurrect.
+          if (failClosedOnError && typeof storage.remove === 'function') {
+            try { await storage.remove(STORAGE_KEY); return true; } catch { /* fall through */ }
+          }
           return false;
         }
       };
@@ -56,15 +60,16 @@
       const generation = tabId === null ? null : (generationByTab.get(tabId) || 0) + 1;
       if (tabId !== null) generationByTab.set(tabId, generation);
       const response = await promise; if (tabId === null || generationByTab.get(tabId) !== generation) return response;
+      const hadGrant = authorizedByTab.has(tabId);
       const items = selectItems(response);
       if (!Array.isArray(items)) {
         authorizedByTab.delete(tabId);
-        void persist();
+        void persist(true);
         return response;
       }
       const encounterIds = new Set(items.map(item => String(item?.encounterId || '')).filter(id => /^\d+$/.test(id)));
       authorizedByTab.set(tabId, { encounterIds, expiresAt: Date.now() + ttlMs });
-      void persist();
+      void persist(hadGrant);
       return response;
     };
     const add = (sender, encId) => {
@@ -84,7 +89,7 @@
       if (!current) return false;
       if (current.expiresAt < Date.now()) {
         authorizedByTab.delete(tabId);
-        void persist();
+        void persist(true);
         return false;
       }
       return current.encounterIds.has(String(encId || ''));
@@ -94,12 +99,7 @@
       generationByTab.set(tabId, (generationByTab.get(tabId) || 0) + 1);
       authorizedByTab.delete(tabId);
       await ready;
-      if (await persist()) return true;
-      // Fail-closed under quota/storage write failure: purge stored grants so revocation cannot resurrect on SW restart.
-      if (typeof storage?.remove === 'function') {
-        try { await storage.remove(STORAGE_KEY); return true; } catch { /* fall through */ }
-      }
-      return false;
+      return persist(true);
     };
     const capture = sender => {
       const tabId = trustedTabId(sender), generation = generationByTab.get(tabId);

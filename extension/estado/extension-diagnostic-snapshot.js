@@ -26,7 +26,6 @@
     'webpack_drift',
     'view_unrecognized',
     'pabellon_payload_drift',
-    'prescription_dialog_drift',
     'lazy_bundle_failed',
     'tab_uninjectable',
   ]);

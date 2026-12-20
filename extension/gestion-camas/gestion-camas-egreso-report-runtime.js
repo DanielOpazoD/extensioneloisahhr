@@ -21,6 +21,7 @@
         `&start_datetime=${encodeURIComponent(dateStart)}` +
         `&end_datetime=${encodeURIComponent(dateEnd)}`;
       try {
+        const startedAt = Date.now();
         const response = await fetchWithTimeout(url, { headers: { Authorization: info.token } });
         if (!response.ok) {
           const rejection = await classifyRejection(response, info);
@@ -35,7 +36,10 @@
                     : `El servidor de reportes respondió HTTP ${response.status}.`,
           };
         }
-        const buffer = await response.arrayBuffer();
+        const reader = root.HhrExtensionRuntime?.readBodyTimed;
+        const buffer = typeof reader === 'function'
+          ? await reader(response, 'arrayBuffer', Math.max(1000, 45000 - (Date.now() - startedAt)))
+          : await response.arrayBuffer();
         if (!(await markSessionVerified(info))) {
           return { error: 'La sesión cambió durante la descarga. Reintenta la operación.' };
         }

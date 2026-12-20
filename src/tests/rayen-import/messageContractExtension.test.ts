@@ -535,8 +535,14 @@ describe('shared Rayen runtime-message contract', () => {
       { url: 'https://evil.example/' }
     );
     expect(unauthorizedSnapshot).toMatchObject({
+      code: 'SOURCE_NOT_ALLOWED',
       error: expect.stringMatching(/autoriz|censo|sesión/i),
     });
+    const mismatchedTabSender = await worker.send(
+      { type: worker.types.SNAPSHOT_REQUEST },
+      { url: 'https://fichamedico.rayensalud.cl/dashboard', tab: { id: 1, url: 'https://evil.example/' } }
+    );
+    expect(mismatchedTabSender).toMatchObject({ code: 'SOURCE_NOT_ALLOWED' });
 
     const fetchOfficialPdf = vi.fn(async () => ({ buffer: new Uint8Array([37, 80, 68, 70]).buffer }));
     const markSessionVerified = vi.fn(async () => true);

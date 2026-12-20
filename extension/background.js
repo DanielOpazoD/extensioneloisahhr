@@ -240,7 +240,7 @@ const readExtensionHealthUncached = async (targets = {}) => {
       'clean-connection-repair', 'hhr-connection-repair-bridge',
     ],
     checkedAt: new Date().toISOString(),
-    eloisaDrift: eloisaDriftReporter?.getLastSummary?.() || null,
+    eloisaDrift: (await eloisaDriftReporter?.getLastSummaryAsync?.()) || eloisaDriftReporter?.getLastSummary?.() || null,
     fichaMedico,
     gestionCamas,
     hhr,
@@ -622,8 +622,17 @@ const authorizeEpisode = async (sender, encId) => {
   await patientFlowRuntime.authorizationReady;
   return patientFlowRuntime.canRequestClinicalEpisode(sender, encId);
 };
+const authorizeChartEpisode = async (sender, encId) => {
+  if (!(await authorizeEpisode(sender, encId))) return false;
+  const clean = String(encId || '');
+  const urlEnc = self.HhrEloisaMap.episodeOf(sender?.url || '');
+  const tabEnc = self.HhrEloisaMap.episodeOf(sender?.tab?.url || '');
+  if (urlEnc && urlEnc !== clean) return false;
+  if (tabEnc && tabEnc !== clean) return false;
+  return true;
+};
 const pabellonClient = self.HhrPabellonClient.create({
-  pabellonAuth, authorizeEpisode, getClinicalReportContext, fetchImpl: fetch,
+  pabellonAuth, authorizeEpisode: authorizeChartEpisode, getClinicalReportContext, fetchImpl: fetch,
   onDegradation: code => extensionDiagnosticTracker.recordDegradation(code),
 });
 // What the per-episode clinical reads share: who may read, the session, the reader and the clinical day.
@@ -721,12 +730,12 @@ const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
 
 const ALLOWED_NON_HHR_ORIGINS = new Set([
   'https://fichamedico.rayensalud.cl', 'https://hospitalizado.rayensalud.cl',
-  'https://gestionquirurgica.eloisa.cl', 'https://urgencia.eloisa.cl', 'http://10.4.69.90',
+  'https://gestionquirurgica.eloisa.cl', 'https://urgencia.saludenred.cl', 'http://10.4.69.90',
 ]);
 const isAllowedNonHhrUrl = url => {
   const raw = String(url || '');
   const runtimeId = typeof chrome.runtime?.id === 'string' ? chrome.runtime.id : '';
-  if (runtimeId && raw.startsWith(`chrome-extension://${runtimeId}/`)) return true;
+  if (runtimeId && (raw === `chrome-extension://${runtimeId}` || raw.startsWith(`chrome-extension://${runtimeId}/`))) return true;
   try { return ALLOWED_NON_HHR_ORIGINS.has(new URL(raw).origin); } catch { return false; }
 };
 chrome.runtime.onMessage.addListener(messageContract.createRuntimeRouter(runtimeMessageRoutes, {

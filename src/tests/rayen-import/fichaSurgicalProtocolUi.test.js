@@ -291,4 +291,46 @@ describe('HhrFichaSurgicalProtocol UI', () => {
     await flush();
     expect(copiedTexts[1]).toBe('Resumen v2');
   });
+
+  it('surfaces disconnect failure without falsely marking disconnected and clears cached protocol on expiry', async () => {
+    let failDisconnect = true;
+    let expireNextRead = false;
+    let readCount = 0;
+    const send = vi.fn(async msg => {
+      if (msg.action === 'list') {
+        return {
+          ok: true,
+          connected: true,
+          surgeries: [{ opreId: '4077', isCurrentEpisode: true, dateDisplay: '18-12-2026', intervention: 'Apendicectomia' }],
+        };
+      }
+      if (msg.action === 'disconnect') {
+        return failDisconnect ? { ok: false, error: 'Desconexión rechazada.' } : { ok: true, connected: false };
+      }
+      if (msg.action === 'read') {
+        readCount += 1;
+        if (expireNextRead) return { ok: false, connected: false, expired: true };
+        return { ok: true, opreId: '4077', pdfBase64: btoa('%PDF-1.5\n%%EOF'), summaryText: `Resumen #${readCount}` };
+      }
+      return { ok: true };
+    });
+
+    const view = globalThis.HhrFichaSurgicalProtocol.create({ send });
+    view.refresh('555', main);
+    await flush();
+
+    // Failed disconnect keeps connected state and renders error.
+    const salirBtn = [...card.querySelectorAll('button')].find(b => b.textContent === 'Salir');
+    salirBtn.click();
+    await flush();
+    expect(card.querySelector('.hhr-surgical-error')?.textContent).toContain('Desconexión rechazada.');
+    expect(card.textContent).not.toContain('Conectar Pabellón');
+
+    // Expiry during copySummary transitions cleanly to disconnected and clears protocol cache.
+    expireNextRead = true;
+    const copyBtn = [...card.querySelectorAll('button')].find(b => b.textContent === 'Copiar resumen');
+    copyBtn.click();
+    await flush();
+    expect(card.textContent).toContain('Conectar Pabellón');
+  });
 });

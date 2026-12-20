@@ -107,7 +107,11 @@
     const practitionerId = String(info.practitionerId || '').trim();
     const payload = decodeJwtPayload(info.token);
     const uniqueName = String(payload?.unique_name || '').trim();
-    if (!facId && !practitionerId && !uniqueName) return '';
+    if (!practitionerId && !uniqueName) {
+      // Never bind a Pabellon session solely to facilityId; fall back to token fingerprint.
+      const tokenFp = String(info.token).slice(-24);
+      return tokenFp ? `${facId}:tok:${tokenFp}` : '';
+    }
     // Stable professional+facility key survives normal Ficha Medico JWT refresh during a 12 h shift.
     return `${facId}:${practitionerId}:${uniqueName}`;
   };
