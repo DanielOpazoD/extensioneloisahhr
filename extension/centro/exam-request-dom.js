@@ -8,18 +8,18 @@
   const resolveEncounterId = rawUrl =>
     (root.HhrEloisaMap.isFichaMedico(rawUrl) ? root.HhrEloisaMap.exactEpisodeOf(rawUrl) : '');
 
+  const isExamRequestTable = table => {
+    const headers = Array.from(table.querySelectorAll('thead th')).map(header => normalizeText(header.textContent));
+    return headers.includes('Grupo de exámenes') && headers.includes('Nro. Orden') &&
+      headers.includes('Examen(es)') && headers.includes('Acciones');
+  };
+
   const findExamRequestTable = documentRef => {
     if (!documentRef || typeof documentRef.querySelectorAll !== 'function') return null;
-    const tables = Array.from(documentRef.querySelectorAll('table'));
-    return tables.find(table => {
-      const headers = Array.from(table.querySelectorAll('thead th')).map(header =>
-        normalizeText(header.textContent)
-      );
-      return headers.includes('Grupo de exámenes') &&
-        headers.includes('Nro. Orden') &&
-        headers.includes('Examen(es)') &&
-        headers.includes('Acciones');
-    }) || null;
+    const direct = typeof documentRef.querySelector === 'function'
+      ? documentRef.querySelector('#diagnosisTestEntrySection table') : null;
+    if (direct && isExamRequestTable(direct)) return direct;
+    return Array.from(documentRef.querySelectorAll('table')).find(isExamRequestTable) || null;
   };
 
   const collectExamRequests = table => {

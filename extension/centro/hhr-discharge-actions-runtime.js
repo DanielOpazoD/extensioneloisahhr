@@ -140,8 +140,13 @@
       epicrisisCaptureWaiters.set(reqId, { resolve, timeout });
     });
 
+    const OPEN_MENU_ACTIONS =
+      '[role="menu"] button,[role="menu"] [role="menuitem"],' +
+      '.MuiMenu-list button,.MuiMenu-list [role="menuitem"],' +
+      '[class*="MuiMenu-paper"] button,[class*="MuiMenu-paper"] [role="menuitem"]';
+
     const findNativeDischargePrintItems = () => Array.from(
-      documentRef.querySelectorAll('button,[role="menuitem"]')
+      documentRef.querySelectorAll(OPEN_MENU_ACTIONS)
     ).filter(element =>
       normalizedText(element.textContent) === 'imprimir alta medica' &&
       element.dataset.hhrCorrectedDischargePrint !== 'true'
@@ -300,10 +305,10 @@
         !nursingContext ||
         !/\?tab=3(?:&|$)/.test(windowRef.location.search || '?tab=3')
       ) return;
-      const patientContext = dischargePatientFromOpenMenu();
-      if (!patientContext.found || !patientContext.patientRun || !patientContext.encounterId) return;
       const menu = nursingMedicalEpicrisisMenu();
       if (!menu || menu.querySelector('[data-hhr-nursing-medical-epicrisis="true"]')) return;
+      const patientContext = dischargePatientFromOpenMenu();
+      if (!patientContext.found || !patientContext.patientRun || !patientContext.encounterId) return;
       const template = menu.querySelector('button,[role="menuitem"]');
       if (!template) return;
       const item = template.cloneNode(true);

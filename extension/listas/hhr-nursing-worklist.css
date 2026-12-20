@@ -160,6 +160,7 @@ body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active]::befo
 @keyframes hhr-sky-glow { to { transform:scale(1.12); } }
 @keyframes hhr-sky-drift { to { transform:translateX(-4px); } }
 @keyframes hhr-sky-fall { from { transform:translateY(-1px); opacity:.9; } to { transform:translateY(3px); opacity:.4; } }
+[data-hhr-weather-idle] .hhr-weather-sky > span { animation-play-state:paused; }
 @media (prefers-reduced-motion:reduce) { .hhr-weather-sky > span { animation:none !important; } }
 .hhr-drawer-shortcut svg { width:16px; height:16px; flex:none; color:var(--hhr-ficha-accent, #31877c); }
 .hhr-drawer-shortcut { flex:none; }

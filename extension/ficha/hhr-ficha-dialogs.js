@@ -631,13 +631,13 @@
     const activeDetails = new Set(), activeCarePickers = new Set();
     const onPlan = papers.length && Boolean(document.querySelector('[data-hhr-plan="card"]'));
     const onPlanOrDischarge = onPlan || (papers.length && document.querySelector('main[data-hhr-ficha-view="discharge"]'));
+    // Measure modal geometry before writing dialog marks to avoid forced synchronous layout.
+    const modalOpen = styled && theme === 'compact' && [...papers].some(paper =>
+      paper.closest('.MuiModal-root') && !paper.closest('[hidden],[inert],[aria-hidden="true"]') && paper.getClientRects().length);
+    if (modalOpen) formMarks.set(document.documentElement, 'data-hhr-ficha-modal-open', '');
     for (const paper of papers) {
       const actions = mark(paper, styled, onPlan);
       if (styled) {
-        if (theme === 'compact' && paper.closest('.MuiModal-root') && !paper.closest('[hidden],[inert],[aria-hidden="true"]') &&
-            paper.getClientRects().length) {
-          formMarks.set(document.documentElement, 'data-hhr-ficha-modal-open', '');
-        }
         if (actions) {
           const dialogRoot = paper.closest('.MuiDialog-root');
           if (dialogRoot) formMarks.set(dialogRoot, 'data-hhr-dialog-actions', '');
@@ -691,28 +691,26 @@
   // Dialogs are portals added to the end of the body: only the body's children are watched, and each open dialog's
   // own content (a field or a button may arrive a moment later). Typing changes no node; the counter follows input.
   const inside = new MutationObserver(records => {
-    const external = records.filter(({target}) =>
-      !(target.closest ? target : target.parentElement)?.closest('#hhr-evolution-reference,.hhr-vh-ui,[data-hhr-rx-bar]'));
+    const external = records.filter(r => {
+      if (globalThis.HhrDomObserverHub?.isEphemeralNoiseRecord?.(r)) return false;
+      const el = r.target.closest ? r.target : r.target.parentElement;
+      if (el?.closest('#hhr-evolution-reference,.hhr-vh-ui,[data-hhr-rx-bar]')) return false;
+      return !(r.type === 'characterData' && el?.matches?.('.MuiFormHelperText-root[data-hhr-length-hint]'));
+    });
     const popup = '.MuiMenu-paper,.MuiAutocomplete-paper,.MuiPopover-paper,[role=menuitem],[role=listbox],[role=option]';
     if (owned() && external.some(r => [...r.addedNodes].some(n => n.matches?.(popup) || n.querySelector?.(popup)))) return scan();
     if (external.length) later();
   });
-  let stopBodyWatch = null;
-  let stopThemeWatch = null;
+  let stopBodyWatch = null, stopThemeWatch = null;
   const onThemeChange = records => {
     if (records.some(record => record.oldValue !== document.documentElement.getAttribute('data-hhr-ficha-theme'))) later();
   };
   function onLocation() {
     if (location.pathname !== currentPath) {
-      currentPath = location.pathname;
-      clearTimeout(archiveTimer);
-      archived = new WeakMap();
-      intents.get('sign')?.measure?.('interrupted');
-      intents.clear();
-      markIntents();
+      currentPath = location.pathname; clearTimeout(archiveTimer); archived = new WeakMap();
+      intents.get('sign')?.measure?.('interrupted'); intents.clear(); markIntents();
       Object.assign(focusReturn, { episode: '', button: null, requested: false });
-      clearSavedPulse();
-      clearNotice();
+      clearSavedPulse(); clearNotice();
     }
     later();
   }

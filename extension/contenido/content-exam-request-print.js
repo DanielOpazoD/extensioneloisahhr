@@ -257,21 +257,26 @@
     (overlay.querySelector('input:not(:disabled)') || cancel).focus();
   };
 
+  let boundTable = null, boundEncId = '';
+
   const ensureControl = () => {
     scheduled = false;
     const encId = ui.resolveEncounterId(location.href);
     if (modalCleanup && String(encId || '') !== modalEncId) closeModal(false);
     if (!encId) {
+      boundTable = null; boundEncId = '';
       document.getElementById(CONTROL_ID)?.remove();
       return;
     }
-    const table = ui.findExamRequestTable(document);
+    const existingControl = document.getElementById(CONTROL_ID);
+    const table = (boundEncId === encId && boundTable?.isConnected) ? boundTable : ui.findExamRequestTable(document);
     if (!table) {
-      document.getElementById(CONTROL_ID)?.remove();
+      boundTable = null; boundEncId = '';
+      existingControl?.remove();
       return;
     }
     const requests = ui.collectExamRequests(table);
-    let control = document.getElementById(CONTROL_ID);
+    let control = existingControl;
     if (!control) {
       control = document.createElement('div');
       control.id = CONTROL_ID;
@@ -288,6 +293,8 @@
       event.stopPropagation();
       openModal(encId, ui.collectExamRequests(table));
     };
+    boundTable = table;
+    boundEncId = encId;
   };
 
   const OWNER = 'hhrExamRequestPrintOwner';
@@ -318,8 +325,31 @@
     scheduleControl();
   };
 
-  const scheduleControl = () => {
+  const mutationTouchesExamTable = record => {
+    const hub = globalThis.HhrDomObserverHub;
+    if (hub?.isEphemeralNoiseRecord?.(record)) return false;
+    const target = record.target?.nodeType === 1 ? record.target : record.target?.parentElement;
+    if (!target || target.closest?.(`#${CONTROL_ID}`)) return false;
+    if (boundTable?.isConnected) {
+      if (boundTable.contains(target)) return true;
+      for (const n of record.removedNodes || []) {
+        if (n === boundTable || (n.nodeType === 1 && n.contains?.(boundTable))) return true;
+      }
+      return false;
+    }
+    if (target.closest?.('#diagnosisTestEntrySection, table')) return true;
+    for (const n of record.addedNodes || []) {
+      if (n.nodeType === 1 && (n.matches?.('table, #diagnosisTestEntrySection') || n.querySelector?.('table'))) return true;
+    }
+    return false;
+  };
+
+  const scheduleControl = records => {
     if (!owned()) { dispose(); return; }
+    if (Array.isArray(records)) {
+      if (!ui.resolveEncounterId(location.href) && !boundTable && !document.getElementById(CONTROL_ID)) return;
+      if (!records.some(mutationTouchesExamTable)) return;
+    }
     if (scheduled) return;
     scheduled = true;
     timer = window.setTimeout(() => { timer = 0; if (owned()) ensureControl(); else dispose(); }, 80);

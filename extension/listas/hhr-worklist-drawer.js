@@ -197,10 +197,12 @@
         ? new IntersectionObserver(entries => {
             const entry = entries[entries.length - 1];
             intersecting = Boolean(entry?.isIntersecting);
+            card.toggleAttribute('data-hhr-weather-idle', !intersecting);
             if (intersecting) void refresh();
             else clearTimer();
           })
         : null;
+      if (hasIo) card.setAttribute('data-hhr-weather-idle', '');
       visibility?.observe(card);
       return {
         card,
@@ -213,13 +215,14 @@
     const paintBrandBand = (drawer, brand) => {
       const box = brand?.getBoundingClientRect();
       if (!box?.height) {
-        drawer.style.removeProperty('--hhr-drawer-brand-top');
-        drawer.style.removeProperty('--hhr-drawer-brand-height');
+        if (drawer.style.getPropertyValue('--hhr-drawer-brand-top')) drawer.style.removeProperty('--hhr-drawer-brand-top');
+        if (drawer.style.getPropertyValue('--hhr-drawer-brand-height')) drawer.style.removeProperty('--hhr-drawer-brand-height');
         return;
       }
-      const top = box.top - drawer.getBoundingClientRect().top - drawer.clientTop + drawer.scrollTop;
-      drawer.style.setProperty('--hhr-drawer-brand-top', top + 'px');
-      drawer.style.setProperty('--hhr-drawer-brand-height', box.height + 'px');
+      const top = (box.top - drawer.getBoundingClientRect().top - drawer.clientTop + drawer.scrollTop) + 'px';
+      const height = box.height + 'px';
+      if (drawer.style.getPropertyValue('--hhr-drawer-brand-top') !== top) drawer.style.setProperty('--hhr-drawer-brand-top', top);
+      if (drawer.style.getPropertyValue('--hhr-drawer-brand-height') !== height) drawer.style.setProperty('--hhr-drawer-brand-height', height);
     };
     const markBrand = (drawer, record) => {
       const images = [...drawer.querySelectorAll('img')].filter(img => !img.closest('li,[data-hhr-drawer-tools]'));

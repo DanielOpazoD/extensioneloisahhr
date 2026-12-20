@@ -212,6 +212,7 @@
       ensureCorrectedDischargePrintItems,
       ensureNursingMedicalEpicrisisPrintItem,
       ensureNursingIndicationsPrintItem,
+      dispose: disposeDischargeActions,
     } = dischargeActionsOwner.create({
       documentRef: document, windowRef: window, cryptoApi: typeof crypto !== 'undefined' ? crypto : null,
       normalizedText, resolveEncounterId: value => helper.resolveEncounterId(value),
@@ -568,7 +569,8 @@
         return;
       }
       const encId = helper.resolveEncounterId(window.location.href);
-      const nursingContext = helper.isNursingRouteUrl(window.location.href) || hasVisibleNursingRole();
+      const hasOpenMenu = Boolean(document.querySelector('[role="menu"],.MuiMenu-list,[class*="MuiMenu-paper"],[class*="MuiPopover-paper"]'));
+      const nursingContext = hasOpenMenu && (helper.isNursingRouteUrl(window.location.href) || hasVisibleNursingRole());
       const existing = document.getElementById(BUTTON_ID);
       const existingIndications = document.getElementById(INDICATIONS_BUTTON_ID);
       const expectedEncounterId = encId || '';
@@ -695,9 +697,7 @@
           fichaView?.nativePresentation?.refreshTimes?.(relevant)) return;
       if (!rearmed && sameRoute && fichaView && fichaTheme === 'compact' && lateFrame && watched?.isConnected && !document.hidden &&
           relevant.some(redrawsSummary)) {
-        lateFrame.unobserve(watched);
-        lateFrame.observe(watched);
-        rearmed = true;
+        lateFrame.unobserve(watched); lateFrame.observe(watched); rearmed = true;
       }
       if (relevant.every(record => record.attributeName === 'aria-busy')) {
         if (document.querySelector('[data-hhr-ficha-sections]')) scheduleEnsureButton();
@@ -735,8 +735,7 @@
       if (event.data?.type !== 'HHR_ENCOUNTER_SYNC_OK' || fichaTheme === 'off') return;
       const encId = String(event.data.encId || '');
       if (encId && encId === currentRouteEncounterId()) {
-        if (fichaView) fichaView.evolutions?.warm?.(encId);
-        else void ensureFichaView();
+        if (fichaView) fichaView.evolutions?.warm?.(encId); else void ensureFichaView();
       }
     };
     globalThis.HhrPrescriptionContentRuntime.bindTabPreload({
@@ -763,8 +762,10 @@
         stopTheme,
         () => fichaView?.evolutions.dispose(superseded),
         () => [globalThis.HhrFichaDrafts, globalThis.HhrFichaPatientBar, globalThis.HhrFichaNews,
-          globalThis.HhrFichaFolds, globalThis.HhrFichaReminders, globalThis.HhrFichaDischarge, globalThis.HhrExamRequestPrint]
+          globalThis.HhrFichaFolds, globalThis.HhrFichaReminders, globalThis.HhrFichaDischarge,
+          globalThis.HhrFichaDialogs, globalThis.HhrFichaPrescriptionDialog, globalThis.HhrExamRequestPrint]
           .forEach(mod => mod?.dispose?.(superseded)),
+        () => disposeDischargeActions?.(),
         () => fichaView?.patientSwitcher?.clear(), () => fichaView?.historyNavigation?.dispose(),
         () => fichaView?.nativePresentation.dispose(superseded ? uiLifecycle.onFichaTakeover : null),
         () => { if (!superseded) careExecution.clear(); }, () => worklistPresentation?.dispose({ keepMarks:superseded }),
@@ -787,10 +788,7 @@
       else if (globalThis.HhrEloisaMap.isWorklist(window.location.pathname)) void ensureWorklistBundle();
       scheduleEnsureButton();
       [400, 1500].forEach(delay => startupTimers.push(window.setTimeout(() => {
-        if (active && uiLifecycle.owns() && !isAuthRoute()) {
-          stale = true;
-          scheduleEnsureButton();
-        }
+        if (active && uiLifecycle.owns() && !isAuthRoute()) { stale = true; scheduleEnsureButton(); }
       }, delay)));
     }
   };

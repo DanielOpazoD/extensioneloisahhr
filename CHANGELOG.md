@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.916
+
+- Ola 3 de rendimiento en DOM, observadores, layout y cierre de fugas (sin cambios visuales ni sobreingeniería):
+  - **Eliminación de reescaneos cuadráticos y barridos globales (`hhr-native-worklist-presentation.js`, `content-exam-request-print.js`, `exam-request-dom.js`, `content-prescription-print.js`, `hhr-medication-actions-runtime.js`, `hhr-discharge-actions-runtime.js`):** ignora mutaciones internas de escalas inyectadas (`.hhr-scale-pair`, `.hhr-scale-tools`) en el observador de listas de trabajo para evitar pases repetidos de tabla y geometría al hidratar enfermería; acota el observador de solicitudes de exámenes a mutaciones sobre el bloque/tabla de exámenes y reutiliza la tabla enlazada; limita la búsqueda de ítems de impresión de epicrisis a menús abiertos, filtra nodos no hoja al detectar rol de enfermería y pospone la detección hasta detectar un menú abierto; y libera `disposeDischargeActions`, `HhrFichaDialogs` y `HhrFichaPrescriptionDialog` al desmontar o reemplazar la instancia de la extensión.
+  - **Eliminación de layout forzado y trabajo por tecla/clic (`hhr-history-date-navigation.js`, `hhr-ficha-care-plan.js`, `hhr-ficha-evolution-workspace.js`, `hhr-ficha-dialogs.js`, `hhr-ficha-prescription-dialog.js`, `hhr-ficha-evolution-reader.js`, `hhr-worklist-drawer.js`, `hhr-nursing-worklist.css`):** separa estrictamente lecturas de geometría/estilos computados antes de escribir atributos o variables CSS en navegación de Historial (con listener `scroll` pasivo y controles cacheados), Plan de tratamiento (único pase de lectura antes de mutar todas las tarjetas) y escaneo de diálogos; evita limpiar y reescanear el formulario de evolución en cada pulsación del contador `N/8000` mediante diff y `requestAnimationFrame`; omite consultas de listboxes y `getComputedStyle` en clics fuera del modal de fármacos; estima en lote las filas del lector de Scores con `resize` coalescido en `requestAnimationFrame`; y pausa las animaciones CSS del widget de clima cuando el cajón lateral está cerrado.
+
 ## 0.48.915
 
 - Ola 2 de velocidad de navegación, red, concurrencia y sincronización (sin cambios visuales ni sobreingeniería):

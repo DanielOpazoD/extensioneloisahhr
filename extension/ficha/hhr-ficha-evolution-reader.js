@@ -140,10 +140,13 @@
     let scoreList, scorePager, scoreRange, earlierPage, laterPage;
     let scoreDetail, detailTitle, detailAuthor, detailText, detailBack, detailIndex;
     let firstScore = 0, pastLastScore = 0;
-    let scoresDay = '', notesDay = '', stopDayWatch = null;
+    let scoresDay = '', notesDay = '', stopDayWatch = null, resizeFrame = 0;
 
     const scoresVisible = () => dialog && !scoreFeed.hidden && scoreDetail.hidden && scores.length;
-    const resizeScores = () => { if (scoresVisible()) drawScorePage(); };
+    const resizeScores = () => {
+      if (!scoresVisible() || resizeFrame) return;
+      resizeFrame = window.requestAnimationFrame(() => { resizeFrame = 0; if (scoresVisible()) drawScorePage(); });
+    };
     const refreshDay = () => {
       if (scoresVisible() && scoresDay !== hospitalDay()) drawScorePage();
       if (dialog && !showingScores && !feed.hidden && notesDay !== hospitalDay()) drawEvolutions();
@@ -164,6 +167,8 @@
       notes = []; scores = [];
       initialScore = null;
       feed.replaceChildren();
+      window.cancelAnimationFrame(resizeFrame);
+      resizeFrame = 0;
       window.removeEventListener('resize', resizeScores);
       window.removeEventListener('focus', refreshDay);
       stopDayWatch?.();
@@ -199,15 +204,37 @@
 
       // Fit whole rows to the space left by the header and the page controls at the current zoom.
       const overflow = () => table.offsetHeight > scoreList.clientHeight;
-      while (backwards ? firstScore > 0 : pastLastScore < scores.length) {
+      const hasMore = () => (backwards ? firstScore > 0 : pastLastScore < scores.length);
+      const stepOne = () => {
         const index = backwards ? firstScore - 1 : pastLastScore;
         const row = scoreRow(scores[index], index, openScoreNote, scoresDay);
-        if (backwards) rows.prepend(row);
-        else rows.append(row);
-        if (rows.rows.length > 1 && overflow()) { row.remove(); break; }
-        if (backwards) firstScore--;
-        else pastLastScore++;
+        if (backwards) rows.prepend(row); else rows.append(row);
+        if (rows.rows.length > 1 && overflow()) { row.remove(); return false; }
+        if (backwards) firstScore--; else pastLastScore++;
+        return true;
+      };
+      // Batch-estimate using the first row height to avoid O(N) synchronous reflows per page.
+      let full = !hasMore() || !stepOne();
+      if (!full && hasMore()) {
+        const avail = scoreList.clientHeight, tableH = table.offsetHeight, rowH = rows.rows[0]?.offsetHeight || 0;
+        const remaining = backwards ? firstScore : scores.length - pastLastScore;
+        const est = avail > tableH && rowH > 0 ? Math.min(remaining, Math.floor((avail - tableH) / rowH)) : 0;
+        if (est > 1) {
+          const frag = document.createDocumentFragment();
+          const start = backwards ? firstScore - est : pastLastScore;
+          for (let i = 0; i < est; i++) frag.append(scoreRow(scores[start + i], start + i, openScoreNote, scoresDay));
+          if (backwards) { rows.prepend(frag); firstScore -= est; }
+          else { rows.append(frag); pastLastScore += est; }
+          if (overflow()) {
+            while (rows.rows.length > 1 && overflow()) {
+              rows.deleteRow(backwards ? 0 : -1);
+              if (backwards) firstScore++; else pastLastScore--;
+            }
+            full = true;
+          }
+        }
       }
+      while (!full && hasMore()) if (!stepOne()) break;
       // One page does not need controls. If there is another, make room for them before showing this page.
       if (scorePager.hidden && pastLastScore < scores.length) {
         scorePager.hidden = false;
