@@ -189,9 +189,7 @@ describe('HhrPabellonClient', () => {
       expect(init.headers['x-user-id']).toBe('88');
 
       if (url.includes('/api/InterventionDischarge/Facilty/1342')) {
-        expect(url).toContain('busqueda=111111111');
-        expect(url).toContain('desde=2015-01-01');
-        expect(url).toMatch(/hasta=\d{4}-\d{2}-\d{2}/);
+        expect(url).toMatch(/\?desde=2015-01-01&hasta=\d{4}-\d{2}-\d{2}&busqueda=111111111$/);
         return {
           ok: true,
           status: 200,
@@ -230,6 +228,8 @@ describe('HhrPabellonClient', () => {
     expect(listed.connected).toBe(true);
     expect(listed.surgeries).toHaveLength(1);
     expect(listed.surgeries[0].opreId).toBe('4077');
+    expect(listed.diag?.tier).toBe('full');
+    expect(listed.diag?.statuses).toEqual([200]);
 
     // Foreign opreId not owned by this patient must be rejected fail-closed.
     const idorAttempt = await client.handleRequest({ action: 'read', encId: '555', opreId: '99999' }, fichaSender);
@@ -247,6 +247,64 @@ describe('HhrPabellonClient', () => {
     const mismatch = await client.handleRequest({ action: 'read', encId: '555', opreId: '4077' }, fichaSender);
     expect(mismatch.ok).toBe(false);
     expect(mismatch.error).toContain('RUN');
+  });
+
+  it('falls back to single-day discharge query without hasta when range queries return HTTP 204', async () => {
+    const fixedNow = Date.parse('2026-12-20T15:00:00Z');
+    const session = { token: 'jwt-pab', facilityId: 1342, userId: 301, practitionerId: 88, source: 'tab' };
+    const seenUrls = [];
+
+    const fetchImpl = vi.fn(async url => {
+      seenUrls.push(String(url));
+      if (url.includes('/api/InterventionInPabellon/') || url.includes('/api/InterventionInRecovery/')) {
+        return { ok: true, status: 204 };
+      }
+      if (url.includes('/api/InterventionDischarge/Facilty/1342')) {
+        // Simulate Rayen returning HTTP 204 whenever &hasta= is present,
+        // and returning the discharged surgery on the exact single-day query without &hasta=.
+        if (url.includes('hasta=')) return { ok: true, status: 204 };
+        if (url.includes('desde=2026-12-18&busqueda=111111111')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ([{
+              patientPreferredIdentifierCode: '111111111',
+              patientId: 9999, // different cross-service patientId
+              encounterId: 8888, // separate surgical encounterId
+              operativeProtocolEntryId: 12769,
+              interventionDateOperativeProtocol: '2026-12-18T11:00:00',
+              intervencion: 'Osteosintesis BI',
+              postDiagnosisName: 'Fractura',
+              healthCarePractitionerSurgeonName: 'Dr. Prueba',
+            }]),
+          };
+        }
+        return { ok: true, status: 200, json: async () => [] };
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    const client = HhrPabellonClient.create({
+      pabellonAuth: { resolveSession: vi.fn(async () => session), revoke: vi.fn(), begin: vi.fn() },
+      authorizeEpisode: vi.fn(async () => true),
+      getClinicalReportContext: vi.fn(async () => ({
+        patientId: '500',
+        admissionDatetime: '2026-12-18T08:00:00',
+        patient: { run: '11.111.111-1', name: 'Paciente Prueba' },
+      })),
+      fetchImpl,
+      now: () => fixedNow,
+    });
+
+    const listed = await client.handleRequest({ action: 'list', encId: '555' }, fichaSender);
+    expect(listed.ok).toBe(true);
+    expect(listed.connected).toBe(true);
+    expect(listed.surgeries).toHaveLength(1);
+    expect(listed.surgeries[0].opreId).toBe('12769');
+    expect(listed.surgeries[0].isCurrentEpisode).toBe(true);
+    expect(listed.diag.tier).toBe('single-day');
+    expect(listed.diag.statuses.slice(0, 3)).toEqual([204, 204, 204]);
+    expect(seenUrls.some(u => u.endsWith('?desde=2026-12-18&busqueda=111111111'))).toBe(true);
   });
 
   it('clears expired Pabellon session cleanly on HTTP 401', async () => {

@@ -64,7 +64,7 @@
     return '';
   };
 
-  const normalizeSurgeryRow = (raw, stage, currentEncId) => {
+  const normalizeSurgeryRow = (raw, stage, currentEncId, admissionDateIso = '') => {
     if (!raw || typeof raw !== 'object') return null;
     const patientRun = normalizeRun(raw.patientPreferredIdentifierCode || raw.patientRun || raw.run);
     if (!patientRun) return null;
@@ -74,7 +74,6 @@
     const encounterId = positiveIntString(raw.encounterId);
     const inpatientId = positiveIntString(raw.inInpatientId);
     const cur = positiveIntString(currentEncId);
-    const isCurrentEpisode = Boolean(cur && (encounterId === cur || inpatientId === cur));
     const dateIso = normalizeDateIso(firstNonEmpty(
       raw.interventionDateOperativeProtocol,
       raw.operativeProtocolInterventionDate,
@@ -85,6 +84,11 @@
       raw.checkInDate,
       raw.assignationStartTime
     ));
+    const admission = normalizeDateIso(admissionDateIso);
+    const isCurrentEpisode = Boolean(
+      (cur && (encounterId === cur || inpatientId === cur)) ||
+      (admission && dateIso && dateIso >= admission)
+    );
     const baseIntervention = firstNonEmpty(raw.intervencion, raw.interventionName);
     const plane = firstNonEmpty(raw.plano, raw.interventionPlaneName);
     const extremity = firstNonEmpty(raw.extremidad, raw.interventionExtremitiesName);
@@ -116,8 +120,8 @@
 
   const mergeSurgeries = (sources, expected) => {
     const expectedRun = normalizeRun(expected?.patientRun);
-    const expectedPatientId = positiveIntString(expected?.patientId);
     const currentEncId = positiveIntString(expected?.currentEncId);
+    const admissionDateIso = normalizeDateIso(expected?.admissionDateIso);
     if (!expectedRun) return [];
     const byKey = new Map();
     const batches = [
@@ -128,11 +132,10 @@
     for (const batch of batches) {
       if (!Array.isArray(batch.rows)) continue;
       for (const raw of batch.rows) {
-        const item = normalizeSurgeryRow(raw, batch.stage, currentEncId);
+        const item = normalizeSurgeryRow(raw, batch.stage, currentEncId, admissionDateIso);
         if (!item) continue;
-        // Fail-closed identity guard: strict RUN match, and reject contradictory patientId.
+        // Fail-closed identity guard: strict Chilean RUN match (PDF RUN is verified again on download).
         if (item.patientRun !== expectedRun) continue;
-        if (expectedPatientId && item.patientId && item.patientId !== expectedPatientId) continue;
         const key = item.opreId
           ? `opre:${item.opreId}`
           : item.otreId
@@ -423,6 +426,7 @@
 
   return Object.freeze({
     normalizeRun,
+    normalizeDateIso,
     normalizeSurgeryRow,
     mergeSurgeries,
     parsePdfBuffer,

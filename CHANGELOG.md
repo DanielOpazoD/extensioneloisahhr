@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.913
+
+- Endurece la recuperación de cirugías de alta en Gestión Quirúrgica (`InterventionDischarge/Facilty/{facId}`): envía el orden exacto de parámetros de la app (`?desde=...&hasta={hoy}&busqueda=...`), aplica repliegue adaptativo cuando Rayen devuelve vacío (`204`/`400`) en rangos amplios (historial completo → 365 días → 30 días/ingreso → consulta puntual por día sin `&hasta=` en fecha de ingreso y últimos 3 días → búsqueda por cuerpo del RUN), elimina el descarte silencioso por diferencias de `patientId` entre Ficha Médico y Pabellón manteniendo validación estricta por RUN en listado y PDF oficial, clasifica cirugías desde la fecha de ingreso dentro del episodio actual y añade diagnóstico técnico sin datos personales al pasar el cursor sobre «Sin cirugías registradas».
+
 ## 0.48.912
 
 - Corrige la búsqueda de cirugías de alta en Gestión Quirúrgica (`InterventionDischarge/Facilty/{facId}`): envía explícitamente el rango completo `&desde=2015-01-01&hasta={hoy+1d}` en zona `Pacific/Easter` (sin `hasta`, Rayen filtraba únicamente el día `2015-01-01`), alinea el encabezado `x-user-id` con `healthCarePractitioner.id` y habilita la reutilización en 0 clics de una pestaña abierta de `gestionquirurgica.eloisa.cl` leyendo `bearer` y `facilityId` desde `localStorage` junto al `practitionerId` de Ficha Médico.
