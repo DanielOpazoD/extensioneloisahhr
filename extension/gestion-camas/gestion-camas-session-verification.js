@@ -41,8 +41,11 @@
         }
       }
     };
-    return async (record, timeoutMs = backendRequestTimeoutMs, retryChanged = true) => {
-      if (!record || !record.facId) return { error: 'La sesión no informa el establecimiento.' };
+    const inFlight = new Map();
+    const bindingKeyOf = record =>
+      [record.apiBase || '', record.facId || '', record.token || '', record.sourceTabId ?? '', record.connectionAttemptId ?? ''].join('\0');
+
+    const runVerification = async (record, timeoutMs, retryChanged) => {
       const pending = await beginVerification(record);
       if (!pending) return changed(timeoutMs, retryChanged);
       const url = `${pending.apiBase}/facility/${pending.facId}/encounter` +
@@ -67,6 +70,17 @@
         if (!await revokeVerification(pending)) return changed(timeoutMs, retryChanged);
         return failure('No se pudo comprobar la sesión: ' + errorMessage(error));
       }
+    };
+
+    return async (record, timeoutMs = backendRequestTimeoutMs, retryChanged = true) => {
+      if (!record || !record.facId) return { error: 'La sesión no informa el establecimiento.' };
+      const key = bindingKeyOf(record);
+      const existing = inFlight.get(key);
+      if (existing) return existing;
+      const promise = runVerification(record, timeoutMs, retryChanged)
+        .finally(() => { if (inFlight.get(key) === promise) inFlight.delete(key); });
+      inFlight.set(key, promise);
+      return promise;
     };
   };
 

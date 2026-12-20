@@ -223,37 +223,54 @@
       }
     }
 
-    // Initial row editors from the same document may overlap. Share only a pending
-    // source check; subsequent reads, patient checks and writes verify afresh.
+    // Coalesce strictly in-flight (TTL = 0 ms) source session + claims checks across overlapping
+    // row editors of the same document; per-episode patient checks and writes always verify afresh.
     const openingChecks = new Map();
+    const inFlightSourceChecks = new Map();
+    const sourceKeyOf = context =>
+      JSON.stringify([context.tabId, context.sourceDocument, context.owner, context.accountOwner, context.sessionKey]);
+
     function verifyOpening(context) {
-      const key = JSON.stringify([context.tabId, context.sourceDocument, context.owner, context.accountOwner, context.sessionKey]);
+      const key = sourceKeyOf(context);
       if (!openingChecks.has(key)) {
-        openingChecks.set(key, verifySource(context).finally(() => openingChecks.delete(key)));
+        openingChecks.set(key, verifySourceBase(context).finally(() => openingChecks.delete(key)));
       }
       return openingChecks.get(key);
     }
 
-    async function verifySource(context, checkPatient = false) {
-      const tab = await chrome.tabs.get(context.tabId).catch(() => null);
-      if (!source.test(tab?.url)) return error('Vuelve a la lista de Gestión de cuidados.', 'SOURCE_SESSION_CHANGED');
-      const ficha = { tab, frameId: 0, url: tab.url, id: chrome.runtime.id };
-      const session = await getInfo(ficha);
-      if (!session.info?.token || identity(session.info) !== context.owner ||
-          (registration && connectionOwner(session.info) !== context.accountOwner) ||
-          await getSessionKey(session.info, ficha) !== context.sessionKey) {
-        return error('Cambió la sesión de Eloísa. Abre la entrega desde la lista.', 'SOURCE_SESSION_CHANGED');
-      }
+    function verifySourceBase(context) {
+      const key = sourceKeyOf(context);
+      if (inFlightSourceChecks.has(key)) return inFlightSourceChecks.get(key);
+      const pending = (async () => {
+        const tab = await chrome.tabs.get(context.tabId).catch(() => null);
+        if (!source.test(tab?.url)) return error('Vuelve a la lista de Gestión de cuidados.', 'SOURCE_SESSION_CHANGED');
+        const ficha = { tab, frameId: 0, url: tab.url, id: chrome.runtime.id };
+        const session = await getInfo(ficha);
+        if (!session.info?.token || identity(session.info) !== context.owner ||
+            (registration && connectionOwner(session.info) !== context.accountOwner) ||
+            await getSessionKey(session.info, ficha) !== context.sessionKey) {
+          return error('Cambió la sesión de Eloísa. Abre la entrega desde la lista.', 'SOURCE_SESSION_CHANGED');
+        }
+        const access = await checkAccess(session.info);
+        if (access.error) return error(access.error, 'SOURCE_SESSION_CHANGED');
+        return { info: session.info, ficha };
+      })().finally(() => {
+        if (inFlightSourceChecks.get(key) === pending) inFlightSourceChecks.delete(key);
+      });
+      inFlightSourceChecks.set(key, pending);
+      return pending;
+    }
 
-      const access = await checkAccess(session.info);
-      if (access.error) return error(access.error, 'SOURCE_SESSION_CHANGED');
+    async function verifySource(context, checkPatient = false) {
+      const base = await verifySourceBase(context);
+      if (base.error) return base;
       if (checkPatient) {
-        const refreshed = await getPatient(context.episode, session.info, ficha);
+        const refreshed = await getPatient(context.episode, base.info, base.ficha);
         if (refreshed.error || refreshed.patientId !== context.patientId || refreshed.patient?.run !== context.run) {
           return error('Eloísa no confirmó el paciente y episodio. Abre otra vez la entrega.', 'SOURCE_SESSION_CHANGED');
         }
       }
-      return { info: session.info };
+      return { info: base.info };
     }
 
     // Editors deliver note text directly to the worker. Only the ticket crosses the host page.
@@ -357,6 +374,11 @@
       const prepared = action === 'read' && !message.since && initialNotes.get(id);
       if (prepared) initialNotes.delete(id);
       const initial = prepared?.expires > Date.now() ? prepared.result : null;
+      // Fail fast on unlinked read polls before hitting Eloisa with no-store session/header requests.
+      if (action === 'read' && !initial && connection) {
+        const preAccess = await connection.authorized(context.accountOwner ?? context.owner);
+        if (!preAccess) return needsHhr();
+      }
       const verified = context.inline && (action === 'context' || initial)
         ? await verifyOpening(context)
         : await verifySource(context, action === 'save' || (action === 'read' && !initial));

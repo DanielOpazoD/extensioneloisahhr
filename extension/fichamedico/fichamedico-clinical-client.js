@@ -66,63 +66,65 @@
     };
 
     const buildUrl = ({ info, path, query }) => {
-      if (!info || !info.apiOrigin) {
-        throw clinicalReadError('session', 'La sesión no informó el origen de Ficha Médico.');
-      }
+      if (!info || !info.apiOrigin) throw clinicalReadError('session', 'La sesión no informó el origen de Ficha Médico.');
       let base;
-      try {
-        base = new URL(String(info.apiOrigin));
-      } catch (cause) {
-        throw clinicalReadError('session', 'El origen de Ficha Médico no es válido.', { cause });
-      }
-      if (!/^https?:$/.test(base.protocol)) {
-        throw clinicalReadError('session', 'El origen de Ficha Médico no es válido.');
-      }
+      try { base = new URL(String(info.apiOrigin)); }
+      catch (cause) { throw clinicalReadError('session', 'El origen de Ficha Médico no es válido.', { cause }); }
+      if (!/^https?:$/.test(base.protocol)) throw clinicalReadError('session', 'El origen de Ficha Médico no es válido.');
       const relativePath = String(path || '');
       if (!relativePath.startsWith('/') || relativePath.startsWith('//')) {
         throw clinicalReadError('url', 'La ruta clínica debe ser relativa al origen autorizado.');
       }
       let url;
-      try {
-        url = new URL(relativePath, base.origin);
-      } catch (cause) {
-        throw clinicalReadError('url', 'No se pudo construir la ruta clínica.', { cause });
-      }
-      if (url.origin !== base.origin) {
-        throw clinicalReadError('url', 'La ruta clínica cambió el origen autorizado.');
-      }
+      try { url = new URL(relativePath, base.origin); }
+      catch (cause) { throw clinicalReadError('url', 'No se pudo construir la ruta clínica.', { cause }); }
+      if (url.origin !== base.origin) throw clinicalReadError('url', 'La ruta clínica cambió el origen autorizado.');
       const params = query instanceof URLSearchParams
         ? query
         : new URLSearchParams(Object.entries(query || {}).filter(([, value]) => value != null));
       for (const [key, value] of params.entries()) url.searchParams.set(key, value);
       return url.toString();
     };
-
+    const readBodyTimed = (response, responseType, remainingMs, timeoutMessage) => {
+      const reading = responseType === 'arrayBuffer' ? response.arrayBuffer() : response.json();
+      if (remainingMs <= 0) return Promise.reject(Object.assign(new Error(timeoutMessage), { code: 'source_timeout' }));
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          try { response.body?.cancel?.(); } catch {}
+          reject(Object.assign(new Error(timeoutMessage), { code: 'source_timeout' }));
+        }, remainingMs);
+        Promise.resolve(reading).then(
+          val => { clearTimeout(timer); resolve(val); },
+          err => { clearTimeout(timer); reject(err); }
+        );
+      });
+    };
     const executeRequest = async ({ url, fetchOptions, responseType, timeoutMs, timeoutMessage }) => {
-      let response;
       for (let attempt = 0; attempt < 2; attempt += 1) {
-        try {
-          response = await runScheduled(() => fetchWithTimeout(url, fetchOptions, timeoutMs, timeoutMessage));
-        } catch (cause) {
-          if (attempt === 0 && readErrors.isTransientNetworkError(cause)) { await readErrors.waitAbortable(retryDelayMs); continue; }
-          throw clinicalReadError('network', errorMessage(cause), { cause });
+        const step = await runScheduled(async () => {
+          const startedAt = Date.now();
+          let response;
+          try { response = await fetchWithTimeout(url, fetchOptions, timeoutMs, timeoutMessage); }
+          catch (cause) { return { kind: 'net', cause }; }
+          if (!response || !response.ok) return { kind: 'http', status: Number(response && response.status) || 0 };
+          if (responseType !== 'arrayBuffer' && Number(response.status) === 204) return { kind: 'ok', data: null, status: 204 };
+          try {
+            const data = await readBodyTimed(response, responseType, timeoutMs - (Date.now() - startedAt), timeoutMessage);
+            return { kind: 'ok', data, status: Number(response.status) || 200 };
+          } catch (cause) { return { kind: cause?.code === 'source_timeout' ? 'net' : 'body', cause }; }
+        });
+        if (step.kind === 'ok') return { data: step.data, status: step.status };
+        if (step.kind === 'net') {
+          if (attempt === 0 && readErrors.isTransientNetworkError(step.cause)) { await readErrors.waitAbortable(retryDelayMs); continue; }
+          throw clinicalReadError('network', errorMessage(step.cause), { cause: step.cause });
         }
-        if (attempt === 0 && response && !response.ok && readErrors.isTransientHttpStatus(response.status)) {
-          await readErrors.waitAbortable(retryDelayMs); continue;
+        if (step.kind === 'http') {
+          if (attempt === 0 && readErrors.isTransientHttpStatus(step.status)) { await readErrors.waitAbortable(retryDelayMs); continue; }
+          throw clinicalReadError('http', 'HTTP ' + step.status, { status: step.status });
         }
-        break;
+        throw clinicalReadError(responseType === 'arrayBuffer' ? 'invalid-buffer' : 'invalid-json', errorMessage(step.cause), { cause: step.cause });
       }
-      if (!response || !response.ok) {
-        const status = Number(response && response.status) || 0;
-        throw clinicalReadError('http', 'HTTP ' + status, { status });
-      }
-      if (responseType !== 'arrayBuffer' && Number(response.status) === 204) return { data: null, status: 204 };
-      try {
-        const data = responseType === 'arrayBuffer' ? await response.arrayBuffer() : await response.json();
-        return { data, status: Number(response.status) || 200 };
-      } catch (cause) {
-        throw clinicalReadError(responseType === 'arrayBuffer' ? 'invalid-buffer' : 'invalid-json', errorMessage(cause), { cause });
-      }
+      throw clinicalReadError('network', timeoutMessage);
     };
     const request = async ({
       info, path, query, responseType, cache, dedupe = true,
@@ -137,28 +139,28 @@
       };
       if (dedupe === false) return executeRequest({ url, fetchOptions, responseType, timeoutMs, timeoutMessage });
       const key = `${responseType}\0${session.info.token}\0${url}`;
-      let shared = inFlightGets.get(key);
-      if (!shared) {
-        shared = executeRequest({ url, fetchOptions, responseType, timeoutMs, timeoutMessage })
-          .finally(() => { if (inFlightGets.get(key) === shared) inFlightGets.delete(key); });
-        inFlightGets.set(key, shared);
+      let entry = inFlightGets.get(key);
+      if (!entry) {
+        entry = { waiters: 0, remaining: 0, promise: null };
+        entry.promise = executeRequest({ url, fetchOptions, responseType, timeoutMs, timeoutMessage })
+          .finally(() => { if (inFlightGets.get(key) === entry) inFlightGets.delete(key); });
+        inFlightGets.set(key, entry);
       }
-      const outcome = await shared;
-      return { data: cloneResultData(outcome.data, responseType), status: outcome.status };
+      entry.waiters += 1; entry.remaining += 1;
+      const outcome = await entry.promise;
+      entry.remaining -= 1;
+      const data = entry.waiters === 1 || entry.remaining === 0 ? outcome.data : cloneResultData(outcome.data, responseType);
+      return { data, status: outcome.status };
     };
 
     const readJson = options => request({ ...options, responseType: 'json' });
     const readBuffer = options => request({ ...options, responseType: 'arrayBuffer' });
 
     const fetchDeviceReportBuffer = async ({ encId, fecha, info }) => {
-      if (!encId || !fecha) {
-        return { error: 'Faltan enc_id o fecha para el reporte de dispositivos.' };
-      }
+      if (!encId || !fecha) return { error: 'Faltan enc_id o fecha para el reporte de dispositivos.' };
       const session = await resolveSession({
-        info,
-        required: ['facId'],
-        invalidMessage:
-          'Sin token de Ficha Médico. Recarga la lista de pacientes e inicia sesión.',
+        info, required: ['facId'],
+        invalidMessage: 'Sin token de Ficha Médico. Recarga la lista de pacientes e inicia sesión.',
       });
       if (session.error) return session;
       try {

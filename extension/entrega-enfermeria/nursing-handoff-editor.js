@@ -39,6 +39,8 @@
   let comparison;
   let linkRequired = false;
   let polling = 0;
+  let errorStreak = 0;
+  let readInFlight = false;
   const patientBox = document.querySelector('.patient');
   const patientName = byId('patient');
   const slotBadge = byId('slot');
@@ -228,15 +230,35 @@
     updateButtons();
   };
 
+  const nextRetryDelayMs = () => {
+    const baseMs = inline ? 12000 : 2000;
+    const capMs = 60000;
+    const exp = Math.min(capMs, baseMs * Math.pow(2, Math.min(errorStreak, 5)));
+    return Math.round(exp * (0.85 + Math.random() * 0.3));
+  };
+
   async function follow(generation, wait = false) {
-    if (generation !== polling || !available || (inline && (!rowVisible || document.hidden))) return;
-    const result = await send('read', { ...slot, since: wait ? pendingVersion : undefined });
+    if (generation !== polling || !available || document.hidden || (inline && !rowVisible)) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    readInFlight = true;
+    let result;
+    try {
+      result = await send('read', { ...slot, since: wait ? pendingVersion : undefined });
+    } finally {
+      if (generation === polling) readInFlight = false;
+    }
     if (generation !== polling) return;
     if (result.error) {
       raise(result);
-      if (available) refresh = setTimeout(() => void follow(generation), inline ? 12000 : 2000);
+      // Do not poll Eloisa/HHR in a blind timer loop while unlinked; resume on connect/access-change/focus.
+      if (available && !linkRequired && result.code !== 'HHR_LINK_REQUIRED') {
+        const delay = nextRetryDelayMs();
+        errorStreak += 1;
+        refresh = setTimeout(() => void follow(generation), delay);
+      }
       return;
     }
+    errorStreak = 0;
     ready = true;
     if (inline) comparison = result.comparison;
     reportLink(false);
@@ -273,8 +295,9 @@
   }
 
   const resumeRow = () => {
-    if (inline && rowVisible && available && !saving) {
+    if (inline && rowVisible && available && !saving && !readInFlight && !document.hidden) {
       clearTimeout(refresh);
+      errorStreak = 0;
       void follow(++polling);
     }
   };
@@ -325,13 +348,21 @@
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && inline) resumeRow();
-    else if (document.visibilityState === 'visible' && !connect.hidden && available && !saving) {
+    else if (document.visibilityState === 'visible' && available && !saving && !readInFlight && !linkRequired) {
+      clearTimeout(refresh);
+      errorStreak = 0;
       void follow(++polling);
     }
   });
+  window.addEventListener('online', () => {
+    if (document.hidden || !available || saving || readInFlight || linkRequired) return;
+    if (inline) resumeRow();
+    else { clearTimeout(refresh); errorStreak = 0; void follow(++polling); }
+  });
   disconnect.addEventListener('click', async () => {
     if (saving) return;
-    const generation = ++polling;
+    ++polling;
+    clearTimeout(refresh);
     disconnect.hidden = true;
     ready = false;
     updateButtons();
@@ -342,7 +373,6 @@
       error: dirty() ? 'Desconectado. Tu nota sigue abierta.' :
         result.remoteConfirmed === false ? 'Desconectado en este navegador.' : 'Desconectado de HHR.',
     });
-    if (available) setTimeout(() => void follow(generation), 2000);
   });
   byId('keep').addEventListener('click', () => {
     if (!remote || ended || !available) return;

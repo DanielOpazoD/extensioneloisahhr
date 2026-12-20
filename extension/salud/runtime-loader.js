@@ -60,16 +60,27 @@
     var ms = timeoutMs == null ? 45000 : timeoutMs;
     var msg = timeoutMessage || 'Tiempo de espera agotado consultando Eloísa. Reintenta la operación.';
     var controller = new AbortController();
+    var callerSignal = options && options.signal;
+    var onCallerAbort = function () { controller.abort(callerSignal.reason); };
+    if (callerSignal) {
+      if (callerSignal.aborted) controller.abort(callerSignal.reason);
+      else if (typeof callerSignal.addEventListener === 'function') {
+        callerSignal.addEventListener('abort', onCallerAbort, { once: true });
+      }
+    }
     var timeout = setTimeout(function () { controller.abort(); }, ms);
     try {
       return await fetch(url, Object.assign({}, options || {}, { signal: controller.signal }));
     } catch (error) {
-      if (controller.signal.aborted) {
+      if (controller.signal.aborted && !(callerSignal && callerSignal.aborted)) {
         throw Object.assign(new Error(msg), { code: 'source_timeout' });
       }
       throw error;
     } finally {
       clearTimeout(timeout);
+      if (callerSignal && typeof callerSignal.removeEventListener === 'function') {
+        callerSignal.removeEventListener('abort', onCallerAbort);
+      }
     }
   };
 

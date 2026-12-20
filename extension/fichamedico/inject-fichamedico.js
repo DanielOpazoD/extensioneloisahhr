@@ -11,7 +11,7 @@
  */
 (() => {
   'use strict';
-  const INJECT_VERSION = '0.48.914';
+  const INJECT_VERSION = '0.48.915';
   // Install the bridge probe separately so an older, compatible MAIN reader can keep its
   // captured session when this script is re-injected after an extension update.
   const bridgeRuntime = globalThis.HhrBridgeGeneration.createMain({ version: INJECT_VERSION });
@@ -279,6 +279,7 @@
     capturedListUrl = null;
     capturedApiOrigin = null;
     clearClinicalReadCache();
+    try { globalThis.HhrEloisaNetOptimizer?.clear?.(); } catch (_) {}
     try {
       sessionStorage.removeItem(NURSING_CONTEXT_KEY);
     } catch (_) {}

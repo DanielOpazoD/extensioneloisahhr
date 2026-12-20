@@ -31,7 +31,7 @@
     if (Number.isFinite(delay) && delay > 0) await sleep(delay);
     return fetchWithTimeout(url, options);
   };
-  const create = ({ resolveSession, fetchWithTimeout, markSessionVerified, bufferToBase64, wait, retryDelayMs }) => {
+  const create = ({ resolveSession, fetchWithTimeout, markSessionVerified, classifyRejection, bufferToBase64, wait, retryDelayMs }) => {
     const sleep = resolveSleep(wait);
     const retryDelay = typeof retryDelayMs === 'function' ? retryDelayMs : defaultRetryDelay;
     return {
@@ -54,7 +54,13 @@
             sleep,
             retryDelay
           );
-          if (!response.ok) return { error: `No se pudo consultar el informe (HTTP ${response.status}).` };
+          if (!response.ok) {
+            if (typeof classifyRejection === 'function') {
+              const rejection = await classifyRejection(response, info);
+              if (rejection === 'expired') return { error: 'La sesión de Gestión de Camas venció. Conéctala nuevamente.' };
+            }
+            return { error: `No se pudo consultar el informe (HTTP ${response.status}).` };
+          }
           const buffer = await response.arrayBuffer();
           const bytes = new Uint8Array(buffer);
           if (bytes.length > 262144 || !XLS_SIGNATURE.every((b, i) => bytes[i] === b))

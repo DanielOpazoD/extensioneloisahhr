@@ -363,10 +363,19 @@
       }
     };
 
-    const reinjectTab = async target => {
-      const result = await operations.reinjectTab(target);
-      if (result.injected) notify(1);
-      return result;
+    const pendingReinjects = new Map();
+    const reinjectTab = target => {
+      const key = `${target?.tabId ?? ''}:${target?.requiredFile || ''}`;
+      if (target?.tabId != null && pendingReinjects.has(key)) return pendingReinjects.get(key);
+      const task = (async () => {
+        const result = await operations.reinjectTab(target);
+        if (result.injected) notify(1);
+        return result;
+      })().finally(() => {
+        if (pendingReinjects.get(key) === task) pendingReinjects.delete(key);
+      });
+      if (target?.tabId != null) pendingReinjects.set(key, task);
+      return task;
     };
     const runAndNotify = async operation => {
       const result = await operation();
