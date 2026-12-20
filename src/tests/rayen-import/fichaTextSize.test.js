@@ -2,6 +2,7 @@
 import { expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import '../../../extension/centro/hhr-eloisa-speed.js';
+import '../../../extension/centro/hhr-eloisa-speed-panel.js';
 
 // DEC-017 (docs/decisiones.md)
 it('llega en Compacta, guarda Cómoda desde Ajustes, marca la página y sigue el cambio hecho en otra pestaña', async () => {

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import '../../../extension/centro/hhr-extension-cost.js';
 import '../../../extension/centro/hhr-eloisa-speed.js';
+import '../../../extension/centro/hhr-eloisa-speed-panel.js';
 import '../../../extension/salud/hhr-connection-labels.js';
 
 const cost = globalThis.HhrExtensionCost;

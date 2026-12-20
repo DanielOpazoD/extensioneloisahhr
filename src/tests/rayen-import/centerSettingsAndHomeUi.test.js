@@ -5,6 +5,7 @@ import '../../../extension/listas/hhr-favorite-links.js';
 import '../../../extension/centro/hhr-ui-styles.js';
 import '../../../extension/centro/hhr-ui.js';
 import '../../../extension/centro/hhr-eloisa-speed.js';
+import '../../../extension/centro/hhr-eloisa-speed-panel.js';
 import '../../../extension/centro/hhr-center-settings.js';
 import '../../../extension/centro/hhr-operations-bar-runtime.js';
 

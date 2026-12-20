@@ -22,6 +22,7 @@
     'centro/hhr-center-patient-context.js',
     'centro/hhr-request-drafts.js',
     'centro/hhr-read-recovery.js',
+    'centro/hhr-eloisa-speed-panel.js',
     'centro/hhr-center-settings.js',
     'centro/hhr-center-shell-runtime.js',
     'centro/hhr-document-preview-runtime.js',

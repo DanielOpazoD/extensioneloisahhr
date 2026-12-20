@@ -137,7 +137,8 @@
       <div class="hhr-center-content" role="tabpanel" aria-labelledby="hhr-settings-speed-tab" hidden></div>`;
     const tabs = [...main.querySelectorAll('.hhr-settings-tabs [role="tab"]')];
     const panels = [...main.querySelectorAll('[role="tabpanel"]')];
-    const showSpeed = globalThis.HhrEloisaSpeed.mountPanel(panels[1], speedTiming, globalThis.HhrExtensionCost);
+    const showSpeed = (globalThis.HhrEloisaSpeedPanel || globalThis.HhrEloisaSpeed)
+      .mountPanel(panels[1], speedTiming, globalThis.HhrExtensionCost);
     const select = index => {
       tabs.forEach((tab, at) => {
         tab.setAttribute('aria-selected', String(index === at));

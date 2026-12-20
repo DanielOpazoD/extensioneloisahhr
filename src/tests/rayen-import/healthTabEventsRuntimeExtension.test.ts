@@ -101,6 +101,46 @@ describe('health tab events runtime (extension)', () => {
     }
   });
 
+  it('persiste los tabId fuente en storage.session para omitir cierres ajenos tras despertar el Service Worker', async () => {
+    vi.useFakeTimers();
+    try {
+      const store = new Map<string, unknown>();
+      const session = {
+        get: vi.fn(async (key: string) => (store.has(key) ? { [key]: store.get(key) } : {})),
+        set: vi.fn(async (entries: Record<string, unknown>) => {
+          for (const [k, v] of Object.entries(entries)) store.set(k, v);
+        }),
+      };
+      const makeWithSession = (tabs: Array<{ id: number; url: string }>) => {
+        const fixture = createFixture();
+        (fixture.chromeApi as Record<string, unknown>).storage = { session };
+        fixture.chromeApi.tabs.query.mockResolvedValue(tabs);
+        fixture.runtime.start();
+        return fixture;
+      };
+
+      // Primera vida del SW: registra pestaña Eloísa #12 en storage.session.
+      makeWithSession([{ id: 12, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list' }]);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(store.get('hhrHealthSourceTabIdsV1')).toEqual([12]);
+
+      // Segunda vida tras reposo MV3 (memoria vacía): cerrar pestaña ajena #999 NO dispara sondeo.
+      const woken = makeWithSession([]);
+      woken.removed[0]?.(999);
+      await vi.advanceTimersByTimeAsync(30);
+      expect(woken.pushHealth).not.toHaveBeenCalled();
+
+      // Cerrar la pestaña Eloísa persistida #12 SÍ dispara source-tab-removed y la elimina del registro.
+      woken.removed[0]?.(12);
+      await vi.advanceTimersByTimeAsync(30);
+      expect(woken.pushHealth).toHaveBeenCalledTimes(1);
+      expect(woken.pushHealth).toHaveBeenLastCalledWith('source-tab-removed');
+      expect(store.get('hhrHealthSourceTabIdsV1')).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('revalida al activar una fuente e ignora la activación de pestañas ajenas', async () => {
     vi.useFakeTimers();
     try {
