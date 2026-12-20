@@ -56,16 +56,35 @@
           saveAs: false,
           conflictAction: 'overwrite',
         });
-        const path = await new Promise(resolve => {
+        const downloadOutcome = await new Promise(resolve => {
+          const deadline = Date.now() + 30_000;
+          let missingTicks = 0;
           const poll = () =>
             chromeApi.downloads.search({ id }, items => {
+              if (chromeApi.runtime?.lastError) {
+                resolve({ error: chromeApi.runtime.lastError.message || 'Error al consultar la descarga.' });
+                return;
+              }
               const item = items && items[0];
-              if (item && (item.state === 'complete' || item.state === 'interrupted')) resolve(item.filename);
-              else setTimeout(poll, 200);
+              if (item && item.state === 'complete') {
+                resolve({ ok: true, path: item.filename });
+                return;
+              }
+              if (item && item.state === 'interrupted') {
+                resolve({ error: 'La descarga del PDF fue interrumpida.' });
+                return;
+              }
+              if (!item) missingTicks += 1;
+              if (missingTicks >= 10 || Date.now() >= deadline) {
+                resolve({ error: 'La descarga del PDF excedió el tiempo de espera.' });
+                return;
+              }
+              setTimeout(poll, 200);
             });
           poll();
         });
-        return { ok: true, id, path, length: result.buffer.byteLength };
+        if (!downloadOutcome.ok) return { error: downloadOutcome.error };
+        return { ok: true, id, path: downloadOutcome.path, length: result.buffer.byteLength };
       } catch (error) {
         return { error: 'No se pudo guardar el PDF: ' + String((error && error.message) || error) };
       }

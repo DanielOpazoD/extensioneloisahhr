@@ -188,6 +188,18 @@
     const getKey = async key => (await storage.get(key))[key];
     const removeFlow = id => storage.remove(FLOW_PREFIX + id);
 
+    const sweepFlows = async (removeAll = false) => {
+      if (typeof storage?.get !== 'function') return;
+      try {
+        const all = await storage.get(null);
+        const nowMs = now();
+        const stale = Object.entries(all || {})
+          .filter(([key, val]) => key.startsWith(FLOW_PREFIX) && (removeAll || !val?.expiresAt || val.expiresAt <= nowMs))
+          .map(([key]) => key);
+        if (stale.length) await storage.remove(stale);
+      } catch (_error) { /* Ignore non-fatal sweep errors. */ }
+    };
+
     const resolveProfessional = async sender => {
       const result = await resolveFichaSession({ sender });
       if (!result || result.error || !result.info) fail('SESSION');
@@ -205,6 +217,7 @@
       const controller = typeof AbortController === 'function' ? new AbortController() : null;
       const timer = controller ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS) : null;
       let response;
+      let data = null;
       try {
         response = await fetchImpl(`${AUTH_ORIGIN}${path}`, {
           method: 'POST',
@@ -213,13 +226,12 @@
           credentials: 'omit',
           ...(controller ? { signal: controller.signal } : {}),
         });
+        try { data = await response.json(); } catch (_error) { data = null; }
       } catch (_error) {
         fail('NETWORK');
       } finally {
         if (timer) clearTimeout(timer);
       }
-      let data = null;
-      try { data = await response.json(); } catch (_error) { data = null; }
       if (!response.ok) {
         if (response.status === 401 || response.status === 403) fail('ACCESS');
         fail('NETWORK', data?.message);
@@ -331,6 +343,7 @@
       const url = sender?.url || sender?.tab?.url;
       if (!Number.isInteger(tabId) || !root.HhrEloisaMap.isFichaMedico(url)) fail('SESSION');
       const { professionalKey, username, fichaFacId, practitionerId } = await resolveProfessional(sender);
+      await sweepFlows(false);
       const id = crypto.randomUUID();
       const flow = {
         id,
@@ -393,7 +406,7 @@
       }
     };
 
-    const reuseOpenTabSession = async (professionalKey, practitionerId) => {
+    const reuseOpenTabSession = async ({ professionalKey, practitionerId, fichaFacId, username }) => {
       if (typeof chrome.tabs?.query !== 'function' || typeof chrome.scripting?.executeScript !== 'function') {
         return null;
       }
@@ -409,13 +422,17 @@
             func: probeOpenTabSessionInPage,
           });
           const found = results?.[0]?.result;
-          if (found?.token && found.facilityId && isValidPabellonJwt(found.token, now())) {
-            return await saveSession(professionalKey, {
-              ...found,
-              practitionerId: Number(found.userId || practitionerId || 0),
-              source: 'tab',
-            });
-          }
+          const validated = found?.token && found.facilityId ? isValidPabellonJwt(found.token, now()) : null;
+          if (!validated) continue;
+          if (fichaFacId > 0 && Number(found.facilityId) !== fichaFacId) continue;
+          const jwtUser = String(validated.payload?.unique_name || '').trim();
+          if (jwtUser && username && jwtUser.toLowerCase() !== username.toLowerCase()) continue;
+          return await saveSession(professionalKey, {
+            ...found,
+            practitionerId: Number(found.userId || practitionerId || 0),
+            user: jwtUser || username || '',
+            source: 'tab',
+          });
         } catch (_error) {
           // Tab might still be loading or discarded; continue checking others.
         }
@@ -424,9 +441,9 @@
     };
 
     const resolveSession = async sender => {
-      let professionalKey;
-      let practitionerId;
-      try { ({ professionalKey, practitionerId } = await resolveProfessional(sender)); } catch (_error) { return null; }
+      let prof;
+      try { prof = await resolveProfessional(sender); } catch (_error) { return null; }
+      const { professionalKey, practitionerId } = prof;
       const cached = await getKey(SESSION_KEY);
       if (cached && cached.professionalKey === professionalKey && isValidPabellonJwt(cached.token, now())) {
         if (!cached.practitionerId && practitionerId) {
@@ -435,11 +452,12 @@
         return cached;
       }
       if (cached) await storage.remove(SESSION_KEY);
-      return reuseOpenTabSession(professionalKey, practitionerId);
+      return reuseOpenTabSession(prof);
     };
 
     const revoke = async () => {
       await storage.remove(SESSION_KEY);
+      await sweepFlows(true);
     };
 
     return { begin, handle, resolveSession, revoke };

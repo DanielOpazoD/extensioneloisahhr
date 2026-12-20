@@ -10,6 +10,10 @@
     const authorizedByTab = new Map();
     const generationByTab = new Map();
     const persist = () => {
+      const nowMs = Date.now();
+      for (const [tabId, grant] of authorizedByTab) {
+        if (!grant || grant.expiresAt < nowMs) authorizedByTab.delete(tabId);
+      }
       const stored = [...authorizedByTab].map(([tabId, { encounterIds, expiresAt }]) =>
         [tabId, { encounterIds: [...encounterIds], expiresAt }]);
       Promise.resolve(storage?.set({ [STORAGE_KEY]: stored })).catch(() => undefined);
@@ -65,7 +69,8 @@
       const tabId = trustedTabId(sender);
       if (tabId === null) return false;
       const current = authorizedByTab.get(tabId);
-      if (!current || current.expiresAt < Date.now()) {
+      if (!current) return false;
+      if (current.expiresAt < Date.now()) {
         authorizedByTab.delete(tabId);
         persist();
         return false;

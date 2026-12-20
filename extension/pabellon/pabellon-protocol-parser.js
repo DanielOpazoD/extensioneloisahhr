@@ -16,6 +16,13 @@
 
   const STAGE_PRIORITY = Object.freeze({ discharge: 3, recovery: 2, pabellon: 1 });
   const CLEAN_SPACES = /\s+/g;
+  const EASTER_ISO_DATE = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Pacific/Easter',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  const MAX_DICT_LOOKBACK = 4096;
 
   const text = value => (value == null ? '' : String(value).replace(CLEAN_SPACES, ' ').trim());
 
@@ -37,6 +44,11 @@
   const normalizeDateIso = value => {
     const raw = text(value);
     if (!raw) return '';
+    // ISO instant with explicit timezone offset (Z or ±HH:MM): convert to Pacific/Easter calendar day.
+    if (/^\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
+      const ts = Date.parse(raw);
+      if (Number.isFinite(ts)) return EASTER_ISO_DATE.format(new Date(ts));
+    }
     const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
     if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
     const dmy = raw.match(/^(\d{2})[/-](\d{2})[/-](\d{4})/);
@@ -179,26 +191,50 @@
     .replace(/\\([0-7]{1,3})/g, (_m, octal) => String.fromCharCode(parseInt(octal, 8)))
     .replace(/\\([nrtbf()\\])/g, (_m, esc) => ({ n: '\n', r: '\r', t: '\t', b: '\b', f: '\f' }[esc] || esc));
 
+  const findMatchingDictStart = (source, closeIdx) => {
+    const floor = Math.max(0, closeIdx - MAX_DICT_LOOKBACK);
+    let depth = 1;
+    for (let i = closeIdx - 2; i >= floor; i -= 1) {
+      const a = source.charCodeAt(i);
+      const b = source.charCodeAt(i + 1);
+      if (a === 62 && b === 62) { depth += 1; i -= 1; continue; } // '>>'
+      if (a === 60 && b === 60) {
+        depth -= 1;
+        if (depth === 0) return i;
+        i -= 1;
+      }
+    }
+    return -1;
+  };
+
+  const FLATE_FILTER_RE = /\/Filter\s*(?:\/FlateDecode|\[\s*\/FlateDecode\s*\])/;
+
   const inflateFlateStreams = async bytes => {
     if (typeof DecompressionStream === 'undefined') return [];
     const source = new TextDecoder('latin1').decode(bytes);
     const streams = [];
-    const expr = /<<(?:.|\r|\n)*?\/Filter\s*(?:\/FlateDecode|\[\s*\/FlateDecode\s*\])(?:.|\r|\n)*?>>\s*stream\r?\n/g;
+    // O(N) forward scan for dictionary-terminated stream markers avoids quadratic backtracking.
+    const streamHeaderRe = />>\s*stream\r?\n/g;
     let match;
-    while ((match = expr.exec(source))) {
+    while ((match = streamHeaderRe.exec(source))) {
       const start = match.index + match[0].length;
       let end = source.indexOf('endstream', start);
       if (end < 0) break;
-      while (end > start && (bytes[end - 1] === 10 || bytes[end - 1] === 13)) end -= 1;
-      try {
-        const inflated = await new Response(
-          new Blob([bytes.slice(start, end)]).stream().pipeThrough(new DecompressionStream('deflate'))
-        ).arrayBuffer();
-        streams.push(new TextDecoder('windows-1252').decode(inflated));
-      } catch (_error) {
-        // Ignore non-Flate or image streams; page text lives in standard FlateDecode streams.
+      const dictStart = findMatchingDictStart(source, match.index);
+      const dictSlice = dictStart >= 0 ? source.slice(dictStart, match.index + 2) : '';
+      if (dictSlice && FLATE_FILTER_RE.test(dictSlice)) {
+        let trimEnd = end;
+        while (trimEnd > start && (bytes[trimEnd - 1] === 10 || bytes[trimEnd - 1] === 13)) trimEnd -= 1;
+        try {
+          const inflated = await new Response(
+            new Blob([bytes.slice(start, trimEnd)]).stream().pipeThrough(new DecompressionStream('deflate'))
+          ).arrayBuffer();
+          streams.push(new TextDecoder('windows-1252').decode(inflated));
+        } catch (_error) {
+          // Ignore non-Flate or image streams; page text lives in standard FlateDecode streams.
+        }
       }
-      expr.lastIndex = Math.max(expr.lastIndex, end + 9);
+      streamHeaderRe.lastIndex = Math.max(streamHeaderRe.lastIndex, end + 9);
     }
     return streams;
   };

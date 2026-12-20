@@ -14,7 +14,7 @@
     return;
   }
 
-  chrome.storage.session.get(storageKey).then(result => {
+  chrome.storage.session.get(storageKey).then(async result => {
     const job = result && result[storageKey];
     if (!job || !job.base64) {
       fail('El documento PDF ya no está disponible. Cierra esta pestaña y vuelve a intentarlo.');
@@ -26,7 +26,7 @@
     const cleanTitle = String(job.filename || '').replace(/\.pdf$/i, '').trim();
     if (cleanTitle) document.title = cleanTitle;
     const pdfUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-    chrome.storage.session.remove(storageKey).catch(() => {});
+    await chrome.storage.session.remove(storageKey).catch(() => {});
     location.replace(pdfUrl);
   }).catch(error => {
     fail('No se pudo abrir el documento PDF: ' + String((error && error.message) || error));

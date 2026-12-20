@@ -218,25 +218,53 @@
     let lastCensus = null;
     let degradations = [];
     let hydrated = false;
+    let hydrationPromise = null;
 
     const hydrateDegradations = async () => {
       if (hydrated) return;
-      hydrated = true;
+      if (hydrationPromise) return hydrationPromise;
       const session = chromeApi?.storage?.session;
-      if (!session || typeof session.get !== 'function') return;
-      try {
-        const stored = await session.get(DEGRADATIONS_STORAGE_KEY);
-        const persisted = sanitizeDegradations(stored?.[DEGRADATIONS_STORAGE_KEY]);
-        if (persisted.length) degradations = [...sanitizeDegradations([...persisted, ...degradations])];
-      } catch { /* Non-fatal if session storage is unavailable. */ }
+      if (!session || typeof session.get !== 'function') {
+        hydrated = true;
+        return;
+      }
+      hydrationPromise = (async () => {
+        try {
+          const stored = await session.get(DEGRADATIONS_STORAGE_KEY);
+          const persisted = sanitizeDegradations(stored?.[DEGRADATIONS_STORAGE_KEY]);
+          if (persisted.length) {
+            const byCode = new Map(persisted.map(item => [item.code, item]));
+            for (const live of degradations) {
+              const prev = byCode.get(live.code);
+              byCode.set(live.code, prev
+                ? Object.freeze({
+                    code: live.code,
+                    count: prev.count + live.count,
+                    lastAt: live.lastAt >= prev.lastAt ? live.lastAt : prev.lastAt,
+                  })
+                : live);
+            }
+            degradations = [...byCode.values()].slice(-MAX_DEGRADATIONS);
+          }
+        } catch { /* Non-fatal if session storage is unavailable. */ }
+        hydrated = true;
+      })();
+      return hydrationPromise;
     };
 
     const persistDegradations = () => {
       const session = chromeApi?.storage?.session;
       if (!session || typeof session.set !== 'function') return;
-      try {
-        Promise.resolve(session.set({ [DEGRADATIONS_STORAGE_KEY]: degradations })).catch(() => {});
-      } catch { /* Ignore persistence errors. */ }
+      const write = () => {
+        try {
+          Promise.resolve(session.set({ [DEGRADATIONS_STORAGE_KEY]: degradations })).catch(() => {});
+        } catch { /* Ignore persistence errors. */ }
+      };
+      if (!hydrated) {
+        void hydrateDegradations().then(write);
+        return;
+      }
+      write();
     };
 
     const recordDegradation = code => {

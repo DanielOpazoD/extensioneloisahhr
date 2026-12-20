@@ -71,7 +71,9 @@
     let activeFlowId = '';
     let generation = 0;
     let state = { status: 'idle', connected: false, expired: false, surgeries: [], error: '' };
+    const MAX_CACHED_PROTOCOLS = 3;
     const protocolCache = new Map();
+    const inFlightProtocols = new Map();
     let lastFocusCheckAt = 0;
 
     const closeModal = () => {
@@ -122,6 +124,7 @@
       if (box) { box.remove(); box = null; }
       episode = null;
       protocolCache.clear();
+      inFlightProtocols.clear();
       state = { status: 'idle', connected: false, expired: false, surgeries: [], error: '' };
     };
 
@@ -215,21 +218,46 @@
     const disconnect = async () => {
       const type = requestType();
       if (!type || !episode) return;
+      const currentEnc = episode;
+      generation += 1;
       closeModal();
       protocolCache.clear();
-      try { await send({ type, encId: episode, action: 'disconnect' }); } catch { /* ignore */ }
-      if (!box) return;
+      inFlightProtocols.clear();
+      try { await send({ type, encId: currentEnc, action: 'disconnect' }); } catch { /* ignore */ }
+      if (!box || episode !== currentEnc) return;
       state = { status: 'ready', connected: false, expired: false, surgeries: [], error: '' };
       paint();
     };
 
-    const fetchProtocol = async surgery => {
-      const key = `${episode}:${surgery.opreId}`;
+    const cacheProtocol = (key, response) => {
+      if (protocolCache.has(key)) protocolCache.delete(key);
+      while (protocolCache.size >= MAX_CACHED_PROTOCOLS) {
+        const oldest = protocolCache.keys().next().value;
+        if (oldest === undefined) break;
+        protocolCache.delete(oldest);
+      }
+      protocolCache.set(key, response);
+    };
+
+    const fetchProtocol = async (surgery, encId, ticket) => {
+      const key = `${encId}:${surgery.opreId}`;
       if (protocolCache.has(key)) return protocolCache.get(key);
+      const flightKey = `${ticket}:${key}`;
+      if (inFlightProtocols.has(flightKey)) return inFlightProtocols.get(flightKey);
       const type = requestType();
-      const response = await send({ type, encId: episode, action: 'read', opreId: surgery.opreId });
-      if (response?.ok) protocolCache.set(key, response);
-      return response;
+      const pending = (async () => {
+        try {
+          const response = await send({ type, encId, action: 'read', opreId: surgery.opreId });
+          if (response?.ok && ticket === generation && episode === encId && state.connected && onEpisode(encId)) {
+            cacheProtocol(key, response);
+          }
+          return response;
+        } finally {
+          if (inFlightProtocols.get(flightKey) === pending) inFlightProtocols.delete(flightKey);
+        }
+      })();
+      inFlightProtocols.set(flightKey, pending);
+      return pending;
     };
 
     const addField = (grid, label, value) => {
@@ -281,18 +309,19 @@
     };
 
     const openProtocolModal = async (surgery, triggerBtn) => {
-      if (!episode || !onEpisode(episode) || !surgery.opreId) return;
+      const currentEnc = episode;
+      if (!currentEnc || !onEpisode(currentEnc) || !surgery.opreId) return;
       const ticket = generation;
       if (triggerBtn) triggerBtn.disabled = true;
       const originalLabel = triggerBtn?.textContent || '';
       if (triggerBtn) triggerBtn.textContent = 'Cargando…';
       let result;
-      try { result = await fetchProtocol(surgery); } catch { result = null; }
+      try { result = await fetchProtocol(surgery, currentEnc, ticket); } catch { result = null; }
       if (triggerBtn) {
         triggerBtn.disabled = false;
         triggerBtn.textContent = originalLabel;
       }
-      if (ticket !== generation || !box?.isConnected || !onEpisode(episode)) return;
+      if (ticket !== generation || !box?.isConnected || episode !== currentEnc || !onEpisode(currentEnc)) return;
       if (result?.connected === false) {
         state = { status: 'ready', connected: false, expired: Boolean(result.expired), surgeries: [], error: '' };
         paint();
@@ -351,13 +380,14 @@
     };
 
     const copySummary = async (surgery, btn) => {
-      if (!episode || !onEpisode(episode) || !surgery.opreId) return;
+      const currentEnc = episode;
+      if (!currentEnc || !onEpisode(currentEnc) || !surgery.opreId) return;
       const ticket = generation;
       btn.disabled = true;
       btn.textContent = '…';
       let result;
-      try { result = await fetchProtocol(surgery); } catch { result = null; }
-      if (ticket !== generation || !btn.isConnected) return;
+      try { result = await fetchProtocol(surgery, currentEnc, ticket); } catch { result = null; }
+      if (ticket !== generation || !btn.isConnected || episode !== currentEnc || !onEpisode(currentEnc)) return;
       btn.disabled = false;
       if (result?.connected === false) {
         btn.textContent = 'Copiar resumen';

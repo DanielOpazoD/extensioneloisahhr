@@ -149,7 +149,7 @@
       const normalizedKey = String(key || '');
       const normalizedGenerationId = String(generationId || '');
       const normalizedReceiptId = String(receiptId || '');
-      if (!/^(?:handoff:\d+|score:\d+:(?:CUDYR|BRADEN|DOWNTON))$/.test(normalizedKey) ||
+      if (!/^(?:handoff(?::medical)?:\d+|score:\d+:(?:CUDYR|BRADEN|DOWNTON))$/.test(normalizedKey) ||
           !/^[a-f0-9-]{20,}$/i.test(normalizedGenerationId) ||
           !/^[a-f0-9-]{20,}$/i.test(normalizedReceiptId)) {
         return { error: 'El acuse del guardado clínico no es válido.' };

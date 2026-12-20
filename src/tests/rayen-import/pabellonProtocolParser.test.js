@@ -141,6 +141,31 @@ describe('HhrPabellonProtocolParser', () => {
     expect(result.parsed.indicaciones).toBe('Control postoperatorio en sala.');
   });
 
+  it('converts timezone-aware ISO instants to Pacific/Easter calendar days and parses nested PDF dicts linearly', async () => {
+    expect(parser.normalizeDateIso('2026-12-20T02:00:00Z')).toBe('2026-12-19');
+    expect(parser.normalizeDateIso('2026-12-20T11:00:00')).toBe('2026-12-20');
+    expect(parser.normalizeDateIso('18-12-2026')).toBe('2026-12-18');
+
+    const stream = [
+      drawItem(340, 1088, 'Protocolo Operatorio'),
+      drawItem(20, 813, 'RUN:'),
+      drawItem(130, 813, '11111111-1'),
+      drawItem(21, 340, 'Detalle Operatorio'),
+      drawItem(21, 310, 'Con DecodeParms anidado.'),
+    ].join('\n');
+    const deflated = zlib.deflateSync(Buffer.from(stream, 'latin1'));
+    const noiseDicts = '1 0 obj\n<< /Type /Font /Subtype /Type1 >>\nendobj\n'.repeat(60);
+    const pdf = Buffer.concat([
+      Buffer.from(`%PDF-1.5\n${noiseDicts}99 0 obj\n<< /Length ${deflated.length} /Filter /FlateDecode /DecodeParms << /Predictor 1 >> >>\nstream\n`, 'latin1'),
+      deflated,
+      Buffer.from('\nendstream\nendobj\n%%EOF\n', 'latin1'),
+    ]);
+    const parsed = await parser.parsePdfBuffer(pdf);
+    expect(parsed.ok).toBe(true);
+    expect(parsed.parsed.run).toBe('111111111');
+    expect(parsed.parsed.detalleOperatorio).toBe('Con DecodeParms anidado.');
+  });
+
   it('fails closed on non-PDF input and unrelated PDF documents', async () => {
     const invalid = await parser.parsePdfBuffer(Buffer.from('<html>error</html>', 'utf8'));
     expect(invalid.ok).toBe(false);
