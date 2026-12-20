@@ -407,7 +407,7 @@
       [tabIds.discharge]:'discharge',
       [tabIds.execution]:'care-execution',
     };
-    let viewMain = null, sweptViews = false;
+    let viewMain = null;
     let inlineDisclosureHost = null;
     let summaryGrid = null;
     const setInlineDisclosureHost = next => {
@@ -430,12 +430,9 @@
       }
       // A name this copy did not give (an older copy of the extension left it on the page) is not
       // the view on screen: the Resumen read as Alta until the page was reloaded (28-11-2026).
-      if (!sweptViews || viewMain !== next) {
-        sweptViews = true;
-        document.querySelectorAll('main[data-hhr-ficha-view]').forEach(element => {
-          if (element !== next) element.removeAttribute('data-hhr-ficha-view');
-        });
-      }
+      document.querySelectorAll('main[data-hhr-ficha-view]').forEach(element => {
+        if (element !== next) element.removeAttribute('data-hhr-ficha-view');
+      });
       viewMain = next;
       if (viewMain && viewMain.getAttribute('data-hhr-ficha-view') !== name) viewMain.setAttribute('data-hhr-ficha-view', name);
       if (viewMain) {
