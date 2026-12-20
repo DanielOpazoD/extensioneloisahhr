@@ -90,7 +90,11 @@
     color:var(--hhr-ficha-ink-soft);
   }
   html[data-hhr-ficha-theme="compact"] :is(#medicationEntrySection,#dilutionEntrySection) table:not(:is(dialog,[role=dialog],table) *)
-    > tbody > tr > td:nth-child(2),
+    > tbody > tr > td:nth-child(2) {
+    color:var(--hhr-ficha-ink);
+    .MuiTypography-root:not([data-hhr-date-age],[data-hhr-state]),
+    p:not([data-hhr-date-age],[data-hhr-state]) { color:inherit; }
+  }
   html[data-hhr-ficha-theme="compact"] :is(#freeIndicationEntrySection,#procedureEntrySection) table:not(:is(dialog,[role=dialog],table) *)
     > tbody > tr > td:first-child {
     color:var(--hhr-ficha-ink);

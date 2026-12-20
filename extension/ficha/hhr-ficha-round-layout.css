@@ -5,6 +5,10 @@
 @property --hhr-round-under { syntax:"*"; inherits:false; }
 @property --hhr-round-tile { syntax:"*"; inherits:false; }
 @property --hhr-round-tile-x { syntax:"*"; inherits:false; }
+@property --hhr-round-need { syntax:"*"; inherits:false; }
+@property --hhr-alert-min { syntax:"*"; inherits:false; }
+@property --hhr-round-floor { syntax:"*"; inherits:false; }
+@property --hhr-stack-size { syntax:"*"; inherits:false; }
 
 /* What the frame holds is a mark of its own, data-hhr-round-holds (ficha/hhr-ficha-round-layout.js): a :has() of the
    frame looked through the whole round on every change of its style. A name written twice or three times keeps
@@ -428,10 +432,8 @@
       /* The alerts take the height the handoff leaves beside the note, and never less than their own list
          needs, up to some six alerts: a brief note does not cut the list in the middle of an alert. Beyond
          that the list scrolls inside, and their switches stay in view at the end. */
-      [data-hhr-round="note"], [data-hhr-round="alerts"] {
-        --hhr-alert-min:clamp(9rem, var(--hhr-round-need,9rem), 21rem);
-      }
       [data-hhr-round="alerts"] {
+        --hhr-alert-min:clamp(9rem, var(--hhr-round-need,9rem), 21rem);
         min-block-size:var(--hhr-alert-min);
         /* The last panel fills the row after the handoff margin. The list scrolls inside it. */
         &[data-hhr-alert-fill] { align-self:stretch; contain:size; block-size:auto; }

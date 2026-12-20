@@ -12,12 +12,7 @@
     const parts = stampPattern.exec(text.replace(/^\s+/, '').replace(/[^\S ]\s*$/, ''));
     if (!parts) return null;
     const roleMatch = role.exec(parts[3]);
-    return {
-      date: parts[1],
-      time: parts[2].padStart(5, '0'),
-      role: roleMatch ? roleMatch[0].trim() : '',
-      author: shortName(parts[3].replace(role, '')),
-    };
+    return { date: parts[1], time: parts[2].padStart(5, '0'), role: roleMatch ? roleMatch[0].trim() : '', author: shortName(parts[3].replace(role, '')) };
   }
   // One way of saying when (owner, 29-11-2026): today and yesterday in a word, an older day in full. The hospital's
   // day is the one of Pacific/Easter. The exact date stays on hover.
@@ -414,6 +409,24 @@
       queued = flush;
       queueMicrotask(flush);
     };
+    const WHOLE_DISCLOSURE = '#alertEntrySection,#shiftChangeEntrySection,#diagnosisEntrySection,' +
+      '#freeIndicationEntrySection,#medicationEntrySection,#dilutionEntrySection';
+    const TABLE_DISCLOSURE = '#procedureEntrySection td,#diagnosisTestEntrySection td,#procedureOrderEntrySection td,' +
+      '#referralRequestEntrySection td,#operationTheaterRequestEntrySection td,#invasiveDeviceEntrySection td,#allergyEntrySection td,#ramEntrySection td';
+    const applyDisclosure = (button, text, whole, writeAttr) => {
+      const kind = text === 'leer más' ? 'more' : whole ? 'whole' : 'less';
+      writeAttr(button, 'data-hhr-note-disclosure', kind);
+      const box = button.parentElement;
+      if (box?.matches('.MuiBox-root') && box.childElementCount === 1) {
+        writeAttr(box, 'data-hhr-disclosure-box', kind);
+        if (box.parentElement?.matches('.MuiBox-root')) writeAttr(box.parentElement, 'data-hhr-disclosure-host', kind);
+      }
+      return kind;
+    };
+    const refreshDisclosure = button => {
+      const text = button?.isConnected ? button.textContent.trim().toLowerCase() : '';
+      if (text === 'leer más' || text === 'leer menos') applyDisclosure(button, text, button.closest(WHOLE_DISCLOSURE), marks.update);
+    };
     const refresh = (main, encounter, currentCard, visible) => {
       queued = null;
       const desktop = main && globalThis.matchMedia?.('(min-width:1100px)').matches;
@@ -716,33 +729,18 @@
           if (note && paper.querySelector('textarea')) label(paper, 'data-hhr-note-dialog', '');
         }
         for (const button of main.querySelectorAll('.MuiCardContent-root button')) {
+          if (!button.textContent) continue;
           const text = button.textContent.trim().toLowerCase();
           if ((text !== 'leer más' && text !== 'leer menos') || button.closest('dialog,[role=dialog],#hhr-prescription-print-modal')) continue;
-          // Expand native previews once per distinct text.
-          const whole = button.closest('#alertEntrySection,#shiftChangeEntrySection,#diagnosisEntrySection,' +
-            '#freeIndicationEntrySection,#medicationEntrySection,#dilutionEntrySection');
+          const whole = button.closest(WHOLE_DISCLOSURE);
           const cut = button.parentElement?.parentElement?.textContent.trim();
-          if (whole && text === 'leer más' && !button.disabled && opened.get(button) !== cut &&
-              button.dataset.hhrReading !== 'order-preview') {
+          if (whole && text === 'leer más' && !button.disabled && opened.get(button) !== cut && button.dataset.hhrReading !== 'order-preview') {
             opened.set(button, cut);
             button.click();
           }
-          // Once open, should Eloísa cut it again (a new read of the list), it is opened again.
           if (whole && text === 'leer menos' && opened.has(button)) opened.set(button, null);
-          const disclosureKind = text === 'leer más' ? 'more' : whole ? 'whole' : 'less';
-          label(button, 'data-hhr-note-disclosure', disclosureKind);
-          if (button.closest(
-            '#procedureEntrySection td,#diagnosisTestEntrySection td,#procedureOrderEntrySection td,' +
-            '#referralRequestEntrySection td,#operationTheaterRequestEntrySection td,' +
-            '#invasiveDeviceEntrySection td,#allergyEntrySection td,#ramEntrySection td'
-          ) && !source(button, 'title')) {
-            label(button, 'title', disclosureKind === 'more' ? 'Ver más' : 'Ver menos');
-          }
-          const box = button.parentElement;
-          if (box?.matches('.MuiBox-root') && box.childElementCount === 1) {
-            label(box, 'data-hhr-disclosure-box', disclosureKind);
-            if (box.parentElement?.matches('.MuiBox-root')) label(box.parentElement, 'data-hhr-disclosure-host', disclosureKind);
-          }
+          const disclosureKind = applyDisclosure(button, text, whole, label);
+          if (button.closest(TABLE_DISCLOSURE) && !source(button, 'title')) label(button, 'title', disclosureKind === 'more' ? 'Ver más' : 'Ver menos');
         }
       }
       marks.end();
@@ -790,7 +788,7 @@
       const observeFallback = el => { const o = new MutationObserver(onSectionMutation); o.observe(el, opts); return () => o.disconnect(); };
       for (const s of nextSections) if (!sectionWatches.has(s)) sectionWatches.set(s, watch ? watch(s, onSectionMutation, opts) : observeFallback(s));
     };
-    return { refresh, clear:() => refresh(null) };
+    return { refresh, refreshDisclosure, clear:() => refresh(null) };
   }
   globalThis.HhrFichaReadingLabels = Object.freeze({ create, stamp, readStamp, age, dayWord });
 })();

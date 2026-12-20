@@ -478,16 +478,19 @@
     };
     const setPixels = (el, name, pixels) => {
       const value = pixels + 'px';
-      if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
+      if (el.style.getPropertyValue(name) === value) return false;
+      el.style.setProperty(name, value);
+      return true;
     };
     const positionRow = () => {
       const bounds = slot.getBoundingClientRect();
       const header = primary.closest('.MuiAppBar-root') || primary;
       const top = Math.max(0, header.getBoundingClientRect().bottom);
       const left = Math.max(0, bounds.left);
-      // Only a new width can wrap the rail. Measure before writing the offsets.
-      setPixels(row, '--hhr-section-width', Math.max(0, Math.min(bounds.width, innerWidth - left)));
-      const height = row.getBoundingClientRect().height;
+      const rowHeight = row.getBoundingClientRect().height;
+      // Only a new width can wrap the rail. Re-measure height only if width changed.
+      const widthChanged = setPixels(row, '--hhr-section-width', Math.max(0, Math.min(bounds.width, innerWidth - left)));
+      const height = widthChanged ? row.getBoundingClientRect().height : rowHeight;
       setPixels(row, '--hhr-section-top', top);
       setPixels(row, '--hhr-section-left', left);
       setPixels(slot, '--hhr-section-height', height + 4);
@@ -651,7 +654,7 @@
       const labelVisibility = compact ? measureLabels(compact, noteCard) : null;
       const roundVisibility = compact ? globalThis.HhrFichaRoundMap.measureVisibility?.(compact) : null;
       const visibleEvolutionBodies = new Set();
-      for (const title of document.querySelectorAll('.MuiCard-root > .MuiCardContent-root > p.MuiTypography-root')) {
+      for (const title of (page || document).querySelectorAll('.MuiCard-root > .MuiCardContent-root > p.MuiTypography-root')) {
         if (normalize(title.textContent) === 'evolucion' && title.parentElement.parentElement?.getClientRects().length) {
           visibleEvolutionBodies.add(title.parentElement);
         }
@@ -689,7 +692,10 @@
       const readableDisclosure = disclosure && visibleToggles.includes(disclosure) &&
         !disclosure.closest('form,dialog,[role=dialog],main [inert],[hidden],main [aria-hidden=true]') &&
         !disclosure.matches(':disabled,[aria-disabled=true]') ? disclosure : null;
-      if (setNoteDisclosure(readableDisclosure, encounterId)) labels.refresh(compact, encounterId);
+      if (setNoteDisclosure(readableDisclosure, encounterId)) {
+        if (labels.refreshDisclosure) labels.refreshDisclosure(readableDisclosure);
+        else labels.refresh(compact, encounterId);
+      }
       const paragraph = readableDisclosure?.parentElement.previousElementSibling;
       noteReader.refresh(paragraph?.matches('.MuiTypography-caption') ? paragraph : null, encounterId, { deferMeasure: true });
       const disclosureBlock = disclosure?.closest('[data-hhr-evolution-block]');

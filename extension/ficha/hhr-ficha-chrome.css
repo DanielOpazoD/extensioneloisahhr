@@ -332,11 +332,16 @@
           white-space:normal; overflow-wrap:anywhere;
         }
         .MuiListItemText-primary { color:inherit; }
-        .MuiListItemText-secondary, .MuiTypography-caption {
+        .MuiListItemText-secondary {
           font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); white-space:normal; overflow-wrap:anywhere;
         }
         .MuiListItemIcon-root { flex-shrink:0; min-inline-size:20px; color:var(--hhr-ficha-ink-soft); }
-        svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
+      }
+      [role="menuitem"] .MuiTypography-caption, [role="option"] .MuiTypography-caption, .MuiAutocomplete-option .MuiTypography-caption {
+        font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); white-space:normal; overflow-wrap:anywhere;
+      }
+      [role="menuitem"] svg, [role="option"] svg, .MuiAutocomplete-option svg {
+        inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem;
       }
       [role="menuitem"]:hover:not(.Mui-disabled,[aria-disabled="true"]),
       [role="menuitem"].Mui-focused:not(.Mui-disabled,[aria-disabled="true"]),

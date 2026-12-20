@@ -79,25 +79,27 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
     [data-hhr-summary-history]:disabled { cursor:progress; color:var(--hhr-ficha-muted); }
   }
 }
-.hhr-episode-labs, :is(dialog,section).hhr-labs-dialog {
+.hhr-episode-labs, .hhr-labs-dialog:is(dialog,section) {
   box-sizing:border-box;
   color:var(--hhr-ficha-ink);
   font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
   font-variant-numeric:tabular-nums;
-  .hhr-labs-head {
-    display:flex; align-items:center; gap:6px; justify-content:space-between;
-    > strong { margin-inline-end:auto; font-size:var(--hhr-ficha-text-body); }
-  }
-  button {
-    cursor:pointer; color:var(--hhr-ficha-action);
-    font:inherit; font-weight:600; border:0; border-radius:var(--hhr-ficha-radius-small);
-    background:transparent; padding:4px 5px; min-block-size:var(--hhr-ficha-button);
-  }
-  button:disabled { cursor:default; color:var(--hhr-ficha-muted); }
-  button:enabled:hover { background:var(--hhr-ficha-action-hover); }
-  button:focus-visible { outline:2px solid var(--hhr-ficha-action); }
-  .hhr-labs-caption { color:var(--hhr-ficha-muted); }
 }
+.hhr-episode-labs .hhr-labs-head, .hhr-labs-dialog:is(dialog,section) .hhr-labs-head {
+  display:flex; align-items:center; gap:6px; justify-content:space-between;
+}
+.hhr-episode-labs .hhr-labs-head > strong, .hhr-labs-dialog:is(dialog,section) .hhr-labs-head > strong {
+  margin-inline-end:auto; font-size:var(--hhr-ficha-text-body);
+}
+.hhr-episode-labs button, .hhr-labs-dialog:is(dialog,section) button {
+  cursor:pointer; color:var(--hhr-ficha-action);
+  font:inherit; font-weight:600; border:0; border-radius:var(--hhr-ficha-radius-small);
+  background:transparent; padding:4px 5px; min-block-size:var(--hhr-ficha-button);
+}
+.hhr-episode-labs button:disabled, .hhr-labs-dialog:is(dialog,section) button:disabled { cursor:default; color:var(--hhr-ficha-muted); }
+.hhr-episode-labs button:enabled:hover, .hhr-labs-dialog:is(dialog,section) button:enabled:hover { background:var(--hhr-ficha-action-hover); }
+.hhr-episode-labs button:focus-visible, .hhr-labs-dialog:is(dialog,section) button:focus-visible { outline:2px solid var(--hhr-ficha-action); }
+.hhr-episode-labs .hhr-labs-caption, .hhr-labs-dialog:is(dialog,section) .hhr-labs-caption { color:var(--hhr-ficha-muted); }
 .hhr-episode-labs {
   grid-column:1/-1; min-inline-size:0;
   padding:3px var(--hhr-ficha-inset) 5px;
@@ -130,7 +132,7 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
 }
 @keyframes hhr-lab-refresh { to { transform:rotate(1turn); } }
 dialog.hhr-labs-dialog::backdrop { background:var(--hhr-ficha-veil, rgb(17 38 34 / 32%)); }
-dialog.hhr-labs-dialog, section.hhr-labs-dialog {
+.hhr-labs-dialog:is(dialog,section) {
   margin:auto; padding:14px 18px 10px; inline-size:min(444px,94vw); max-block-size:90dvh;
   background:var(--hhr-ficha-surface); border:1px solid var(--hhr-ficha-line-soft);
   border-radius:var(--hhr-ficha-radius); box-shadow:var(--hhr-ficha-floating-shadow);

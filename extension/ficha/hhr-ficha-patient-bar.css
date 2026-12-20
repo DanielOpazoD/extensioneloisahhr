@@ -16,6 +16,11 @@
       > [data-hhr-ops-account-slot],
       > .MuiStack-root:last-child:not([data-hhr-bar="patient"]) {
         display:flex; flex-direction:row; align-items:center; flex:0 0 auto; gap:16px; margin:0; padding:0;
+      }
+      > [data-hhr-ops-account-slot] {
+        > div, > button, > span, > a, > p, > form { margin:0; }
+      }
+      > .MuiStack-root:last-child:not([data-hhr-bar="patient"]) {
         > div, > button, > span, > a, > p, > form { margin:0; }
       }
     }

@@ -197,9 +197,11 @@
     > div, [data-hhr-entry-row] {
       background-image:linear-gradient(to right,transparent 2px,var(--hhr-entry-wash) 2px);
       border-radius:0; padding:3px 0 3px var(--hhr-entry-inset); margin:0;
-      .MuiTypography-body2:not([data-hhr-author]) { font-size:var(--hhr-ficha-text-meta); line-height:1.35; overflow-wrap:anywhere; }
-      .MuiTypography-caption { white-space:nowrap; }
     }
+    > div .MuiTypography-body2:not([data-hhr-author]),
+    [data-hhr-entry-row] .MuiTypography-body2:not([data-hhr-author]) { font-size:var(--hhr-ficha-text-meta); line-height:1.35; overflow-wrap:anywhere; }
+    > div .MuiTypography-caption,
+    [data-hhr-entry-row] .MuiTypography-caption { white-space:nowrap; }
   }
   html[data-hhr-ficha-theme="compact"] #shiftChangeObservation [data-hhr-handoff-archived] { display:none; }
   /* Only flatten the two columns of a recognized entry. Leave forms and unfamiliar actions in their native flow. */

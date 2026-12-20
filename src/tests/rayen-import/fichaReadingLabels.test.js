@@ -965,3 +965,35 @@ it('agrupa cambios de turno y alertas y descarta el trabajo al salir', async () 
     expect(passes()).toBe(1);
   } finally { labels.clear(); main.remove(); vi.unstubAllGlobals(); }
 });
+
+it('updates note disclosure marks surgically via refreshDisclosure and restores them on clear', () => {
+  const main = document.createElement('main');
+  main.innerHTML =
+    '<section id="observationEntrySection"><div class="MuiCard-root" id="evolution"><div class="MuiCardContent-root">' +
+    '<div class="MuiBox-root"><span class="MuiTypography-caption">Evolución clínica breve.</span>' +
+    '<div class="MuiBox-root"><button type="button">Leer más</button></div></div></div></div></section>';
+  document.body.append(main);
+  const labels = globalThis.HhrFichaReadingLabels.create();
+  try {
+    labels.refresh(main, 'ep-disc');
+    const button = main.querySelector('button');
+    const box = button.parentElement;
+    const host = box.parentElement;
+    expect(button.getAttribute('data-hhr-note-disclosure')).toBe('more');
+    expect(box.getAttribute('data-hhr-disclosure-box')).toBe('more');
+    expect(host.getAttribute('data-hhr-disclosure-host')).toBe('more');
+
+    const querySpy = vi.spyOn(main, 'querySelectorAll');
+    button.textContent = 'Leer menos';
+    labels.refreshDisclosure(button);
+    expect(querySpy).not.toHaveBeenCalled();
+    expect(button.getAttribute('data-hhr-note-disclosure')).toBe('less');
+    expect(box.getAttribute('data-hhr-disclosure-box')).toBe('less');
+    expect(host.getAttribute('data-hhr-disclosure-host')).toBe('less');
+
+    labels.clear();
+    expect(button.hasAttribute('data-hhr-note-disclosure')).toBe(false);
+    expect(box.hasAttribute('data-hhr-disclosure-box')).toBe(false);
+    expect(host.hasAttribute('data-hhr-disclosure-host')).toBe(false);
+  } finally { labels.clear(); main.remove(); vi.restoreAllMocks(); }
+});
