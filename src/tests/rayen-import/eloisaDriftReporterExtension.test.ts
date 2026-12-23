@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import '../../../extension/contratos/center-bundle-contract.js';
+import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/estado/build-identity.js';
 import '../../../extension/estado/extension-diagnostic-snapshot.js';
 import '../../../extension/estado/eloisa-drift-skeleton.js';
@@ -145,6 +146,111 @@ describe('0-PHI Eloísa drift skeleton, worker reporter, and serverless alert te
     expect(String(payload?.skeleton)).toContain('id="encounter-event-tab-summary"');
     expect(String(payload?.skeleton)).toContain('id="medicationEntrySection"');
     expect(String(payload?.skeleton)).toContain('data-testid="EditNoteRoundedIcon"');
+  });
+
+  it('captures buildId from script src in isolated world, MUI 9 nursing/card ids, and nurse-discharge tab without PHI', () => {
+    const map = (globalThis as unknown as { HhrEloisaMap: { tabIds: Record<string, string> } }).HhrEloisaMap;
+    expect(map.tabIds.nurseDischarge).toBe('encounter-event-tab-nurse-discharge');
+
+    document.head.innerHTML =
+      '<script src="https://fichamedico.rayensalud.cl/_next/static/chunks/turbopack-a1b2c3d4e5.js"></script>';
+    document.body.innerHTML = `
+      <main>
+        <div role="tablist" class="MuiTabs-root">
+          <button id="encounter-event-tab-summary" role="tab" aria-selected="true">Resumen</button>
+          <button id="encounter-event-tab-care-plan-execute" role="tab" aria-selected="false">Ejecutar</button>
+          <button id="encounter-event-tab-nurse-discharge" role="tab" aria-selected="false">Alta enfermeria</button>
+        </div>
+        <section id="diagnosisEntrySection" class="MuiBox-root">
+          <div id="diagnosisEntry" class="MuiPaper-root MuiPaper-elevation MuiPaper-rounded MuiPaper-elevation0 MuiCard-root"></div>
+        </section>
+        <section class="MuiBox-root">
+          <div id="vitalSignEntryForm" class="MuiPaper-root MuiPaper-elevation MuiPaper-rounded MuiPaper-elevation0 MuiCard-root">
+            Paciente Secreto 12.345.678-9
+          </div>
+        </section>
+        <section class="MuiBox-root">
+          <div id="physicalExamEntryNurseForm" class="MuiPaper-root MuiCard-root"></div>
+        </section>
+        <section class="MuiBox-root">
+          <div id="shiftChangeObservation" class="MuiPaper-root MuiPaper-elevation MuiPaper-rounded MuiPaper-elevation0 MuiCard-root">
+            clinico@hospital.cl
+          </div>
+        </section>
+        <section id="medicalServiceEntrySection" class="MuiBox-root"></section>
+        <section id="obstetricGynecologicalExaminationEntrySection" class="MuiBox-root"></section>
+        <div id="alertEntries" class="MuiPaper-root MuiCard-root"></div>
+      </main>
+    `;
+
+    try {
+      const payload = skeletonApi().buildPayload({
+        code: 'view_unrecognized',
+        target: 'Resumen',
+        pathname: '/dashboard/encounter-list-nurse/554433',
+        doc: document,
+        win: { innerWidth: 1571, innerHeight: 914 },
+        extensionVersion: '0.48.924',
+      });
+
+      expect(payload).not.toBeNull();
+      const serialized = JSON.stringify(payload);
+      expect(serialized).not.toContain('Paciente Secreto');
+      expect(serialized).not.toContain('12.345.678-9');
+      expect(serialized).not.toContain('clinico@hospital.cl');
+      expect(serialized).not.toContain('554433');
+
+      expect(payload).toMatchObject({
+        eloisaBuildId: 'a1b2c3d4e5',
+        routePattern: '/dashboard/encounter-list-nurse/:id',
+        viewport: '1571x914',
+      });
+      const signals = payload?.domSignals as { tabIds: string[]; sectionIds: string[] };
+      expect(signals.tabIds).toEqual([
+        'encounter-event-tab-summary',
+        'encounter-event-tab-care-plan-execute',
+        'encounter-event-tab-nurse-discharge',
+      ]);
+      expect(signals.sectionIds).toEqual([
+        'diagnosisEntrySection',
+        'vitalSignEntryForm',
+        'physicalExamEntryNurseForm',
+        'shiftChangeObservation',
+        'medicalServiceEntrySection',
+        'obstetricGynecologicalExaminationEntrySection',
+        'alertEntries',
+      ]);
+      expect(String(payload?.skeleton)).toContain(
+        'class="MuiPaper-root MuiPaper-elevation MuiPaper-rounded MuiPaper-elevation0 MuiCard-root"',
+      );
+
+      // Next.js buildManifest buildId is also recognized; PHI-like long numeric tokens fail closed to 'unknown'.
+      document.head.innerHTML =
+        '<script src="https://fichamedico.rayensalud.cl/_next/static/build77_xy/_buildManifest.js"></script>';
+      const manifestPayload = skeletonApi().buildPayload({
+        code: 'view_unrecognized',
+        target: 'Resumen',
+        pathname: '/dashboard/encounter-list-nurse/554433',
+        doc: document,
+        win: { innerWidth: 1571, innerHeight: 914 },
+        extensionVersion: '0.48.924',
+      });
+      expect(manifestPayload?.eloisaBuildId).toBe('build77_xy');
+
+      document.head.innerHTML =
+        '<script src="https://fichamedico.rayensalud.cl/_next/static/1234567890/_buildManifest.js"></script>';
+      const unsafeBuildPayload = skeletonApi().buildPayload({
+        code: 'view_unrecognized',
+        target: 'Resumen',
+        pathname: '/dashboard/encounter-list-nurse/554433',
+        doc: document,
+        win: { innerWidth: 1571, innerHeight: 914 },
+        extensionVersion: '0.48.924',
+      });
+      expect(unsafeBuildPayload?.eloisaBuildId).toBe('unknown');
+    } finally {
+      document.head.innerHTML = '';
+    }
   });
 
   it('captures buffered MAIN drift events and hhr-view-unrecognized once, then disposes cleanly', () => {

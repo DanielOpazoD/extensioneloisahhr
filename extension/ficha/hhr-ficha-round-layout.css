@@ -46,7 +46,7 @@
       .MuiTable-root > tfoot > tr > td { font-variant-numeric:tabular-nums; }
       .MuiTable-root > tbody > tr:focus-within > td { box-shadow:inset 0 -1px var(--hhr-ficha-button-line); }
     }
-    :is(#shiftChangeObservation, #evolution, #alertEntrySection > .MuiCard-root) > .MuiCardHeader-root {
+    :is(#shiftChangeObservation, #evolution, #alertEntrySection > .MuiCard-root, #alertEntries) > .MuiCardHeader-root {
       box-sizing:border-box; min-block-size:var(--hhr-ficha-summary-heading); align-items:center;
       .MuiCardHeader-title {
         color:var(--hhr-ficha-ink);
@@ -59,9 +59,10 @@
       > .MuiCardHeader-root, > .MuiCardContent-root, > .MuiCardActions-root { padding:6px var(--hhr-ficha-inset); margin:0; }
       .MuiTextField-root, .MuiInputBase-root, input, textarea { min-width:0; max-width:100%; }
     }
-    #shiftChangeObservation, #alertEntrySection > .MuiCard-root,
+    #shiftChangeObservation, #alertEntrySection > .MuiCard-root, #alertEntries,
     #shiftChangeObservation > .MuiCardContent-root > .MuiBox-root:first-child,
-    #alertEntrySection > .MuiCard-root > .MuiCardContent-root > .MuiBox-root:first-child {
+    #alertEntrySection > .MuiCard-root > .MuiCardContent-root > .MuiBox-root:first-child,
+    #alertEntries > .MuiCardContent-root > .MuiBox-root:first-child {
       scrollbar-width:none;
       @supports not (scrollbar-width:none) { &::-webkit-scrollbar { display:none; } }
     }
@@ -401,7 +402,8 @@
       &:not([data-hhr-round-holds~="alerts"]) [data-hhr-round="handoff"] #shiftChangeObservation {
         border-radius:0 var(--hhr-ficha-radius) var(--hhr-ficha-radius) 0 !important;
       }
-      [data-hhr-round="alerts"] #alertEntrySection > .MuiCard-root {
+      [data-hhr-round="alerts"] #alertEntrySection > .MuiCard-root,
+      [data-hhr-round="alerts"] > #alertEntries {
         border-block-start:1px solid var(--hhr-round-edge); border-radius:0 0 var(--hhr-ficha-radius) 0 !important;
       }
       [data-hhr-round="vitals"] section:is(#vitalSignsEntry,#vitalSignEntryForm) > .MuiCard-root {
@@ -439,9 +441,14 @@
         &[data-hhr-alert-fill] { align-self:stretch; contain:size; block-size:auto; }
         #alertEntrySection { block-size:100%; }
         /* Should Eloísa draw the list in another shape, the card scrolls as a whole: nothing spills over the signs. */
-        #alertEntrySection > .MuiCard-root { box-sizing:border-box; block-size:100% !important; display:flex; flex-direction:column; overflow-y:auto; }
-        #alertEntrySection > .MuiCard-root > .MuiCardContent-root { flex:1 1 auto; min-block-size:0; display:flex; flex-direction:column; }
-        #alertEntrySection > .MuiCard-root > .MuiCardContent-root > .MuiBox-root:first-child {
+        #alertEntrySection > .MuiCard-root, > #alertEntries {
+          box-sizing:border-box; block-size:100% !important; display:flex; flex-direction:column; overflow-y:auto;
+        }
+        #alertEntrySection > .MuiCard-root > .MuiCardContent-root, > #alertEntries > .MuiCardContent-root {
+          flex:1 1 auto; min-block-size:0; display:flex; flex-direction:column;
+        }
+        #alertEntrySection > .MuiCard-root > .MuiCardContent-root > .MuiBox-root:first-child,
+        > #alertEntries > .MuiCardContent-root > .MuiBox-root:first-child {
           flex:1 1 auto; min-block-size:0; max-block-size:none; overflow-y:auto;
         }
       }
@@ -543,7 +550,8 @@
         }
       }
       /* The alert form follows its own messages even on a wide monitor. */
-      [data-hhr-round="alerts"] #alertEntrySection > .MuiCard-root > .MuiCardContent-root {
+      [data-hhr-round="alerts"] #alertEntrySection > .MuiCard-root > .MuiCardContent-root,
+      [data-hhr-round="alerts"] > #alertEntries > .MuiCardContent-root {
         margin:0;
         form, > .MuiStack-root[data-hhr-round-alert-toggle] { margin-block:3px 0; }
       }

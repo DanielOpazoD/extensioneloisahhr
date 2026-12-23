@@ -1310,3 +1310,85 @@ it('scopes --hhr-round-floor directly to #evolution without inheriting on the no
     vi.restoreAllMocks();
   }
 });
+
+it('recognizes a nursing MUI 9 Resumen whose core round cards render without EntrySection wrappers', () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{ width: 100, height: 24 }]);
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, right: 400, bottom: 120, width: 400, height: 120 });
+  const desktop = globalThis.HhrFichaRoundLayout.create();
+  try {
+    const gridItem = body => '<div class="MuiGrid-root MuiGrid-direction-xs-row MuiGrid-grid-xs-12">' + body + '</div>';
+    document.body.innerHTML = '<main><div class="MuiStack-root">' +
+      '<div class="MuiGrid-root MuiGrid-container MuiGrid-direction-xs-row MuiGrid-spacing-xs-2">' +
+        gridItem('<section id="diagnosisEntrySection"><div id="diagnosisEntry" class="MuiPaper-root MuiCard-root" data-hhr-diagnosis-empty="">' +
+          '<div class="MuiCardHeader-root"><span class="MuiCardHeader-title">Diagnóstico</span></div>' +
+          '<div class="MuiCardContent-root"><p>Sin registros</p></div></div></section>') +
+        gridItem('<section id="vitalSignEntryForm"><div class="MuiPaper-root MuiCard-root" data-hhr-reading="status-card">' +
+          '<div class="MuiCardHeader-root"><span class="MuiCardHeader-title">Signos vitales</span></div>' +
+          '<div class="MuiCardContent-root"><p>Sin signos</p></div></div></section>') +
+        gridItem(realCard('evolution', 'Valoración', '<span class="MuiTypography-caption">Sin valoración registrada</span>')) +
+        gridItem(realCard('alertEntries', 'Alertas', '<div class="MuiBox-root"><div>Alerta</div></div><div class="MuiStack-root">' +
+          '<label data-hhr-reading-toggle="alert"><input type="checkbox">No reanimación</label></div>')) +
+        gridItem('<div class="MuiGrid-root MuiGrid-container MuiGrid-direction-xs-row">' +
+          gridItem(realCard('rest', 'Reposo', '<p>No se presenta un Reposo registrado para este paciente</p>')) +
+          gridItem(realCard('nutritionOrder', 'Régimen', '<p><strong>Régimen:</strong> Común</p>')) + '</div>') +
+        gridItem(realCard('shiftChangeObservation', 'Observaciones de entrega de turno', '<div class="MuiBox-root"></div>')) +
+        gridItem(realSection('medicationEntrySection', 'medicationEntry', 'Fármacos', '<table><tbody><tr><td>A</td></tr></tbody></table>')) +
+      '</div></div></main>';
+    const main = document.querySelector('main');
+    const original = main.innerHTML;
+    desktop.refresh(main);
+    const frame = main.querySelector('[data-hhr-round="frame"]');
+    expect(frame).not.toBeNull();
+    expect(frame.hasAttribute('data-hhr-round-columns')).toBe(true);
+    expect(main.querySelector('[data-hhr-round="note"] #evolution')).not.toBeNull();
+    expect(main.querySelector('[data-hhr-round="handoff"] #shiftChangeObservation')).not.toBeNull();
+    expect(main.querySelector('[data-hhr-round="alerts"] #alertEntries')).not.toBeNull();
+    expect(main.querySelector('[data-hhr-round="care"] #nutritionOrder')).not.toBeNull();
+    expect(main.querySelector('#alertEntries [data-hhr-round-alert-toggle]')).not.toBeNull();
+    expect(main.querySelector('[data-hhr-round="alerts"]').style.getPropertyValue('--hhr-round-need')).not.toBe('');
+    expect(main.querySelector('#evolution').style.getPropertyValue('--hhr-round-floor')).toContain('clamp(9rem');
+
+    desktop.clear();
+    for (const el of main.querySelectorAll('[style=""]')) el.removeAttribute('style');
+    expect(main.innerHTML).toBe(original);
+  } finally {
+    desktop.clear();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  }
+});
+
+it('falls back to unique settled card titles without extra layout reads and rejects ambiguous duplicates', () => {
+  const card = (title, body) => '<div class="MuiGrid-root MuiGrid-direction-xs-row MuiGrid-grid-xs-12">' +
+    '<section class="MuiBox-root"><div class="MuiPaper-root MuiCard-root">' +
+    '<div class="MuiCardHeader-root"><div class="MuiCardHeader-content"><span class="MuiCardHeader-title">' + title +
+    '</span></div></div><div class="MuiCardContent-root">' + body + '</div></div></section></div>';
+  document.body.innerHTML = '<main><div class="MuiGrid-root MuiGrid-container">' +
+    card('Valoración', '<p>Nota sin id</p>') +
+    card('Observaciones de entrega de turno', '<p>Entrega sin id</p>') +
+    card('Alertas', '<p>Alerta sin id</p>') +
+    card('Signos vitales', '<p>PA 120/70</p>') +
+    card('Reposo', '<p><strong>Reposo:</strong> Relativo</p>') +
+    card('Régimen', '<p><strong>Régimen:</strong> Común</p>') + '</div></main>';
+  const main = document.querySelector('main');
+  const visibility = globalThis.HhrFichaRoundMap.measureVisibility(main);
+  const rectSpy = vi.spyOn(Element.prototype, 'getClientRects');
+  const styleSpy = vi.spyOn(globalThis, 'getComputedStyle');
+  try {
+    const marks = globalThis.HhrFichaRoundMap.layout(main, visibility);
+    expect(rectSpy).not.toHaveBeenCalled();
+    expect(styleSpy).not.toHaveBeenCalled();
+    expect(marks.get(main.querySelector('.MuiGrid-container'))).toBe('frame');
+    expect([...marks.values()]).toEqual(expect.arrayContaining(['note', 'handoff', 'alerts', 'vitals', 'care']));
+
+    // Duplicate visible card with the same title must fail closed rather than guessing.
+    main.querySelector('.MuiGrid-container').insertAdjacentHTML('beforeend', card('Observaciones de entrega de turno', '<p>Duplicada</p>'));
+    const duplicateMarks = globalThis.HhrFichaRoundMap.layout(main, globalThis.HhrFichaRoundMap.measureVisibility(main));
+    expect(duplicateMarks.size).toBe(0);
+  } finally {
+    rectSpy.mockRestore();
+    styleSpy.mockRestore();
+  }
+});

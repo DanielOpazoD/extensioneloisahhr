@@ -98,6 +98,21 @@
     return null;
   }
 
+  // Fallback for settled native cards when Eloísa omits or renames the outer section wrapper/id.
+  function titledCard(main, visibility, ...titles) {
+    let match = null;
+    for (const card of main.querySelectorAll('.MuiCard-root')) {
+      if (card.parentElement?.closest('.MuiCard-root')) continue;
+      const state = visibility?.has(card) ? visibility.get(card) : surfaceState(card, main);
+      if (state <= 0 || card.closest(EXCLUDED + ',#hhr-prescription-print-modal,[data-hhr-instrument-scores]')) continue;
+      const title = card.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-title');
+      if (!title || !titles.includes(plain(title.textContent))) continue;
+      if (match) return null;
+      match = card;
+    }
+    return match;
+  }
+
   // A wrapper is disposable for layout only if every other child is the hidden
   // discharge card. Stop at independent content, actions or the edge of main.
   function branchOf(section, main, hidden) {
@@ -223,22 +238,31 @@
     // The discharge card also occurs on its own or before the note finishes loading.
     const date = surface(main, '#estimatedDischargeSection', visibility) || surface(main, '#estimatedDischarge', visibility);
     // Without a note yet (a nursing ficha before its first Valoración, read 28-11-2026) Eloísa draws the card
-    // #evolution alone, without its section.
-    const note = surface(main, '#observationEntrySection', visibility) || surface(main, '#evolution.MuiPaper-root', visibility) ||
-      stand(main, visibility, 'evolucion', 'valoracion');
+    // #evolution alone, without its section. The same unwrapped or title-only shape can occur on other round cards.
+    const note = surface(main, '#observationEntrySection', visibility) ||
+      surface(main, '#evolution.MuiCard-root,#evolution.MuiPaper-root', visibility) ||
+      stand(main, visibility, 'evolucion', 'valoracion') || titledCard(main, visibility, 'evolucion', 'valoracion');
     let hidden = date && branchOf(date, main).at(-1);
     // The discharge card shares the column of the note. Until it loads its place is an empty item.
     const vacant = !hidden && note?.closest(GRID_ITEM)?.previousElementSibling;
     if (vacant && vacant.matches(GRID_ITEM) && !vacant.childElementCount && !vacant.textContent.trim()) hidden = vacant;
     if (hidden) marks.set(hidden, 'date');
-    const handoff = surface(main, '#shiftChangeEntrySection', visibility) || stand(main, visibility, 'observaciones de entrega de turno');
+    const handoff = surface(main, '#shiftChangeEntrySection', visibility) ||
+      surface(main, '#shiftChangeObservation.MuiCard-root,#shiftChangeObservation.MuiPaper-root', visibility) ||
+      stand(main, visibility, 'observaciones de entrega de turno') || titledCard(main, visibility, 'observaciones de entrega de turno');
     if (!note || !handoff) return marks;
     const vitals = surface(main, '#vitalSignsEntry,section#vitalSignEntryForm,#vitalSignEntryForm', visibility) ||
-      stand(main, visibility, 'signos vitales');
-    const alerts = surface(main, '#alertEntrySection', visibility) || stand(main, visibility, 'alertas');
-    // Without an order, Reposo is its card alone: Eloísa adds the section once there is one.
-    const rest = surface(main, '#restEntrySection', visibility) || surface(main, '#rest.MuiCard-root', visibility) || stand(main, visibility, 'reposo');
-    const diet = surface(main, '#nutritionOrderEntrySection', visibility) || stand(main, visibility, 'regimen');
+      stand(main, visibility, 'signos vitales') || titledCard(main, visibility, 'signos vitales');
+    const alerts = surface(main, '#alertEntrySection', visibility) ||
+      surface(main, '#alertEntries.MuiCard-root,#alertEntries.MuiPaper-root', visibility) ||
+      stand(main, visibility, 'alertas') || titledCard(main, visibility, 'alertas');
+    // Without an order, Reposo/Régimen can render as bare cards: Eloísa adds the section once there is one.
+    const rest = surface(main, '#restEntrySection', visibility) ||
+      surface(main, '#rest.MuiCard-root,#rest.MuiPaper-root', visibility) ||
+      stand(main, visibility, 'reposo') || titledCard(main, visibility, 'reposo');
+    const diet = surface(main, '#nutritionOrderEntrySection', visibility) ||
+      surface(main, '#nutritionOrder.MuiCard-root,#nutritionOrder.MuiPaper-root', visibility) ||
+      stand(main, visibility, 'regimen') || titledCard(main, visibility, 'regimen');
     const requests = ['exam', 'surgery'].map(kind => surface(main, '[data-hhr-empty-request="' + kind + '"]', visibility)).filter(Boolean);
     const nodes = [note, handoff, vitals, alerts, rest, diet, ...requests].filter(Boolean);
     // Find the smallest shared native grid that can expose these cards. An

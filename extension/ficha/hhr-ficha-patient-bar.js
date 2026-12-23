@@ -155,7 +155,7 @@
   }
 
   function readResuscitationStatus() {
-    const section = document.getElementById('alertEntrySection');
+    const section = document.getElementById('alertEntrySection') || document.getElementById('alertEntries');
     if (isSectionHidden(section) || isLoadingCard(section)) return null;
     const marked = section.querySelector('[data-hhr-resuscitation-toggle] input[type="checkbox"]');
     if (marked) return { active: Boolean(marked.checked), fromCheckbox: true };
@@ -364,7 +364,7 @@
   }
 
   function navigateToDnr() {
-    navigateToSection(['alertEntrySection'], { flashAttr: 'data-hhr-bar-flash', flashValue: 'alarm' });
+    navigateToSection(['alertEntrySection', 'alertEntries'], { flashAttr: 'data-hhr-bar-flash', flashValue: 'alarm' });
   }
 
   function navigateToUnvalidated() {
@@ -700,7 +700,7 @@
   // Reflect toggling «No reanimación» immediately in the green bar.
   document.addEventListener('change', event => {
     if (!owned()) { dispose(true); return; }
-    if (lastOn && event.target?.matches?.('input[type="checkbox"]') && event.target.closest?.('#alertEntrySection')) refresh(true);
+    if (lastOn && event.target?.matches?.('input[type="checkbox"]') && event.target.closest?.('#alertEntrySection,#alertEntries')) refresh(true);
   }, sig(true));
 
   globalThis.HhrFichaPatientBar = Object.freeze({ refresh, setAge, formatAge, useHeader, dispose, clear: () => refresh(false) });

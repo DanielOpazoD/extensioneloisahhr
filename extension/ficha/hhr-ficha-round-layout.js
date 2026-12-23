@@ -6,6 +6,7 @@
     const el = root.isConnected ? document.getElementById(id) : null;
     return el && root.contains(el) ? el : (el || !root.isConnected ? root.querySelector('#' + id) : null);
   };
+  const cardOf = el => el?.matches('.MuiCard-root') ? el : el?.querySelector('.MuiCard-root');
   const breakpoints = { xs:0, sm:600, md:900, lg:1200, xl:1536 };
   function gridSpan(peer) {
     const fraction = getComputedStyle(peer).flexBasis;
@@ -332,7 +333,7 @@
           top += h;
         }
       }
-      const list = fill?.querySelector('#alertEntrySection > .MuiCard-root > .MuiCardContent-root > .MuiBox-root:first-child');
+      const list = cardOf(fill)?.querySelector(':scope > .MuiCardContent-root > .MuiBox-root:first-child');
       const listed = list?.childElementCount ? list.lastElementChild.getBoundingClientRect().bottom - list.firstElementChild.getBoundingClientRect().top : 0;
       const nextNeed = list ? Math.ceil(heights.get(fill) - list.getBoundingClientRect().height + listed) + 'px' : null;
       // Alerts are last in the handoff stack. Their offset already includes every preceding item.
@@ -377,8 +378,8 @@
       if (set(frame, '--hhr-round-line', leadingRows === 1 ? '' : String(leadingRows + 1))) tilesMutated = true;
       for (const [el, top] of offsets) set(el, '--hhr-round-offset', top ? top + 'px' : '');
       if (fill) set(fill, '--hhr-round-need', nextNeed || '');
-      if (leadCard && leadCard !== evoCard) leadCard.style.removeProperty('--hhr-round-floor');
-      leadCard = evoCard || null;
+      if (leadCard && leadCard !== card) leadCard.style.removeProperty('--hhr-round-floor');
+      leadCard = card || null;
       if (leadCard) set(leadCard, '--hhr-round-floor',
         fill ? 'max(0px, clamp(9rem, ' + (nextNeed || '9rem') + ', 21rem) + ' + (beside - around) + 'px)' : Math.max(0, beside - around) + 'px');
       const overviewState = () => overview.parentElement === frame && frame.getAttribute('data-hhr-round-overview') + ':' + overview.textContent;
@@ -587,10 +588,8 @@
           if (tiles.length === 9 && tiles[0]?.querySelector('[data-hhr-reading="vital-pam"]')) tokens.push('pam9');
           if (tokens.length) setSurfaceAttr(attrs, vitalGrid, 'data-hhr-round-vital-grid', tokens.join(' '));
         }
-        const qIn = (id, role, sel) => {
-          const el = byId(round, id);
-          return el?.closest('[data-hhr-round="' + role + '"]') ? el.querySelectorAll(sel) : [];
-        };
+        const qIn = (id, role, sel, el = byId(round, id)) =>
+          el?.closest('[data-hhr-round="' + role + '"]') ? el.querySelectorAll(sel) : [];
         for (const block of qIn('evolution', 'note', '[data-hhr-evolution-block]:not([data-hhr-evo-duplicate])')) {
           if (!block.querySelector(':scope > [data-hhr-note-text]')) continue;
           setSurfaceAttr(attrs, block, 'data-hhr-round-note-block', '');
@@ -607,7 +606,8 @@
           const both = Boolean(stack.firstElementChild.textContent.trim() && stack.children[1].textContent.trim());
           setSurfaceAttr(attrs, stack, 'data-hhr-round-diag-stack', both ? 'pair' : '');
         }
-        for (const stack of qIn('alertEntrySection', 'alerts', ':scope > .MuiCard-root > .MuiCardContent-root > .MuiStack-root')) {
+        const alertCard = cardOf(directChildren.find(el => el.getAttribute(attribute) === 'alerts'));
+        for (const stack of alertCard?.querySelectorAll(':scope > .MuiCardContent-root > .MuiStack-root') || []) {
           if (stack.querySelector('[data-hhr-reading-toggle="alert"]')) setSurfaceAttr(attrs, stack, 'data-hhr-round-alert-toggle', '');
         }
         const med = byId(round, 'medicationEntrySection');

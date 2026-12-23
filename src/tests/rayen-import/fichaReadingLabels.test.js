@@ -997,3 +997,27 @@ it('updates note disclosure marks surgically via refreshDisclosure and restores 
     expect(host.hasAttribute('data-hhr-disclosure-host')).toBe(false);
   } finally { labels.clear(); main.remove(); vi.restoreAllMocks(); }
 });
+
+it('opera con tarjetas directas #alertEntries y #shiftChangeObservation cuando faltan sus contenedores EntrySection', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  const main = document.createElement('main');
+  main.innerHTML =
+    '<div id="alertEntries" class="MuiCard-root"><div class="MuiCardHeader-root"><span class="MuiCardHeader-title">Alertas</span></div>' +
+    '<div class="MuiCardContent-root"><div class="MuiBox-root"></div><form><div class="MuiStack-root">' +
+    '<label><input type="checkbox" checked>No reanimación</label><label><input type="checkbox">Gestión de visitas</label>' +
+    '</div><div><div><textarea placeholder="Observaciones"></textarea></div><button disabled>Agregar</button></div></form></div></div>' +
+    '<div id="shiftChangeObservation" class="MuiCard-root"><div class="MuiCardHeader-root">' +
+    '<span class="MuiCardHeader-title">Observaciones de entrega de turno</span></div><div class="MuiCardContent-root">' +
+    '<div class="MuiBox-root"></div><form><input placeholder="Observaciones"><button disabled>Agregar</button></form></div></div>';
+  document.body.append(main);
+  const labels = globalThis.HhrFichaReadingLabels.create();
+  try {
+    labels.refresh(main, 'ep-bare');
+    expect(main.querySelector('#alertEntries')?.hasAttribute('data-hhr-entry-card')).toBe(true);
+    expect(main.querySelector('#shiftChangeObservation')?.hasAttribute('data-hhr-entry-card')).toBe(true);
+    expect(main.querySelector('[data-hhr-resuscitation-toggle]')?.getAttribute('data-hhr-resuscitation-state')).toBe('checked');
+    expect(main.querySelectorAll('[data-hhr-entry-open]')).toHaveLength(2);
+    labels.clear();
+    expect(main.querySelector('[data-hhr-entry-card],[data-hhr-entry-open],[data-hhr-resuscitation-toggle]')).toBeNull();
+  } finally { labels.clear(); main.remove(); vi.unstubAllGlobals(); }
+});
