@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.924
+
+- Corrección de deriva estructural `view_unrecognized` en el Resumen de enfermería (`/dashboard/encounter-list-nurse/:id`) y mejora de telemetría 0-PHI de deriva:
+  - **Reconocimiento resiliente de la ronda del Resumen (`hhr-ficha-round-map.js`, `hhr-ficha-round-layout.js`, `hhr-ficha-round-layout.css`, `hhr-ficha-reading-flow.css`):** cuando Eloísa omite o renombra los contenedores `<section id="...EntrySection">` (p. ej. en fichas de enfermería MUI 9), reconoce las tarjetas núcleo por su tarjeta interior (`#evolution`, `#shiftChangeObservation`, `#alertEntries`, `#rest`, `#nutritionOrder`) o por título nativo único ya asentado reutilizando la visibilidad pre-medida (sin lecturas de layout adicionales y conservando `view_unrecognized` fail-closed si la tarjeta realmente desaparece o hay duplicados ambiguos); generaliza el cálculo de `--hhr-round-need`, `--hhr-round-floor` y estilos/toggles de Alertas para tarjetas `#alertEntries` sin wrapper.
+  - **Compatibilidad de tarjetas directas en lectura, borradores y barra del paciente (`hhr-ficha-reading-labels.js`, `hhr-ficha-reading-labels.css`, `hhr-ficha-drafts.js`, `hhr-ficha-patient-bar.js`, `eloisa-map.js`, `eloisa-map-main.js`):** habilita etiquetas inline, edición, borradores locales y detección/navegación de «No reanimación» sobre `#alertEntries` y `#shiftChangeObservation` sin contenedor `EntrySection`, y registra la pestaña `encounter-event-tab-nurse-discharge` en `HhrEloisaMap.tabIds` sin alterar su cuerpo.
+  - **Diagnóstico 0-PHI más preciso ante derivas (`eloisa-drift-skeleton.js`):** lee `eloisaBuildId` desde `<script src>` (`_buildManifest`/`turbopack-*`) también en mundo aislado (dejando de reportar `unknown`), amplía el vocabulario técnico cerrado para IDs MUI 9/enfermería, registra tarjetas y formularios sin `section[id]` (`[id$="Form"]`, `.MuiCard-root[id]`) en `domSignals.sectionIds` sin duplicar secciones ya nombradas y conserva `MuiCard-root` como 5.ª clase estructural en el esqueleto.
+
 ## 0.48.923
 
 - Bloque 5 de fluidez en reemplazo completo de ficha, afinamiento de filtro Bloom CSS y compresión de plantillas PNG (sin cambios visuales):

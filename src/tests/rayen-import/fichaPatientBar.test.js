@@ -487,3 +487,20 @@ it('ignora respuestas de la primera visita en una vuelta A-B-A', async () => {
     expect(document.querySelector('[data-hhr-bar-count]')?.dataset.hhrBarCount).toBe('2');
   } finally { bar.clear(); bar.useHeader(null, null); }
 });
+
+it('detecta No reanimación en tarjeta directa #alertEntries sin contenedor #alertEntrySection', () => {
+  history.replaceState(null, '', '/dashboard/encounter-list-nurse/905');
+  document.body.innerHTML =
+    '<header id="menu-app-bar-element"><div class="MuiToolbar-root"><div class="MuiStack-root">' +
+    '<div class="MuiStack-root"><p class="MuiTypography-root">Paciente Sintético</p></div>' +
+    '<div class="MuiStack-root">' + pair('RUN', '11111111') + '</div>' +
+    '</div></div></header><main><div id="alertEntries" class="MuiCard-root"><div class="MuiCardContent-root">' +
+    '<label><input type="checkbox" checked> No reanimación</label></div></div></main>';
+  const bar = globalThis.HhrFichaPatientBar;
+  try {
+    bar.refresh(true);
+    expect(document.querySelector('[data-hhr-bar-dnr]')?.textContent).toBe('No reanimación');
+    bar.clear();
+    expect(document.querySelector('[data-hhr-bar-dnr]')).toBeNull();
+  } finally { bar.clear(); history.replaceState(null, '', '/'); }
+});

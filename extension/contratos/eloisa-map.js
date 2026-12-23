@@ -34,7 +34,8 @@
   const tabPrefix = 'encounter-event-tab-';
   const tabIds = Object.freeze({
     summary: tabPrefix + 'summary', history: tabPrefix + 'history', plan: tabPrefix + 'care-plan',
-    execution: tabPrefix + 'care-plan-execute', discharge: tabPrefix + 'discharge', antecedents: tabPrefix + 'antecedents',
+    execution: tabPrefix + 'care-plan-execute', discharge: tabPrefix + 'discharge',
+    nurseDischarge: tabPrefix + 'nurse-discharge', antecedents: tabPrefix + 'antecedents',
   });
   // The medical and nursing notes can have a single presentation wrapper above
   // the stack. Keep the path anchored to the card, never descend into another card.

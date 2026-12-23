@@ -19,8 +19,8 @@
     { match: /\b(?:intervenci[oó]n\s+quir[uú]rgica|solicitud\s+quir[uú]rgica|cirug[ií]a)\b/i, scope: 'surgery', name: 'Solicitud quirúrgica' },
   ];
   const INLINE_SECTIONS = [
-    { id: 'shiftChangeEntrySection', scope: 'handoff', name: 'Entrega de turno' },
-    { id: 'alertEntrySection', scope: 'alert', name: 'Alerta' },
+    { id: 'shiftChangeEntrySection', cardId: 'shiftChangeObservation', scope: 'handoff', name: 'Entrega de turno' },
+    { id: 'alertEntrySection', cardId: 'alertEntries', scope: 'alert', name: 'Alerta' },
   ];
   const IGNORED_ALERT_VALUE = /^no\s+reanimaci[oó]n$/i;
   const SAVE = /^(?:agregar|modificar|guardar|grabar|firmar|aceptar)\b/i;
@@ -273,7 +273,7 @@
   function inlineEntryOf(target) {
     if (!target?.matches?.('textarea,input:not([type]),input[type="text"]') || target.closest('dialog,[role="dialog"]')) return null;
     for (const spec of INLINE_SECTIONS) {
-      const section = target.closest('#' + spec.id);
+      const section = target.closest('#' + spec.id) || target.closest('#' + spec.cardId);
       if (section && inlineFieldOf(section) === target) return { ...spec, section, field: target };
     }
     return null;
@@ -304,7 +304,7 @@
     const encId = encIdOf();
     if (!encId) return;
     for (const spec of INLINE_SECTIONS) {
-      const section = document.getElementById(spec.id);
+      const section = document.getElementById(spec.id) || document.getElementById(spec.cardId);
       const field = inlineFieldOf(section);
       const prev = inlineStates.get(spec.scope);
       if (!section || !field) {
@@ -624,7 +624,7 @@
   }
   function clearInlineSection(section) {
     if (!section || !viewOn()) return;
-    const spec = INLINE_SECTIONS.find(item => item.id === section.id);
+    const spec = INLINE_SECTIONS.find(item => item.id === section.id || item.cardId === section.id);
     if (!spec) return;
     const state = inlineStates.get(spec.scope);
     const liveText = inlineFieldOf(section)?.value || state?.text || '';
@@ -765,7 +765,7 @@
     if (!owned()) { dispose(); return; }
     const paper = event.target.closest?.(select.dialogPaper);
     if (paper) submit(paper);
-    const inlineSec = event.target.closest?.('#alertEntrySection,#shiftChangeEntrySection');
+    const inlineSec = event.target.closest?.('#alertEntrySection,#shiftChangeEntrySection,#alertEntries,#shiftChangeObservation');
     if (inlineSec) clearInlineSection(inlineSec);
   }, sig(true));
   document.addEventListener('click', event => {
@@ -778,7 +778,7 @@
       forgetDischarge();
     }
     if (!paper && SAVE.test(words(button))) {
-      const inlineSec = button.closest('#alertEntrySection,#shiftChangeEntrySection');
+      const inlineSec = button.closest('#alertEntrySection,#shiftChangeEntrySection,#alertEntries,#shiftChangeObservation');
       if (inlineSec && !button.disabled) clearInlineSection(inlineSec);
     }
     if ((button.form && button.type === 'submit') || !SAVE.test(words(button))) return;

@@ -37,15 +37,15 @@
     'encounter event tab tabs tabpanel panel history care plan summary background discharge list dashboard ' +
     'entry entries section form medication medications dilution no pharma free indication indications ' +
     'procedure procedures diagnosis diagnostic referral request requests order orders test tests ram ' +
-    'allergy allergies operation theater input output hydric balance adverse obstetric vital signs physical ' +
-    'examination shift change observation observations estimated evolution rest nutrition alert alerts ' +
+    'allergy allergies operation theater input output hydric balance adverse obstetric gynecological vital sign signs physical ' +
+    'exam examination shift change observation observations estimated evolution rest nutrition alert alerts ' +
     'daily date time label helper text field button icon root main content header footer title subheader ' +
     'action actions menu item items app appbar bar element dialog modal popover select option checkbox ' +
     'radio switch table row cell head body container wrapper card paper box grid stack mui patient ' +
     'patients hospitalization hospital episode detail details view print filter filters search user role ' +
     'device devices invasive product products instrument instruments evaluation status state type name ' +
-    'nurse station worklist hcp long fade clinical operations notices prescription note notes hhr ' +
-    'standard single planning schedule treatment today yesterday frame tools start end primary rail'
+    'nurse nursing station worklist hcp long fade clinical operations notices prescription note notes hhr ' +
+    'standard single planning schedule treatment today yesterday frame tools start end primary rail execute medical service'
   ).split(' '));
 
   const STRUCTURAL_ATTRS = Object.freeze([
@@ -106,6 +106,18 @@
     return cleaned;
   };
 
+  // ISOLATED content scripts cannot access MAIN's globalThis.HhrEloisaBuildId; inspect script src URLs directly.
+  const readDocBuildId = doc => {
+    const scripts = doc?.scripts || [];
+    for (let i = 0; i < scripts.length; i += 1) {
+      const src = String(scripts[i]?.src || '');
+      const match = /\/_next\/static\/([A-Za-z0-9_-]{4,64})\/_(?:build|ssg)Manifest\.js/.exec(src) ||
+        /\/_next\/static\/chunks\/turbopack-([A-Za-z0-9_-]{4,64})\.js/.exec(src);
+      if (match) return match[1];
+    }
+    return '';
+  };
+
   const elementSignature = el => {
     const cls = el.classList ? [...el.classList].filter(c => SAFE_CLASS_RE.test(c)).slice(0, 3).join('.') : '';
     return el.tagName.toLowerCase() + (cls ? '.' + cls : '');
@@ -118,7 +130,7 @@
       if (safeId) parts.push(`id="${safeId}"`);
     }
     if (el.classList?.length) {
-      const classes = [...el.classList].filter(name => SAFE_CLASS_RE.test(name)).slice(0, 4);
+      const classes = [...el.classList].filter(name => SAFE_CLASS_RE.test(name)).slice(0, 5);
       if (classes.length) parts.push(`class="${classes.join(' ')}"`);
     }
     const testId = el.getAttribute?.('data-testid');
@@ -200,7 +212,9 @@
     }
     const tabIds = [...doc.querySelectorAll('[role="tab"][id]')]
       .map(el => sanitizeDeveloperId(el.id)).filter(Boolean).slice(0, 12);
-    const sectionIds = [...doc.querySelectorAll('section[id], main [id$="EntrySection"], main [id$="Section"]')]
+    const sectionIds = [...doc.querySelectorAll(
+      'section[id], main [id$="EntrySection"], main [id$="Section"], main [id$="Form"], main .MuiCard-root[id]',
+    )].filter(el => el.tagName === 'SECTION' || !el.closest?.('section[id]'))
       .map(el => sanitizeDeveloperId(el.id)).filter(Boolean).slice(0, 24);
     return Object.freeze({
       hasAppBar: Boolean(doc.getElementById('menu-app-bar-element') || doc.querySelector('header.MuiAppBar-root')),
@@ -233,7 +247,7 @@
       schema: SCHEMA,
       phiFree: true,
       extensionVersion: safeVersion,
-      eloisaBuildId: safeBuildId(buildId || root.HhrEloisaBuildId?.read?.() || ''),
+      eloisaBuildId: safeBuildId(buildId || root.HhrEloisaBuildId?.read?.() || readDocBuildId(doc)),
       failureCode: normalizedCode,
       target: safeTarget(target),
       routePattern: normalizeRoutePattern(pathname || win?.location?.pathname || '/'),

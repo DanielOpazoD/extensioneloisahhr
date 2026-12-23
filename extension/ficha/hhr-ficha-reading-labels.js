@@ -81,10 +81,12 @@
   // while it is open: that is not a reason to give the summary behind it another shape.
   const outsideSummary = 'dialog,[role=dialog],#hhr-prescription-print-modal,main [aria-hidden=true],[hidden]';
   const entrySections = [
-    { id:'shiftChangeEntrySection', field:'Observación de entrega', placeholder:'Escribir entrega…',
+    { id:'shiftChangeEntrySection', cardId:'shiftChangeObservation', field:'Observación de entrega', placeholder:'Escribir entrega…',
       action:'Agregar a entrega', suffix:'a entrega', open:'Agregar observación' },
-    { id:'alertEntrySection', field:'Nueva alerta', placeholder:'Escribir alerta…', action:'Agregar alerta', suffix:'alerta', open:'Agregar alerta' },
+    { id:'alertEntrySection', cardId:'alertEntries', field:'Nueva alerta', placeholder:'Escribir alerta…',
+      action:'Agregar alerta', suffix:'alerta', open:'Agregar alerta' },
   ];
+  const entryHost = (root, entry) => byId(root, entry.id) || byId(root, entry.cardId);
 
   const visitEntry = { ...entrySections[1], field:'Observación de visita', placeholder:'Escribir observación de visita…',
     action:'Agregar observación de visita', suffix:'observación de visita' };
@@ -239,7 +241,7 @@
 
   function entryFields(main, mark, source, editors) {
     for (const destination of entrySections) {
-      const section = byId(main, destination.id);
+      const section = entryHost(main, destination);
       if (!section) continue;
       const fields = [...section.querySelectorAll('textarea,input:not([type]),input[type=text]')]
         .filter(el => !el.closest(outsideSummary));
@@ -409,8 +411,8 @@
       queued = flush;
       queueMicrotask(flush);
     };
-    const WHOLE_DISCLOSURE = '#alertEntrySection,#shiftChangeEntrySection,#diagnosisEntrySection,' +
-      '#freeIndicationEntrySection,#medicationEntrySection,#dilutionEntrySection';
+    const WHOLE_DISCLOSURE = '#alertEntrySection,#alertEntries,#shiftChangeEntrySection,#shiftChangeObservation,' +
+      '#diagnosisEntrySection,#freeIndicationEntrySection,#medicationEntrySection,#dilutionEntrySection';
     const TABLE_DISCLOSURE = '#procedureEntrySection td,#diagnosisTestEntrySection td,#procedureOrderEntrySection td,' +
       '#referralRequestEntrySection td,#operationTheaterRequestEntrySection td,#invasiveDeviceEntrySection td,#allergyEntrySection td,#ramEntrySection td';
     const applyDisclosure = (button, text, whole, writeAttr) => {
@@ -456,7 +458,7 @@
             // The filter is drawn as an icon: its words are its name, and what the pointer reads over it.
             if (!control.hasAttribute('title') || control.title === name) label(control, 'title', name);
           }
-          else if (control.closest('#alertEntrySection') && /^(?:no reanimación|gestión de visitas)$/i.test(name)) {
+          else if (control.closest('#alertEntrySection,#alertEntries') && /^(?:no reanimación|gestión de visitas)$/i.test(name)) {
             label(control, 'data-hhr-reading-toggle', 'alert');
             alertToggles.push(control);
             if (/^gestión de visitas$/i.test(name)) label(control, 'data-hhr-visits-toggle', '');
@@ -472,19 +474,19 @@
           if (stack?.matches('.MuiStack-root') && toggle.nextElementSibling && alertToggles.includes(toggle.nextElementSibling)) {
             label(stack, 'data-hhr-alert-toggles', '');
           }
-          const content = toggle.closest('#alertEntrySection > .MuiCard-root > .MuiCardContent-root');
+          const content = toggle.closest('#alertEntrySection > .MuiCard-root > .MuiCardContent-root, #alertEntries > .MuiCardContent-root');
           if (content && content.children.length >= 2 && content.firstElementChild?.matches('.MuiBox-root') &&
               content.firstElementChild.nextElementSibling === content.lastElementChild &&
               content.lastElementChild.contains(toggle)) {
             label(content, 'data-hhr-alert-split', '');
           }
         }
-        for (const box of byId(main, 'alertEntrySection')?.querySelectorAll('.MuiCardContent-root > .MuiBox-root') || []) {
+        for (const box of (byId(main, 'alertEntrySection') || byId(main, 'alertEntries'))?.querySelectorAll('.MuiCardContent-root > .MuiBox-root') || []) {
           if (box.querySelector(':scope > .MuiStack-root .MuiIconButton-sizeSmall')) label(box, 'data-hhr-alert-list', '');
         }
         entryFields(main, label, source, desktop ? nextEditors : null);
         for (const row of nextEditors.keys()) {
-          const card = row.closest('#shiftChangeEntrySection > .MuiCard-root, #alertEntrySection > .MuiCard-root');
+          const card = row.closest('#shiftChangeEntrySection > .MuiCard-root, #alertEntrySection > .MuiCard-root, #shiftChangeObservation, #alertEntries');
           if (card?.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-title')) label(card, 'data-hhr-entry-card', '');
         }
         labelActions(main, label, source, encounter);
@@ -596,7 +598,7 @@
         const authors = [];
         const archivedRows = new Set();
         // Find the two columns by their contents. Rayen can wrap the new rows together or change the icon size.
-        const entrySecs = ['alertEntrySection', 'shiftChangeEntrySection'].map(id => byId(main, id)).filter(Boolean);
+        const entrySecs = entrySections.map(e => entryHost(main, e)).filter(Boolean);
         for (const caption of entrySecs.flatMap(s => [...s.querySelectorAll('.MuiCardContent-root > .MuiBox-root .MuiTypography-caption')])) {
           const entry = globalThis.HhrEloisaMap.entryRowOf(caption, list);
           if (!entry) continue;
@@ -610,7 +612,7 @@
           authors.push(said.firstElementChild);
           const elapsed = !caption.children.length && age(caption.textContent);
           if (elapsed) label(caption, 'data-hhr-age', elapsed);
-          const card = row.closest('[id$="EntrySection"] > .MuiCard-root');
+          const card = row.closest('[id$="EntrySection"] > .MuiCard-root, #alertEntries, #shiftChangeObservation');
           if (card) label(card, 'data-hhr-entries', '');
         }
         const formOnly = handoff?.querySelector(':scope > .MuiCardContent-root > .MuiStack-root:only-child > form:only-child');
@@ -758,7 +760,7 @@
       }
       if (episode !== encounter) { arrived = new Set(); openedAt = performance.now(); seenFields = new WeakSet(); }
       // Rayen autofocuses new alert fields even on a return to Resumen. Respect subsequent input and drafts.
-      const focusSecs = main ? ['alertEntrySection', 'shiftChangeEntrySection'].map(id => byId(main, id)).filter(Boolean) : [];
+      const focusSecs = main ? entrySections.map(e => entryHost(main, e)).filter(Boolean) : [];
       for (const field of focusSecs.flatMap(s => [...s.querySelectorAll('textarea,input:not([type="checkbox"])')])) {
         const first = !seenFields.has(field); seenFields.add(field);
         if (!first || field !== document.activeElement || lastInput >= Math.max(openedAt, summaryReturn) || field.value) continue;
@@ -779,7 +781,7 @@
         main?.addEventListener('hhr:handoff-archived', onSectionMutation);
       }
       const nextSections = new Set();
-      if (desktop) for (const {id} of entrySections) { const s = byId(main, id); if (s) nextSections.add(s); }
+      if (desktop) for (const e of entrySections) { const s = entryHost(main, e); if (s) nextSections.add(s); }
       for (const [s, stop] of sectionWatches) if (!nextSections.has(s)) { stop(); sectionWatches.delete(s); }
       const filter = ['hidden', 'aria-hidden', 'aria-expanded', 'aria-checked', 'aria-invalid', 'aria-busy',
         'aria-label', 'aria-labelledby', 'disabled', 'readonly', 'placeholder', 'role'];
