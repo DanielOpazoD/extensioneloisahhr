@@ -52,9 +52,6 @@
  "clinico/clinical-day-runtime.js": {
   "wide": 4
  },
- "clinico/clinical-panel-history.js": {
-  "wide": 1
- },
  "contenido/content-hhr-patient-documents.js": {
   "wide": 5
  },
@@ -138,9 +135,6 @@
  },
  "fichamedico/fichamedico-patient-context.js": {
   "wide": 5
- },
- "gestion-camas/cudyr-capture-support.js": {
-  "wide": 1
  },
  "gestion-camas/gestion-camas-connection-indicator.js": {
   "wide": 0,

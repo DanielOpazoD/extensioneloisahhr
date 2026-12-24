@@ -9,7 +9,7 @@ import '../../../extension/clinico/clinical-day-runtime.js';
 import '../../../extension/fichamedico/fichamedico-history-read-model.js';
 import '../../../extension/fichamedico/fichamedico-device-evidence-runtime.js';
 import '../../../extension/fichamedico/fichamedico-clinical-client.js';
-import '../../../extension/gestion-camas/cudyr-capture-support.js';
+import '../../../extension/gestion-camas/gestion-camas-cudyr.js';
 import '../../../extension/clinico/clinical-score-runtime.js';
 import '../../../extension/clinico/clinical-score-write-model.js';
 import '../../../extension/clinico/clinical-score-write-runtime.js';

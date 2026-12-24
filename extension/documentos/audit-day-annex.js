@@ -2,7 +2,7 @@
  * audit-day-annex.js (extension — importScripts in the SW, require() in tests)
  *
  * Eloísa's official history report cannot be generated for a day mainland Chile skipped midnight
- * (see audit-history-segments.js). Ficha Médico's clinical history JSON still holds that day's
+ * (see audit-history-reconstruction.js). Ficha Médico's clinical history JSON still holds that day's
  * records, so this builds an annex that reproduces them, labelled as made by HHR and not official.
  *
  * Values are copied as Eloísa gives them; nothing is summarised. The JSON writes times without an

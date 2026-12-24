@@ -8,9 +8,6 @@ import { describe, expect, it, vi } from 'vitest';
 const extensionSource = (file: string) => readFileSync(path.resolve('extension', file), 'utf8');
 const eloisaMapSource = extensionSource('contratos/eloisa-map.js');
 const runtimeSource = extensionSource('clinico/clinical-report-runtime.js');
-const hospitalizationReportSearchSource = extensionSource(
-  'documentos/hospitalization-report-search-runtime.js'
-);
 const hospitalizationReportsSource = extensionSource('documentos/hospitalization-reports-runtime.js');
 const epicrisisDownloadSource = extensionSource('documentos/epicrisis-download-runtime.js');
 type RuntimeDependencies = Record<string, unknown>;
@@ -25,14 +22,8 @@ const loadFactory = () => {
   });
   vm.runInContext(extensionSource('contratos/shared-text-dom.js'), context);
   vm.runInContext(eloisaMapSource, context, { filename: 'contratos/eloisa-map.js' });
-  vm.runInContext(hospitalizationReportSearchSource, context, {
-    filename: 'documentos/hospitalization-report-search-runtime.js',
-  });
   vm.runInContext(hospitalizationReportsSource, context, {
     filename: 'documentos/hospitalization-reports-runtime.js',
-  });
-  vm.runInContext(extensionSource('documentos/epicrisis-pdf-download.js'), context, {
-    filename: 'documentos/epicrisis-pdf-download.js',
   });
   vm.runInContext(epicrisisDownloadSource, context, { filename: 'documentos/epicrisis-download-runtime.js' });
   vm.runInContext(runtimeSource, context, { filename: 'clinico/clinical-report-runtime.js' });

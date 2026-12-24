@@ -17,8 +17,6 @@ import '../../../extension/salud/hhr-connection-presentation.js';
 import '../../../extension/salud/hhr-connection-center-runtime.js';
 import '../../../extension/salud/runtime-loader.js';
 import '../../../extension/gestion-camas/gestion-camas-session.js';
-import '../../../extension/gestion-camas/gestion-camas-session-verification.js';
-import '../../../extension/gestion-camas/gestion-camas-session-health.js';
 import '../../../extension/gestion-camas/gestion-camas-health.js';
 import '../../../extension/gestion-camas/gestion-camas-runtime.js';
 import '../../../extension/gestion-camas/gestion-camas-egreso-lookup.js';

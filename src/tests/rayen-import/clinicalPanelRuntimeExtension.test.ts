@@ -2,8 +2,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { loadWorker } from '../support/workerHarness.js';
-import '../../../extension/clinico/clinical-panel-fetch.js';
-import '../../../extension/clinico/clinical-panel-history.js';
 import '../../../extension/clinico/clinical-panel-runtime.js';
 
 type FetchInput = {
