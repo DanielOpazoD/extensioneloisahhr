@@ -499,3 +499,45 @@ it('informa una espera vencida por lectura compartida, sin otro intento al volve
     expect(vi.getTimerCount()).toBe(0);
   } finally { document.removeEventListener('hhr:summary-expired',collect); }
 });
+
+it.each([
+  'encounter/patientHeaderData/7/false',
+  'encounter/dischargeStatus/7',
+  'encounter/7/isolationEncounter/1/getAll',
+  'encounter/lastEncounterEvent/7',
+  'encounter/hospitalAdmissionOrder/getEstimatedDischarge/7',
+  'facility/1342/patient/getPatientMedicalProblem?encId=7',
+  'carePlanAssignedCare/7?page=0&limit=100&showAll=false',
+  'carePlanMedication/7?isSuspended=false&limit=14&page=1',
+  'carePlanProcedure/7',
+  'carePlanFreeIndication/7',
+  'encounter/7/getPatientEncounterHistoryReportServer/false/0/0/-14',
+  'encounter/RolesHistoryEntry/7/7',
+  'encounter/categoryEntryListHistory/7/7',
+])('recovers transient 503 once on read-only header, care plan, and history GETs (%s)', async apiPath => {
+  const {fetch,opt} = setup();
+  const target = 'https://fichamedicoback.rayensalud.cl/api/' + apiPath;
+  fetch.mockResolvedValueOnce(fail());
+  const pending = opt.fetch(target, init);
+  await vi.advanceTimersByTimeAsync(700);
+  expect((await pending).ok).toBe(true);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(opt.stats()).toMatchObject({ retries: 1, recovered: 1, inFlight: 0 });
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it.each([
+  'encounter/sync/7',
+  'encounter/patientHeaderData/8/false',
+  'carePlanMedication/7?other=1',
+  'carePlanMedication/7/save',
+  'encounter/8/getPatientEncounterHistoryReportServer/false/0/0/-14',
+])('never retries sync, foreign-episode, or unallowlisted care-plan/history paths (%s)', async apiPath => {
+  const {fetch,opt} = setup();
+  const target = 'https://fichamedicoback.rayensalud.cl/api/' + apiPath;
+  fetch.mockResolvedValueOnce(fail());
+  const pending = opt.fetch(target, init);
+  await vi.advanceTimersByTimeAsync(13000);
+  expect((await pending).status).toBe(503);
+  expect(fetch).toHaveBeenCalledOnce();
+});

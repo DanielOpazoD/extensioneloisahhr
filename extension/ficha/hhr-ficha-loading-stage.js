@@ -690,10 +690,17 @@
     const onPointerDown = event => {
       if (disposed || event?.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = event.target?.closest?.('a[href]');
-      if (!link) return;
-      const href = link.getAttribute('href') || '';
-      if (map?.chartDestination?.(href)) warmFichaBundle();
-      else if (map?.isWorklist?.(href)) warmWorklistBundle();
+      if (link) {
+        const href = link.getAttribute('href') || '';
+        if (map?.chartDestination?.(href)) warmFichaBundle();
+        else if (map?.isWorklist?.(href)) warmWorklistBundle();
+        return;
+      }
+      const tab = event.target?.closest?.('[role="tab"]');
+      if (!tab || tab.getAttribute('aria-selected') === 'true') return;
+      if (tab.id === map?.tabIds?.plan) warmBundle('ficha-care-plan', 'HhrFichaCarePlan');
+      else if (tab.id === map?.tabIds?.history) warmBundle('ficha-history', 'HhrHistoryDateNavigation');
+      else if (tab.id === map?.tabIds?.discharge) warmBundle('ficha-discharge', 'HhrFichaDischarge');
     };
     const queueBody = (key, isSummary, saved = false) => {
       if (tabTimer) win.clearTimeout(tabTimer);
@@ -740,15 +747,9 @@
       };
     };
 
-    const onPageHide = () => {
-      latestHint = null;
-      finish({ remember:false });
-      episodeKey = completedEpisode = '';
-    };
+    const onPageHide = () => { latestHint = null; finish({ remember: false }); episodeKey = completedEpisode = ''; };
     const onPageShow = event => { if (event.persisted) onRouteChange(); };
     const onReady = () => { if (active) sync(); };
-    // The external viewer can finish before the tab debounce. Its load event is only
-    // a presentation signal. Never inspect the embedded document or retain its URL.
     const onViewerLoad = ({ target }) => {
       if ((!tabTimer && !active) || target?.localName !== 'iframe') return;
       if (!target.matches(globalThis.HhrEloisaMap.select.antecedentsViewer)) return;
@@ -756,26 +757,18 @@
       if (active) scheduleSync();
     };
     const docListeners = [
-      ['load', onViewerLoad, { capture: true }],
-      ['DOMContentLoaded', onReady],
-      ['pointerdown', onPointerDown, { capture: true, passive: true }],
-      ['click', onTabClick, { capture: true, passive: true }],
+      ['load', onViewerLoad, { capture: true }], ['DOMContentLoaded', onReady],
+      ['pointerdown', onPointerDown, { capture: true, passive: true }], ['click', onTabClick, { capture: true, passive: true }],
     ];
     const winListeners = [
-      ['pagehide', onPageHide], ['pageshow', onPageShow],
-      ['message', onWindowMessage], ['hhr:fichamedico-locationchange', onRouteChange],
-      ['popstate', onRouteChange], ['hashchange', onRouteChange],
+      ['pagehide', onPageHide], ['pageshow', onPageShow], ['message', onWindowMessage],
+      ['hhr:fichamedico-locationchange', onRouteChange], ['popstate', onRouteChange], ['hashchange', onRouteChange],
       ['resize', () => { invalidateBarMetrics(); scheduleSync(); }, { passive: true }],
     ];
     for (const [ev, fn, opts] of docListeners) doc.addEventListener(ev, fn, opts);
     for (const [ev, fn, opts] of winListeners) win.addEventListener(ev, fn, opts);
-
     const dispose = () => {
-      disposed = true;
-      root.removeAttribute(DASHBOARD);
-      latestHint = null;
-      finish({ remember: false });
-      host.remove();
+      disposed = true; root.removeAttribute(DASHBOARD); latestHint = null; finish({ remember: false }); host.remove();
       for (const [ev, fn, opts] of docListeners) doc.removeEventListener(ev, fn, Boolean(opts?.capture));
       for (const [ev, fn] of winListeners) win.removeEventListener(ev, fn);
     };
