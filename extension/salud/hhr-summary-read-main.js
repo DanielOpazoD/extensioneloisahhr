@@ -1,21 +1,38 @@
-// One recovery per shared, authenticated summary GET. Never replay commands or speculative work.
+// One recovery per shared, authenticated chart GET (Resumen, header, Plan de tratamiento, Historial).
+// Never replay sync/commands, writes, or speculative warm-up work.
 (() => {
   'use strict';
-  const forms = /^encounterFormEntry\/(\d+)\/\d+\/(?:VITAL_SIGNS|DOC_GENERAL|DOC_SEGMENTARY|0)\/\d+$/;
-  const sections =
-    /^(?:alertEntry|observationEntry|diagnosisTestEntry|medicationRequestEntry|procedureOrderEntry|invasiveDeviceEntry)\/(\d+)\/\d+\/\d+$/;
-  const otherSections =
-    /^(?:medicationDilutionRequestEntry|procedureEntry|referralRequestEntry|ramEntry|allergyEntry|adverseEventEntry)\/(\d+)\/\d+\/\d+$/;
-  const exams = /^(?:diagnosisEntry|physicalExamEntry)\/(\d+)\/\d+\/\d+\/\d+$/;
-  const orders = /^(?:nutritionOrderEntry|restEntry|operationTheaterRequestEntry)\/(\d+)\/\d+$/;
-  const vitals = /^vitalSignEntry\/(\d+)\/\d+\/VITAL_SIGN_ENTRY\/\d+$/;
-  const alternative = /^alternativeMedicationRequestEntry\/(\d+)\/(?:true|false)\/\d+\/\d+$/;
-  const handoff = /^shiftChangeObservationEntry\/(\d+)\/(?:\d+\/)?\d+$/;
+  const es = 'encounter/entrySummary/';
+  const forms = new RegExp(`^${es}encounterFormEntry/(\\d+)/\\d+/(?:VITAL_SIGNS|DOC_GENERAL|DOC_SEGMENTARY|0)/\\d+$`);
+  const sections = new RegExp(
+    `^${es}(?:alertEntry|observationEntry|diagnosisTestEntry|medicationRequestEntry|procedureOrderEntry|invasiveDeviceEntry)/(\\d+)/\\d+/\\d+$`
+  );
+  const otherSections = new RegExp(
+    `^${es}(?:medicationDilutionRequestEntry|procedureEntry|referralRequestEntry|ramEntry|allergyEntry|adverseEventEntry)/(\\d+)/\\d+/\\d+$`
+  );
+  const exams = new RegExp(`^${es}(?:diagnosisEntry|physicalExamEntry)/(\\d+)/\\d+/\\d+/\\d+$`);
+  const orders = new RegExp(`^${es}(?:nutritionOrderEntry|restEntry|operationTheaterRequestEntry)/(\\d+)/\\d+$`);
+  const vitals = new RegExp(`^${es}vitalSignEntry/(\\d+)/\\d+/VITAL_SIGN_ENTRY/\\d+$`);
+  const alternative = new RegExp(`^${es}alternativeMedicationRequestEntry/(\\d+)/(?:true|false)/\\d+/\\d+$`);
+  const handoff = new RegExp(`^${es}shiftChangeObservationEntry/(\\d+)/(?:\\d+/)?\\d+$`);
   // Balance reads have a date window. Never extend retry to unrelated query parameters.
   const dateTime = String.raw`\d{4}-\d{2}-\d{2}T\d{2}(?::|%3A)\d{2}(?::|%3A)\d{2}`;
-  const balance = new RegExp(String.raw`^inputOutputHydricBalanceEntry/(\d+)/\d+/\d+\?dateTimeFrom=${dateTime}&dateTimeTo=${dateTime}&type=&itemId=$`);
-  const reads = [forms, sections, otherSections, exams, orders, vitals, alternative, handoff, balance];
-  const prefix = 'https://fichamedicoback.rayensalud.cl/api/encounter/entrySummary/';
+  const balance = new RegExp(
+    String.raw`^${es}inputOutputHydricBalanceEntry/(\d+)/\d+/\d+\?dateTimeFrom=${dateTime}&dateTimeTo=${dateTime}&type=&itemId=$`
+  );
+  const header = /^encounter\/patientHeaderData\/([1-9]\d{0,15})\/false$/;
+  const meta = /^encounter\/(?:dischargeStatus|lastEncounterEvent|hospitalAdmissionOrder\/getEstimatedDischarge)\/([1-9]\d{0,15})$/;
+  const isolation = /^encounter\/([1-9]\d{0,15})\/isolationEncounter\/\d+\/getAll$/;
+  const problem = /^facility\/\d+\/patient\/getPatientMedicalProblem\?encId=([1-9]\d{0,15})$/;
+  const cpParam = '(?:isSuspended=(?:true|false)|showAll=(?:true|false)|page=\\d+|limit=\\d+|pageSize=\\d+|size=\\d+|status=[a-zA-Z0-9_-]+)';
+  const carePlan = new RegExp(`^carePlan(?:AssignedCare|Medication|Procedure|FreeIndication)/([1-9]\\d{0,15})(?:/\\d+)*(?:\\?${cpParam}(?:&${cpParam})*)?$`);
+  const historyReport = /^encounter\/([1-9]\d{0,15})\/getPatientEncounterHistoryReportServer\/(?:true|false)\/\d+\/\d+\/-?\d+$/;
+  const historyAux = /^encounter\/(?:RolesHistoryEntry|categoryEntryListHistory)\/([1-9]\d{0,15})(?:\/\d+)*$/;
+  const reads = [
+    forms, sections, otherSections, exams, orders, vitals, alternative, handoff, balance,
+    header, meta, isolation, problem, carePlan, historyReport, historyAux,
+  ];
+  const prefix = 'https://fichamedicoback.rayensalud.cl/api/';
   const episodeOf = location => globalThis.HhrEloisaMap?.episodeOf(location);
   const errors = globalThis.HhrClinicalReadErrors;
 

@@ -23,12 +23,19 @@
     const sourceUrl = window.location.href;
     const current = () => !disposed && root.isConnected && root.contains(host) && button.parentNode === host &&
       window.location.href === sourceUrl && isCurrent();
+    let stopObserving = () => {};
     const dispose = () => {
-      disposed = true; observer.disconnect(); lineBreak.remove(); button.remove(); feedback.remove();
+      disposed = true; stopObserving(); lineBreak.remove(); button.remove(); feedback.remove();
       if (host.__hhrReadRecovery?.dispose === dispose) delete host.__hhrReadRecovery;
     };
-    const observer = new MutationObserver(() => { if (!current()) dispose(); });
-    observer.observe(root, { childList: true, subtree: true });
+    const checkCurrent = () => { if (!current()) dispose(); };
+    stopObserving = globalThis.HhrDomObserverHub?.watchElement
+      ? globalThis.HhrDomObserverHub.watchElement(root, checkCurrent, { childList: true, subtree: true })
+      : (() => {
+        const observer = new MutationObserver(checkCurrent);
+        observer.observe(root, { childList: true, subtree: true });
+        return () => observer.disconnect();
+      })();
     button.addEventListener('click', async () => {
       if (pending || !current()) return;
       pending = true; button.disabled = true; feedback.textContent = ' Comprobando conexión…';

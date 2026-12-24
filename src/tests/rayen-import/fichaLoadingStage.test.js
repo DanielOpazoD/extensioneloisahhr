@@ -1416,3 +1416,32 @@ it('detecta el vaciado de un panel persistente y libera los controles sin texto 
     expect(tabPending(main)).toBe(false);
   } finally { main.remove(); }
 });
+
+it('precalienta los paquetes diferidos de Plan de tratamiento, Historial y Egreso en pointerdown', () => {
+  const sendMessage = vi.fn(() => Promise.resolve({ ok: true }));
+  const stage = globalThis.HhrFichaLoadingStage.create({
+    chromeApi: { runtime: { sendMessage } },
+    runtimeMessages: { LOAD_CENTER_BUNDLE: 'RAYEN_LOAD_CENTER_BUNDLE' },
+    themes: { cached: () => 'compact' },
+  });
+  const wrap = document.createElement('div');
+  wrap.innerHTML =
+    '<button role="tab" id="encounter-event-tab-summary" aria-selected="true">Resumen</button>' +
+    '<button role="tab" id="encounter-event-tab-care-plan" aria-selected="false">Plan</button>' +
+    '<button role="tab" id="encounter-event-tab-history" aria-selected="false">Historial</button>' +
+    '<button role="tab" id="encounter-event-tab-discharge" aria-selected="false">Egreso</button>';
+  document.body.append(wrap);
+  try {
+    for (const id of ['encounter-event-tab-summary', 'encounter-event-tab-care-plan', 'encounter-event-tab-history', 'encounter-event-tab-discharge']) {
+      wrap.querySelector('#' + id).dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    }
+    expect(sendMessage.mock.calls.map(([msg]) => msg)).toEqual([
+      { type: 'RAYEN_LOAD_CENTER_BUNDLE', bundle: 'ficha-care-plan' },
+      { type: 'RAYEN_LOAD_CENTER_BUNDLE', bundle: 'ficha-history' },
+      { type: 'RAYEN_LOAD_CENTER_BUNDLE', bundle: 'ficha-discharge' },
+    ]);
+  } finally {
+    stage.dispose();
+    wrap.remove();
+  }
+});

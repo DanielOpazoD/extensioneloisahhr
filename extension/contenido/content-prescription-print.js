@@ -291,10 +291,8 @@
         return;
       }
       if (message?.type === 'RAYEN_EXTENSION_FICHA_UI_PING') {
-        sendMessage({ type: runtimeMessages.EXTENSION_RUNTIME_CONTEXT_REQUEST })
-          .then(context => sendResponse({ uiReady: Boolean(context?.runtimeGeneration), uiBuildVersion: uiLifecycle.version }))
-          .catch(() => sendResponse({ uiReady: false }));
-        return true;
+        sendResponse({ uiReady: Boolean(chrome.runtime?.id && active && uiLifecycle.owns()), uiBuildVersion: uiLifecycle.version });
+        return false;
       }
       if (!message || message.type !== 'RAYEN_EXTENSION_HEALTH_PUSH' || !message.report ||
           !healthPushOrdering.accept(message)) return;

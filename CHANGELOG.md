@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.928
+
+- Ola 2 de resiliencia nativa en Eloísa, precarga de pestañas y menor tráfico IPC (sin cambios visuales ni de contratos 0-PHI):
+  - **Recuperación automática ante microcortes en todas las pestañas de la ficha (`hhr-summary-read-main.js`):** extiende el reintento acotado (1 intento + espera `online`, cancelable al navegar/escribir/cambiar sesión) a lecturas GET autenticadas y de solo lectura de cabecera (`patientHeaderData`, `dischargeStatus`, `isolationEncounter`, `lastEncounterEvent`, `getEstimatedDischarge`, `getPatientMedicalProblem`), Plan de tratamiento (`carePlan*` con parámetros estrictamente permitidos) e Historial (`getPatientEncounterHistoryReportServer`, `RolesHistoryEntry`, `categoryEntryListHistory`), sin tocar nunca `/encounter/sync` ni escrituras.
+  - **Precarga de paquetes diferidos de pestañas en `pointerdown` (`hhr-ficha-loading-stage.js`):** adelanta ~80–120 ms la inyección de `ficha-care-plan`, `ficha-history` y `ficha-discharge` al presionar la pestaña, en paralelo al precalentamiento de datos.
+  - **Eliminación de salto IPC redundante y uso del hub compartido (`content-prescription-print.js`, `hhr-read-recovery.js`):** responde `RAYEN_EXTENSION_FICHA_UI_PING` directamente sin rebotar un segundo `EXTENSION_RUNTIME_CONTEXT_REQUEST` al Service Worker y canaliza el observador de `hhr-read-recovery.js` por `HhrDomObserverHub.watchElement`.
+
 ## 0.48.927
 
 - Ola 1 de higiene MV3 y estabilidad en turnos de 12 horas (sin cambios visuales ni de contratos 0-PHI):
