@@ -143,7 +143,8 @@
         @media (forced-colors:active) { forced-color-adjust:none; background:ButtonText; }
       }
     }
-    /* Fields: static labels above inputs, soft line, green focus ring, uniform 32/44 px height. */
+    /* Fields: static labels above inputs, soft line, green focus ring, uniform 32/44 px height. The label is followed, not
+       always next to its field: a row of tools may sit between them (Evolución), and MUI's notch must not cut the line. */
     .MuiFormControl-root {
       min-inline-size:0;
       > .MuiInputLabel-root.MuiInputLabel-outlined {
@@ -153,8 +154,8 @@
         &.Mui-focused { color:var(--hhr-ficha-action); }
         &.Mui-error { color:var(--hhr-ficha-alarm); }
       }
-      > .MuiInputLabel-root + :is(.MuiInputBase-root,.MuiPickersInputBase-root) .MuiOutlinedInput-notchedOutline,
-      > .MuiInputLabel-root + :is(.MuiInputBase-root,.MuiPickersInputBase-root) .MuiPickersOutlinedInput-notchedOutline {
+      > .MuiInputLabel-root ~ :is(.MuiInputBase-root,.MuiPickersInputBase-root) .MuiOutlinedInput-notchedOutline,
+      > .MuiInputLabel-root ~ :is(.MuiInputBase-root,.MuiPickersInputBase-root) .MuiPickersOutlinedInput-notchedOutline {
         inset-block-start:0; border-color:var(--hhr-ficha-button-line);
         legend { display:none; }
       }

@@ -60,8 +60,13 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
       .fixture-writing .fixture-tools { display:flex; flex-direction:row; align-items:center; justify-content:flex-end; height:42px; gap:12px }
       .fixture-writing .fixture-minimized .MuiDialogContent-root { display:none }
       .fixture-writing .fixture-minimized.custom-dialog-paper { height:60px }
-      .fixture-writing .MuiInputBase-root { position:relative; padding:12px; border:1px solid #bad4cf; border-radius:6px; display:flex }
+      .fixture-writing .MuiInputBase-root { position:relative; padding:12px; border:0; border-radius:6px; display:flex }
       .fixture-writing .MuiInputBase-root textarea { padding:0; border:none; width:100%; outline:none }
+      .fixture-writing .MuiOutlinedInput-notchedOutline { position:absolute; inset:-5px 0 0; margin:0; padding:0 8px;
+        pointer-events:none; border:1px solid #bad4cf; border-radius:inherit; overflow:hidden; min-width:0; text-align:left }
+      .fixture-writing .MuiOutlinedInput-notchedOutline legend { float:unset; width:auto; overflow:hidden; display:block;
+        padding:0; height:11px; font-size:.75em; visibility:hidden; max-width:100%; white-space:nowrap }
+      .fixture-writing .MuiOutlinedInput-notchedOutline legend > span { padding-inline:5px; display:inline-block; opacity:0; visibility:visible }
     `});
     await page.evaluate(() => {
       window.labCalls = [];
@@ -208,9 +213,11 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
       restore.onclick = () => toggle(false);
       root.querySelector('.MuiDialogContent-root').innerHTML = `<form class="MuiStack-root">
         <div class="MuiStack-root" style="flex-direction:column;gap:16px">
-          <div class="MuiFormControl-root"><label>Evolución *</label><div class="MuiInputBase-root MuiInputBase-multiline">
+          <div class="MuiFormControl-root"><label class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-outlined MuiInputLabel-shrink"
+            >Evolución *</label><div class="MuiInputBase-root MuiOutlinedInput-root MuiInputBase-multiline">
             <textarea rows="10" style="height:220px;overflow:hidden"></textarea>
             <textarea aria-hidden="true" readonly style="position:absolute;visibility:hidden"></textarea>
+            <fieldset aria-hidden="true" class="MuiOutlinedInput-notchedOutline"><legend><span>Evolución *</span></legend></fieldset>
           </div><p class="MuiFormHelperText-root" style="margin:0">0 / 8.000</p>
           <p class="MuiFormHelperText-root fixture-error">Debe tener al menos 5 caracteres</p></div>
           <div class="MuiStack-root fixture-tools"><button class="MuiIconButton-root" type="button" aria-label="Plantillas">☷</button>
@@ -254,6 +261,16 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     });
     await rail.waitFor();
     await settle(page);
+    // DEC-177. As on the page, the writing tools sit between Eloísa's label and its field: MUI's <legend> would cut a
+    // notch in the top line of Evolución. The whole line stays drawn, at the top of the field.
+    assert.equal(await paper.locator('.MuiFormControl-root > .MuiInputLabel-root + .hhr-writing-actions + .MuiInputBase-root').count(),1);
+    const outline = await paper.locator('[data-hhr-templates-control] .MuiOutlinedInput-notchedOutline').evaluate(line => {
+      const legend = line.querySelector('legend'), style = getComputedStyle(line);
+      return {legend:getComputedStyle(legend).display, width:legend.getBoundingClientRect().width,
+        top:Math.round(line.getBoundingClientRect().top - line.parentElement.getBoundingClientRect().top),
+        edge:[style.borderTopWidth, style.borderTopStyle, style.borderTopColor === style.borderLeftColor]};
+    });
+    assert.deepEqual(outline,{legend:'none',width:0,top:0,edge:['1px','solid',true]},'Sin hueco en el borde superior de Evolución');
     assert.equal(await paper.locator('.MuiFormHelperText-root:visible').count(),0);
     const error = paper.locator('.fixture-error');
     await error.evaluate(el => { el.textContent = 'No se pudo guardar'; });
@@ -669,8 +686,12 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
         el.getBoundingClientRect().left >= 0 && el.getBoundingClientRect().right <= innerWidth + 1));
       await menu.getByRole('menuitem',{name,exact:true}).click();
       await scale.getByLabel('Fecha de valoración').waitFor();
-      assert.ok(await scale.evaluate(el => !el.matches(':modal') && el.scrollWidth <= el.clientWidth + 1 &&
-        Math.abs(el.offsetHeight - el.parentElement.offsetHeight) <= 2));
+      // DEC-171, DEC-177: the scale is the one card on the tray of the panel and takes all of its height.
+      assert.ok(await scale.evaluate(el => {
+        const tray = getComputedStyle(el.parentElement);
+        const inner = el.parentElement.clientHeight - parseFloat(tray.paddingTop) - parseFloat(tray.paddingBottom);
+        return !el.matches(':modal') && el.scrollWidth <= el.clientWidth + 1 && Math.abs(el.offsetHeight - inner) <= 2;
+      }));
       assert.equal(await signs.isVisible(),false);
     };
     await scaleMenu.click();

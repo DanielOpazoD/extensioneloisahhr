@@ -329,22 +329,23 @@ dialog.hhr-labs-dialog::backdrop { background:var(--hhr-ficha-veil, rgb(17 38 34
   }
 }
 
-/* Compact historical controls in the writing sidebar. */
+/* Compact historical controls in the writing sidebar: the fields and the tables of the ficha (DEC-177). */
 #hhr-evolution-reference .hhr-sv-summary {
   .hhr-sv-dates, .hhr-sv-slots {
-    display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:6px; margin-block:5px;
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:6px; margin-block:6px;
     label { display:grid; gap:2px; min-inline-size:0; padding:0; color:var(--hhr-ficha-ink-soft); font:inherit; }
     input {
-      min-inline-size:0; inline-size:100%; box-sizing:border-box; padding:3px 4px; color:var(--hhr-ficha-ink); font:inherit;
-      background:var(--hhr-ficha-surface); border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius-small);
+      min-inline-size:0; inline-size:100%; box-sizing:border-box; min-block-size:var(--hhr-ficha-control); padding:2px 6px;
+      color:var(--hhr-ficha-ink); font:inherit; background:var(--hhr-ficha-surface);
+      border:1px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius);
     }
-    input:focus-visible { outline:1px solid var(--hhr-ficha-focus); }
+    input:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
   }
   .hhr-sv-slots { grid-template-columns:repeat(3,minmax(0,1fr)); }
   table {
     width:100%; border-collapse:collapse; margin:6px 0; font:inherit; color:inherit;
     th, td { text-align:end; padding:4px 6px; border-block-end:1px solid var(--hhr-ficha-line-soft); }
-    th { background:var(--hhr-ficha-band); color:var(--hhr-ficha-action); }
+    th { background:var(--hhr-ficha-band); color:var(--hhr-ficha-ink-soft); font-weight:var(--hhr-ficha-weight-strong); }
     th:first-child, td:first-child { text-align:start; }
     td:nth-child(2) { font-weight:var(--hhr-ficha-weight-strong); }
   }
@@ -355,48 +356,55 @@ dialog.hhr-labs-dialog::backdrop { background:var(--hhr-ficha-veil, rgb(17 38 34
   display:flex; flex-direction:column; gap:6px; max-block-size:100%; height:100%;
   > .hhr-scan-body { grid-template-rows:auto minmax(0,1fr); flex:1; min-height:min(215px,36dvh); }
   .hhr-scan-body .hhr-scan-body { grid-template-rows:minmax(0,1fr) auto; margin:0; }
+  /* A report is read at the size and leading of a note. */
   .hhr-scan-reading {
     position:relative; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
-    color:var(--hhr-ficha-ink); font:400 var(--hhr-ficha-text-meta)/1.5 var(--hhr-ficha-sans); white-space:pre-wrap;
-    strong { display:block; margin-block-end:3px; font:var(--hhr-ficha-font-caption); }
+    color:var(--hhr-ficha-ink); font:400 var(--hhr-ficha-text-body)/1.55 var(--hhr-ficha-sans); white-space:pre-wrap;
+    strong { display:block; margin-block-end:2px; font:var(--hhr-ficha-font-caption); color:var(--hhr-ficha-ink-soft); }
     p { font:inherit; color:inherit; margin:0; }
     > div { margin-block-end:var(--hhr-ficha-block-gap); }
     .hhr-scan-conclusion {
       padding:10px 12px; border-radius:var(--hhr-ficha-radius-small); background:var(--hhr-ficha-band);
-      border-inline-start:3px solid var(--hhr-ficha-action);
-      strong { color:var(--hhr-ficha-action); }
+      border-inline-start:3px solid var(--hhr-ficha-accent);
+      strong { color:var(--hhr-ficha-ink); }
     }
     .hhr-scan-fallback { position:absolute; inset:0; opacity:0; pointer-events:none; }
   }
   .hhr-scan-body .hhr-scan-actions { grid-row:2; }
   .hhr-scan-body {
     display:grid; gap:10px; grid-template-columns:minmax(0,1fr);
-    &:not(:empty) { margin-block-start:6px; }
+    &:not(:empty) { margin-block-start:4px; }
     select, textarea {
-      width:100%; box-sizing:border-box; padding:8px 10px; color:var(--hhr-ficha-ink);
-      background:var(--hhr-ficha-surface); border:1px solid var(--hhr-ficha-line);
-      border-radius:var(--hhr-ficha-radius-small); font:inherit;
+      width:100%; box-sizing:border-box; color:var(--hhr-ficha-ink); font:inherit;
+      background:var(--hhr-ficha-surface); border:1px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius);
     }
-    select:focus-visible, textarea:focus-visible { outline:2px solid var(--hhr-ficha-action); }
-    select { font-weight:600; color:var(--hhr-ficha-action); background:var(--hhr-ficha-band); }
-    textarea { height:100%; min-height:0; resize:none; font-size:var(--hhr-ficha-text-body); line-height:1.5; }
+    select:focus-visible, textarea:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
+    /* The same control as the date of Signos vitales. */
+    select { min-block-size:var(--hhr-ficha-control); padding:0 8px; cursor:pointer; }
+    select:hover:enabled { border-color:var(--hhr-ficha-button-line-hover); }
+    textarea { height:100%; min-height:0; padding:8px 10px; resize:none; font-size:var(--hhr-ficha-text-body); line-height:1.5; }
   }
   .hhr-scan-actions {
-    display:flex; flex-wrap:wrap; align-items:center; gap:6px;
-    button { padding-inline:10px; }
-    button:first-child:not(.hhr-copy-report) { margin-inline-end:auto; border:1px solid var(--hhr-ficha-line); }
+    display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding-block-start:8px;
+    border-block-start:1px solid var(--hhr-ficha-line-soft);
+    button {
+      min-block-size:var(--hhr-ficha-button); padding-inline:10px; border:1px solid var(--hhr-ficha-button-line);
+      border-radius:var(--hhr-ficha-button-radius);
+    }
+    button:hover:enabled { border-color:var(--hhr-ficha-button-line-hover); }
+    button:first-child:not(.hhr-copy-report) { margin-inline-end:auto; }
     button.hhr-copy-report:first-child { margin-inline-start:auto; }
   }
   > [role="status"]:not(:empty) { margin-block:4px; }
 }
-/* Three stable landmarks, even when a section has no information yet. */
+/* Three stable landmarks, even when a section has no information yet: an icon of the set and the name of the card. */
 #hhr-evolution-reference {
   .hhr-episode-labs .hhr-labs-head > strong, .hhr-sv-head > strong, .hhr-scan-head > strong {
-    display:inline-flex; align-items:center; gap:7px; color:var(--hhr-ficha-ink);
+    display:inline-flex; align-items:center; gap:8px; color:var(--hhr-ficha-ink);
     font:var(--hhr-ficha-font-action);
   }
   .hhr-episode-labs .hhr-labs-head > strong::before, .hhr-sv-head > strong::before, .hhr-scan-head > strong::before {
-    content:""; flex:none; inline-size:17px; block-size:17px; background:var(--hhr-ficha-action);
+    content:""; flex:none; inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); background:var(--hhr-ficha-action);
     mask:var(--reference-symbol) center / contain no-repeat;
   }
   .hhr-episode-labs {
@@ -417,27 +425,31 @@ m4-3a5 5 0 1 0 10 0 5 5 0 1 0-10 0'/%3E%3C/svg%3E");
     display:flex; flex-direction:column; flex:none; min-height:0;
   }
   .hhr-vitals-copy, .hhr-scan-history {
-    padding:var(--hhr-ficha-card-pad) var(--hhr-ficha-inset) 6px; border-block-start:1px solid var(--hhr-ficha-line);
     color:var(--hhr-ficha-ink); font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
     button {
-      background:transparent; border:none; color:var(--hhr-ficha-action); font:inherit; cursor:pointer;
-      border-radius:var(--hhr-ficha-radius-small);
+      background:transparent; border:none; color:var(--hhr-ficha-action); font:var(--hhr-ficha-font-caption); cursor:pointer;
+      border-radius:var(--hhr-ficha-button-radius);
     }
     button:hover:enabled { background:var(--hhr-ficha-action-hover); }
-    button:focus-visible { outline:2px solid var(--hhr-ficha-action); outline-offset:-2px; }
+    button:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
   }
   .hhr-scan-head {
-    display:flex; align-items:center; gap:7px; padding-block-end:6px;
+    margin-block-end:4px;
+    /* A count is a tag, as the count of Protocolo operatorio. */
     span:not(:empty) {
-      font:var(--hhr-ficha-font-caption); color:var(--hhr-ficha-action); background:var(--hhr-ficha-action-hover);
-      padding:1px 6px; border-radius:var(--hhr-ficha-radius-pill);
+      display:inline-grid; place-items:center; box-sizing:border-box; margin-inline-start:6px;
+      min-inline-size:var(--hhr-ficha-tag-height); block-size:var(--hhr-ficha-tag-height); padding-inline:var(--hhr-ficha-tag-inset);
+      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1 var(--hhr-ficha-sans); color:var(--hhr-ficha-action);
+      background:var(--hhr-ficha-action-hover); border-radius:var(--hhr-ficha-radius-pill);
     }
     button {
-      display:grid; place-items:center; margin-inline-start:auto; color:var(--hhr-ficha-muted);
-      inline-size:var(--hhr-ficha-button); block-size:var(--hhr-ficha-button);
+      display:grid; place-items:center; margin-inline-start:auto; padding:0;
+      inline-size:var(--hhr-ficha-control-small); block-size:var(--hhr-ficha-control-small);
     }
-    button:hover:enabled { color:var(--hhr-ficha-action); }
-    button::before { content:""; inline-size:15px; block-size:15px; background:currentColor; mask:var(--hhr-icon-refresh) center / contain no-repeat; }
+    button::before {
+      content:""; inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); background:currentColor;
+      mask:var(--hhr-icon-refresh) center / contain no-repeat;
+    }
   }
   .hhr-scan-list { flex:auto; min-height:0; max-block-size:min(132px,18dvh); overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; }
 }
@@ -448,18 +460,20 @@ m4-3a5 5 0 1 0 10 0 5 5 0 1 0-10 0'/%3E%3C/svg%3E");
   > [role="status"] { flex:1 1 7em; }
   button { padding-inline:10px; }
 }
+/* Insert into the draft: the main action of a reading, Eloísa's button (rule 25). */
 #hhr-evolution-reference .hhr-insert-draft {
-  border:1px solid var(--hhr-ficha-line);
-  color:var(--hhr-ficha-action);
-  &:focus-visible { outline:2px solid var(--hhr-ficha-action); }
+  min-block-size:var(--hhr-ficha-button); padding-inline:10px; border:1px solid var(--hhr-ficha-button-line);
+  border-radius:var(--hhr-ficha-button-radius); color:var(--hhr-ficha-action); background:transparent;
+  &:hover:enabled { background:var(--hhr-ficha-action-hover); border-color:var(--hhr-ficha-button-line-hover); }
+  &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
 }
 
 #hhr-evolution-reference .hhr-scan-conclusion .hhr-insert-draft {
   display:flex;
-  margin-block-start:6px;
+  margin-block-start:8px;
   margin-inline-start:auto;
   background:var(--hhr-ficha-surface);
-  &:hover { background:var(--hhr-ficha-action-hover); }
+  &:hover:enabled { background:var(--hhr-ficha-action-hover); }
 }
 
 .hhr-nursing-scales {
