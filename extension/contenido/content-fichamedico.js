@@ -179,6 +179,7 @@
     return new Promise(resolve => {
       const reqId = 'r' + Date.now() + '-' + Math.floor(Math.random() * 1e9);
       let settled = false;
+      let timer = null;
       const onMessage = event => {
         if (event.source !== window || event.origin !== window.location.origin) return;
         const d = event.data;
@@ -189,6 +190,7 @@
       const cleanup = () => {
         if (settled) return;
         settled = true;
+        if (timer != null) { clearTimeout(timer); timer = null; }
         window.removeEventListener('message', onMessage);
       };
       window.addEventListener('message', onMessage);
@@ -196,7 +198,7 @@
         { ...(extraPayload || {}), type: requestType, reqId, runtimeGeneration },
         window.location.origin
       );
-      setTimeout(() => {
+      timer = setTimeout(() => {
         if (settled) return;
         cleanup();
         resolve({ error: 'Tiempo de espera agotado (Ficha Médico).', replyReceived: false });

@@ -270,6 +270,7 @@
           }
           return;
         }
+        if (knownNonRelevantTabs.has(tabId)) return;
         if (!tabs.get || tabId == null) return;
         void tabs
           .get(tabId)

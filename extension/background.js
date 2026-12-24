@@ -114,10 +114,10 @@ const {
   getFetchInfo: getFichaFetchInfo,
   invalidateFetchInfoCache,
 } = fichaMedicoTransportRuntime;
-chrome.tabs?.onRemoved?.addListener(() => invalidateFetchInfoCache());
-chrome.tabs?.onUpdated?.addListener((_tabId, changeInfo, tab) => {
+chrome.tabs?.onRemoved?.addListener(tabId => invalidateFetchInfoCache(tabId));
+chrome.tabs?.onUpdated?.addListener((tabId, changeInfo, tab) => {
   if ((changeInfo?.url || changeInfo?.status === 'loading') &&
-      self.HhrEloisaMap.isFichaMedico(changeInfo.url || tab?.url || '')) invalidateFetchInfoCache();
+      self.HhrEloisaMap.isFichaMedico(changeInfo.url || tab?.url || '')) invalidateFetchInfoCache(tabId);
 });
 
 // Only the disposable synthetic comparison substitutes self.HhrClinicalSource here.

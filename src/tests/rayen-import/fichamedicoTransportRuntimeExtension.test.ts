@@ -609,7 +609,12 @@ describe('Ficha Médico transport runtime', () => {
       // Explicit forceFresh and invalidateFetchInfoCache drop the cached entry immediately.
       const forced = await runtime.getFetchInfo({ maxAgeMs: 10_000, forceFresh: true });
       expect(forced.info?.token).toBe('tok-3');
-      runtime.invalidateFetchInfoCache();
+      // Closing an unrelated tab (tabId 999) keeps the Ficha Médico 10 s lease intact.
+      runtime.invalidateFetchInfoCache(999);
+      const stillCached = await runtime.getFetchInfo({ maxAgeMs: 10_000 });
+      expect(stillCached.info?.token).toBe('tok-3');
+      // Closing the actual Ficha Médico tab (tabId 12) invalidates immediately.
+      runtime.invalidateFetchInfoCache(12);
       const afterInvalidation = await runtime.getFetchInfo({ maxAgeMs: 10_000 });
       expect(afterInvalidation.info?.token).toBe('tok-4');
 
@@ -617,6 +622,12 @@ describe('Ficha Médico transport runtime', () => {
       now += 50_000;
       const afterNearExpiry = await runtime.getFetchInfo({ maxAgeMs: 100_000 });
       expect(afterNearExpiry.info?.token).toBe('tok-5');
+
+      // Proactively protects a healthy Ficha tab during health() before any panel read runs.
+      chrome.tabs.update.mockClear();
+      chrome.tabs.query.mockResolvedValue([{ id: 12, active: true, autoDiscardable: true }]);
+      await expect(runtime.health('gen-1')).resolves.toMatchObject({ status: 'ready' });
+      expect(chrome.tabs.update).toHaveBeenCalledWith(12, { autoDiscardable: false });
     } finally {
       nowSpy.mockRestore();
     }
