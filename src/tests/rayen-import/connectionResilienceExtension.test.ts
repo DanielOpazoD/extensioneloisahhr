@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createFichaMainHarness, createSyncBundleRelayHarness } from '../support/fichaMainHarness.js';
+import { createFichaMainHarness, createHhrRelayHarness, createSyncBundleRelayHarness } from '../support/fichaMainHarness.js';
 import { loadWorker } from '../support/workerHarness.js';
 import '../../../extension/contratos/shared-text-dom.js';
 import '../../../extension/contratos/eloisa-map.js';
@@ -641,5 +641,116 @@ describe('Resiliencia de conexión y captura Eloísa ↔ HHR', () => {
     const fresh = await freshPromise;
     expect(fresh.data.n).toBe(4);
     expect(fetchWithTimeout).toHaveBeenCalledTimes(4);
+  });
+
+  it('prioriza lecturas interactivas por delante de la cola de fondo en fichaMedicoClinicalClient', async () => {
+    const order: string[] = [];
+    const resolvers: Array<() => void> = [];
+    const fetchWithTimeout = vi.fn(async (url: string) => {
+      order.push(new URL(url).pathname);
+      await new Promise<void>(resolve => resolvers.push(resolve));
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    });
+    const client = globals.HhrFichaMedicoClinicalClient.create({
+      resolveFetchInfo: async () => ({ info: { token: 'HSP prio', apiOrigin: BACKEND_ORIGIN } }),
+      fetchWithTimeout,
+      defaultTimeoutMs: 15_000,
+      maxConcurrent: 1,
+      retryDelayMs: 0,
+    });
+    const flush = () => new Promise<void>(resolve => setImmediate(resolve));
+    const bg1 = client.readJson({ path: '/api/bg-1' });
+    const bg2 = client.readJson({ path: '/api/bg-2' });
+    const panel = client.readJson({ path: '/api/panel-interactive', priority: 'interactive' });
+    await flush();
+    expect(order).toEqual(['/api/bg-1']);
+    resolvers.shift()?.();
+    await flush();
+    expect(order).toEqual(['/api/bg-1', '/api/panel-interactive']);
+    resolvers.shift()?.();
+    await flush();
+    expect(order).toEqual(['/api/bg-1', '/api/panel-interactive', '/api/bg-2']);
+    resolvers.shift()?.();
+    await Promise.all([bg1, bg2, panel]);
+  });
+
+  it('inject-fichamedico acepta rotación legítima de token del mismo profesional y falla cerrado si cambia la identidad', async () => {
+    let token = 'HSP token-1';
+    let practitionerId = 7936;
+    const harness = createFichaMainHarness(async (raw: string) => {
+      if (raw === '/api/auth/session') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            ok: true,
+            session: {
+              token,
+              facilityId: 1342,
+              healthCarePractitionerId: practitionerId,
+              healthCarePractitionerRoleId: 2,
+              role: 'Médico',
+              fullName: 'Profesional Sintético',
+            },
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => [] };
+    });
+
+    const first = await harness.sendRuntime({ type: 'RAYEN_FM_GET_FETCH_INFO' });
+    expect(first.info?.token).toBe('HSP token-1');
+
+    // Same clinical identity with refreshed token succeeds immediately without requiring manual retry.
+    token = 'HSP token-2';
+    const rotated = await harness.sendRuntime({ type: 'RAYEN_FM_GET_FETCH_INFO' });
+    expect(rotated.error).toBeUndefined();
+    expect(rotated.info?.token).toBe('HSP token-2');
+
+    // Different practitioner fails closed once so no cross-user context mixes.
+    token = 'HSP token-3';
+    practitionerId = 9999;
+    const switched = await harness.sendRuntime({ type: 'RAYEN_FM_GET_FETCH_INFO' });
+    expect(switched.error).toContain('sesión clínica cambió o venció');
+  });
+
+  it('content-hhr reintenta una vez HHR_RAYEN_CLINICAL_PANEL_REQUEST ante despertar frío o canal cerrado del SW', async () => {
+    vi.useFakeTimers();
+    let panelAttempts = 0;
+    const sendMessage = vi.fn(async (msg: { type: string }) => {
+      if (msg.type === 'RAYEN_EXTENSION_RUNTIME_CONTEXT_REQUEST') {
+        return { version: '0.48.925', runtimeGeneration: 'gen-1' };
+      }
+      if (msg.type === 'RAYEN_CLINICAL_PANEL_REQUEST') {
+        panelAttempts += 1;
+        if (panelAttempts === 1) {
+          throw new Error('A listener indicated an asynchronous response by returning true, but the message channel closed before a response was received');
+        }
+        if (panelAttempts === 2) {
+          return { ok: true, events: [{ publishDatetime: '2026-12-23T10:00:00' }], carePlan: { carePlanHeaders: [], medicationStates: [] } };
+        }
+        throw new Error('Extension context invalidated.');
+      }
+      return {};
+    });
+    const relay = createHhrRelayHarness(sendMessage);
+
+    relay.dispatch({ type: 'HHR_RAYEN_CLINICAL_PANEL_REQUEST', reqId: 'cp-1', encId: '141336', section: 'clinical' });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(panelAttempts).toBe(2);
+    expect(relay.posted.find(m => m.reqId === 'cp-1')).toMatchObject({
+      type: 'HHR_RAYEN_CLINICAL_PANEL_RESULT',
+      reqId: 'cp-1',
+      events: [{ publishDatetime: '2026-12-23T10:00:00' }],
+    });
+
+    relay.dispatch({ type: 'HHR_RAYEN_CLINICAL_PANEL_REQUEST', reqId: 'cp-2', encId: '141336', section: 'clinical' });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(panelAttempts).toBe(3);
+    expect(relay.posted.find(m => m.reqId === 'cp-2')).toMatchObject({
+      type: 'HHR_RAYEN_CLINICAL_PANEL_RESULT',
+      reqId: 'cp-2',
+      error: expect.stringContaining('Extension context invalidated'),
+    });
   });
 });

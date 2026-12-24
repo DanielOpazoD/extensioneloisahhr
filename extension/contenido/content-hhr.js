@@ -35,9 +35,10 @@
   globalThis.__hhrAppRelayInstalled = relayClaim;
   const ownsRelay = () => globalThis.__hhrAppRelayInstalled === relayClaim;
   const post = message => chrome.runtime?.id && window.postMessage(message, window.location.origin);
-  const WAKE_ERROR_RE = /could not establish connection|receiving end does not exist/i;
+  const WAKE_ERROR_RE =
+    /could not establish connection|receiving end does not exist|message (?:channel|port) closed before a response was received/i;
   const INVALIDATED_RE = /extension context invalidated/i;
-  const sendHealthMessage = async payload => {
+  const sendRuntimeMessage = async payload => {
     try {
       return await chrome.runtime.sendMessage(payload);
     } catch (error) {
@@ -180,7 +181,7 @@
     if (!data) return;
     if (data.type === 'HHR_RAYEN_EXTENSION_HEALTH_REQUEST') {
       const reqId = data.reqId;
-      sendHealthMessage(
+      sendRuntimeMessage(
         globalThis.HhrHealthRequestRuntime.runtimeRequest(runtimeMessages.EXTENSION_HEALTH_REQUEST, data)
       )
         .then(report => {
@@ -211,8 +212,7 @@
       return;
     }
     if (data.type === 'HHR_RAYEN_REQUEST_SNAPSHOT') {
-      chrome.runtime
-        .sendMessage({ type: runtimeMessages.SNAPSHOT_REQUEST })
+      sendRuntimeMessage({ type: runtimeMessages.SNAPSHOT_REQUEST })
         .then(response => {
           if (response && response.snapshot) {
             post({ type: 'HHR_RAYEN_CENSUS_SNAPSHOT', snapshot: response.snapshot });
@@ -231,8 +231,7 @@
 
     if (data.type === 'HHR_RAYEN_OPEN_ENCOUNTER_REQUEST') {
       const reqId = data.reqId;
-      chrome.runtime
-        .sendMessage({ type: runtimeMessages.OPEN_ENCOUNTER_REQUEST, encId: data.encId, routeHint: data.routeHint })
+      sendRuntimeMessage({ type: runtimeMessages.OPEN_ENCOUNTER_REQUEST, encId: data.encId, routeHint: data.routeHint })
         .then(response => {
           post({
             type: 'HHR_RAYEN_OPEN_ENCOUNTER_RESULT',
@@ -251,8 +250,7 @@
       const reqId = data.reqId;
       const runs = Array.isArray(data.runs) ? data.runs : [];
       const targets = Array.isArray(data.targets) ? data.targets : [];
-      chrome.runtime
-        .sendMessage({ type: runtimeMessages.EGRESO_LOOKUP_REQUEST, reqId, runs, targets })
+      sendRuntimeMessage({ type: runtimeMessages.EGRESO_LOOKUP_REQUEST, reqId, runs, targets })
         .then(response => {
           const results = response && response.reqId === reqId && Array.isArray(response.results) ? response.results : [];
           post({ type: 'HHR_RAYEN_EGRESO_LOOKUP_RESULT', reqId, results });
@@ -269,7 +267,7 @@
     if (reportRoute) {
       const reqId = data.reqId;
       Promise.resolve()
-        .then(() => chrome.runtime.sendMessage(reportRoute.request(data)))
+        .then(() => sendRuntimeMessage(reportRoute.request(data)))
         .then(response => post({ ...reportRoute.result(response), type: reportRoute.reply, reqId }))
         .catch(error => {
           const fallback = reportRoute.onError
@@ -293,7 +291,7 @@
             }
           : null;
       if (!request) return;
-      chrome.runtime.sendMessage(request).then(response => {
+      sendRuntimeMessage(request).then(response => {
         const opened = response?.opened === true ||
           (data.operation === 'prescription' && response?.ok === true && Number.isInteger(response.printTabId));
         post({ ...response, opened, type: 'HHR_RAYEN_CLINICAL_ACTION_RESULT', reqId: data.reqId });
@@ -348,8 +346,7 @@
 
     if (data.type === 'HHR_RAYEN_DEVICE_REPORT_REQUEST') {
       const reqId = data.reqId;
-      chrome.runtime
-        .sendMessage({ type: runtimeMessages.DEVICE_REPORT_REQUEST, encId: data.encId, fecha: data.fecha, acceptEntries: data.acceptEntries === true })
+      sendRuntimeMessage({ type: runtimeMessages.DEVICE_REPORT_REQUEST, encId: data.encId, fecha: data.fecha, acceptEntries: data.acceptEntries === true })
         .then(response => {
           post({
             type: 'HHR_RAYEN_DEVICE_REPORT_RESULT',
@@ -369,8 +366,7 @@
 
     if (data.type === 'HHR_RAYEN_SCALES_REPORT_REQUEST') {
       const reqId = data.reqId;
-      chrome.runtime
-        .sendMessage({ type: runtimeMessages.SCALES_REPORT_REQUEST, encId: data.encId })
+      sendRuntimeMessage({ type: runtimeMessages.SCALES_REPORT_REQUEST, encId: data.encId })
         .then(response => {
           post({
             type: 'HHR_RAYEN_SCALES_REPORT_RESULT',
@@ -389,8 +385,7 @@
     }
     if (data.type === 'HHR_RAYEN_HISTORY_SCALES_REQUEST') {
       const reqId = data.reqId;
-      chrome.runtime
-        .sendMessage({ type: runtimeMessages.HISTORY_SCALES_REQUEST, encId: data.encId, censusDate: data.censusDate, lookbackDays: data.lookbackDays })
+      sendRuntimeMessage({ type: runtimeMessages.HISTORY_SCALES_REQUEST, encId: data.encId, censusDate: data.censusDate, lookbackDays: data.lookbackDays })
         .then(response => {
           post({
             type: 'HHR_RAYEN_HISTORY_SCALES_RESULT',
@@ -416,8 +411,7 @@
     }
     if (data.type === 'HHR_RAYEN_PATIENT_CLINICAL_BUNDLE_REQUEST') {
       const reqId = data.reqId;
-      chrome.runtime
-        .sendMessage({
+      sendRuntimeMessage({
           type: runtimeMessages.PATIENT_CLINICAL_BUNDLE_REQUEST,
           encId: data.encId,
           fecha: data.fecha,
@@ -447,7 +441,7 @@
       const reqId = data.reqId;
       void (async () => {
         try {
-          const response = await chrome.runtime.sendMessage({
+          const response = await sendRuntimeMessage({
             type: runtimeMessages.CLINICAL_PANEL_REQUEST, encId: data.encId, historyFrom: data.historyFrom,
             ...(data.section === 'clinical' || data.section === 'documents' ? { section: data.section } : {}),
           });
@@ -483,8 +477,7 @@
       const message = expectedEncounterIds && expectedEncounterIds.length
         ? { type: runtimeMessages.CUDYR_CATEGORIES_REQUEST, expectedEncounterIds }
         : { type: runtimeMessages.CUDYR_CATEGORIES_REQUEST };
-      chrome.runtime
-        .sendMessage(message)
+      sendRuntimeMessage(message)
         .then(response => {
           const { source, historyAvailable, captureContract, observedEpisodeIds, metadataStatus, warning, error } = response || {};
           post({
@@ -510,7 +503,7 @@
     resumeTimer = setTimeout(() => {
       resumeTimer = null;
       if (!ownsRelay() || !chrome.runtime?.id) return;
-      sendHealthMessage({ type: runtimeMessages.EXTENSION_HEALTH_REQUEST, push: true }).catch(() => undefined);
+      sendRuntimeMessage({ type: runtimeMessages.EXTENSION_HEALTH_REQUEST, push: true }).catch(() => undefined);
     }, 400);
   };
   const onOnline = () => scheduleResumeRefresh();

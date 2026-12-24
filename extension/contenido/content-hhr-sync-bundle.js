@@ -5,7 +5,8 @@
   const runtimeMessages = globalThis.HhrRayenMessageContract?.types;
   if (!runtimeMessages || !globalThis.HhrAppOrigins?.has(window.location.origin)) return;
   const post = message => chrome.runtime?.id && window.postMessage(message, window.location.origin);
-  const WAKE_ERROR_RE = /could not establish connection|receiving end does not exist/i;
+  const WAKE_ERROR_RE =
+    /could not establish connection|receiving end does not exist|message (?:channel|port) closed before a response was received/i;
   const INVALIDATED_RE = /extension context invalidated/i;
   const sendRuntimeMessage = async payload => {
     try {

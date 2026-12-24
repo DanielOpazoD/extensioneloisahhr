@@ -346,12 +346,18 @@ const clinicalPanelRuntime = self.HhrClinicalPanelRuntime.create({
       path,
       query,
       timeoutMs,
+      priority: 'interactive',
       timeoutMessage: 'Tiempo de espera agotado consultando Ficha Médico.',
     }).then(result => result.data),
   fetchMedicationPages: self.HhrClinicalPanelFetch.fetchMedicationPages,
   unwrapRequiredSources: self.HhrClinicalPanelFetch.unwrapRequiredSources,
   resolveSession: () => resolveFichaClinicalSession(),
-  fetchCurrentValidation: fetchTreatmentValidation, fetchAuditForms: fetchScalesReportWithInfo,
+  fetchCurrentValidation: (encId, info) =>
+    fetchTreatmentValidation(encId, info, {
+      timeoutMs: CLINICAL_PANEL_REQUEST_TIMEOUT_MS,
+      priority: 'interactive',
+    }),
+  fetchAuditForms: fetchScalesReportWithInfo,
   timeoutMs: CLINICAL_PANEL_REQUEST_TIMEOUT_MS,
 });
 const handleClinicalPanelRequest = self.HhrClinicalPanelRuntime.createRequestHandler({

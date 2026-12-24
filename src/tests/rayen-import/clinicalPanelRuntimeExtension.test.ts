@@ -367,4 +367,112 @@ describe('clinical panel read runtime', () => {
       /panel clínico/i
     );
   });
+
+  it('retries only the failed transient source without repeating succeeded sibling sources', async () => {
+    const calls = new Map<string, number>();
+    const fetchClinicalJson = vi.fn(async ({ path, query }: FetchInput) => {
+      const key = path.includes('carePlanMedication')
+        ? `${path}:${query?.isSuspended}`
+        : path;
+      const count = (calls.get(key) || 0) + 1;
+      calls.set(key, count);
+      if (path.includes('carePlanAssignedCare') && count === 1) {
+        throw Object.assign(new Error('HTTP 503'), { status: 503 });
+      }
+      if (path.includes('getPatientEncounterHistoryReportServer')) return [];
+      if (path.includes('carePlanAssignedCare')) return { carePlanHeader: [] };
+      return { Medication: [] };
+    });
+    const { runtime, dependencies } = createHarness({
+      fetchClinicalJson,
+      retryDelayMs: 0,
+    } as Partial<ClinicalPanelDependencies>);
+
+    await expect(runtime.handleRequest({ encId: '141336' })).resolves.toMatchObject({
+      ok: true,
+      events: [],
+      carePlan: { carePlanHeaders: [], medicationStates: [] },
+    });
+    expect(calls.get('/api/carePlanAssignedCare/141336')).toBe(2);
+    expect(calls.get('/api/encounter/141336/getPatientEncounterHistoryReportServer/false/0/0/-14')).toBe(1);
+    expect(dependencies.fetchCurrentValidation).toHaveBeenCalledTimes(1);
+  });
+
+  it('refreshes session once on HTTP 401 when token rotated, and fails closed when unchanged', async () => {
+    const rotatedInfo = { ...info, [sessionKey]: 'rotated-session-value' };
+    const resolveSession = vi
+      .fn()
+      .mockResolvedValueOnce({ info })
+      .mockResolvedValueOnce({ info: rotatedInfo });
+    const fetchClinicalJson = vi.fn(async ({ info: reqInfo, path }: FetchInput) => {
+      if (path.includes('carePlanAssignedCare') && reqInfo[sessionKey] === sessionValue) {
+        throw Object.assign(new Error('HTTP 401'), { status: 401 });
+      }
+      if (path.includes('getPatientEncounterHistoryReportServer')) return [];
+      if (path.includes('carePlanAssignedCare')) return { carePlanHeader: [] };
+      return { Medication: [] };
+    });
+    const { runtime } = createHarness({
+      resolveSession,
+      fetchClinicalJson,
+      retryDelayMs: 0,
+    } as Partial<ClinicalPanelDependencies>);
+
+    await expect(runtime.handleRequest({ encId: '141336' })).resolves.toMatchObject({ ok: true });
+    expect(resolveSession).toHaveBeenCalledTimes(2);
+
+    // Same token returned after 401: fail closed without retrying the endpoint.
+    const sameResolve = vi.fn().mockResolvedValue({ info });
+    const always401 = vi.fn(async ({ path }: FetchInput) => {
+      if (path.includes('carePlanAssignedCare')) {
+        throw Object.assign(new Error('HTTP 401'), { status: 401 });
+      }
+      if (path.includes('getPatientEncounterHistoryReportServer')) return [];
+      return { Medication: [] };
+    });
+    const failed = createHarness({
+      resolveSession: sameResolve,
+      fetchClinicalJson: always401,
+      retryDelayMs: 0,
+    } as Partial<ClinicalPanelDependencies>).runtime;
+    await expect(failed.handleRequest({ encId: '141336' })).resolves.toEqual({
+      error: expect.stringContaining('HTTP 401'),
+    });
+    expect(always401.mock.calls.filter(([arg]) => arg.path.includes('carePlanAssignedCare'))).toHaveLength(1);
+  });
+
+  it('retries transient session resolution once and deduplicates concurrent panel reads in flight', async () => {
+    const resolveSession = vi
+      .fn()
+      .mockResolvedValueOnce({
+        error: 'No se pudo obtener la sesión de Ficha Médico. Detalle: La pestaña de Ficha Médico no respondió dentro del tiempo esperado.',
+      })
+      .mockResolvedValue({ info });
+    let releaseHistory!: () => void;
+    const fetchClinicalJson = vi.fn(async ({ path }: FetchInput) => {
+      if (path.includes('getPatientEncounterHistoryReportServer')) {
+        await new Promise<void>(resolve => {
+          releaseHistory = resolve;
+        });
+        return [];
+      }
+      if (path.includes('carePlanAssignedCare')) return { carePlanHeader: [] };
+      return { Medication: [] };
+    });
+    const { runtime } = createHarness({
+      resolveSession,
+      fetchClinicalJson,
+      retryDelayMs: 0,
+    } as Partial<ClinicalPanelDependencies>);
+
+    const first = runtime.handleRequest({ encId: '141336' });
+    const second = runtime.handleRequest({ encId: '141336' });
+    await vi.waitFor(() => expect(releaseHistory).toBeTypeOf('function'));
+    releaseHistory();
+    const [a, b] = await Promise.all([first, second]);
+    expect(a).toMatchObject({ ok: true });
+    expect(b).toEqual(a);
+    expect(resolveSession).toHaveBeenCalledTimes(2);
+    expect(fetchClinicalJson).toHaveBeenCalledTimes(4);
+  });
 });
