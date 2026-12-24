@@ -412,6 +412,49 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
     warm2.stop();
   });
 
+  it('agrupa ráfagas de persistToStorage con debounce y cancela escrituras pendientes al cerrar sesión', async () => {
+    vi.useFakeTimers();
+    try {
+      let pathname = '/dashboard/encounter-list/555';
+      const authHeaders = { Authorization: 'HSP tok-debounce' };
+      const store = new Map();
+      const setItem = vi.fn((k, v) => store.set(k, String(v)));
+      const removeItem = vi.fn(k => store.delete(k));
+      const sessionStore = { getItem: k => (store.has(k) ? store.get(k) : null), setItem, removeItem };
+      const nativeFetch = vi.fn(() => Promise.resolve(jsonResponse({ ok: true })));
+      const opt = optimizerApi.createOptimizer({
+        nativeFetch,
+        getLocation: () => ({ origin: FRONT, pathname }),
+      });
+      const warm = warmupApi.createWarmup({
+        optimizer: opt,
+        eloisaMap,
+        getLocation: () => ({ origin: FRONT, pathname }),
+        sessionStorageRef: sessionStore,
+        persistDebounceMs: 350,
+      });
+
+      await opt.fetch(`${BACK}/api/encounter/sync/555`, { headers: authHeaders });
+      await opt.fetch(`${BACK}/api/encounter/entrySummary/alertEntry/555/2/20`, { headers: authHeaders });
+      await opt.fetch(`${BACK}/api/encounter/entrySummary/restEntry/555/20`, { headers: authHeaders });
+      await opt.fetch(`${BACK}/api/encounter/entrySummary/nutritionOrderEntry/555/20`, { headers: authHeaders });
+      expect(setItem).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(350);
+      expect(setItem).toHaveBeenCalledTimes(1);
+
+      // Nueva plantilla pendiente se cancela si cambia/cierra la sesión antes del vencimiento.
+      await opt.fetch(`${BACK}/api/encounter/entrySummary/diagnosisEntry/555/2/2/20`, { headers: authHeaders });
+      opt.clear();
+      await vi.advanceTimersByTimeAsync(400);
+      expect(setItem).toHaveBeenCalledTimes(1);
+      expect(store.has('hhr-eloisa-warmup-v1')).toBe(false);
+      warm.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('no pierde el precalentamiento al llegar la ruta antes de la sesión, descarta query params desconocidos y preserva lecturas activas ante hover', async () => {
     const requested = [];
     const headerBody = deferred();

@@ -290,5 +290,10 @@ describe('HhrRelayReinjectionRuntime direct unit coverage (DEC-102)', () => {
     listeners.onUpdated[0](99, { status: 'complete' }, { id: 99, url: 'https://unrelated.example/' });
     await Promise.resolve();
     expect(chromeApi.tabs.get.mock.calls.length).toBe(beforeGets);
+
+    // Activating a known unrelated tab skips chrome.tabs.get in O(1) until it navigates to Eloísa.
+    listeners.onActivated[0]({ tabId: 99 });
+    await Promise.resolve();
+    expect(chromeApi.tabs.get.mock.calls.length).toBe(beforeGets);
   });
 });

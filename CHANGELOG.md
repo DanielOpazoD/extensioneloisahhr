@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.927
+
+- Ola 1 de higiene MV3 y estabilidad en turnos de 12 horas (sin cambios visuales ni de contratos 0-PHI):
+  - **Invalidación selectiva del arriendo de 10 s y protección proactiva de pestaña (`fichamedico-transport-runtime.js`, `background.js`):** cierra pestañas ajenas sin invalidar el arriendo solo lectura del panel clínico (solo invalida si cambia/cierra la pestaña de Ficha Médico origen) y marca `autoDiscardable: false` proactivamente al confirmar una pestaña Ficha saludable en `health()`.
+  - **Cero `tabs.get()` redundantes en pestañas ajenas (`relay-reinjection-runtime.js`, `health-worker-runtime.js`):** recuerda pestañas no relacionadas al observar su URL para omitir llamadas `chrome.tabs.get()` e IPCs innecesarios en cada cambio de pestaña de Chrome.
+  - **Higiene de timers y almacenamiento en turno largo (`content-fichamedico.js`, `hhr-eloisa-chart-warmup-main.js`):** limpia el `setTimeout` de `askMainWorld` al recibir respuesta (evitando cierres huérfanos de 45 s) y agrupa con debounce (350 ms + flush en `pagehide`) las escrituras síncronas a `sessionStorage` al aprender plantillas en la apertura de la primera ficha.
+
 ## 0.48.926
 
 - Ola de fluidez total en ronda: consulta única de sesión, cancelación cooperativa en vuelo y despertar MV3 unificado (sin cambios visuales ni de contratos 0-PHI):

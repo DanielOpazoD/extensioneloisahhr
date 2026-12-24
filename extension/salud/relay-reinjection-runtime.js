@@ -322,7 +322,7 @@
           return verifyOrReinject(tab, requiredFile, relay);
         }
       }
-      return { injected: false, healthy: true };
+      return { injected: false, healthy: true, matched: false };
     };
 
     return Object.freeze({
@@ -420,15 +420,25 @@
     };
 
     // Tab lifecycle recovery: repair restored HHR/Eloísa tabs after the first MV3 startup scan.
+    const allRelayPatterns = requiredFiles
+      .flatMap(file => resolveRelay(file)?.isolatedEntry.matches || []);
     const restoredPatterns = RESTORED_RELAY_FILES
       .flatMap(file => resolveRelay(file)?.isolatedEntry.matches || []);
+    const knownIrrelevantTabs = new Set();
+    const markIrrelevantTab = tabId => {
+      if (tabId == null) return;
+      if (knownIrrelevantTabs.size >= 500) knownIrrelevantTabs.clear();
+      knownIrrelevantTabs.add(tabId);
+    };
     const pendingTabs = new Map();
     const repairActivatedTab = tabId => {
+      if (knownIrrelevantTabs.has(tabId)) return Promise.resolve({ injected: false, healthy: true });
       if (pendingTabs.has(tabId)) return pendingTabs.get(tabId);
       const task = (async () => {
         await whenIdle();
         const result = await operations.repairActivatedTab(tabId);
         if (result.injected) notify(1);
+        else if (result.healthy && result.matched === false) markIrrelevantTab(tabId);
         return result;
       })().finally(() => pendingTabs.delete(tabId));
       pendingTabs.set(tabId, task);
@@ -446,11 +456,21 @@
       // Restored tabs may appear after onStartup; tab listeners repair them on load completion.
       chromeApi.runtime.onStartup?.addListener(() => verifyOpenTabs('iniciar Chrome'));
       chromeApi.tabs?.onActivated?.addListener(({ tabId }) => {
+        if (knownIrrelevantTabs.has(tabId)) return;
         void repairActivatedTab(tabId).catch(error =>
           log('[HHR] No se pudo verificar la pestaña activa:', error)
         );
       });
+      chromeApi.tabs?.onRemoved?.addListener(tabId => { knownIrrelevantTabs.delete(tabId); });
       chromeApi.tabs?.onUpdated?.addListener((tabId, changeInfo, tab) => {
+        const candidateUrl = changeInfo?.url || tab?.url;
+        if (candidateUrl) {
+          if (allRelayPatterns.some(pattern => matchesPattern(candidateUrl, pattern))) {
+            knownIrrelevantTabs.delete(tabId);
+          } else {
+            markIrrelevantTab(tabId);
+          }
+        }
         if (changeInfo?.status !== 'complete' ||
             !restoredPatterns.some(pattern => matchesPattern(tab?.url, pattern))) return;
         void repairActivatedTab(tabId).catch(error =>

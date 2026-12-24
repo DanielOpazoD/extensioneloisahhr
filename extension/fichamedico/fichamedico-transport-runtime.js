@@ -96,6 +96,7 @@
       return task;
     };
 
+    let lastFichaTabId = null;
     const sendToMatchingTab = async (urlMatch, message, noTabError, noAnswerError) => {
       const matchingTabs = await tabs.query({ url: urlMatch });
       if (!matchingTabs.length) return { error: noTabError };
@@ -107,6 +108,7 @@
           if (message?.type === 'RAYEN_READ') await ensureMainCensusFallback(tab.id);
           const response = await sendTabMessage(tab.id, message);
           if (response && !response.error) {
+            if (urlMatch === FICHAMEDICO_MATCH) lastFichaTabId = tab.id;
             maybeProtectSourceTab(urlMatch, matchingTabs, tab.id);
             return response;
           }
@@ -135,47 +137,51 @@
         const matchingTabs = await tabs.query({ url: FICHAMEDICO_MATCH });
         const existingTab = encounterNavigation.orderEncounterTabs(matchingTabs)[0];
         const reused = Boolean(existingTab && existingTab.id != null);
-        const targetUrl = encounterNavigation.buildEncounterUrl(
-          normalizedEncounterId, existingTab && existingTab.url, routeHint);
+        const targetUrl = encounterNavigation.buildEncounterUrl(normalizedEncounterId, existingTab?.url, routeHint);
         const tab = reused
           ? await tabs.update(existingTab.id, { url: targetUrl, active: true })
           : await tabs.create({ url: targetUrl, active: true });
-        if (tab && tab.windowId != null) {
-          try { await windows.update(tab.windowId, { focused: true }); } catch (_error) { /* Best-effort focus. */ }
-        }
+        if (tab?.windowId != null) { try { await windows.update(tab.windowId, { focused: true }); } catch (_e) {} }
         return { ok: true, reused };
       } catch (error) {
-        return { ok: false, reused: false, error: 'No se pudo abrir Ficha Médico: ' + String((error && error.message) || error) };
+        return { ok: false, reused: false, error: 'No se pudo abrir Ficha Médico: ' + String(error?.message || error) };
       }
     };
 
     const health = (runtimeGeneration, targetTabIds) =>
-      extensionHealth.resolveTabs(tabs, FICHAMEDICO_MATCH, targetTabIds).then(matchingTabs =>
-        extensionHealth.probeTabs({
-          tabs: matchingTabs, sendMessage: sendHealthProbe, preferExpiryPublisher: true,
+      extensionHealth.resolveTabs(tabs, FICHAMEDICO_MATCH, targetTabIds).then(matchingTabs => {
+        const readyIds = [];
+        return extensionHealth.probeTabs({
+          tabs: matchingTabs, preferExpiryPublisher: true,
+          sendMessage: (id, msg) => sendHealthProbe(id, msg).then(r => { if (r?.ready === true) readyIds.push(id); return r; }),
           missingMessage: 'Abre Ficha Médico e inicia sesión para sincronizar.',
           staleMessage: 'Abre una pestaña nueva de Ficha Médico para activar la extensión vigente.',
           healthMessage: { type: 'RAYEN_EXTENSION_HEALTH_PING', ...(runtimeGeneration ? { runtimeGeneration } : {}) },
-        })
-      );
+        }).then(report => {
+          if (report?.status === 'ready' && readyIds.length) maybeProtectSourceTab(FICHAMEDICO_MATCH, matchingTabs, readyIds[0]);
+          return report;
+        });
+      });
 
     const senderTabId = sender => {
-      const tabId = sender && sender.tab && sender.tab.id;
-      const tabUrl = String((sender && sender.tab && sender.tab.url) || (sender && sender.url) || '');
+      const tabId = sender?.tab?.id;
+      const tabUrl = String(sender?.tab?.url || sender?.url || '');
       return tabId != null && tabUrl.startsWith('https://fichamedico.rayensalud.cl/') ? tabId : null;
     };
 
     let inflightSharedFetchInfo = null, cachedSharedFetchInfo = null, cacheGeneration = 0;
-    const invalidateFetchInfoCache = () => { cacheGeneration += 1; cachedSharedFetchInfo = null; };
-    const cloneFetchInfoResult = result =>
-      result && result.info ? { info: Object.freeze({ ...result.info }) } : result;
+    const invalidateFetchInfoCache = tabId => {
+      if (tabId != null && cachedSharedFetchInfo?.tabId != null && cachedSharedFetchInfo.tabId !== tabId) return;
+      cacheGeneration += 1; cachedSharedFetchInfo = null;
+    };
+    const cloneFetchInfoResult = result => (result?.info ? { info: Object.freeze({ ...result.info }) } : result);
 
     const readDirectFetchInfo = async (directTabId, includeDomHints = false) => {
       try {
         const msg = includeDomHints ? { type: 'RAYEN_FM_GET_FETCH_INFO', includeDomHints: true } : { type: 'RAYEN_FM_GET_FETCH_INFO' };
         const direct = await sendTabMessage(directTabId, msg);
-        if (direct && direct.info && direct.info.token && direct.info.apiOrigin) return { info: direct.info };
-        return { error: (direct && direct.error) || 'La pestaña emisora no entregó una sesión clínica válida.' };
+        if (direct?.info?.token && direct.info.apiOrigin) return { info: direct.info };
+        return { error: direct?.error || 'La pestaña emisora no entregó una sesión clínica válida.' };
       } catch (_error) {
         return { error: 'No se pudo verificar la sesión de la pestaña emisora. Recárgala e inicia sesión nuevamente.' };
       }
@@ -193,19 +199,16 @@
         if (gen === cacheGeneration) cachedSharedFetchInfo = null;
         return { error: infoResponse.error || 'Sin sesión de Ficha Médico. Recarga la página e inicia sesión.' };
       }
-      if (!includeDomHints && gen === cacheGeneration) cachedSharedFetchInfo = { info: infoResponse.info, at: Date.now() };
+      if (!includeDomHints && gen === cacheGeneration) cachedSharedFetchInfo = { info: infoResponse.info, at: Date.now(), tabId: lastFichaTabId };
       return { info: infoResponse.info };
     };
 
     const getFetchInfo = async sender => {
-      const includeDomHints = Boolean(sender && sender.includeDomHints === true);
-      const maxAgeMs = Number(sender && sender.maxAgeMs) || 0;
-      const forceFresh = Boolean(sender && sender.forceFresh === true);
-      const targetSender = sender && 'sender' in sender ? sender.sender : sender;
-      const directTabId = senderTabId(targetSender);
+      const includeDomHints = Boolean(sender?.includeDomHints === true), maxAgeMs = Number(sender?.maxAgeMs) || 0;
+      const directTabId = senderTabId(sender && 'sender' in sender ? sender.sender : sender);
       if (directTabId != null) return readDirectFetchInfo(directTabId, includeDomHints);
       if (includeDomHints) return cloneFetchInfoResult(await readSharedFetchInfo(true));
-      if (forceFresh) { invalidateFetchInfoCache(); return cloneFetchInfoResult(await readSharedFetchInfo(false)); }
+      if (sender?.forceFresh === true) { invalidateFetchInfoCache(); return cloneFetchInfoResult(await readSharedFetchInfo(false)); }
       if (maxAgeMs > 0 && cachedSharedFetchInfo && Date.now() - cachedSharedFetchInfo.at < maxAgeMs &&
           (!Number.isFinite(cachedSharedFetchInfo.info.expiresAt) || cachedSharedFetchInfo.info.expiresAt > Date.now() + 15_000)) {
         return cloneFetchInfoResult({ info: cachedSharedFetchInfo.info });
@@ -216,11 +219,8 @@
       return cloneFetchInfoResult(await inflightSharedFetchInfo);
     };
 
-    return Object.freeze({
-      sendToMatchingTab, handleSnapshotRequest, handleOpenEncounter, health, getFetchInfo, invalidateFetchInfoCache,
-    });
+    return Object.freeze({ sendToMatchingTab, handleSnapshotRequest, handleOpenEncounter, health, getFetchInfo, invalidateFetchInfoCache });
   };
-
   const api = Object.freeze({ create });
   root.HhrFichaMedicoTransportRuntime = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

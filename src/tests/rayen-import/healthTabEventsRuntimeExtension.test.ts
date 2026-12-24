@@ -155,6 +155,12 @@ describe('health tab events runtime (extension)', () => {
       fixture.activated[0]?.({ tabId: 99 });
       await vi.advanceTimersByTimeAsync(21);
       expect(fixture.pushHealth).not.toHaveBeenCalled();
+      expect(fixture.chromeApi.tabs.get).toHaveBeenCalledTimes(1);
+
+      // Re-activating the same known unrelated tab skips chrome.tabs.get completely.
+      fixture.activated[0]?.({ tabId: 99 });
+      await vi.advanceTimersByTimeAsync(21);
+      expect(fixture.chromeApi.tabs.get).toHaveBeenCalledTimes(1);
 
       fixture.activated[0]?.({ tabId: 12 });
       await vi.advanceTimersByTimeAsync(21);

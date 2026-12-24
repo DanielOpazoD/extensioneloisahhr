@@ -207,6 +207,7 @@
     now = () => Date.now(),
     postMessage = null,
     sessionStorageRef = null,
+    persistDebounceMs = 0,
   }) {
     const ctx = { facId: '', hcpId: '', roleId: '', tid: '' };
     const preSyncTemplates = new Set();
@@ -215,29 +216,21 @@
     const historyTemplates = new Map();
     const antecedentsTemplates = new Map();
     const careExecuteTemplates = new Map();
-    let currentScope = '';
-    let restoredScope = '';
-    let activeEncId = '';
-    let syncCompletedForEnc = '';
-    let lastPreSyncEnc = '';
-    let lastPreSyncAt = 0;
-    let lastPostSyncEnc = '';
-    let lastPostSyncAt = 0;
-    let lastCarePlanEnc = '';
-    let lastCarePlanAt = 0;
-    let lastHistoryEnc = '';
-    let lastHistoryAt = 0;
-    let lastAntecedentsEnc = '';
-    let lastAntecedentsAt = 0;
-    let lastCareExecuteEnc = '';
-    let lastCareExecuteAt = 0;
+    let currentScope = '', restoredScope = '', activeEncId = '', syncCompletedForEnc = '';
+    let lastPreSyncEnc = '', lastPreSyncAt = 0, lastPostSyncEnc = '', lastPostSyncAt = 0;
+    let lastCarePlanEnc = '', lastCarePlanAt = 0, lastHistoryEnc = '', lastHistoryAt = 0;
+    let lastAntecedentsEnc = '', lastAntecedentsAt = 0, lastCareExecuteEnc = '', lastCareExecuteAt = 0;
 
+    let persistTimer = 0;
+    const cancelPersist = () => { if (persistTimer) { clearTimeout(persistTimer); persistTimer = 0; } };
     const clearStorage = () => {
+      cancelPersist();
       if (!sessionStorageRef) return;
       try { sessionStorageRef.removeItem(STORAGE_KEY); } catch { /* ignore inaccessible storage */ }
     };
 
-    const persistToStorage = () => {
+    const persistNow = () => {
+      cancelPersist();
       if (!sessionStorageRef || !optimizer?.stats?.().enabled) return;
       const scope = currentScope || optimizer?.authScope?.() || '';
       if (!scope || AUTH_ROUTE_RE.test(String(getLocation()?.pathname || ''))) return;
@@ -255,6 +248,12 @@
           careExecute: [...careExecuteTemplates.values()],
         }));
       } catch { /* QuotaExceededError or disabled storage: RAM warm-up stays active */ }
+    };
+    const persistToStorage = () => {
+      if (!sessionStorageRef || !optimizer?.stats?.().enabled) return;
+      if (!(persistDebounceMs > 0)) { persistNow(); return; }
+      cancelPersist();
+      persistTimer = setTimeout(persistNow, persistDebounceMs);
     };
 
     const restoreFromStorage = scope => {
@@ -309,32 +308,16 @@
     };
 
     const resetSession = () => {
-      ctx.facId = '';
-      ctx.hcpId = '';
-      ctx.roleId = '';
-      ctx.tid = '';
+      ctx.facId = ctx.hcpId = ctx.roleId = ctx.tid = '';
       preSyncTemplates.clear();
       postSyncTemplates.clear();
       carePlanTemplates.clear();
       historyTemplates.clear();
       antecedentsTemplates.clear();
       careExecuteTemplates.clear();
-      currentScope = '';
-      restoredScope = '';
-      activeEncId = '';
-      syncCompletedForEnc = '';
-      lastPreSyncEnc = '';
-      lastPreSyncAt = 0;
-      lastPostSyncEnc = '';
-      lastPostSyncAt = 0;
-      lastCarePlanEnc = '';
-      lastCarePlanAt = 0;
-      lastHistoryEnc = '';
-      lastHistoryAt = 0;
-      lastAntecedentsEnc = '';
-      lastAntecedentsAt = 0;
-      lastCareExecuteEnc = '';
-      lastCareExecuteAt = 0;
+      currentScope = restoredScope = activeEncId = syncCompletedForEnc = '';
+      lastPreSyncEnc = lastPostSyncEnc = lastCarePlanEnc = lastHistoryEnc = lastAntecedentsEnc = lastCareExecuteEnc = '';
+      lastPreSyncAt = lastPostSyncAt = lastCarePlanAt = lastHistoryAt = lastAntecedentsAt = lastCareExecuteAt = 0;
       clearStorage();
     };
 
@@ -609,7 +592,8 @@
       warmCareExecute,
       onRouteChange,
       reset: resetSession,
-      stop: unsubscribe,
+      flushPersist: () => { if (persistTimer) persistNow(); },
+      stop: () => { cancelPersist(); unsubscribe(); },
       stats,
     });
   }
@@ -666,7 +650,9 @@
       getLocation: () => page.location,
       postMessage: payload => page.postMessage(payload, page.location.origin),
       sessionStorageRef: (() => { try { return page.sessionStorage; } catch { return null; } })(),
+      persistDebounceMs: 350,
     });
+    page.addEventListener('pagehide', () => activeController?.flushPersist?.(), { passive: true });
 
     const TAB_SPECS = [
       [CARE_EXECUTE_TAB_SELECTOR, 'ejecucion de cuidados', 'warmCareExecute'],
