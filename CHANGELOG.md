@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.930
+
+- Reubicación de **Protocolo operatorio** en «Otros» de Evolución clínica (Resumen y modo anotación), centrado del editor de Evolución y rediseño minimalista del panel de consulta (`DEC-177`, 0-PHI, reversible en «Eloísa original»):
+  - **Protocolo operatorio en «Otros» y modo anotación (`hhr-ficha-surgical-protocol.js`, `hhr-ficha-evolution-stack.js`, `hhr-ficha-evolution-reader.js`, `hhr-ficha-instruments.js`):** retira la franja de Signos vitales / Laboratorio y la ubica en la pestaña «Otros» de Evolución clínica en Resumen (con indicador discreto cuando existen cirugías del episodio actual) y en `Evoluciones → Otros` más el panel de consulta de modo anotación, compartiendo estado por episodio y agregando inserción directa reversible (`Insertar` / `Deshacer`) en el borrador.
+  - **Editor de Evolución centrado en pantalla (`hhr-ficha-evolution-workspace.css`, `hhr-ficha-evolution-workspace.js`):** centra horizontal y verticalmente el conjunto editor + panel de consulta respecto del viewport (respetando la barra superior del paciente y eliminando el deslizamiento hacia el borde inferior).
+  - **Panel de consulta simplificado y limpio (`hhr-ficha-evolution-workspace.css`, `hhr-ficha-evolution-references.js`, `hhr-ficha-instruments.css`):** unifica las consultas del episodio (`Evoluciones`, `Dispositivos`, `Balance · 24 h`) en la barra superior, consolida la cabecera de Laboratorio en una sola línea sin quiebres, integra `Historial` y `Promedios` en la cabecera de Signos vitales con selección liviana y pie en una línea, y oculta visualmente el rótulo duplicado `Evolución *` en el editor.
+
 ## 0.48.929
 
 - Ola 3 de dieta pragmática de `importScripts` en el Service Worker (-12 módulos en arranque frío: 137 → 125, sin cambios visuales ni de contratos):

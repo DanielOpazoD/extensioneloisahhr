@@ -10,7 +10,7 @@
   function shortcuts({el,button,reference}) {
     const nav = el('nav','','hhr-rail-links');
     nav.setAttribute('aria-label','Consultar el episodio');
-    for (const key of ['notes','devices']) {
+    for (const key of ['notes','devices','balance']) {
       const text = headings[key];
       const link = button(text,()=>reference(key),key === 'notes' ? 'Consultar evoluciones' : text);
       link.className = 'hhr-rail-' + key;
@@ -192,14 +192,21 @@
   }
 
   function open(options) {
-    const {key,encounter,dialog,live,readNotes,workspace,showDetail} = options;
+    const {key,encounter,dialog,live,readNotes,workspace,showDetail,surgical} = options;
     const panel = dialog(headings[key],true);
     const current = () => live(panel) && panel.isConnected && !document.hidden && !panel.closest('[inert],[aria-hidden="true"]');
     let toggle;
     if (key === 'notes') {
+      const mountSurgical = surgical?.mountInline
+        ? container => surgical.mountInline({
+          encId: encounter, container, compact: true,
+          insertDraft: workspace.insertDraft, draftAction: workspace.draftAction, onReturnFocus: workspace.resume,
+        })
+        : null;
       globalThis.HhrFichaEvolutionReader.references({
         panel, encounter, current, readNotes, resume:workspace.resume, groupOf:globalThis.HhrFichaEvolutionStack.profession,
         nursing:globalThis.HhrEloisaMap.isNursingFicha(location), copy:text => globalThis.HhrSharedUtils.copyText(text),
+        mountSurgical,
       });
     } else if (key === 'labs') toggle = selectLabs({...options,panel,current});
     else consult({...options,panel,current});

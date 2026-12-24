@@ -123,6 +123,7 @@
       bar.append(tab);
       return tab;
     });
+    const otherTab = tabs.find(tab => tab.id === 'hhr-evo-tab-other');
     function update(key) {
       for (const tab of tabs) {
         const active = tab.id === 'hhr-evo-tab-' + key;
@@ -131,7 +132,13 @@
         if (active) panel.setAttribute('aria-labelledby', tab.id);
       }
     }
-    return { bar, update };
+    function setOtherBadge(hasProtocol) {
+      if (!otherTab) return;
+      otherTab.toggleAttribute('data-hhr-has-protocol', Boolean(hasProtocol));
+      if (hasProtocol) otherTab.title = 'Otros profesionales y protocolo operatorio del episodio';
+      else otherTab.removeAttribute('title');
+    }
+    return { bar, update, setOtherBadge };
   }
 
   // Keep text selection and scroll anchors on identical background refreshes.
@@ -192,6 +199,8 @@
       if (target) card.scrollTop += target.top - edge;
       else card.scrollTop = forward ? card.scrollHeight : 0;
     });
+    const otherHost = document.createElement('div');
+    otherHost.className = 'hhr-evo-other-slot';
     const layout = globalThis.HhrFichaMarks.owner('evolution-layout');
     let filter = '', drawnFilter = '';
     const scroll = new Map();
@@ -212,11 +221,12 @@
       return target;
     }
     function renderRows(rows) {
-      if (!stack.childElementCount) { stack.replaceChildren(...rows); return; }
-      const retained = new Set(rows);
+      const all = filter === 'other' && otherHost.childElementCount ? [otherHost, ...rows] : rows;
+      if (!stack.childElementCount) { stack.replaceChildren(...all); return; }
+      const retained = new Set(all);
       for (const child of [...stack.children]) if (!retained.has(child)) child.remove();
       let next = stack.firstElementChild;
-      for (const row of rows) {
+      for (const row of all) {
         if (row === next) next = next.nextElementSibling;
         else stack.insertBefore(row, next);
       }
@@ -250,6 +260,7 @@
       stopDayWatch = null;
       window.removeEventListener('focus', updateDay);
       tabs.bar.remove();
+      otherHost.remove();
       stack.remove();
       scroll.clear();
       articles.clear();
@@ -261,12 +272,14 @@
 
     function resetEpisode(next) {
       detach();
+      tabs.setOtherBadge(false);
       request++;
       stack.removeAttribute('data-hhr-evo-refreshing');
       episode = next; key = ''; notes = null; failed = false;
     }
     function clear() {
       resetEpisode(null);
+      otherHost.replaceChildren();
       layout.clear();
     }
 
@@ -350,11 +363,15 @@
         : history.filter(note => profession(note) === filter);
       const hideNative = primary || placeholder || (nativeGroup && filter && filter !== nativeGroup);
       const showNative = readable && !hideNative;
+      const hasOtherSlot = filter === 'other' && otherHost.childElementCount > 0;
       const message = chosen.length || showNative ? '' : failed
-        ? 'No se pudo consultar el historial.' : 'Sin evoluciones en los últimos ' + DAYS + ' días.';
+        ? 'No se pudo consultar el historial.'
+        : hasOtherSlot ? 'Sin evoluciones de otros profesionales en los últimos ' + DAYS + ' días.'
+        : 'Sin evoluciones en los últimos ' + DAYS + ' días.';
       const today = reader.hospitalDay();
       let anchor;
       if (drawnMessage !== message || drawnFilter !== filter || drawnDay !== today ||
+          (hasOtherSlot !== (otherHost.parentElement === stack)) ||
           chosen.length !== drawn.length || chosen.some((note, index) => !sameRow(note, drawn[index]))) {
         if (header && drawnFilter && drawnFilter !== filter) tabs.update(filter);
         anchor = readingAnchor(summary, header);
@@ -375,8 +392,8 @@
           const empty = document.createElement('p');
           empty.className = 'hhr-evo-empty';
           empty.textContent = message;
-          stack.replaceChildren(empty);
-        } else stack.replaceChildren();
+          stack.replaceChildren(...(hasOtherSlot ? [otherHost, empty] : [empty]));
+        } else stack.replaceChildren(...(hasOtherSlot ? [otherHost] : []));
         drawnMessage = message;
         drawnDay = today;
         drawn = chosen;
@@ -418,7 +435,8 @@
       }
     }
 
-    return { refresh, prepareColumns, reload, clear };
+    const otherSlot = () => (desktop?.matches !== false ? otherHost : null);
+    return { refresh, prepareColumns, reload, clear, otherSlot, setOtherBadge: tabs.setOtherBadge };
   }
 
   globalThis.HhrFichaEvolutionStack = Object.freeze({ create, choose, profession });

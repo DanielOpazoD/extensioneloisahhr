@@ -1,4 +1,4 @@
-/* Read-only operative protocols strip inside Ficha Clinica (Option A, compact). */
+/* Read-only operative protocols strip inside Evolución clínica (Otros + annotation rail). */
 (() => {
   'use strict';
 
@@ -11,8 +11,11 @@
     return node;
   };
 
-  const button = (label, onClick, { title = label, ghost = false } = {}) => {
-    const btn = el('button', label, ghost ? 'hhr-surgical-btn hhr-surgical-btn-ghost' : 'hhr-surgical-btn');
+  const button = (label, onClick, { title = label, ghost = false, accent = false } = {}) => {
+    const cls = ['hhr-surgical-btn'];
+    if (ghost) cls.push('hhr-surgical-btn-ghost');
+    if (accent) cls.push('hhr-surgical-btn-accent');
+    const btn = el('button', label, cls.join(' '));
     btn.type = 'button';
     btn.title = title;
     btn.setAttribute('aria-label', title);
@@ -65,16 +68,43 @@
     };
 
     let episode = null;
-    let box = null;
+    let summarySurface = null;
+    const surfaces = new Set();
+    const countListeners = new Set();
     let modal = null;
+    let modalReturnFocus = null;
     let activeBlobUrl = '';
     let activeFlowId = '';
     let generation = 0;
-    let state = { status: 'idle', connected: false, expired: false, surgeries: [], error: '' };
+    let state = { status: 'idle', connected: false, expired: false, partial: false, surgeries: [], error: '' };
     const MAX_CACHED_PROTOCOLS = 1;
     const protocolCache = new Map();
     const inFlightProtocols = new Map();
     let lastFocusCheckAt = 0;
+    let listenersBound = false;
+
+    const notifyCount = () => {
+      const count = state.connected ? state.surgeries.filter(item => item.isCurrentEpisode).length : 0;
+      for (const listener of countListeners) {
+        try { listener(count); } catch { /* isolate listener */ }
+      }
+    };
+
+    const bindListeners = () => {
+      if (listenersBound) return;
+      listenersBound = true;
+      window.addEventListener('message', onWindowMessage);
+      window.addEventListener('focus', onFocus);
+      document.addEventListener('visibilitychange', onFocus);
+    };
+
+    const unbindListeners = () => {
+      if (!listenersBound) return;
+      listenersBound = false;
+      window.removeEventListener('message', onWindowMessage);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
 
     const closeModal = () => {
       activeFlowId = '';
@@ -87,6 +117,9 @@
         modal.remove();
         modal = null;
       }
+      const resume = modalReturnFocus;
+      modalReturnFocus = null;
+      resume?.();
     };
 
     const onWindowMessage = event => {
@@ -107,7 +140,7 @@
     };
 
     const onFocus = () => {
-      if (document.hidden || !episode || !box?.isConnected || !onEpisode(episode)) return;
+      if (document.hidden || !episode || !surfaces.size || !onEpisode(episode)) return;
       if (state.connected || state.status === 'loading') return;
       const now = Date.now();
       if (now - lastFocusCheckAt < 8_000) return;
@@ -117,15 +150,17 @@
 
     const clear = () => {
       generation += 1;
+      modalReturnFocus = null;
       closeModal();
-      window.removeEventListener('message', onWindowMessage);
-      window.removeEventListener('focus', onFocus);
-      document.removeEventListener('visibilitychange', onFocus);
-      if (box) { box.remove(); box = null; }
+      unbindListeners();
+      for (const surface of surfaces) surface.box.remove();
+      surfaces.clear();
+      summarySurface = null;
       episode = null;
       protocolCache.clear();
       inFlightProtocols.clear();
       state = { status: 'idle', connected: false, expired: false, partial: false, surgeries: [], error: '' };
+      notifyCount();
     };
 
     const requestType = () => globalThis.HhrRayenMessageContract?.types?.SURGICAL_PROTOCOL_REQUEST;
@@ -135,11 +170,12 @@
       protocolCache.clear();
       inFlightProtocols.clear();
       state = { status: 'ready', connected: false, expired: Boolean(expired), partial: false, surgeries: [], error };
+      notifyCount();
       paint();
     };
 
     const loadList = async (refreshList = false) => {
-      if (!episode || !box || !hasRuntime) return;
+      if (!episode || !surfaces.size || !hasRuntime) return;
       const type = requestType();
       if (!type) return;
       if (refreshList) {
@@ -156,7 +192,7 @@
       } catch {
         response = null;
       }
-      if (ticket !== generation || !box || episode !== currentEnc || !onEpisode(currentEnc)) return;
+      if (ticket !== generation || !surfaces.size || episode !== currentEnc || !onEpisode(currentEnc)) return;
       if (!response) {
         resetDisconnected();
         return;
@@ -179,6 +215,7 @@
           surgeries: nextConnected ? state.surgeries : [],
           error: response.error || 'No se pudieron consultar los protocolos operatorios.',
         };
+        notifyCount();
         paint();
         return;
       }
@@ -191,11 +228,26 @@
         diag: response.diag || null,
         error: '',
       };
+      notifyCount();
       paint();
     };
 
-    const openConnectDialog = async () => {
-      if (!episode || !box?.isConnected || !onEpisode(episode)) return;
+    const guardModalEscape = d => {
+      d.addEventListener('cancel', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        closeModal();
+      });
+      d.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        closeModal();
+      });
+    };
+
+    const openConnectDialog = async surface => {
+      if (!episode || !surface?.box?.isConnected || !onEpisode(episode)) return;
       const type = requestType();
       if (!type) return;
       const ticket = generation;
@@ -205,13 +257,14 @@
       } catch {
         response = null;
       }
-      if (ticket !== generation || !box?.isConnected) return;
+      if (ticket !== generation || !surface.box.isConnected) return;
       if (!response?.ok || !response.url || !response.flowId) {
         state = { ...state, error: response?.error || 'No se pudo abrir el acceso a Pabellón.' };
         paint();
         return;
       }
       closeModal();
+      modalReturnFocus = surface.onReturnFocus || null;
       activeFlowId = response.flowId;
       const d = el('dialog', '', 'hhr-surgical-dialog');
       d.setAttribute('aria-label', 'Conectar Gestión Quirúrgica');
@@ -219,7 +272,7 @@
       frame.src = response.url;
       frame.title = 'Acceso a Gestión Quirúrgica';
       d.append(frame);
-      d.addEventListener('cancel', () => closeModal());
+      guardModalEscape(d);
       document.body.append(d);
       modal = d;
       d.showModal();
@@ -232,7 +285,7 @@
       const ticket = ++generation;
       let res;
       try { res = await send({ type, encId: currentEnc, action: 'disconnect' }); } catch { res = null; }
-      if (ticket !== generation || !box || episode !== currentEnc) return;
+      if (ticket !== generation || !surfaces.size || episode !== currentEnc) return;
       if (!res || res.ok === false) {
         state = { ...state, error: res?.error || 'No se pudo desconectar Gestión Quirúrgica.' };
         paint();
@@ -320,7 +373,7 @@
       return panel;
     };
 
-    const openProtocolModal = async (surgery, triggerBtn) => {
+    const openProtocolModal = async (surgery, triggerBtn, surface) => {
       const currentEnc = episode;
       if (!currentEnc || !onEpisode(currentEnc) || !surgery.opreId) return;
       const ticket = generation;
@@ -333,7 +386,7 @@
         triggerBtn.disabled = false;
         triggerBtn.textContent = originalLabel;
       }
-      if (ticket !== generation || !box?.isConnected || episode !== currentEnc || !onEpisode(currentEnc)) return;
+      if (ticket !== generation || !surface?.box?.isConnected || episode !== currentEnc || !onEpisode(currentEnc)) return;
       if (result?.connected === false) {
         resetDisconnected({ expired: Boolean(result.expired) });
         return;
@@ -344,6 +397,7 @@
         return;
       }
       closeModal();
+      modalReturnFocus = surface.onReturnFocus || null;
       const blob = base64ToPdfBlob(result.pdfBase64);
       activeBlobUrl = URL.createObjectURL(blob);
 
@@ -352,6 +406,18 @@
       const head = el('div', '', 'hhr-surgical-dialog-head');
       const titleText = ['Protocolo operatorio', result.parsed?.fecha || surgery.dateDisplay].filter(Boolean).join(' · ');
       head.append(el('strong', titleText, 'hhr-surgical-dialog-title'));
+
+      const status = el('span', '', 'hhr-surgical-caption');
+      status.setAttribute('role', 'status');
+      if (result.summaryText && typeof surface.draftAction === 'function') {
+        const insert = surface.draftAction(
+          () => Boolean(modal === d && d.isConnected && d.open && episode === currentEnc && onEpisode(currentEnc)),
+          () => result.summaryText || '',
+          status,
+          'Insertar protocolo operatorio en evolución'
+        );
+        if (insert) head.append(status, insert.control);
+      }
 
       const copyBtn = button('Copiar resumen', async () => {
         const ok = await copyToClipboard(result.summaryText || '');
@@ -384,16 +450,17 @@
       frame.title = titleText;
       wrap.append(frame);
       d.append(wrap);
-      d.addEventListener('cancel', () => closeModal());
+      guardModalEscape(d);
       document.body.append(d);
       modal = d;
       d.showModal();
     };
 
-    const copySummary = async (surgery, btn) => {
+    const copySummary = async (surgery, btn, surface) => {
       const currentEnc = episode;
       if (!currentEnc || !onEpisode(currentEnc) || !surgery.opreId) return;
       const ticket = generation;
+      const restLabel = surface?.compact ? 'Copiar' : 'Copiar resumen';
       btn.disabled = true;
       btn.textContent = '…';
       let result;
@@ -401,22 +468,81 @@
       if (ticket !== generation || !btn.isConnected || episode !== currentEnc || !onEpisode(currentEnc)) return;
       btn.disabled = false;
       if (result?.connected === false) {
-        btn.textContent = 'Copiar resumen';
+        btn.textContent = restLabel;
         resetDisconnected({ expired: Boolean(result.expired) });
         return;
       }
       if (!result?.ok || !result.summaryText) {
-        btn.textContent = 'Copiar resumen';
+        btn.textContent = restLabel;
         state = { ...state, error: result?.error || 'No se pudo obtener el resumen del protocolo.' };
         paint();
         return;
       }
       const copied = await copyToClipboard(result.summaryText);
-      btn.textContent = copied ? 'Copiado ✓' : 'Copiar resumen';
-      if (copied) setTimeout(() => { if (btn.isConnected) btn.textContent = 'Copiar resumen'; }, 1800);
+      btn.textContent = copied ? 'Copiado ✓' : restLabel;
+      if (copied) {
+        surface?.onReturnFocus?.();
+        setTimeout(() => { if (btn.isConnected) btn.textContent = restLabel; }, 1800);
+      }
     };
 
-    const renderRow = surgery => {
+    const insertSummary = async (surgery, btn, surface) => {
+      const currentEnc = episode;
+      if (!currentEnc || !onEpisode(currentEnc) || !surgery.opreId || typeof surface.insertDraft !== 'function') return;
+      if (btn._undo) {
+        const revert = btn._undo;
+        btn._undo = null;
+        btn._cleanup?.();
+        btn._cleanup = null;
+        const err = revert();
+        btn.textContent = 'Insertar';
+        btn.title = btn.ariaLabel = 'Insertar protocolo operatorio en evolución';
+        if (err) {
+          state = { ...state, error: err };
+          paint();
+        }
+        return;
+      }
+      const ticket = generation;
+      const prepared = surface.insertDraft();
+      if (!prepared) return;
+      btn.disabled = true;
+      btn.textContent = '…';
+      let result;
+      try { result = await fetchProtocol(surgery, currentEnc, ticket); } catch { result = null; }
+      if (ticket !== generation || !btn.isConnected || episode !== currentEnc || !onEpisode(currentEnc)) return;
+      btn.disabled = false;
+      if (result?.connected === false) {
+        btn.textContent = 'Insertar';
+        resetDisconnected({ expired: Boolean(result.expired) });
+        return;
+      }
+      if (!result?.ok || !result.summaryText) {
+        btn.textContent = 'Insertar';
+        state = { ...state, error: result?.error || 'No se pudo obtener el resumen del protocolo.' };
+        paint();
+        return;
+      }
+      const applied = prepared.apply(result.summaryText, () => {
+        if (!btn.isConnected) return;
+        btn._undo = null;
+        btn._cleanup = null;
+        btn.textContent = 'Insertar';
+        btn.title = btn.ariaLabel = 'Insertar protocolo operatorio en evolución';
+      });
+      if (applied?.error) {
+        btn.textContent = 'Insertar';
+        state = { ...state, error: applied.error };
+        paint();
+        return;
+      }
+      btn._undo = applied?.undo || null;
+      btn._cleanup = applied?.cleanup || null;
+      btn.textContent = 'Deshacer';
+      btn.title = btn.ariaLabel = 'Deshacer inserción';
+    };
+
+    const renderRow = (surgery, surface) => {
       const row = el('div', '', 'hhr-surgical-row');
       const dateNode = el('time', shortDate(surgery.dateDisplay, surgery.isCurrentEpisode), 'hhr-surgical-date');
       if (surgery.dateDisplay) dateNode.title = surgery.dateDisplay;
@@ -428,14 +554,25 @@
 
       if (surgery.opreId) {
         const actions = el('span', '', 'hhr-surgical-actions');
-        const viewBtn = button('Ver protocolo', () => void openProtocolModal(surgery, viewBtn), {
+        const viewLabel = surface.compact ? 'Ver' : 'Ver protocolo';
+        const viewBtn = button(viewLabel, () => void openProtocolModal(surgery, viewBtn, surface), {
           title: `Abrir protocolo operatorio (${surgery.dateDisplay || 'cirugía'})`,
+          ghost: surface.compact,
         });
-        const copyBtn = button('Copiar resumen', () => void copySummary(surgery, copyBtn), {
+        actions.append(viewBtn);
+        if (typeof surface.insertDraft === 'function') {
+          const insertBtn = button('Insertar', () => void insertSummary(surgery, insertBtn, surface), {
+            title: 'Insertar protocolo operatorio en evolución',
+            accent: true,
+          });
+          actions.append(insertBtn);
+        }
+        const copyLabel = surface.compact ? 'Copiar' : 'Copiar resumen';
+        const copyBtn = button(copyLabel, () => void copySummary(surgery, copyBtn, surface), {
           title: 'Copiar resumen estructurado para Evolución o Epicrisis',
           ghost: true,
         });
-        actions.append(viewBtn, copyBtn);
+        actions.append(copyBtn);
         row.append(actions);
       } else {
         row.append(el('span', 'Protocolo pendiente', 'hhr-surgical-pending'));
@@ -443,7 +580,8 @@
       return row;
     };
 
-    const paint = () => {
+    const paintSurface = surface => {
+      const { box, compact } = surface;
       if (!box) return;
       const nodes = [];
       const head = el('div', '', 'hhr-surgical-head');
@@ -457,12 +595,13 @@
         head.append(el('span', 'Consultando…', 'hhr-surgical-caption'));
       } else if (!state.connected) {
         if (state.expired) head.append(el('span', 'Sesión expirada', 'hhr-surgical-caption'));
-        head.append(button('Conectar Pabellón', () => void openConnectDialog(), {
+        head.append(button('Conectar Pabellón', () => void openConnectDialog(surface), {
           title: 'Conectar con Gestión Quirúrgica por 12 horas',
+          ghost: compact,
         }));
       } else {
         if (!state.surgeries.length && !state.error) {
-          const empty = el('span', 'Sin cirugías registradas', 'hhr-surgical-caption');
+          const empty = el('span', compact ? 'Sin cirugías' : 'Sin cirugías registradas', 'hhr-surgical-caption');
           if (state.diag) {
             const statuses = Array.isArray(state.diag.statuses) ? state.diag.statuses.join(',') : '';
             empty.title = `Pabellón fac:${state.diag.facId} · ${state.diag.source || '-'} · ${state.diag.tier} · HTTP ${statuses} · raw:${state.diag.raw ?? 0}`;
@@ -473,10 +612,12 @@
           title: 'Actualizar protocolos operatorios',
           ghost: true,
         }));
-        head.append(button('Salir', () => void disconnect(), {
-          title: 'Desconectar sesión temporal de Gestión Quirúrgica',
-          ghost: true,
-        }));
+        if (!compact) {
+          head.append(button('Salir', () => void disconnect(), {
+            title: 'Desconectar sesión temporal de Gestión Quirúrgica',
+            ghost: true,
+          }));
+        }
       }
       nodes.push(head);
 
@@ -491,16 +632,16 @@
         const prior = state.surgeries.filter(item => !item.isCurrentEpisode);
         if (current.length) {
           const list = el('div', '', 'hhr-surgical-list');
-          for (const item of current) list.append(renderRow(item));
+          for (const item of current) list.append(renderRow(item, surface));
           nodes.push(list);
         }
         if (prior.length) {
           const details = el('details', '', 'hhr-surgical-history');
           // When there are no current-episode surgeries, expand a small prior list automatically.
-          if (!current.length && prior.length <= 3) details.open = true;
+          if (!current.length && prior.length <= 3 && !compact) details.open = true;
           details.append(el('summary', `Historial quirúrgico previo (${prior.length})`));
           const list = el('div', '', 'hhr-surgical-list');
-          for (const item of prior) list.append(renderRow(item));
+          for (const item of prior) list.append(renderRow(item, surface));
           details.append(list);
           nodes.push(details);
         }
@@ -509,27 +650,87 @@
       box.replaceChildren(...nodes);
     };
 
-    const refresh = (encId, main) => {
+    const paint = () => {
+      for (const surface of [...surfaces]) {
+        if (surface.box.isConnected) surface.wasConnected = true;
+        else if (surface.wasConnected && !surface.keepAlive) {
+          surfaces.delete(surface);
+          continue;
+        }
+        paintSurface(surface);
+      }
+    };
+
+    const mountHost = (target, box) => {
+      if (target.classList?.contains('hhr-evo-other-slot')) {
+        if (box.parentElement !== target) target.replaceChildren(box);
+      } else if (box.parentElement !== target) {
+        target.append(box);
+      }
+    };
+
+    const refresh = (encId, main, host) => {
       if (!hasRuntime) return;
-      const card = encId && main && globalThis.HhrEloisaMap?.vitalCardOf?.(main);
-      if (!card) { if (box) clear(); return; }
+      const target = encId && (host || (main && globalThis.HhrEloisaMap?.evolutionCardOf?.(main)));
+      if (!target) { if (summarySurface) clear(); return; }
       const id = String(encId);
       if (episode !== id) {
         clear();
         episode = id;
-        box = el('section', '', 'hhr-surgical-protocols');
+        const box = el('section', '', 'hhr-surgical-protocols');
         box.setAttribute('aria-label', 'Protocolo operatorio');
-        card.append(box);
-        window.addEventListener('message', onWindowMessage);
-        window.addEventListener('focus', onFocus);
-        document.addEventListener('visibilitychange', onFocus);
+        summarySurface = { box, compact: false, keepAlive: true };
+        surfaces.add(summarySurface);
+        mountHost(target, box);
+        bindListeners();
         void loadList(false);
-      } else if (box && box.parentElement !== card) {
-        card.append(box);
+      } else if (summarySurface) {
+        mountHost(target, summarySurface.box);
+      } else {
+        const box = el('section', '', 'hhr-surgical-protocols');
+        box.setAttribute('aria-label', 'Protocolo operatorio');
+        summarySurface = { box, compact: false, keepAlive: true };
+        surfaces.add(summarySurface);
+        mountHost(target, box);
+        paintSurface(summarySurface);
       }
     };
 
-    return { refresh, clear };
+    const mountInline = ({ encId, container, compact = true, insertDraft, draftAction, onReturnFocus } = {}) => {
+      if (!hasRuntime || !encId || !container) return null;
+      const id = String(encId);
+      const box = el('div', '', compact ? 'hhr-surgical-protocols hhr-surgical-inline' : 'hhr-surgical-protocols');
+      box.setAttribute('role', 'region');
+      box.setAttribute('aria-label', 'Protocolo operatorio');
+      const surface = { box, compact, keepAlive: false, insertDraft, draftAction, onReturnFocus };
+      const needsLoad = episode !== id || state.status === 'idle';
+      if (episode !== id) {
+        clear();
+        episode = id;
+      }
+      surfaces.add(surface);
+      container.append(box);
+      bindListeners();
+      if (needsLoad) void loadList(false);
+      else paintSurface(surface);
+      return {
+        panel: box,
+        unmount() {
+          surfaces.delete(surface);
+          box.remove();
+          if (!surfaces.size) unbindListeners();
+        },
+      };
+    };
+
+    const onCurrentCount = listener => {
+      if (typeof listener !== 'function') return () => {};
+      countListeners.add(listener);
+      listener(state.connected ? state.surgeries.filter(item => item.isCurrentEpisode).length : 0);
+      return () => countListeners.delete(listener);
+    };
+
+    return { refresh, mountInline, onCurrentCount, clear };
   }
 
   globalThis.HhrFichaSurgicalProtocol = Object.freeze({ create });

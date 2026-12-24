@@ -6,9 +6,10 @@ import '../../../extension/ficha/hhr-ficha-surgical-protocol.js';
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 
-describe('HhrFichaSurgicalProtocol UI', () => {
+describe('HhrFichaSurgicalProtocol UI (DEC-177)', () => {
   let main;
   let card;
+  let vitalsCard;
   let createObjectURL;
   let revokeObjectURL;
   let copiedTexts;
@@ -16,15 +17,19 @@ describe('HhrFichaSurgicalProtocol UI', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
     main = document.createElement('main');
+    vitalsCard = document.createElement('div');
+    vitalsCard.id = 'vitalSignsEntry';
+    vitalsCard.className = 'MuiCard-root';
     card = document.createElement('div');
-    card.id = 'vitalSignsEntry';
+    card.id = 'evolution';
     card.className = 'MuiCard-root';
-    main.append(card);
+    main.append(vitalsCard, card);
     document.body.append(main);
 
     globalThis.HhrEloisaMap = {
       episodeOf: () => '555',
       vitalCardOf: root => root.querySelector('#vitalSignsEntry'),
+      evolutionCardOf: root => root.querySelector('#evolution'),
     };
     copiedTexts = [];
     globalThis.HhrSharedUtils = {
@@ -110,7 +115,8 @@ describe('HhrFichaSurgicalProtocol UI', () => {
     view.refresh('555', main);
     await flush();
 
-    // Disconnected compact strip shows Conectar Pabellon button.
+    // Disconnected compact strip shows Conectar Pabellon button inside Evolución, never in Signos vitales.
+    expect(vitalsCard.querySelector('.hhr-surgical-protocols')).toBeNull();
     const connectBtn = card.querySelector('.hhr-surgical-protocols button');
     expect(connectBtn.textContent).toBe('Conectar Pabellón');
 
@@ -332,5 +338,82 @@ describe('HhrFichaSurgicalProtocol UI', () => {
     copyBtn.click();
     await flush();
     expect(card.textContent).toContain('Conectar Pabellón');
+  });
+
+  it('mounts inside Otros slot, shares episode state with annotation rail, and supports reversible draft insertion (DEC-177)', async () => {
+    let listCalls = 0;
+    const send = vi.fn(async msg => {
+      if (msg.action === 'list') {
+        listCalls += 1;
+        return {
+          ok: true,
+          connected: true,
+          surgeries: [{
+            opreId: '4077',
+            isCurrentEpisode: true,
+            dateDisplay: '18-12-2026',
+            intervention: 'Apendicectomia',
+            postDiagnosis: 'Apendicitis aguda',
+            surgeon: 'Dra. Prueba Uno',
+          }],
+        };
+      }
+      if (msg.action === 'read') {
+        return {
+          ok: true,
+          opreId: msg.opreId,
+          pdfBase64: btoa('%PDF-1.5\n%%EOF'),
+          parsed: { fecha: '18-12-2026', detalleOperatorio: 'Sin incidentes.' },
+          summaryText: 'Protocolo operatorio (18-12-2026):\n- Intervención: Apendicectomia',
+        };
+      }
+      return { ok: true };
+    });
+
+    const otherSlot = document.createElement('div');
+    otherSlot.className = 'hhr-evo-other-slot';
+    card.append(otherSlot);
+
+    const counts = [];
+    const view = globalThis.HhrFichaSurgicalProtocol.create({ send });
+    view.onCurrentCount(count => counts.push(count));
+    view.refresh('555', main, otherSlot);
+    await flush();
+
+    expect(vitalsCard.querySelector('.hhr-surgical-protocols')).toBeNull();
+    expect(otherSlot.querySelector('.hhr-surgical-protocols')).not.toBeNull();
+    expect(counts.at(-1)).toBe(1);
+
+    // Mounting inside Evolución annotation rail reuses loaded surgeries without refetching.
+    const rail = document.createElement('aside');
+    document.body.append(rail);
+    let draft = 'Nota previa.';
+    const inline = view.mountInline({
+      encId: '555',
+      container: rail,
+      compact: true,
+      insertDraft: () => ({
+        apply(text) {
+          const prev = draft;
+          draft = `${prev}\n${text}`;
+          return { undo: () => { draft = prev; }, cleanup: () => {} };
+        },
+      }),
+    });
+    expect(listCalls).toBe(1);
+    const insertBtn = [...rail.querySelectorAll('button')].find(b => b.textContent === 'Insertar');
+    expect(insertBtn).toBeTruthy();
+
+    insertBtn.click();
+    await flush();
+    expect(draft).toContain('Apendicectomia');
+    expect(insertBtn.textContent).toBe('Deshacer');
+
+    insertBtn.click();
+    expect(draft).toBe('Nota previa.');
+    expect(insertBtn.textContent).toBe('Insertar');
+
+    inline.unmount();
+    expect(rail.querySelector('.hhr-surgical-protocols')).toBeNull();
   });
 });

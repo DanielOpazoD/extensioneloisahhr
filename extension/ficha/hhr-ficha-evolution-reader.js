@@ -439,7 +439,7 @@
     };
   }
   // The right pane stays inside the native focus boundary. No access to the draft or to save.
-  function references({ panel, encounter, current, readNotes, groupOf, nursing, copy, resume }) {
+  function references({ panel, encounter, current, readNotes, groupOf, nursing, copy, resume, mountSurgical }) {
     panel.classList.add('hhr-note-library');
     panel.parentElement.setAttribute('data-hhr-reading-notes','');
     const tabs = el('div','hhr-note-tabs');
@@ -448,7 +448,8 @@
     status.setAttribute('role','status');
     panel.append(tabs, status, list);
     let group = nursing ? 'nursing' : 'medical';
-    let notes, turn = 0;
+    let notes, turn = 0, mountedSurgical = null;
+    const unmountSurgical = () => { mountedSurgical?.unmount?.(); mountedSurgical = null; };
     const groups = {nursing:'Enfermería',medical:'Medicina',other:'Otros'};
     const meta = note => [note.day,note.time,note.role,note.author,note.amended && 'Enmendada'].filter(Boolean).join(' · ');
     const action = (label, style, click) => {
@@ -542,12 +543,18 @@
       body.focus({preventScroll:true});
     }
     function render() {
+      unmountSurgical();
       list.replaceChildren();
       list.scrollTop = 0;
       for (const control of tabs.children) control.setAttribute('aria-pressed',String(control.value === group));
+      if (group === 'other' && typeof mountSurgical === 'function') {
+        mountedSurgical = mountSurgical(list);
+      }
       let day;
+      let noteCount = 0;
       for (const note of notes) {
         if (groupOf(note) !== group) continue;
+        noteCount += 1;
         if (day !== note.day) {
           day = note.day;
           list.append(el('div','hhr-note-day',day || 'Sin fecha'));
@@ -560,7 +567,9 @@
         row.append(line,el('span','hhr-note-snippet',note.text.slice(0,180)));
         list.append(row);
       }
-      status.textContent = list.childElementCount ? '' : 'Sin evoluciones de este grupo en los últimos 14 días.';
+      status.textContent = noteCount ? '' : mountedSurgical
+        ? 'Sin evoluciones de otros profesionales en los últimos 14 días.'
+        : 'Sin evoluciones de este grupo en los últimos 14 días.';
     }
     async function load() {
       if (!current()) return;
