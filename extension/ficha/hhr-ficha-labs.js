@@ -199,7 +199,7 @@
     finally { writes.delete(id); }
   }
 
-  function create(send = payload => chrome.runtime.sendMessage(payload), readNotes) {
+  function create(send = payload => chrome.runtime.sendMessage(payload), readNotes, surgical) {
     let toggleResult, episode, grid, box, modal, data, pending, workspace, generation = 0;
     let cancelRead, disconnectTrend, retryTimer, lastRead = 0, recovery = '';
     function cancelRecovery() { clearTimeout(retryTimer); recovery = ''; }
@@ -336,7 +336,7 @@
       if (!workspace?.rail || !onEpisode(episode) || document.hidden) return;
       const encounter = episode;
       toggleResult = globalThis.HhrFichaEvolutionReferences.open({
-        key,encounter,send,readNotes,el,button,workspace,dialog,showDetail,data,grid,
+        key,encounter,send,readNotes,el,button,workspace,dialog,showDetail,data,grid,surgical,
         live:panel => modal === panel && encounter === episode && onEpisode(encounter),
       });
       if (toggleResult) box.querySelector('.hhr-labs-quick')?.setAttribute('aria-pressed','true');
@@ -787,7 +787,7 @@
       if (!workspace?.retain(main, card)) {
         workspace?.clear();
         workspace = globalThis.HhrFichaEvolutionWorkspace?.create(card, box, episode, close, {
-          readVitals, analysis, radiology, el, button, reference:readNotes && reference,
+          readVitals, analysis, radiology, surgical, el, button, reference:readNotes && reference,
         });
       }
       const host = workspace?.rail || card;

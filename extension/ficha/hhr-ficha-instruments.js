@@ -574,9 +574,10 @@
       }
     };
     const authors = isolate(null, () => globalThis.HhrFichaEvolutionAuthors.create({ readNotes: shared }));
-    const labs = isolate(null, () => globalThis.HhrFichaLabs?.create(undefined, shared));
     const surgical = isolate(null, () => globalThis.HhrFichaSurgicalProtocol?.create());
+    const labs = isolate(null, () => globalThis.HhrFichaLabs?.create(undefined, shared, surgical));
     const stack = isolate(null, () => globalThis.HhrFichaEvolutionStack.create({ readNotes: shared }));
+    surgical?.onCurrentCount?.(count => stack?.setOtherBadge?.(count > 0));
     const instruments = isolate(null, () => create({ readNotes: shared }));
     const historyAccess = createHistoryAccess(readNotes, prepare);
     const vitalsRescue = isolate(null, () => createVitalsRescue({ readNotes: shared }));
@@ -644,9 +645,10 @@
         isolate(vitalsRescue, () => vitalsRescue?.refresh(theme && theme !== 'off' ? encounter : null, main));
         isolate(historyAccess, () => historyAccess.refresh(compact, main));
         isolate(authors, () => authors?.refresh(compact));
+        const surgicalHost = compact && (stack?.otherSlot?.() || globalThis.HhrEloisaMap?.evolutionCardOf?.(main));
+        isolate(surgical, () => surgical?.refresh(compact, main, surgicalHost));
         isolate(stack, () => stack?.refresh(compact, prepared));
         isolate(labs, () => labs?.refresh(compact, main));
-        isolate(surgical, () => surgical?.refresh(compact, main));
       },
       dispose(superseded) {
         lastEpisode = null;

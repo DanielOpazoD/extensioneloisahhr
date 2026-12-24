@@ -8,6 +8,11 @@ export async function checkReferences({page,rail,note,directory,settle}) {
     assert.equal(await library.locator('.hhr-note-row').count(),1);
     await settle(page);
     await page.screenshot({path:path.join(directory,'evolucion-lista.png')});
+    await library.getByText('Otros',{exact:true}).click();
+    await library.getByText('Apendicectomía laparoscópica').waitFor();
+    await library.getByText('Alex Ríos').waitFor();
+    await settle(page);
+    await page.screenshot({path:path.join(directory,'evolucion-otros.png')});
     await library.getByText('Enfermería',{exact:true}).click();
     await library.getByText('Pablo Soto').click();
     await library.getByText('Copiar evolución').click();

@@ -396,7 +396,7 @@ dialog.hhr-labs-dialog::backdrop { background:var(--hhr-ficha-veil, rgb(17 38 34
     font:var(--hhr-ficha-font-action);
   }
   .hhr-episode-labs .hhr-labs-head > strong::before, .hhr-sv-head > strong::before, .hhr-scan-head > strong::before {
-    content:""; inline-size:17px; block-size:17px; background:var(--hhr-ficha-action);
+    content:""; flex:none; inline-size:17px; block-size:17px; background:var(--hhr-ficha-action);
     mask:var(--reference-symbol) center / contain no-repeat;
   }
   .hhr-episode-labs {
@@ -414,7 +414,7 @@ d='M2 12h5L10 3l4 18 3-9h5'/%3E%3C/svg%3E");
 fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8' \
 d='M3 9V4q0-1 1-1h5m6 0h5q1 0 1 1v5m0 6v5q0 1-1 1h-5m-6 0H4q-1 0-1-1v-5\
 m4-3a5 5 0 1 0 10 0 5 5 0 1 0-10 0'/%3E%3C/svg%3E");
-    display:flex; flex-direction:column; flex:1 0 116px; min-height:0;
+    display:flex; flex-direction:column; flex:none; min-height:0;
   }
   .hhr-vitals-copy, .hhr-scan-history {
     padding:var(--hhr-ficha-card-pad) var(--hhr-ficha-inset) 6px; border-block-start:1px solid var(--hhr-ficha-line);
@@ -433,12 +433,13 @@ m4-3a5 5 0 1 0 10 0 5 5 0 1 0-10 0'/%3E%3C/svg%3E");
       padding:1px 6px; border-radius:var(--hhr-ficha-radius-pill);
     }
     button {
-      display:grid; place-items:center; margin-inline-start:auto;
+      display:grid; place-items:center; margin-inline-start:auto; color:var(--hhr-ficha-muted);
       inline-size:var(--hhr-ficha-button); block-size:var(--hhr-ficha-button);
     }
+    button:hover:enabled { color:var(--hhr-ficha-action); }
     button::before { content:""; inline-size:15px; block-size:15px; background:currentColor; mask:var(--hhr-icon-refresh) center / contain no-repeat; }
   }
-  .hhr-scan-list { flex:auto; min-height:0; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; }
+  .hhr-scan-list { flex:auto; min-height:0; max-block-size:min(132px,18dvh); overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; }
 }
 
 #hhr-evolution-reference .hhr-labs-foot {

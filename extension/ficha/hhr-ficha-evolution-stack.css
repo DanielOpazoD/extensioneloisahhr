@@ -132,6 +132,13 @@
         content:''; position:absolute; inset-inline:5px; inset-block-end:-1px;
         border-block-end:2px solid currentColor;
       }
+      button[data-hhr-has-protocol]::before {
+        content:''; display:inline-block; inline-size:5px; block-size:5px; border-radius:var(--hhr-ficha-radius-pill);
+        margin-inline-end:5px; vertical-align:middle; background:var(--hhr-ficha-accent);
+      }
+    }
+    > [data-hhr-evo-stack] > .hhr-evo-other-slot {
+      margin-block:2px 4px;
     }
     > [data-hhr-evo-stack] > .hhr-evo-empty,
     > [data-hhr-evo-unfiltered]::before {

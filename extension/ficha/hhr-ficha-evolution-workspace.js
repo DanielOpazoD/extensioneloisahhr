@@ -182,33 +182,36 @@
     const body = el('div','','hhr-sv-body');
     root.append(el('style', `
       .hhr-sv-body {
-        .hhr-sv-set { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px 16px; margin-block:4px; }
+        .hhr-sv-set { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px 12px; margin-block:4px 2px; }
         .hhr-sv-stamp {
-          grid-column:1/-1; padding:4px 7px; font-weight:600; color:var(--hhr-ficha-action);
+          grid-column:1/-1; padding:3px 7px; font-weight:600; color:var(--hhr-ficha-action);
           background:var(--hhr-ficha-band); border-radius:var(--hhr-ficha-radius-small);
           &.hhr-sv-undated { color:var(--hhr-ficha-ink-soft); background:var(--hhr-ficha-rail); }
         }
         label {
-          display:flex; gap:6px; align-items:center; min-block-size:var(--hhr-ficha-control-small); padding:0 3px; cursor:pointer;
+          display:flex; gap:6px; align-items:center; min-block-size:var(--hhr-ficha-control-small); padding:1px 4px; cursor:pointer;
           color:var(--hhr-ficha-ink-soft); overflow-wrap:anywhere; border-radius:var(--hhr-ficha-radius-small);
           &:hover, &:focus-within { background:var(--hhr-ficha-rail); }
-          input { flex:none; margin:0; accent-color:var(--hhr-ficha-action); cursor:pointer; }
+          input {
+            appearance:none; flex:none; margin:0; inline-size:13px; block-size:13px; cursor:pointer; display:grid; place-items:center;
+            border:1.5px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-radius-small); background:var(--hhr-ficha-surface);
+            &:checked { border-color:var(--hhr-ficha-accent); background:var(--hhr-ficha-action-hover); }
+            &:checked::after {
+              content:""; inline-size:9px; block-size:9px; background:var(--hhr-ficha-action);
+              mask:var(--hhr-icon-check) center / contain no-repeat;
+            }
+            &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
+            &:not(:checked) ~ :is(span,strong) { opacity:.46; }
+          }
           > span { flex-shrink:0; max-width:65%; }
           strong { margin-inline-start:auto; text-align:end; color:var(--hhr-ficha-ink); font:var(--hhr-ficha-font-action); text-wrap:balance; }
         }
       }
     `), body);
     const cells = [];
-    function clear() {
-      cells.length = 0;
-      body.replaceChildren();
-    }
+    const clear = () => { cells.length = 0; body.replaceChildren(); };
     function render(rows, dated, empty) {
-      if (!rows.length) {
-        clear();
-        body.append(el('span', empty));
-        return;
-      }
+      if (!rows.length) { clear(); body.append(el('span', empty)); return; }
       // A new date can have the same keys. Reuse controls, never their clinical values.
       const rebuild = rows.length !== cells.length || rows.some(({key,meta}, i) =>
         key !== cells[i].key || (dated ? meta : null) !== cells[i].stamp);
@@ -300,17 +303,17 @@
       closeReader = globalThis.HhrFichaVitalHistory?.open(panel.parentElement,controls,field,
         () => live() && ticket === revision && field === getField() && !loading && !failure);
     },'Historial de signos vitales');
-    heading.append(el('strong','Signos vitales'));
-    const links = el('nav', '', 'hhr-sv-links');
-    links.setAttribute('aria-label','Consultas de signos vitales');
-    links.append(history, button('Promedios', analysis));
-    if (reference) links.append(button('Balance · 24 h', () => reference('balance')));
-    const foot = el('div', '', 'hhr-sv-actions');
+    const averages = button('Promedios', analysis);
+    averages.className = 'hhr-sv-link';
+    history.className = 'hhr-sv-link';
     const copy = button('Copiar', copySelection, 'Copiar signos vitales');
     copy.className = 'hhr-copy-signs';
-    heading.append(copy);
+    heading.append(el('strong','Signos vitales'), history, averages, copy);
+    const foot = el('div', '', 'hhr-sv-actions');
     foot.append(status,selectAll);
-    panel.append(heading,picker,notice,grid.host,foot,details,links);
+    const footer = el('div', '', 'hhr-sv-footer');
+    footer.append(details, foot);
+    panel.append(heading,picker,notice,grid.host,footer);
     const live = () => current() && panel.isConnected && !document.hidden;
     let rows = [], signature, loading = true, summary = [], controls = [], selectedId = '', older, failure;
     let automatic = true, horizon = 14, revision = 0;
@@ -548,23 +551,12 @@
     }
     function place() {
       if (!active || !current() || !active.paper.isConnected) return;
-      const { anchor, root, paper, field } = active;
+      const { root, paper, field } = active;
+      if (!field?.isConnected) return;
       const set = (key, value) => {
         const px = Math.round(value) + 'px';
         if (root.style.getPropertyValue(key) !== px) root.style.setProperty(key, px);
       };
-      // Pin both columns while the underlying summary reflows. Only a real viewport resize repositions them.
-      if (active.width !== innerWidth || active.height !== innerHeight) {
-        const rect = anchor.getBoundingClientRect();
-        if (rect.width) {
-          active.width = innerWidth;
-          active.height = innerHeight;
-          set('--hhr-write-x', rect.left);
-          set('--hhr-write-y', rect.top);
-          set('--hhr-write-width', rect.width);
-        }
-      }
-      if (!field?.isConnected) return;
       // Reserve the actual header, native actions and any extra fields (including a draft offer).
       const content = field.closest('.MuiDialogContent-root') || paper;
       const form = field.closest('form');
@@ -576,81 +568,86 @@
         : body.offsetHeight;
       set('--hhr-write-text', Math.max(128, room - used + field.offsetHeight - 2));
     }
+    function insertDraft() {
+      const field = activeField();
+      if (!field) return null;
+      const valid = () => activeField() === field && !document.hidden && !active.root.closest('[hidden],[inert],[aria-hidden="true"]');
+      const insert = prepareDraft(field, valid);
+      return {
+        apply(text, onEdited) {
+          let undo = null;
+          const error = insert(text, null, revert => { undo = revert; });
+          if (error) return { error };
+          const onInput = () => { field.removeEventListener('input', onInput); onEdited?.(); };
+          field.addEventListener('input', onInput, { once: true });
+          const cleanup = () => field.removeEventListener('input', onInput);
+          return { undo: () => { cleanup(); return undo?.(); }, cleanup };
+        },
+      };
+    }
     // The preview lives only for this open panel. Do not keep drafts in storage or in a detached listener.
     function draftAction(currentPreview, text, status, label) {
       const field = activeField();
       if (!field) return;
-      const valid = () => currentPreview() && activeField() === field && !document.hidden &&
-        !active.root.closest('[hidden],[inert],[aria-hidden="true"]');
+      const valid = () => currentPreview() && activeField() === field && !document.hidden && !active.root.closest('[hidden],[inert],[aria-hidden="true"]');
       let undo, insert;
       const control = options.button('Insertar', event => {
         if (event.detail > 1 || !valid()) return;
-        const reversing = !!undo;
-        const value = text();
+        const reversing = !!undo, value = text();
         if (!reversing && !value) return reset();
         const error = reversing ? undo() : insert(value, null, revert => { undo = revert; });
         if (error || reversing) reset();
         else {
           control.textContent = 'Deshacer';
           control.setAttribute('aria-label', control.title = 'Deshacer inserción');
-          field.addEventListener('input',edited,{once:true});
-          active.unwatch = () => field.removeEventListener('input',edited);
+          field.addEventListener('input', edited, { once: true });
+          active.unwatch = () => field.removeEventListener('input', edited);
         }
         status.textContent = error || (reversing ? 'Inserción deshecha' : 'Insertado en el borrador');
       }, label);
       control.className = 'hhr-insert-draft';
-      function edited() {
-        if (valid()) { reset(); status.textContent = ''; }
-      }
+      const edited = () => { if (valid()) { reset(); status.textContent = ''; } };
       function reset() {
         if (!active) return;
         active.unwatch?.();
         active.unwatch = undo = null;
-        insert = prepareDraft(field,valid);
+        insert = prepareDraft(field, valid);
         control.textContent = 'Insertar';
         control.setAttribute('aria-label', control.title = label);
         control.disabled = !text();
       }
       reset();
-      return {control,reset};
+      return { control, reset };
     }
     function writingTools(field) {
-      const { root, rail } = active;
-      const control = field.closest('.MuiFormControl-root');
+      const { root, rail } = active, control = field.closest('.MuiFormControl-root');
       if (!control) return;
-      const tools = document.createElement('div');
-      tools.className = 'hhr-writing-actions';
-      const toggle = document.createElement('button');
-      toggle.type = 'button';
-      toggle.className = 'hhr-reference-toggle';
-      toggle.setAttribute('aria-controls',rail.id);
+      const tools = Object.assign(document.createElement('div'), { className: 'hhr-writing-actions' });
+      const toggle = Object.assign(document.createElement('button'), { type: 'button', className: 'hhr-reference-toggle' });
+      toggle.setAttribute('aria-controls', rail.id);
       const label = () => {
         toggle.title = rail.hidden ? 'Mostrar panel de consulta' : 'Ocultar panel de consulta';
-        toggle.setAttribute('aria-label',toggle.title);
-        toggle.setAttribute('aria-expanded',String(!rail.hidden));
+        toggle.setAttribute('aria-label', toggle.title);
+        toggle.setAttribute('aria-expanded', String(!rail.hidden));
       };
       label();
       toggle.onmousedown = event => event.preventDefault();
       toggle.onclick = () => {
         if (!current() || active?.field !== field) return;
         rail.hidden = !rail.hidden;
-        root.toggleAttribute('data-hhr-writing-solo',rail.hidden);
+        root.toggleAttribute('data-hhr-writing-solo', rail.hidden);
         if (!rail.hidden && navigator.onLine !== false) active.signs.reconnect();
-        label();
-        place();
-        resume();
+        label(); place(); resume();
       };
       if (globalThis.HhrChecklistDialog) {
-        const enable = document.createElement('button');
-        enable.type = 'button';
-        enable.className = 'hhr-writing-scales';
-        enable.textContent = 'Activar escalas';
-        enable.title = 'Activar escalas de HHR en este navegador';
+        const enable = Object.assign(document.createElement('button'), {
+          type: 'button', className: 'hhr-writing-scales', textContent: 'Activar escalas', title: 'Activar escalas de HHR en este navegador',
+        });
         enable.onclick = async event => {
           if (!event.isTrusted || !current() || active?.field !== field) return;
           enable.disabled = true;
           try {
-            await chrome.storage.local.set({'hhr-clinical-checklists-enabled':true});
+            await chrome.storage.local.set({ 'hhr-clinical-checklists-enabled': true });
             if (await globalThis.HhrChecklistDialog.prepare?.() === false) enable.textContent = 'Reintentar escalas';
           } catch { enable.textContent = 'Reintentar escalas'; }
           finally { enable.disabled = false; }
@@ -659,17 +656,19 @@
       }
       if (globalThis.HhrNurseTemplatesEntry) tools.append(templates(field));
       tools.append(toggle);
-      marks.set(control,'data-hhr-templates-control','');
-      control.append(tools);
+      marks.set(control, 'data-hhr-templates-control', '');
+      const inputWrap = control.querySelector(':scope > .MuiInputBase-root');
+      if (inputWrap) inputWrap.before(tools); else control.append(tools);
       return tools;
     }
     function templates(field) {
       const entry = globalThis.HhrNurseTemplatesEntry;
       const trigger = Object.assign(document.createElement('button'), {
-        type:'button', className:'hhr-writing-templates', textContent:'Mis plantillas', title:'Usar o administrar plantillas · También puedes escribir /',
+        type: 'button', className: 'hhr-writing-templates', textContent: 'Mis plantillas',
+        title: 'Usar o administrar plantillas · También puedes escribir /',
       });
-      trigger.setAttribute('aria-haspopup','listbox');
-      trigger.setAttribute('aria-expanded','false');
+      trigger.setAttribute('aria-haspopup', 'listbox');
+      trigger.setAttribute('aria-expanded', 'false');
       trigger.onmousedown = event => event.preventDefault();
       trigger.onclick = async () => {
         if (activeField() !== field) return;
@@ -680,34 +679,34 @@
     }
     function release() {
       if (!active) return;
-      active.tools?.remove();
-      active.unwatch?.();
+      active.tools?.remove(); active.unwatch?.(); active.surgical?.unmount?.();
       const { rail, root, observer, restoreScroll, restoreHints } = active;
-      restoreHints?.();
-      active = null;
-      close();
-      observer?.disconnect();
-      restoreScroll?.();
+      restoreHints?.(); active = null; close();
+      observer?.disconnect(); restoreScroll?.();
       window.removeEventListener('resize', place);
       root.removeEventListener('keydown', escape);
-      for (const key of ['x','y','width','text']) root.style.removeProperty('--hhr-write-' + key);
+      root.style.removeProperty('--hhr-write-text');
       marks.clear();
       if (card.isConnected) card.append(box);
       root.removeAttribute('data-hhr-writing-solo');
       rail.remove();
     }
     function attach(anchor, paper) {
-      const root = paper.parentElement;
-      const rail = document.createElement('aside');
+      const root = paper.parentElement, rail = document.createElement('aside');
       rail.id = 'hhr-evolution-reference';
-      rail.setAttribute('aria-label', 'Evoluciones, balance, dispositivos, laboratorio, signos vitales y TAC');
+      rail.setAttribute('aria-label', 'Evoluciones, balance, dispositivos, laboratorio, signos vitales, TAC y protocolo operatorio');
       const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
       active = { anchor, root, paper, rail, observer };
       active.signs = vitalPanel(options, episode, () => card, current, resume, activeField);
       active.scans = options.radiology();
       if (options.reference) rail.append(globalThis.HhrFichaEvolutionReferences.shortcuts(options));
-      rail.append(box,active.signs.panel,active.scans.panel);
+      rail.append(box, active.signs.panel, active.scans.panel);
       root.append(rail);
+      if (options.surgical?.mountInline) {
+        active.surgical = options.surgical.mountInline({
+          encId: episode, container: rail, compact: true, insertDraft, draftAction, onReturnFocus: resume,
+        });
+      }
       void active.signs.load();
       root.addEventListener('keydown', escape);
       window.addEventListener('resize', place);
@@ -782,7 +781,7 @@
         return { main, minimize, minimized:() => current() && !document.hidden && field.isConnected &&
           minimize.isConnected && minimize.disabled && !main.closest('[inert]') };
       },
-      draftAction, resume, get rail() { return active?.rail; },
+      draftAction, insertDraft, resume, get rail() { return active?.rail; },
       // On opening the editor, Eloísa can unmount Signos vitales while reloading the same summary.
       retain(nextMain, nextCard) {
         if (!current() || nextMain !== main) return false;

@@ -24,6 +24,7 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
       grid.append(insulin);
     });
     await mountFicha(page, assets);
+    await page.addScriptTag({content:await assets.source('contratos/message-contract.js')});
     await page.addScriptTag({content:await assets.source('clinico/clinical-checklist-actions.js')});
     await page.evaluate(() => {
       window.chrome ||= {}; window.chrome.runtime ||= {id:'test'};
@@ -74,6 +75,35 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
           ['Bioquímica','HCO3','mmol/L','24'], ['Bioquímica','Cloro','mmol/L','101'],
         ],
       }));
+      window.makeSurgical = () => HhrFichaSurgicalProtocol.create({
+        send: async m => {
+          if (m.action === 'list') {
+            return {
+              ok: true,
+              connected: true,
+              surgeries: [{
+                opreId: '4077',
+                isCurrentEpisode: true,
+                dateDisplay: '15-04-2026',
+                intervention: 'Apendicectomía laparoscópica',
+                postDiagnosis: 'Apendicitis aguda',
+                surgeon: 'Dra. Prueba',
+              }],
+            };
+          }
+          if (m.action === 'read') {
+            return {
+              ok: true,
+              opreId: m.opreId,
+              pdfBase64: btoa('%PDF-1.7\n%%EOF'),
+              parsed: { fecha: '15-04-2026', intervenciones: 'Apendicectomía laparoscópica', detalleOperatorio: 'Sin incidentes.' },
+              summaryText: 'Protocolo operatorio (15-04-2026): Apendicectomía laparoscópica sin incidentes.',
+            };
+          }
+          return { ok: true };
+        },
+      });
+      window.surgical = window.makeSurgical();
       window.makeLabs = () => HhrFichaLabs.create(async m => {
         if (m.action?.startsWith('mmrad-')) (window.scanCalls ||= []).push(m.action);
         if (m.action === 'mmrad-list') return {patient:{name:'Paciente de prueba',run:'TEST'},studies:[
@@ -127,7 +157,7 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
           {...base,role:'Enfermería',author:'Pablo Soto',note:'Ingreso de prueba',amended:true},
           {...base,role:'Kinesiólogo',author:'Alex Ríos',note:'Control de prueba'}, ...(window.extraNotes || []),
         ]};
-      });
+      }, window.surgical);
       window.labs = window.makeLabs();
       window.labs.refresh('1', document.querySelector('main'));
     });
@@ -161,7 +191,8 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     assert.equal(await rail.locator('.hhr-labs-head [data-label]').count(),4);
     const initial = await paper.boundingBox();
     assert.equal(await page.locator('.hhr-episode-labs').count(),1);
-    assert.ok(initial.x < 100 && initial.width < 1000, JSON.stringify(initial));
+    // DEC-177: centered horizontally and vertically in viewport (not slumped at the bottom).
+    assert.ok(initial.x > 100 && initial.width >= 440 && initial.width <= 700 && initial.y >= 48 && initial.y <= 110, JSON.stringify(initial));
     await rail.getByRole('button',{name:/Sodio/}).click();
     await page.evaluate(() => {
       const root = document.querySelector('.fixture-writing');
@@ -210,11 +241,14 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
       const card = rect('#evolution'), editor = rect('.fixture-writing .MuiDialog-paper'), side = rect('#hhr-evolution-reference');
       const labs = document.querySelector('#hhr-evolution-reference .hhr-episode-labs');
       const results = labs.querySelector('.hhr-labs-grid').shadowRoot;
+      const headButtons = [...labs.querySelectorAll('.hhr-labs-head button')].filter(b => b.getClientRects().length);
+      const headTops = headButtons.map(b => Math.round(b.getBoundingClientRect().top));
+      const labsSingleRow = headTops.length > 0 && (Math.max(...headTops) - Math.min(...headTops)) <= 4;
       const clickable = [...labs.querySelectorAll('button'), ...results.querySelectorAll('button')].every(button => {
         const r = button.getBoundingClientRect();
         return button.contains(button.getRootNode().elementFromPoint(r.x + r.width/2, r.y + r.height/2));
       });
-      return {clickable,dx:editor.left-card.left, dw:editor.width-card.width, height:editor.height, old:card.height, right:side.right,
+      return {clickable, labsSingleRow, left:editor.left, top:editor.top, height:editor.height, old:card.height, right:side.right,
         gap:side.left-editor.right, bottom:editor.bottom, text:rect('[data-hhr-writing-field]').height,
         save:rect('.fixture-writing .MuiButton-contained').bottom};
     });
@@ -292,8 +326,11 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     assert.equal(await paper.locator('.hhr-writing-templates').count(),1);
     assert.ok(box.text > 425, 'El espacio recuperado debe quedar disponible para escribir');
     assert.ok(Math.abs(initial.x-loaded.x) < 1 && Math.abs(initial.y-loaded.y) < 1 && Math.abs(initial.width-loaded.width) < 1);
-    assert.ok(box.clickable && Math.abs(box.dx) <= 1 && Math.abs(box.dw) <= 1 && box.gap > 0 && box.height > box.old && box.text > 310 &&
-      box.save <= box.bottom && box.right <= 1488, JSON.stringify(box));
+    const rightMargin = 1488 - box.right;
+    const bottomMargin = 833 - box.bottom;
+    assert.ok(box.clickable && box.labsSingleRow && Math.abs(box.left - rightMargin) <= 2 && box.top >= 48 && box.top <= 110 &&
+      bottomMargin >= 20 && box.gap > 0 && box.height > box.old && box.text > 310 &&
+      box.save <= box.bottom && box.right <= 1488, JSON.stringify({box, rightMargin, bottomMargin}));
     assert.equal(await page.evaluate(() => HhrChecklistEvolution.editor() === originalNote), true);
     assert.equal(await rail.locator('.hhr-labs-chart').count(),1,'La tendencia sigue abierta tras cargar la nota');
     await rail.getByRole('button',{name:/Creatinina/}).click();
@@ -311,7 +348,15 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     assert.equal(await rail.locator('.hhr-labs-chart').count(),0);
     await signs.waitFor();
     assert.equal(await page.evaluate(() => window.notesOpened),undefined);
+    // DEC-177: surgical protocol visible in annotation rail with direct reversible insertion.
+    const surgicalSection = rail.locator('.hhr-surgical-inline');
+    await surgicalSection.getByText('Apendicectomía laparoscópica').waitFor();
     await page.screenshot({path:path.join(directory,'evolucion-escritorio.png')});
+    const beforeSurgical = await note.inputValue();
+    await surgicalSection.getByRole('button', { name: 'Insertar protocolo operatorio en evolución' }).click();
+    await page.waitForFunction(() => document.querySelector('[data-hhr-writing-field]')?.value.includes('Apendicectomía laparoscópica'));
+    await surgicalSection.getByRole('button', { name: 'Deshacer inserción' }).click();
+    assert.equal(await note.inputValue(), beforeSurgical);
     await (await import('./check-evolution-references.mjs')).checkReferences({page,rail,note,directory,settle});
     await rail.locator('.hhr-labs-copy').click();
     await rail.locator('.hhr-labs-copy-dialog').getByText('Na',{exact:true}).click();
