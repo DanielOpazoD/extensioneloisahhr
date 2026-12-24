@@ -123,3 +123,52 @@ export function createSyncBundleRelayHarness(sendMessage) {
   const dispatch = data => listeners[0]({ source: win, origin: win.location.origin, data });
   return { posted, dispatch };
 }
+
+export function createHhrRelayHarness(sendMessage) {
+  const posted = [];
+  const listeners = new Map();
+  const win = {
+    location: { origin: 'https://hhr-hospitalizados.app' },
+    addEventListener: (type, fn) => {
+      const list = listeners.get(type) || [];
+      list.push(fn);
+      listeners.set(type, list);
+    },
+    removeEventListener: () => undefined,
+    postMessage: msg => posted.push(msg),
+  };
+  const ctx = vm.createContext({
+    window: win,
+    globalThis: win,
+    document: { visibilityState: 'visible', addEventListener: () => undefined, removeEventListener: () => undefined },
+    setTimeout,
+    clearTimeout,
+    console,
+    Promise,
+    Map,
+    Object,
+    Array,
+    String,
+    Date,
+    chrome: {
+      runtime: {
+        id: 'ext-id',
+        getManifest: () => ({ version: '0.48.925' }),
+        onMessage: { addListener: () => undefined, removeListener: () => undefined },
+        sendMessage,
+      },
+    },
+  });
+  vm.runInContext(readExt('contratos/message-contract.js'), ctx);
+  vm.runInContext(readExt('contratos/hhr-origin-policy.js'), ctx);
+  vm.runInContext(readExt('salud/bridge-generation.js'), ctx);
+  vm.runInContext(readExt('salud/health-push-ordering-runtime.js'), ctx);
+  vm.runInContext(readExt('salud/health-request-runtime.js'), ctx);
+  vm.runInContext(readExt('contenido/content-hhr.js'), ctx);
+  const dispatch = data => {
+    for (const fn of listeners.get('message') || []) {
+      fn({ source: win, origin: win.location.origin, data });
+    }
+  };
+  return { posted, dispatch };
+}

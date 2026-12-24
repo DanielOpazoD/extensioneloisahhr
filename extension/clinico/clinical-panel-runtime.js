@@ -61,6 +61,7 @@
       resolveSession,
       fetchCurrentValidation, fetchAuditForms,
       timeoutMs,
+      retryDelayMs = 300,
     } = dependencies || {};
 
     if (
@@ -73,6 +74,48 @@
     ) {
       throw new Error('No se pudo inicializar el runtime de lectura del panel clínico.');
     }
+
+    const wait = ms =>
+      Number.isFinite(ms) && ms > 0 ? new Promise(resolve => setTimeout(resolve, ms)) : Promise.resolve();
+    const errorText = value => String((value && value.message) || value || '');
+    const SESSION_TRANSIENT_RE = new RegExp(
+      'tiempo de espera|tiempo esperado|sin respuesta|no respondi[oó]|failed to fetch|networkerror|load failed|' +
+      'receiving end|could not establish|message (?:channel|port) closed|puente interno',
+      'i'
+    );
+    const SESSION_PERMANENT_RE =
+      /no hay una pesta[ñn]a|venci[oó]|expir|401|403|sin token|generaci[oó]n anterior|context invalidated/i;
+    const isTransientSessionError = message => {
+      const text = String(message || '');
+      return Boolean(text) && !SESSION_PERMANENT_RE.test(text) && SESSION_TRANSIENT_RE.test(text);
+    };
+    const isAuth401Reason = reason =>
+      Number(reason && reason.status) === 401 || /\bhttp\s*401\b/i.test(errorText(reason));
+    const RETRYABLE_SOURCE_RE = new RegExp(
+      'failed to fetch|networkerror|load failed|tiempo de espera|timeout|' +
+      '\\bhttp\\s*(?:429|502|503|504)\\b|unexpected token|unexpected end of json',
+      'i'
+    );
+    const isRetryableSourceReason = reason => {
+      if (isAuth401Reason(reason)) return false;
+      const status = Number(reason && reason.status);
+      if ([429, 502, 503, 504].includes(status)) return true;
+      if (status && status >= 400) return false;
+      const text = errorText(reason);
+      if (/sesi[oó]n|venci[oó]|expir|401|403|404|episodio.*v[aá]lido/i.test(text)) return false;
+      return Boolean(
+        (reason && (reason.kind === 'invalid-json' || reason.code === 'source_timeout' ||
+          reason.cause?.code === 'source_timeout')) ||
+        RETRYABLE_SOURCE_RE.test(text)
+      );
+    };
+
+    const resolveSessionWithRetry = async () => {
+      const first = await resolveSession();
+      if (!first || !first.error || !isTransientSessionError(first.error)) return first;
+      await wait(retryDelayMs);
+      return resolveSession();
+    };
 
     const fetchFichaJson = (info, path, query) =>
       fetchClinicalJson({ info, path, query, timeoutMs });
@@ -96,15 +139,17 @@
       }
     };
 
-    const handleRequest = async ({ encId, historyFrom }) => {
+    const inFlightPanels = new Map();
+
+    const executePanelRequest = async ({ encId, historyFrom }) => {
       const window = root.HhrClinicalPanelHistory.windowFor(historyFrom);
       if (window.error) return { error: window.error };
       if (!encId) return { error: 'Falta enc_id para el panel clínico.' };
 
-      const infoResp = await resolveSession();
+      const infoResp = await resolveSessionWithRetry();
       if (infoResp.error) return { error: infoResp.error };
-      const info = infoResp.info;
-      if (!info || !info.token || !info.apiOrigin) {
+      let activeInfo = infoResp.info;
+      if (!activeInfo || !activeInfo.token || !activeInfo.apiOrigin) {
         return { error: 'Sin token de Ficha Médico. Recarga la lista de pacientes e inicia sesión.' };
       }
 
@@ -115,7 +160,7 @@
       const carePath = `/api/carePlanAssignedCare/${encodedEncounter}`;
       const medicationPath = `/api/carePlanMedication/${encodedEncounter}`;
 
-      const sourceReads = historyFrom ? [
+      const buildSourceReads = info => (historyFrom ? [
         ['history', 'historial clínico', () => fetchFichaJson(info, historyPath)],
       ] : [
         ['history', 'historial clínico', () => fetchFichaJson(info, historyPath)],
@@ -123,13 +168,59 @@
         ['medications_active', 'medicamentos activos', () => fetchMedicationStates(info, medicationPath, false)],
         ['medications_inactive', 'medicamentos inactivos', () => fetchMedicationStates(info, medicationPath, true)],
         ['validation', 'validación diaria del tratamiento', () => fetchCurrentValidation(encId, info)],
-      ];
-      const durations = [];
-      const settledSources = await Promise.allSettled(sourceReads.map(async ([,, read], index) => {
+      ]);
+
+      const sourceReads = buildSourceReads(activeInfo);
+      const durations = new Array(sourceReads.length).fill(0);
+      const runSource = async (read, index) => {
         const started = performance.now();
         try { return await read(); }
-        finally { durations[index] = Math.max(0, Math.round(performance.now() - started)); }
-      }));
+        finally { durations[index] += Math.max(0, Math.round(performance.now() - started)); }
+      };
+      const settledSources = await Promise.allSettled(
+        sourceReads.map(([, , read], index) => runSource(read, index))
+      );
+
+      // Retry only the failed source(s) on a transient hiccup or a freshly rotated 401 token,
+      // preserving successful sibling sources and still failing closed if any retry fails.
+      const failedIndexes = [];
+      for (let index = 0; index < settledSources.length; index += 1) {
+        const result = settledSources[index];
+        if (result.status === 'rejected' || (index === 4 && result.value && result.value.error)) {
+          failedIndexes.push(index);
+        }
+      }
+      if (failedIndexes.length > 0) {
+        const failureReason = index =>
+          settledSources[index].status === 'rejected'
+            ? settledSources[index].reason
+            : settledSources[index].value.error;
+        const hasAuth401 = failedIndexes.some(index => isAuth401Reason(failureReason(index)));
+        const allRecoverable = failedIndexes.every(index => {
+          const reason = failureReason(index);
+          return isAuth401Reason(reason) || isRetryableSourceReason(reason);
+        });
+        let shouldRetry = false;
+        if (allRecoverable && hasAuth401) {
+          const refreshed = await resolveSession();
+          if (refreshed?.info?.token && refreshed.info.apiOrigin && refreshed.info.token !== activeInfo.token) {
+            activeInfo = refreshed.info;
+            shouldRetry = true;
+          }
+        } else if (allRecoverable) {
+          await wait(retryDelayMs);
+          shouldRetry = true;
+        }
+        if (shouldRetry) {
+          const retryReads = buildSourceReads(activeInfo);
+          const retried = await Promise.allSettled(
+            failedIndexes.map(index => runSource(retryReads[index][2], index))
+          );
+          failedIndexes.forEach((sourceIndex, pos) => {
+            settledSources[sourceIndex] = retried[pos];
+          });
+        }
+      }
 
       let sources;
       try {
@@ -179,13 +270,25 @@
       return {
         ok: true,
         ...window.confirmation,
-        ...(historyFrom ? await readAuditForms(encId, info) : {}),
+        ...(historyFrom ? await readAuditForms(encId, activeInfo) : {}),
         events,
         carePlan: {
           carePlanHeaders: slimCarePlanHeaders(carePayload),
           medicationStates: [...activeMedicationStates, ...suspendedMedicationStates],
         },
       };
+    };
+
+    const handleRequest = ({ encId, historyFrom }) => {
+      if (!encId) return executePanelRequest({ encId, historyFrom });
+      const key = `${String(encId)}\0${historyFrom === undefined ? '' : String(historyFrom)}`;
+      const existing = inFlightPanels.get(key);
+      if (existing) return existing;
+      const task = executePanelRequest({ encId, historyFrom }).finally(() => {
+        if (inFlightPanels.get(key) === task) inFlightPanels.delete(key);
+      });
+      inFlightPanels.set(key, task);
+      return task;
     };
 
     return { handleRequest };

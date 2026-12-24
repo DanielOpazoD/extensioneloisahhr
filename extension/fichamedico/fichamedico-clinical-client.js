@@ -24,8 +24,8 @@
   const createConcurrencyGate = limit => {
     const cap = Number.isInteger(limit) && limit > 0 ? limit : DEFAULT_MAX_CONCURRENT;
     let active = 0; const queue = [];
-    return async task => {
-      if (active >= cap) await new Promise(resolve => queue.push(resolve));
+    return async (task, options = null) => {
+      if (active >= cap) await new Promise(resolve => (options?.priority === 'interactive' ? queue.unshift(resolve) : queue.push(resolve)));
       active += 1;
       try { return await task(); } finally { active -= 1; const next = queue.shift(); if (next) next(); }
     };
@@ -95,7 +95,8 @@
       });
     };
     const delayFor = (res = null) => (readErrors.retryDelayFor ? readErrors.retryDelayFor(retryDelayMs, res) : retryDelayMs);
-    const executeRequest = async ({ url, fetchOptions, responseType, timeoutMs, timeoutMessage }) => {
+    const executeRequest = async ({ url, fetchOptions, responseType, timeoutMs, timeoutMessage, priority }) => {
+      const gateOpts = priority ? { priority } : null;
       for (let attempt = 0; attempt < 2; attempt += 1) {
         const step = await runScheduled(async () => {
           const startedAt = Date.now();
@@ -108,7 +109,7 @@
             const data = await readBodyTimed(response, responseType, timeoutMs - (Date.now() - startedAt), timeoutMessage);
             return { kind: 'ok', data, status: Number(response.status) || 200 };
           } catch (cause) { return { kind: cause?.code === 'source_timeout' ? 'net' : 'body', cause }; }
-        });
+        }, gateOpts);
         if (step.kind === 'ok') return { data: step.data, status: step.status };
         if (step.kind === 'net') {
           if (attempt === 0 && readErrors.isTransientNetworkError(step.cause)) { await readErrors.waitAbortable(delayFor()); continue; }
@@ -123,7 +124,7 @@
       throw clinicalReadError('network', timeoutMessage);
     };
     const request = async ({
-      info, path, query, responseType, cache, dedupe = true,
+      info, path, query, responseType, cache, dedupe = true, priority,
       timeoutMs = defaultTimeoutMs, timeoutMessage = 'Tiempo de espera agotado consultando Ficha Médico.',
     }) => {
       const session = await resolveSession({ info });
@@ -133,12 +134,12 @@
         headers: { Authorization: session.info.token, Accept: responseType === 'arrayBuffer' ? 'application/pdf' : 'application/json' },
         credentials: 'omit', ...(cache ? { cache } : {}),
       };
-      if (dedupe === false) return executeRequest({ url, fetchOptions, responseType, timeoutMs, timeoutMessage });
+      if (dedupe === false) return executeRequest({ url, fetchOptions, responseType, timeoutMs, timeoutMessage, priority });
       const key = `${responseType}\0${session.info.token}\0${url}`;
       let entry = inFlightGets.get(key);
       if (!entry) {
         entry = { waiters: 0, remaining: 0, promise: null };
-        entry.promise = executeRequest({ url, fetchOptions, responseType, timeoutMs, timeoutMessage })
+        entry.promise = executeRequest({ url, fetchOptions, responseType, timeoutMs, timeoutMessage, priority })
           .finally(() => { if (inFlightGets.get(key) === entry) inFlightGets.delete(key); });
         inFlightGets.set(key, entry);
       }
@@ -447,7 +448,7 @@
       }
     };
 
-    const fetchTreatmentValidation = async (encId, knownInfo) => {
+    const fetchTreatmentValidation = async (encId, knownInfo, options = null) => {
       if (!/^\d+$/.test(String(encId || ''))) {
         return { error: 'El episodio clínico no es válido.' };
       }
@@ -456,8 +457,9 @@
       if (session.error) return session;
       try {
         const result = await readJson({
-          info: session.info,
-          path: `/api/encounter/validateTreatment/${encodeURIComponent(encId)}`,
+          info: session.info, path: `/api/encounter/validateTreatment/${encodeURIComponent(encId)}`,
+          ...(Number.isFinite(options?.timeoutMs) ? { timeoutMs: options.timeoutMs } : {}),
+          ...(options?.priority ? { priority: options.priority } : {}),
         });
         return { validation: result.data };
       } catch (error) {

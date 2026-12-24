@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.925
+
+- Estabilidad y fluidez del panel lateral clínico y del puente HHR ↔ Eloísa (sin cambios visuales ni de contratos 0-PHI):
+  - **Despertar MV3 unificado (`content-hhr.js`, `content-hhr-sync-bundle.js`):** extiende el reintento acotado ante despertar frío del Service Worker y cierre transitorio de canal (`message channel/port closed`) a `HHR_RAYEN_CLINICAL_PANEL_REQUEST` y todas las rutas de lectura clínica hacia HHR, evitando fallos en la primera apertura tras reposo del worker.
+  - **Sesión estable ante sondas concurrentes y rotación de token (`inject-fichamedico.js`):** evita que sondas pasivas o lecturas concurrentes invaliden verificaciones autoritativas de `/api/auth/session`, acepta renovaciones legítimas de token del mismo profesional/establecimiento/rol (conservando el rechazo fail-closed cuando cambia la identidad clínica) y tolera pestañas en segundo plano con timeout de 6 s y 1 reintento transitorio en el lector autoritativo.
+  - **Prioridad interactiva y recuperación quirúrgica por fuente (`fichamedico-clinical-client.js`, `clinical-panel-runtime.js`, `background.js`):** prioriza las lecturas interactivas del panel clínico por delante de la cola de fondo del enriquecimiento del censo, aplica timeout acotado también a `fetchTreatmentValidation`, deduplica en vuelo lecturas concurrentes del mismo episodio y reintenta de forma aislada únicamente la(s) fuente(s) con error transitorio o `HTTP 401` tras rotación de token (manteniendo cierre fail-closed si cualquier fuente persiste fallando).
+
 ## 0.48.924
 
 - Corrección de deriva estructural `view_unrecognized` en el Resumen de enfermería (`/dashboard/encounter-list-nurse/:id`) y mejora de telemetría 0-PHI de deriva:

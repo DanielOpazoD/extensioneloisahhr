@@ -11,7 +11,7 @@
  */
 (() => {
   'use strict';
-  const INJECT_VERSION = '0.48.924';
+  const INJECT_VERSION = '0.48.925';
   // Install the bridge probe separately so an older, compatible MAIN reader can keep its
   // captured session when this script is re-injected after an extension update.
   const bridgeRuntime = globalThis.HhrBridgeGeneration.createMain({ version: INJECT_VERSION });
@@ -97,7 +97,8 @@
   let capturedListUrl = null;
   const sessionHelpers = globalThis.HhrFichaMedicoSessionDomHelpers;
   let capturedApiOrigin = null;
-  let sessionBindingRevision = 0;
+  let capturedIdentityKey = '';
+  let bindingClearRevision = 0;
   let lastSessionFailureReason = 'session_expired';
   let epicrisisCapture = null;
   const epicrisisPdfCandidates = new Map();
@@ -209,7 +210,6 @@
       if (authHeader && String(url).includes(BACKEND_HINT)) {
         const nextAuth = String(authHeader);
         if (capturedAuth && capturedAuth !== nextAuth) {
-          sessionBindingRevision += 1;
           capturedListUrl = null;
           clearClinicalReadCache();
         }
@@ -274,10 +274,11 @@
   // it is deliberately reduced here before crossing out of MAIN world. The token remains only in
   // this page's memory and is refreshed from Eloísa's own session endpoint after full route loads.
   const clearClinicalBinding = () => {
-    sessionBindingRevision += 1;
+    bindingClearRevision += 1;
     capturedAuth = null;
     capturedListUrl = null;
     capturedApiOrigin = null;
+    capturedIdentityKey = '';
     clearClinicalReadCache();
     try { globalThis.HhrEloisaNetOptimizer?.clear?.(); } catch (_) {}
     try {
@@ -330,25 +331,31 @@
   let sessionIdentityInflight = null;
   let sessionIdentityAuthoritativeInflight = null;
   let lastPassiveRefreshAt = 0;
-  const readSafeSessionIdentity = ({ authoritative = true } = {}) => {
+  const readSafeSessionIdentity = ({ authoritative = true, timeoutMs } = {}) => {
     if (authoritative) {
       if (sessionIdentityAuthoritativeInflight) return sessionIdentityAuthoritativeInflight;
-      sessionIdentityAuthoritativeInflight = readSafeSessionIdentityUncached({ authoritative: true }).finally(() => {
+      sessionIdentityAuthoritativeInflight = readSafeSessionIdentityUncached({
+        authoritative: true,
+        timeoutMs: timeoutMs ?? 3000,
+      }).finally(() => {
         sessionIdentityAuthoritativeInflight = null;
       });
       return sessionIdentityAuthoritativeInflight;
     }
     if (sessionIdentityAuthoritativeInflight) return sessionIdentityAuthoritativeInflight;
     if (sessionIdentityInflight) return sessionIdentityInflight;
-    sessionIdentityInflight = readSafeSessionIdentityUncached({ authoritative: false }).finally(() => {
+    sessionIdentityInflight = readSafeSessionIdentityUncached({
+      authoritative: false,
+      timeoutMs: timeoutMs ?? 3000,
+    }).finally(() => {
       sessionIdentityInflight = null;
     });
     return sessionIdentityInflight;
   };
-  const readSafeSessionIdentityUncached = async ({ authoritative = true } = {}) => {
-    const revision = ++sessionBindingRevision;
-    try {
-      const { response, payload } = await resilience.readSession(async signal => {
+  const readSafeSessionIdentityUncached = async ({ authoritative = true, timeoutMs = 3000 } = {}) => {
+    const clearRev = bindingClearRevision;
+    const readOnce = () =>
+      resilience.readSession(async signal => {
         const fetchInit = {
           credentials: 'same-origin',
           headers: { Accept: 'application/json' },
@@ -357,8 +364,31 @@
         if (authoritative) fetchInit.cache = 'no-store';
         const response = await origFetch('/api/auth/session', fetchInit);
         return { response, payload: response.ok ? await response.json() : null };
-      });
-      if (revision !== sessionBindingRevision) return null;
+      }, timeoutMs);
+    try {
+      let result;
+      for (let attempt = 0; attempt < (authoritative ? 2 : 1); attempt += 1) {
+        try {
+          result = await readOnce();
+          if (attempt === 0 && authoritative && clearRev === bindingClearRevision &&
+              !result.response.ok && resilience.isTransientHttpFailure?.({ status: result.response.status })) {
+            await resilience.waitAbortable?.(250);
+            if (clearRev !== bindingClearRevision) return null;
+            continue;
+          }
+          break;
+        } catch (attemptError) {
+          if (attempt === 0 && authoritative && clearRev === bindingClearRevision &&
+              resilience.isNetworkFailure(attemptError)) {
+            await resilience.waitAbortable?.(250);
+            if (clearRev !== bindingClearRevision) return null;
+            continue;
+          }
+          throw attemptError;
+        }
+      }
+      const { response, payload } = result;
+      if (clearRev !== bindingClearRevision) return null;
       if (!response.ok) {
         lastSessionFailureReason = sessionFailureReason(response);
         if (response.status === 401 || response.status === 403) clearClinicalBinding();
@@ -381,13 +411,17 @@
         return null;
       }
       const role = sessionHelpers.normalizeSessionRole(session);
+      const nextIdentityKey = `${facilityId}:${practitionerId}:${practitionerRoleId}`;
       const previousAuth = capturedAuth;
+      const previousIdentityKey = capturedIdentityKey;
       const tokenMatchesCapturedAuth = !previousAuth || previousAuth === sessionToken;
+      const identityMatchesCaptured = !previousIdentityKey || previousIdentityKey === nextIdentityKey;
       if (previousAuth && previousAuth !== sessionToken) {
         capturedListUrl = null;
         clearClinicalReadCache();
       }
       capturedAuth = sessionToken;
+      capturedIdentityKey = nextIdentityKey;
       capturedApiOrigin = capturedApiOrigin || DEFAULT_API_ORIGIN;
       lastSessionFailureReason = 'connected';
       lastPassiveRefreshAt = Date.now();
@@ -401,18 +435,25 @@
         fullName: String(session.fullName || '').replace(/\s+/g, ' ').trim(),
         expiresAt,
         tokenMatchesCapturedAuth,
+        identityMatchesCaptured,
       };
     } catch (error) {
-      if (revision === sessionBindingRevision) lastSessionFailureReason = sessionCatchReason(error);
+      if (clearRev === bindingClearRevision) lastSessionFailureReason = sessionCatchReason(error);
       return null;
     }
   };
-  const getVerifiedClinicalContext = async () => {
-    const identity = await readSafeSessionIdentity();
+  const getVerifiedClinicalContext = async ({ allowSameIdentityRefresh = false } = {}) => {
+    const identity = await readSafeSessionIdentity({ authoritative: true, timeoutMs: 6000 });
+    if (!identity && (lastSessionFailureReason === 'server_unavailable' || lastSessionFailureReason === 'network_offline')) {
+      throw new Error('Eloísa no respondió al verificar la sesión clínica. Reintenta en unos momentos.');
+    }
     if (!capturedAuth || !capturedApiOrigin) {
       throw new Error('La sesión clínica de Eloísa no está disponible. Inicia sesión y reintenta.');
     }
-    if (!identity || !identity.tokenMatchesCapturedAuth) {
+    const bindingConsistent = allowSameIdentityRefresh
+      ? identity?.identityMatchesCaptured
+      : identity?.tokenMatchesCapturedAuth;
+    if (!identity || !bindingConsistent) {
       throw new Error('La sesión clínica cambió o venció. Inicia sesión nuevamente antes de continuar.');
     }
     const isNurse = identity.isNursing === true;
@@ -618,7 +659,7 @@
       let context = null;
       let contextError = '';
       try {
-        context = await getVerifiedClinicalContext();
+        context = await getVerifiedClinicalContext({ allowSameIdentityRefresh: true });
       } catch (error) {
         contextError = String((error && error.message) || error);
       }
