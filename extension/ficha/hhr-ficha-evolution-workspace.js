@@ -182,22 +182,22 @@
     const body = el('div','','hhr-sv-body');
     root.append(el('style', `
       .hhr-sv-body {
-        .hhr-sv-set { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px 12px; margin-block:4px 2px; }
+        .hhr-sv-set { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 16px; margin-block:4px 0; }
         .hhr-sv-stamp {
-          grid-column:1/-1; padding:3px 7px; font-weight:600; color:var(--hhr-ficha-action);
+          grid-column:1/-1; margin-block:2px; padding:2px 8px; font:var(--hhr-ficha-font-caption); color:var(--hhr-ficha-action);
           background:var(--hhr-ficha-band); border-radius:var(--hhr-ficha-radius-small);
           &.hhr-sv-undated { color:var(--hhr-ficha-ink-soft); background:var(--hhr-ficha-rail); }
         }
         label {
-          display:flex; gap:6px; align-items:center; min-block-size:var(--hhr-ficha-control-small); padding:1px 4px; cursor:pointer;
-          color:var(--hhr-ficha-ink-soft); overflow-wrap:anywhere; border-radius:var(--hhr-ficha-radius-small);
-          &:hover, &:focus-within { background:var(--hhr-ficha-rail); }
+          display:flex; gap:6px; align-items:center; box-sizing:border-box; min-block-size:var(--hhr-ficha-control-small); padding:0 4px;
+          cursor:pointer; color:var(--hhr-ficha-ink-soft); overflow-wrap:anywhere; border-block-start:1px solid var(--hhr-ficha-line-soft);
+          &:hover, &:focus-within { background:var(--hhr-ficha-action-hover); }
           input {
-            appearance:none; flex:none; margin:0; inline-size:13px; block-size:13px; cursor:pointer; display:grid; place-items:center;
+            appearance:none; flex:none; margin:0; inline-size:14px; block-size:14px; cursor:pointer; display:grid; place-items:center;
             border:1.5px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-radius-small); background:var(--hhr-ficha-surface);
             &:checked { border-color:var(--hhr-ficha-accent); background:var(--hhr-ficha-action-hover); }
             &:checked::after {
-              content:""; inline-size:9px; block-size:9px; background:var(--hhr-ficha-action);
+              content:""; inline-size:10px; block-size:10px; background:var(--hhr-ficha-action);
               mask:var(--hhr-icon-check) center / contain no-repeat;
             }
             &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }

@@ -46,19 +46,18 @@
             color:var(--hhr-ficha-ink); font:700 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
             font-variant-numeric:tabular-nums;
           }
+          /* In Evolución (DEC-177) a result reads as a measurement of Signos vitales: its name in the soft ink, its value. */
           @container style(--hhr-lab-context: editor) {
-            align-items:center; padding-inline:3px; min-block-size:var(--hhr-ficha-button);
-            font:var(--hhr-ficha-font-caption);
-            strong {
-              position:relative; padding-inline-end:20px; font:var(--hhr-ficha-font-heading);
-              font-variant-numeric:tabular-nums; text-align:end;
-            }
+            align-items:center; padding-inline:4px; min-block-size:var(--hhr-ficha-control-small);
+            font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); color:var(--hhr-ficha-ink-soft);
+            strong { position:relative; padding-inline-end:18px; text-align:end; font:var(--hhr-ficha-font-action); font-variant-numeric:tabular-nums; }
+            > span[data-day]::after { font-size:var(--hhr-ficha-text-tag); }
             &[aria-pressed] > span::before { content:""; display:inline-block; inline-size:1.2em; block-size:1em; vertical-align:-.15em; }
-            &[aria-pressed="true"] { background:var(--hhr-ficha-action-hover); }
+            &[aria-pressed="true"] { background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); }
             &[aria-pressed="true"] > span::before { background:currentColor; mask:var(--hhr-icon-check) center / contain no-repeat; }
             .hhr-lab-direction {
               position:absolute; inset-inline-end:0; inset-block:0; display:grid; place-items:center;
-              inline-size:16px; font:var(--hhr-ficha-font-action); color:var(--hhr-ficha-action);
+              inline-size:var(--hhr-ficha-icon-word); font:var(--hhr-ficha-font-action); color:var(--hhr-ficha-action);
             }
           }
         }

@@ -72,7 +72,7 @@ stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'
   font: inherit;
   font-weight: var(--hhr-ficha-weight-strong, 600);
   border: 1px solid var(--hhr-ficha-button-line);
-  border-radius: var(--hhr-ficha-radius-small);
+  border-radius: var(--hhr-ficha-button-radius);
   background: transparent;
   padding: 2px 7px;
   min-block-size: var(--hhr-ficha-control-small);
@@ -102,7 +102,7 @@ stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'
   border-color: transparent;
   padding-inline: 5px;
   color: var(--hhr-ficha-muted);
-  font-weight: 500;
+  font-weight: var(--hhr-ficha-weight-strong, 600);
 }
 .hhr-surgical-protocols button.hhr-surgical-btn-ghost:enabled:hover {
   color: var(--hhr-ficha-action);
@@ -156,13 +156,30 @@ stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'
 .hhr-surgical-history {
   margin-block-start: 4px;
 }
+/* What folds opens with the chevron of the set, not the marker of the browser (DEC-128). */
 .hhr-surgical-history > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   cursor: pointer;
   color: var(--hhr-ficha-action);
   font-size: var(--hhr-ficha-text-tag);
   font-weight: var(--hhr-ficha-weight-strong, 600);
-  list-style-position: inside;
+  list-style: none;
   padding-block: 2px;
+}
+.hhr-surgical-history > summary::-webkit-details-marker {
+  display: none;
+}
+.hhr-surgical-history > summary::after {
+  content: "";
+  inline-size: var(--hhr-ficha-icon-word, 14px);
+  block-size: var(--hhr-ficha-icon-word, 14px);
+  background: currentColor;
+  mask: var(--hhr-icon-chevron-down) center / contain no-repeat;
+}
+.hhr-surgical-history[open] > summary::after {
+  transform: rotate(180deg);
 }
 .hhr-surgical-history > summary:hover {
   text-decoration: underline;
@@ -252,6 +269,56 @@ dialog.hhr-surgical-viewer {
   min-block-size: 280px;
   border: 0;
   background: var(--hhr-ficha-rail);
+}
+/* In the panel of Evolución and in «Evoluciones → Otros» the protocol reads as the other cards (DEC-177): its name
+   beside an icon, its count as a tag, the refresh of Imágenes · TAC, a quiet row with the date as metadata, and one
+   main action, Insertar, in Eloísa's button (rule 25); Ver and Copiar are its words. */
+.hhr-surgical-inline {
+  .hhr-surgical-title { gap: 8px; font: var(--hhr-ficha-font-action); }
+  .hhr-surgical-count {
+    display: inline-grid;
+    place-items: center;
+    box-sizing: border-box;
+    min-inline-size: var(--hhr-ficha-tag-height);
+    block-size: var(--hhr-ficha-tag-height);
+    padding: 0 var(--hhr-ficha-tag-inset);
+    font: var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1 var(--hhr-ficha-sans);
+  }
+  .hhr-surgical-caption, .hhr-surgical-error { font-size: var(--hhr-ficha-text-meta); }
+  .hhr-surgical-head > button[aria-label="Actualizar protocolos operatorios"] {
+    display: inline-grid;
+    place-items: center;
+    inline-size: var(--hhr-ficha-control-small);
+    padding: 0;
+    font-size: 0;
+    color: var(--hhr-ficha-action);
+  }
+  .hhr-surgical-head > button[aria-label="Actualizar protocolos operatorios"]::before {
+    content: "";
+    inline-size: var(--hhr-ficha-icon);
+    block-size: var(--hhr-ficha-icon);
+    background: currentColor;
+    mask: var(--hhr-icon-refresh) center / contain no-repeat;
+  }
+  .hhr-surgical-list { gap: 0; margin-block-start: 4px; }
+  .hhr-surgical-row { flex-wrap: nowrap; gap: 6px; padding: 2px 0; }
+  .hhr-surgical-date { color: var(--hhr-ficha-muted); font-weight: 400; }
+  .hhr-surgical-actions { flex-wrap: nowrap; gap: 2px; }
+  button.hhr-surgical-btn { font: var(--hhr-ficha-font-caption); border-radius: var(--hhr-ficha-button-radius); }
+  button.hhr-surgical-btn-ghost { color: var(--hhr-ficha-action); padding-inline: 6px; }
+  button.hhr-surgical-btn-ghost:enabled:hover { background: var(--hhr-ficha-action-hover); }
+  button.hhr-surgical-btn-accent {
+    min-block-size: var(--hhr-ficha-button);
+    margin-inline: 2px;
+    padding-inline: 10px;
+    border: 1px solid var(--hhr-ficha-button-line);
+    background: transparent;
+  }
+  button.hhr-surgical-btn-accent:enabled:hover {
+    border-color: var(--hhr-ficha-button-line-hover);
+    background: var(--hhr-ficha-action-hover);
+  }
+  button.hhr-surgical-btn:focus-visible { outline-color: var(--hhr-ficha-focus); }
 }
 @media print {
   .hhr-surgical-protocols,

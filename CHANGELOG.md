@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.931
+
+- Corrección del hueco en el borde superior del editor de Evolución y rediseño estético/tipográfico minimalista del panel de edición de Evolución (`DEC-177`, 0-PHI, reversible en «Eloísa original»):
+  - **Borde superior completo del campo Evolución (`hhr-ficha-dialogs.css`, `hhr-ficha-evolution-workspace.css`):** generaliza el selector `.MuiInputLabel-root ~ .MuiInputBase-root` y oculta el `<legend>` del `<fieldset>` de MUI cuando existen herramientas entre la etiqueta y el campo, eliminando la muesca blanca superior y añadiendo prueba de regresión en `check-evolution-workspace.mjs`.
+  - **Separación por categorías en tarjetas y gramática visual unificada (`hhr-ficha-evolution-workspace.css`, `hhr-ficha-instruments.css`, `hhr-ficha-surgical-protocol.css`):** organiza el panel de consulta sobre una bandeja `--hhr-ficha-page` con enlaces de navegación superiores (`Evoluciones`, `Dispositivos`, `Balance · 24 h`) y una tarjeta blanca independiente por categoría (**Laboratorio**, **Signos vitales**, **Imágenes · TAC**, **Protocolo operatorio** y detalles), unificando botones con línea (copiar/insertar/herramientas), enlaces de texto (lecturas) y botón relleno único (**Agregar**).
+  - **Coherencia tipográfica y foco en editor y Shadow DOM (`hhr-ficha-evolution-workspace.js`, `hhr-ficha-labs.js`, `hhr-ficha-radiology.js`):** unifica `Inter`, pesos `400/600` y escala oficial de la ficha en todo el panel (nota a 15 px con interlineado amplio y foco visible incluso con borrador vacío, nombres clínicos en tinta neutra, valores a 13 px tabulares y encabezados unificados entre TAC y Protocolo operatorio).
+
 ## 0.48.930
 
 - Reubicación de **Protocolo operatorio** en «Otros» de Evolución clínica (Resumen y modo anotación), centrado del editor de Evolución y rediseño minimalista del panel de consulta (`DEC-177`, 0-PHI, reversible en «Eloísa original»):

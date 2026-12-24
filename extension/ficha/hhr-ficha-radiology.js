@@ -57,20 +57,28 @@
     const body = el('div','','hhr-scan-items');
     const status = el('div','','hhr-scan-notice');
     status.setAttribute('role','status');
+    // A study is a row as a result or a measurement of the panel (DEC-177): its name in ink, its date as metadata.
     root.append(el('style', `
       .hhr-scan-notice:not(:empty) { font-size:var(--hhr-ficha-text-meta); color:var(--hhr-ficha-muted); padding-block:6px; }
       :is(.hhr-scan-items,.hhr-scan-notice) button {
-        background:transparent; border:none; color:var(--hhr-ficha-action); font:inherit; cursor:pointer;
-        border-radius:var(--hhr-ficha-radius-small);
+        background:transparent; border:none; color:var(--hhr-ficha-action); font:inherit; cursor:pointer; border-radius:0;
         &:hover:enabled { background:var(--hhr-ficha-action-hover); }
-        &:focus-visible { outline:2px solid var(--hhr-ficha-action); outline-offset:-2px; }
+        &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
+      }
+      .hhr-scan-notice button {
+        padding:2px 6px; font-weight:var(--hhr-ficha-weight-strong); border-radius:var(--hhr-ficha-button-radius);
       }
       .hhr-scan-items button.hhr-scan-row {
-        display:grid; width:100%; grid-template-columns:minmax(0,1fr) auto 13px; gap:8px; align-items:center;
-        text-align:start; padding:5px 3px; border-block-start:1px solid var(--hhr-ficha-line-soft);
-        span { color:var(--hhr-ficha-ink-soft); overflow-wrap:anywhere; }
+        display:grid; width:100%; grid-template-columns:minmax(0,1fr) auto var(--hhr-ficha-icon-word); gap:8px; align-items:center;
+        min-block-size:var(--hhr-ficha-control-small); text-align:start; padding:3px 4px;
+        border-block-start:1px solid var(--hhr-ficha-line-soft);
+        span { color:var(--hhr-ficha-ink); overflow-wrap:anywhere; }
         time { color:var(--hhr-ficha-muted); font-variant-numeric:tabular-nums; }
-        &::after { content:""; width:13px; height:13px; background:currentColor; mask:var(--hhr-icon-chevron-right) center / contain no-repeat; }
+        &::after {
+          content:""; width:var(--hhr-ficha-icon-word); height:var(--hhr-ficha-icon-word); background:var(--hhr-ficha-muted);
+          mask:var(--hhr-icon-chevron-right) center / contain no-repeat;
+        }
+        &:hover::after { background:currentColor; }
       }
     `),status,body);
     let revision = 0, active;
