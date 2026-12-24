@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.929
+
+- Ola 3 de dieta pragmática de `importScripts` en el Service Worker (-12 módulos en arranque frío: 137 → 125, sin cambios visuales ni de contratos):
+  - **Gestión de Camas (`gestion-camas-health.js`, `gestion-camas-cudyr.js`):** consolida verificación y salud de sesión (3 → 1) y soporte de captura/ubicaciones CUDYR (3 → 1), eliminando 1 línea ancha del baseline de forma.
+  - **Panel clínico y documentos (`clinical-panel-runtime.js`, `epicrisis-download-runtime.js`, `hospitalization-reports-runtime.js`, `audit-history-reconstruction.js`):** integra fetch/proyección histórica en el runtime del panel clínico (3 → 1, eliminando 1 línea ancha del baseline), descarga PDF en epicrisis (2 → 1), búsqueda de informes en hospitalización (2 → 1) y segmentación de cambio de hora en reconstrucción histórica (2 → 1).
+  - **Syslab (`syslab-session-transport.js`):** unifica ventana de acceso, transporte de sesión, nombres de archivo y bundle PDF (4 → 1) preservando el orden exacto de carga en `background.js`.
+
 ## 0.48.928
 
 - Ola 2 de resiliencia nativa en Eloísa, precarga de pestañas y menor tráfico IPC (sin cambios visuales ni de contratos 0-PHI):

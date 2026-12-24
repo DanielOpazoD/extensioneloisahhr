@@ -27,7 +27,7 @@ import '../../../extension/salud/health-check.js';
 import '../../../extension/clinico/encounter-navigation.js';
 import '../../../extension/salud/connection-relay-recovery.js';
 import '../../../extension/fichamedico/fichamedico-transport-runtime.js';
-import '../../../extension/gestion-camas/gestion-camas-session-verification.js';
+import '../../../extension/gestion-camas/gestion-camas-health.js';
 
 const FICHA_ORIGIN = 'https://fichamedico.rayensalud.cl';
 const BACKEND_ORIGIN = 'https://fichamedicoback.rayensalud.cl';

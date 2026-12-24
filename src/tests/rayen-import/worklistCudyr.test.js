@@ -8,8 +8,6 @@ import '../../../extension/salud/runtime-loader.js';
 import '../../../extension/gestion-camas/gestion-camas-session.js';
 import '../../../extension/gestion-camas/gestion-camas-active-beds.js';
 import '../../../extension/gestion-camas/gestion-camas-clinical-cribs.js';
-import '../../../extension/gestion-camas/cudyr-capture-support.js';
-import '../../../extension/gestion-camas/cudyr-placement-support.js';
 import '../../../extension/gestion-camas/gestion-camas-cudyr.js';
 import '../../../extension/fichamedico/fichamedico-clinical-source.js';
 import '../../../extension/ficha/ficha-evolution-notes.js';

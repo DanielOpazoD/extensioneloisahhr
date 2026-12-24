@@ -285,8 +285,7 @@ Cada archivo está en la carpeta de su tema (`ficha/`, `centro/`, `salud/`…); 
 | `salud/health-check.js` | Comprueba relés activos en Ficha Médico/Gestión de Camas sin leer tokens ni datos clínicos |
 | `gestion-camas/gestion-camas-session.js` | Valida y reduce la sesión temporal de Gestión de Camas, incluida su expiración |
 | `gestion-camas/gestion-camas-runtime.js` | Conserva, verifica, renueva y desconecta la sesión temporal de Gestión de Camas; administra su ventana oficial de acceso |
-| `clinico/clinical-panel-fetch.js` | Pagina estados farmacológicos y evita presentar fallas parciales como datos vacíos |
-| `clinico/clinical-panel-runtime.js` | Lee y normaliza el historial, plan de cuidados, estados farmacológicos y validación vigente del panel clínico |
+| `clinico/clinical-panel-runtime.js` | Pagina estados farmacológicos, normaliza historial, plan de cuidados y validación vigente del panel clínico en modo fail-closed |
 | `clinico/clinical-handoff-runtime.js` | Orquesta lectura, escritura verificada, recuperación e informe oficial de Entrega de turno |
 | `clinico/clinical-score-runtime.js` | Reconcilia fuentes, lotes y formularios de lectura para CUDYR, Braden y Downton |
 | `clinico/clinical-score-write-runtime.js` | Orquesta escritura verificada y recuperación de CUDYR, Braden y Downton |
@@ -508,7 +507,7 @@ periodo que incluya el 06-09-2026, el día en que Chile continental se saltó la
 horario de verano. Ningún formato de fecha lo evita, y la pantalla Informes de Eloísa envía la misma
 petición, así que también falla ahí. Un periodo que termina el día anterior a las 23:59:59 y otro que
 empieza el día siguiente a las 00:00 sí se generan. Por eso, si el historial completo falla y la estadía
-cruza un día así, `documentos/audit-history-segments.js` lo pide en tramos que lo esquivan y los une con pdf-lib.
+cruza un día así, `documentos/audit-history-reconstruction.js` lo pide en tramos que lo esquivan y los une con pdf-lib.
 El archivo y `00 Resumen.csv` dicen qué día falta, porque ese día no se puede obtener. Los días se
 calculan con la zona de Chile continental, que es la que usa el servidor de informes, y no con fechas
 fijas. Lo corrige de fondo Rayen.
@@ -794,16 +793,13 @@ Eloísa. Recargar manualmente la extensión y las pestañas conectadas para util
 el nuevo contrato; una extensión anterior conserva compatibilidad y se identifica
 como cobertura desconocida. No acredita recuperación histórica completa.
 
-El módulo `gestion-camas/cudyr-capture-support.js` concentra el historial y lectura de metadatos
-opcionales. Owner: sincronización HHR/Eloísa. Su registro nuevo en el ratchet de
-extensión no aumenta límites de archivos existentes ni admite hotspots nuevos.
+El módulo `gestion-camas/gestion-camas-cudyr.js` concentra el historial, metadatos opcionales y ubicaciones CUDYR.
 
 ### CUDYR 0.48.47: cama y modalidad observadas
 
 El historial captura además la asignación original de cama/servicio con su intervalo,
 ID y versión. Los mapeos anidados antiguos se conservan como evidencia, sin anunciar
-ocupación vigente. La fecha centinela de término no se interpreta como alta. El nuevo
-helper `gestion-camas/cudyr-placement-support.js` carga después de los normalizadores de camas/cunas.
+ocupación vigente. La fecha centinela de término no se interpreta como alta. El normalizador de ubicaciones vive integrado en `gestion-camas/gestion-camas-cudyr.js` después de los normalizadores de camas/cunas.
 
 ### Puente 0.48.48: dominio publicado de HHR de pruebas
 

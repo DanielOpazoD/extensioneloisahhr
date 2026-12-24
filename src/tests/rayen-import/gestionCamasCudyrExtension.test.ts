@@ -3,10 +3,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import vm from 'node:vm';
 import { readExtensionAsset } from '../support/extensionAssets.js';
-import '../../../extension/gestion-camas/cudyr-capture-support.js';
 import '../../../extension/gestion-camas/gestion-camas-active-beds.js';
 import '../../../extension/gestion-camas/gestion-camas-clinical-cribs.js';
-import '../../../extension/gestion-camas/cudyr-placement-support.js';
 import '../../../extension/gestion-camas/gestion-camas-cudyr.js';
 
 const cudyr = (
@@ -45,7 +43,7 @@ const clinicalScoreRuntimeSource = readExtensionAsset('clinico/clinical-score-ru
 const loadClinicalScoreRuntime = () => {
   const context = vm.createContext({ URL, Date, Set, Map, Promise, encodeURIComponent });
   vm.runInContext(
-    readExtensionAsset('gestion-camas/cudyr-capture-support.js'),
+    readExtensionAsset('gestion-camas/gestion-camas-cudyr.js'),
     context
   );
   vm.runInContext(clinicalScoreRuntimeSource, context, { filename: 'clinico/clinical-score-runtime.js' });
