@@ -566,6 +566,62 @@ describe('Ficha Médico transport runtime', () => {
     expect(executeScript).toHaveBeenCalledTimes(3);
   });
 
+  it('skips the redundant health pre-probe on single-tab getFetchInfo and enforces opt-in maxAgeMs cache invalidation', async () => {
+    let now = 100_000;
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      const chrome = makeChrome();
+      let tokenN = 0;
+      chrome.tabs.query.mockResolvedValue([{ id: 12, active: true }]);
+      chrome.tabs.sendMessage.mockImplementation(async (_tabId, message) => {
+        if (message.type === 'RAYEN_EXTENSION_HEALTH_PING') return { ready: true };
+        tokenN += 1;
+        return {
+          info: {
+            token: `tok-${tokenN}`,
+            apiOrigin: 'https://fichamedicoback.rayensalud.cl',
+            expiresAt: now + 60_000,
+          },
+        };
+      });
+      const { runtime } = createRuntime(chrome);
+
+      // Single tab: RAYEN_FM_GET_FETCH_INFO goes directly without RAYEN_EXTENSION_HEALTH_PING.
+      const first = await runtime.getFetchInfo({ maxAgeMs: 10_000 });
+      expect(first.info?.token).toBe('tok-1');
+      expect(
+        chrome.tabs.sendMessage.mock.calls.some(([, msg]) => msg.type === 'RAYEN_EXTENSION_HEALTH_PING')
+      ).toBe(false);
+
+      // Inside 10 s lease, cached frozen copy is reused with zero extra tab messages.
+      now += 4_000;
+      const cached = await runtime.getFetchInfo({ maxAgeMs: 10_000 });
+      expect(cached.info?.token).toBe('tok-1');
+      expect(cached.info).not.toBe(first.info);
+      expect(Object.isFrozen(cached.info)).toBe(true);
+      expect(chrome.tabs.sendMessage).toHaveBeenCalledTimes(1);
+
+      // Default caller (maxAgeMs = 0, e.g. census/writes) still forces a fresh read.
+      const defaultFresh = await runtime.getFetchInfo();
+      expect(defaultFresh.info?.token).toBe('tok-2');
+      expect(chrome.tabs.sendMessage).toHaveBeenCalledTimes(2);
+
+      // Explicit forceFresh and invalidateFetchInfoCache drop the cached entry immediately.
+      const forced = await runtime.getFetchInfo({ maxAgeMs: 10_000, forceFresh: true });
+      expect(forced.info?.token).toBe('tok-3');
+      runtime.invalidateFetchInfoCache();
+      const afterInvalidation = await runtime.getFetchInfo({ maxAgeMs: 10_000 });
+      expect(afterInvalidation.info?.token).toBe('tok-4');
+
+      // Expiring token (within 15 s of expiresAt) is never served from cache.
+      now += 50_000;
+      const afterNearExpiry = await runtime.getFetchInfo({ maxAgeMs: 100_000 });
+      expect(afterNearExpiry.info?.token).toBe('tok-5');
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
   it('keeps the owner loaded before background wiring and both files within budget', () => {
     const background = readFileSync(path.resolve('extension/background.js'), 'utf8');
     const owner = readFileSync(path.resolve('extension/fichamedico/fichamedico-transport-runtime.js'), 'utf8');

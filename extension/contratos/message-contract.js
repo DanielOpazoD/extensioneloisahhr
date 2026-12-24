@@ -404,10 +404,30 @@
       route.fallback || 'La operación de la extensión no pudo completarse.'
     );
   };
+  const WAKE_ERROR_RE =
+    /could not establish connection|receiving end does not exist|message (?:channel|port) closed before a response was received/i;
+  const INVALIDATED_RE = /extension context invalidated/i;
+  const sendWithWakeRetry = async (payload, options = null) => {
+    const runtime = (options && options.chromeApi && options.chromeApi.runtime) ||
+      (typeof chrome !== 'undefined' && chrome && chrome.runtime);
+    const delayMs = Number.isFinite(options && options.delayMs) ? options.delayMs : 250;
+    try {
+      return await runtime.sendMessage(payload);
+    } catch (error) {
+      const detail = String((error && error.message) || error || '');
+      if (!runtime || !runtime.id || INVALIDATED_RE.test(detail) || !WAKE_ERROR_RE.test(detail)) {
+        throw error;
+      }
+      await new Promise(resolve => setTimeout(resolve, delayMs));
+      if (!runtime.id) throw error;
+      return runtime.sendMessage(payload);
+    }
+  };
   root.HhrRayenMessageContract = {
     createRuntimeRouter,
     respondAsync,
     responses,
+    sendWithWakeRetry,
     types,
     validateRuntimeMessage,
   };

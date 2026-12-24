@@ -475,4 +475,52 @@ describe('clinical panel read runtime', () => {
     expect(resolveSession).toHaveBeenCalledTimes(2);
     expect(fetchClinicalJson).toHaveBeenCalledTimes(4);
   });
+
+  it('cancels the prior episode signal when the same tab switches beds without cancelling sibling tabs', async () => {
+    const signals = new Map<string, AbortSignal | undefined>();
+    const resolvers = new Map<string, (value: Record<string, unknown>) => void>();
+    const readPanel = vi.fn(
+      ({ encId, signal }: { encId: string; signal?: AbortSignal }) =>
+        new Promise<Record<string, unknown>>(resolve => {
+          signals.set(encId, signal);
+          resolvers.set(encId, resolve);
+        })
+    );
+    const handler = (
+      globals.HhrClinicalPanelRuntime as unknown as {
+        createRequestHandler: (deps: Record<string, unknown>) => (
+          req: Record<string, unknown>
+        ) => Promise<Record<string, unknown>>;
+      }
+    ).createRequestHandler({
+      readPanel,
+      listDocuments: vi.fn().mockResolvedValue({ ok: true, documents: [] }),
+      withTimeout: async (p: Promise<unknown>) => p,
+    });
+
+    const tab1 = { tab: { id: 10 } };
+    const tab2 = { tab: { id: 20 } };
+
+    const pA = handler({ encId: '101', section: 'clinical', sender: tab1 });
+    const pA2 = handler({ encId: '101', section: 'clinical', sender: tab1 });
+    const pOtherTab = handler({ encId: '202', section: 'clinical', sender: tab2 });
+    await vi.waitFor(() => expect(readPanel).toHaveBeenCalledTimes(2));
+    expect(signals.get('101')?.aborted).toBe(false);
+    expect(signals.get('202')?.aborted).toBe(false);
+
+    // Rapid navigation on tab 1 aborts episode 101 immediately and leaves tab 2 untouched.
+    const pB = handler({ encId: '102', section: 'clinical', sender: tab1 });
+    await vi.waitFor(() => expect(readPanel).toHaveBeenCalledTimes(3));
+    expect(signals.get('101')?.aborted).toBe(true);
+    expect(signals.get('102')?.aborted).toBe(false);
+    expect(signals.get('202')?.aborted).toBe(false);
+
+    resolvers.get('101')?.({ error: 'Consulta del panel clínico cancelada.' });
+    resolvers.get('102')?.({ ok: true, events: [{ id: 'b' }] });
+    resolvers.get('202')?.({ ok: true, events: [{ id: 'other' }] });
+    await expect(pA).resolves.toMatchObject({ error: expect.stringContaining('cancelada') });
+    await expect(pA2).resolves.toMatchObject({ error: expect.stringContaining('cancelada') });
+    await expect(pB).resolves.toMatchObject({ ok: true, events: [{ id: 'b' }], documentsDeferred: true });
+    await expect(pOtherTab).resolves.toMatchObject({ ok: true, events: [{ id: 'other' }] });
+  });
 });

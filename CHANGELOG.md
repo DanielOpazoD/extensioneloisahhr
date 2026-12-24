@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.926
+
+- Ola de fluidez total en ronda: consulta única de sesión, cancelación cooperativa en vuelo y despertar MV3 unificado (sin cambios visuales ni de contratos 0-PHI):
+  - **Eliminación de doble sonda de sesión y arriendo efímero de 10 s solo lectura (`fichamedico-transport-runtime.js`, `background.js`, `worker-routes.js`):** cuando existe una única pestaña de Ficha Médico, `RAYEN_FM_GET_FETCH_INFO` envía directamente sin pre-sonda redundante de `RAYEN_EXTENSION_HEALTH_PING` (evitando dos `/api/auth/session` secuenciales por apertura); el panel clínico usa arriendo opt-in de 10 s (`maxAgeMs: 10000`) con invalidación inmediata ante `HTTP 401`, `HHR_SESSION_CHANGED`, cierre/recarga de pestaña o token por vencer (manteniendo `TTL = 0` estricto en censo y escrituras).
+  - **Cancelación cooperativa al navegar rápido entre camas (`clinical-panel-runtime.js`, `fichamedico-clinical-client.js`):** al cambiar de episodio desde una misma pestaña HHR (`<` / `>`), aborta de inmediato la consulta previa en vuelo y retira sus esperas de la cola de concurrencia sin bloquear al siguiente paciente ni afectar otras pestañas.
+  - **Despertar MV3 unificado, prioridad de documentos y reintento en Antecedentes (`message-contract.js`, `content-hhr*.js`, `patient-document-manager-runtime.js`, `clinical-antecedents-runtime.js`):** centraliza `sendWithWakeRetry` en los 5 relés HHR (`content-hhr`, `sync-bundle`, `syslab`, `exalab`, `audit-documents`), prioriza el Gestor documental (`priority: 'interactive'`, timeout 8 s) y añade 1 reintento acotado (300 ms) para errores transitorios de red/`HTTP 429/502/503/504` en el visor externo de Antecedentes.
+
 ## 0.48.925
 
 - Estabilidad y fluidez del panel lateral clínico y del puente HHR ↔ Eloísa (sin cambios visuales ni de contratos 0-PHI):

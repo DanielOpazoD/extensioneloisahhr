@@ -85,6 +85,7 @@ describe('patient document manager extension runtime', () => {
     });
     expect(JSON.stringify(await runtime.list({ encId: '141121' }))).not.toContain('pathAzure');
     expect(JSON.stringify(await runtime.list({ encId: '141121' }))).not.toContain('temporary=secret');
+    expect(readJson).toHaveBeenCalledWith(expect.objectContaining({ priority: 'interactive' }));
   });
 
   it('re-fetches authorization and opens the selected HTTPS file in a new tab', async () => {

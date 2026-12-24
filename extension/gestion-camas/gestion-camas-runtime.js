@@ -353,10 +353,17 @@
     };
 
     const RECONNECT_MESSAGE = 'Vuelve a conectar Gestión de Camas con el acceso actual de Ficha Médico.';
+    const SESSION_CHANGED_RE = /sesi[oó]n cl[ií]nica cambi[oó]/i;
     const readFichaScope = async (timeoutMs = tabMessageTimeoutMs, sender) => {
       try {
-        const result = await withTimeout(readFichaFetchInfo(sender), timeoutMs,
+        let result = await withTimeout(readFichaFetchInfo(sender), timeoutMs,
           'Ficha Médico no confirmó su acceso a tiempo.');
+        // When Ficha Médico just rotated to another professional, its first read fails closed once
+        // while updating its bound identity; re-read once to observe the new scope and reject pairing.
+        if (!result?.info && SESSION_CHANGED_RE.test(String(result?.error || ''))) {
+          result = await withTimeout(readFichaFetchInfo(sender), timeoutMs,
+            'Ficha Médico no confirmó su acceso a tiempo.');
+        }
         return session.fichaScopeOf(result?.info);
       } catch {
         return '';

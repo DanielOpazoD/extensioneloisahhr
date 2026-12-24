@@ -75,8 +75,15 @@
       throw new Error('No se pudo inicializar el runtime de lectura del panel clínico.');
     }
 
-    const wait = ms =>
-      Number.isFinite(ms) && ms > 0 ? new Promise(resolve => setTimeout(resolve, ms)) : Promise.resolve();
+    const wait = (ms, signal = null) => {
+      if (!Number.isFinite(ms) || ms <= 0 || signal?.aborted) return Promise.resolve();
+      return new Promise(resolve => {
+        const done = () => { signal?.removeEventListener?.('abort', onAbort); resolve(); };
+        const onAbort = () => { clearTimeout(timer); done(); };
+        const timer = setTimeout(done, ms);
+        signal?.addEventListener?.('abort', onAbort, { once: true });
+      });
+    };
     const errorText = value => String((value && value.message) || value || '');
     const SESSION_TRANSIENT_RE = new RegExp(
       'tiempo de espera|tiempo esperado|sin respuesta|no respondi[oó]|failed to fetch|networkerror|load failed|' +
@@ -110,20 +117,21 @@
       );
     };
 
-    const resolveSessionWithRetry = async () => {
+    const resolveSessionWithRetry = async signal => {
       const first = await resolveSession();
-      if (!first || !first.error || !isTransientSessionError(first.error)) return first;
-      await wait(retryDelayMs);
-      return resolveSession();
+      if (!first || !first.error || signal?.aborted || !isTransientSessionError(first.error)) return first;
+      await wait(retryDelayMs, signal);
+      if (signal?.aborted) return { error: 'Consulta del panel clínico cancelada.' };
+      return resolveSession({ forceFresh: true });
     };
 
-    const fetchFichaJson = (info, path, query) =>
-      fetchClinicalJson({ info, path, query, timeoutMs });
+    const fetchFichaJson = (info, path, query, signal) =>
+      fetchClinicalJson({ info, path, query, timeoutMs, ...(signal ? { signal } : {}) });
 
-    const fetchMedicationStates = async (info, path, isSuspended) => {
+    const fetchMedicationStates = async (info, path, isSuspended, signal) => {
       const rows = await fetchMedicationPages({
         fetchPage: (page, limit) =>
-          fetchFichaJson(info, path, { page, limit, isSuspended }),
+          fetchFichaJson(info, path, { page, limit, isSuspended }, signal),
       });
       return slimMedicationStates(rows);
     };
@@ -141,12 +149,14 @@
 
     const inFlightPanels = new Map();
 
-    const executePanelRequest = async ({ encId, historyFrom }) => {
+    const executePanelRequest = async ({ encId, historyFrom, signal }) => {
+      if (signal?.aborted) return { error: 'Consulta del panel clínico cancelada.' };
       const window = root.HhrClinicalPanelHistory.windowFor(historyFrom);
       if (window.error) return { error: window.error };
       if (!encId) return { error: 'Falta enc_id para el panel clínico.' };
 
-      const infoResp = await resolveSessionWithRetry();
+      const infoResp = await resolveSessionWithRetry(signal);
+      if (signal?.aborted) return { error: 'Consulta del panel clínico cancelada.' };
       if (infoResp.error) return { error: infoResp.error };
       let activeInfo = infoResp.info;
       if (!activeInfo || !activeInfo.token || !activeInfo.apiOrigin) {
@@ -161,13 +171,14 @@
       const medicationPath = `/api/carePlanMedication/${encodedEncounter}`;
 
       const buildSourceReads = info => (historyFrom ? [
-        ['history', 'historial clínico', () => fetchFichaJson(info, historyPath)],
+        ['history', 'historial clínico', () => fetchFichaJson(info, historyPath, undefined, signal)],
       ] : [
-        ['history', 'historial clínico', () => fetchFichaJson(info, historyPath)],
-        ['care', 'plan de cuidados', () => fetchFichaJson(info, carePath, { page: 0, limit: 100, showAll: false })],
-        ['medications_active', 'medicamentos activos', () => fetchMedicationStates(info, medicationPath, false)],
-        ['medications_inactive', 'medicamentos inactivos', () => fetchMedicationStates(info, medicationPath, true)],
-        ['validation', 'validación diaria del tratamiento', () => fetchCurrentValidation(encId, info)],
+        ['history', 'historial clínico', () => fetchFichaJson(info, historyPath, undefined, signal)],
+        ['care', 'plan de cuidados', () => fetchFichaJson(info, carePath, { page: 0, limit: 100, showAll: false }, signal)],
+        ['medications_active', 'medicamentos activos', () => fetchMedicationStates(info, medicationPath, false, signal)],
+        ['medications_inactive', 'medicamentos inactivos', () => fetchMedicationStates(info, medicationPath, true, signal)],
+        ['validation', 'validación diaria del tratamiento', () =>
+          signal ? fetchCurrentValidation(encId, info, signal) : fetchCurrentValidation(encId, info)],
       ]);
 
       const sourceReads = buildSourceReads(activeInfo);
@@ -180,6 +191,7 @@
       const settledSources = await Promise.allSettled(
         sourceReads.map(([, , read], index) => runSource(read, index))
       );
+      if (signal?.aborted) return { error: 'Consulta del panel clínico cancelada.' };
 
       // Retry only the failed source(s) on a transient hiccup or a freshly rotated 401 token,
       // preserving successful sibling sources and still failing closed if any retry fails.
@@ -190,7 +202,7 @@
           failedIndexes.push(index);
         }
       }
-      if (failedIndexes.length > 0) {
+      if (failedIndexes.length > 0 && !signal?.aborted) {
         const failureReason = index =>
           settledSources[index].status === 'rejected'
             ? settledSources[index].reason
@@ -202,20 +214,22 @@
         });
         let shouldRetry = false;
         if (allRecoverable && hasAuth401) {
-          const refreshed = await resolveSession();
-          if (refreshed?.info?.token && refreshed.info.apiOrigin && refreshed.info.token !== activeInfo.token) {
+          const refreshed = await resolveSession({ forceFresh: true });
+          if (!signal?.aborted && refreshed?.info?.token && refreshed.info.apiOrigin &&
+              refreshed.info.token !== activeInfo.token) {
             activeInfo = refreshed.info;
             shouldRetry = true;
           }
         } else if (allRecoverable) {
-          await wait(retryDelayMs);
-          shouldRetry = true;
+          await wait(retryDelayMs, signal);
+          shouldRetry = !signal?.aborted;
         }
         if (shouldRetry) {
           const retryReads = buildSourceReads(activeInfo);
           const retried = await Promise.allSettled(
             failedIndexes.map(index => runSource(retryReads[index][2], index))
           );
+          if (signal?.aborted) return { error: 'Consulta del panel clínico cancelada.' };
           failedIndexes.forEach((sourceIndex, pos) => {
             settledSources[sourceIndex] = retried[pos];
           });
@@ -279,8 +293,8 @@
       };
     };
 
-    const handleRequest = ({ encId, historyFrom }) => {
-      if (!encId) return executePanelRequest({ encId, historyFrom });
+    const handleRequest = ({ encId, historyFrom, signal }) => {
+      if (!encId || signal) return executePanelRequest({ encId, historyFrom, signal });
       const key = `${String(encId)}\0${historyFrom === undefined ? '' : String(historyFrom)}`;
       const existing = inFlightPanels.get(key);
       if (existing) return existing;
@@ -295,11 +309,28 @@
   };
 
   const createRequestHandler = ({ readPanel, listDocuments, withTimeout }) => {
+    const activeByTab = new Map();
+    const runCancellablePanel = (encId, sender) => {
+      const tabId = sender?.tab?.id;
+      if (tabId == null || typeof AbortController !== 'function') return readPanel({ encId });
+      const episode = String(encId);
+      const prev = activeByTab.get(tabId);
+      if (prev && prev.encId === episode) return prev.promise;
+      if (prev) prev.controller.abort();
+      const controller = new AbortController();
+      const entry = { encId: episode, controller, promise: null };
+      entry.promise = Promise.resolve()
+        .then(() => readPanel({ encId, signal: controller.signal }))
+        .finally(() => { if (activeByTab.get(tabId) === entry) activeByTab.delete(tabId); });
+      activeByTab.set(tabId, entry);
+      return entry.promise;
+    };
+
     const readDocuments = async (encId, sender) => {
       try {
         const result = await withTimeout(
           listDocuments({ encId, sender }),
-          5000,
+          8000,
           'Tiempo de espera agotado consultando documentos.'
         );
         return result.ok
@@ -314,10 +345,13 @@
       if (historyFrom !== undefined) return readPanel({ encId, historyFrom });
       if (section === 'documents') return readDocuments(encId, sender);
       if (section === 'clinical') {
-        return { ...await readPanel({ encId }), documentsDeferred: true };
+        return { ...await runCancellablePanel(encId, sender), documentsDeferred: true };
       }
 
-      const [panel, documents] = await Promise.all([readPanel({ encId }), readDocuments(encId, sender)]);
+      const [panel, documents] = await Promise.all([
+        runCancellablePanel(encId, sender),
+        readDocuments(encId, sender),
+      ]);
       return { ...panel, ...documents };
     };
   };

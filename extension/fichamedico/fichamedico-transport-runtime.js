@@ -9,31 +9,21 @@
 
   const FICHAMEDICO_MATCH = 'https://fichamedico.rayensalud.cl/*';
 
-  const assertFunction = (value, name) => {
-    if (typeof value !== 'function') throw new Error(`Falta la dependencia ${name}.`);
-    return value;
-  };
-
+  const assertFunction = (value, name) => { if (typeof value !== 'function') throw new Error(`Falta la dependencia ${name}.`); return value; };
   const assertPositiveTimeout = (value, name) => {
     if (!Number.isFinite(value) || value <= 0) throw new Error(`El timeout ${name} no es válido.`);
     return value;
   };
-
   const create = dependencies => {
     const deps = dependencies || {};
     const chromeApi = deps.chrome;
-    const tabs = chromeApi && chromeApi.tabs;
-    const windows = chromeApi && chromeApi.windows;
-    const extensionHealth = deps.extensionHealth;
-    const encounterNavigation = deps.encounterNavigation;
+    const tabs = chromeApi && chromeApi.tabs, windows = chromeApi && chromeApi.windows;
+    const { extensionHealth, encounterNavigation } = deps;
     const withTimeout = assertFunction(deps.withTimeout, 'withTimeout');
     const tabMessageTimeoutMs = assertPositiveTimeout(deps.tabMessageTimeoutMs, 'tabMessageTimeoutMs');
     const healthProbeTimeoutMs = assertPositiveTimeout(deps.healthProbeTimeoutMs, 'healthProbeTimeoutMs');
-
     if (!tabs) throw new Error('Falta la dependencia chrome.tabs.');
-    ['query', 'sendMessage', 'update', 'create'].forEach(method =>
-      assertFunction(tabs[method], `chrome.tabs.${method}`)
-    );
+    ['query', 'sendMessage', 'update', 'create'].forEach(method => assertFunction(tabs[method], `chrome.tabs.${method}`));
     assertFunction(windows && windows.update, 'chrome.windows.update');
     assertFunction(extensionHealth && extensionHealth.orderTabs, 'extensionHealth.orderTabs');
     assertFunction(extensionHealth && extensionHealth.probeTabs, 'extensionHealth.probeTabs');
@@ -109,7 +99,8 @@
     const sendToMatchingTab = async (urlMatch, message, noTabError, noAnswerError) => {
       const matchingTabs = await tabs.query({ url: urlMatch });
       if (!matchingTabs.length) return { error: noTabError };
-      const ordered = await responsiveTabs(extensionHealth.orderTabs(matchingTabs));
+      const singleInfo = matchingTabs.length === 1 && message?.type === 'RAYEN_FM_GET_FETCH_INFO' && matchingTabs[0]?.id != null;
+      const ordered = singleInfo ? matchingTabs : await responsiveTabs(extensionHealth.orderTabs(matchingTabs));
       let lastError = 'Sin respuesta de la pestaña.', lastTimeoutStage;
       for (const tab of ordered) {
         try {
@@ -131,13 +122,11 @@
       return { error: noAnswerError + ' Detalle: ' + lastError, ...(lastTimeoutStage ? { timeoutStage: lastTimeoutStage } : {}) };
     };
 
-    const handleSnapshotRequest = () =>
-      sendToMatchingTab(
-        FICHAMEDICO_MATCH,
-        { type: 'RAYEN_READ' },
-        'No hay una pestaña de Rayen (Ficha Médico) abierta. Ábrela e inicia sesión.',
-        'No se pudo leer Rayen. Recarga la pestaña de Ficha Médico (Cmd+R) para activar la extensión y reintenta.'
-      );
+    const handleSnapshotRequest = () => sendToMatchingTab(
+      FICHAMEDICO_MATCH, { type: 'RAYEN_READ' },
+      'No hay una pestaña de Rayen (Ficha Médico) abierta. Ábrela e inicia sesión.',
+      'No se pudo leer Rayen. Recarga la pestaña de Ficha Médico (Cmd+R) para activar la extensión y reintenta.'
+    );
 
     const handleOpenEncounter = async (encId, routeHint) => {
       const normalizedEncounterId = encounterNavigation.normalizeEncounterId(encId);
@@ -176,7 +165,8 @@
       return tabId != null && tabUrl.startsWith('https://fichamedico.rayensalud.cl/') ? tabId : null;
     };
 
-    let inflightSharedFetchInfo = null;
+    let inflightSharedFetchInfo = null, cachedSharedFetchInfo = null, cacheGeneration = 0;
+    const invalidateFetchInfoCache = () => { cacheGeneration += 1; cachedSharedFetchInfo = null; };
     const cloneFetchInfoResult = result =>
       result && result.info ? { info: Object.freeze({ ...result.info }) } : result;
 
@@ -192,33 +182,43 @@
     };
 
     const readSharedFetchInfo = async (includeDomHints = false) => {
+      const gen = cacheGeneration;
       const msg = includeDomHints ? { type: 'RAYEN_FM_GET_FETCH_INFO', includeDomHints: true } : { type: 'RAYEN_FM_GET_FETCH_INFO' };
       const infoResponse = await sendToMatchingTab(
         FICHAMEDICO_MATCH, msg,
         'No hay una pestaña de Ficha Médico abierta. Ábrela e inicia sesión.',
         'No se pudo obtener la sesión de Ficha Médico. Recarga la página (Cmd+R) y reintenta.'
       );
-      if (infoResponse.error) return { error: infoResponse.error };
-      const info = infoResponse.info;
-      if (!info || !info.token || !info.apiOrigin) {
-        return { error: 'Sin sesión de Ficha Médico. Recarga la página e inicia sesión.' };
+      if (infoResponse.error || !infoResponse.info?.token || !infoResponse.info?.apiOrigin) {
+        if (gen === cacheGeneration) cachedSharedFetchInfo = null;
+        return { error: infoResponse.error || 'Sin sesión de Ficha Médico. Recarga la página e inicia sesión.' };
       }
-      return { info };
+      if (!includeDomHints && gen === cacheGeneration) cachedSharedFetchInfo = { info: infoResponse.info, at: Date.now() };
+      return { info: infoResponse.info };
     };
 
     const getFetchInfo = async sender => {
       const includeDomHints = Boolean(sender && sender.includeDomHints === true);
+      const maxAgeMs = Number(sender && sender.maxAgeMs) || 0;
+      const forceFresh = Boolean(sender && sender.forceFresh === true);
       const targetSender = sender && 'sender' in sender ? sender.sender : sender;
       const directTabId = senderTabId(targetSender);
       if (directTabId != null) return readDirectFetchInfo(directTabId, includeDomHints);
       if (includeDomHints) return cloneFetchInfoResult(await readSharedFetchInfo(true));
+      if (forceFresh) { invalidateFetchInfoCache(); return cloneFetchInfoResult(await readSharedFetchInfo(false)); }
+      if (maxAgeMs > 0 && cachedSharedFetchInfo && Date.now() - cachedSharedFetchInfo.at < maxAgeMs &&
+          (!Number.isFinite(cachedSharedFetchInfo.info.expiresAt) || cachedSharedFetchInfo.info.expiresAt > Date.now() + 15_000)) {
+        return cloneFetchInfoResult({ info: cachedSharedFetchInfo.info });
+      }
       if (!inflightSharedFetchInfo) {
         inflightSharedFetchInfo = readSharedFetchInfo(false).finally(() => { inflightSharedFetchInfo = null; });
       }
       return cloneFetchInfoResult(await inflightSharedFetchInfo);
     };
 
-    return Object.freeze({ sendToMatchingTab, handleSnapshotRequest, handleOpenEncounter, health, getFetchInfo });
+    return Object.freeze({
+      sendToMatchingTab, handleSnapshotRequest, handleOpenEncounter, health, getFetchInfo, invalidateFetchInfoCache,
+    });
   };
 
   const api = Object.freeze({ create });

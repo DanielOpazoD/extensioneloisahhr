@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createFichaMainHarness, createHhrRelayHarness, createSyncBundleRelayHarness } from '../support/fichaMainHarness.js';
 import { loadWorker } from '../support/workerHarness.js';
+import '../../../extension/contratos/message-contract.js';
+import '../../../extension/clinico/clinical-antecedents-runtime.js';
 import '../../../extension/contratos/shared-text-dom.js';
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/contratos/clinical-read-error-contract.js';
@@ -752,5 +754,100 @@ describe('Resiliencia de conexión y captura Eloísa ↔ HHR', () => {
       reqId: 'cp-2',
       error: expect.stringContaining('Extension context invalidated'),
     });
+  });
+
+  it('sendWithWakeRetry unifica el reintento MV3 una vez y nunca reintenta contexto invalidado', async () => {
+    const sendWithWakeRetry = (
+      globalThis as unknown as {
+        HhrRayenMessageContract: {
+          sendWithWakeRetry: (
+            payload: Record<string, unknown>,
+            opts?: { chromeApi?: unknown; delayMs?: number }
+          ) => Promise<unknown>;
+        };
+      }
+    ).HhrRayenMessageContract.sendWithWakeRetry;
+
+    const sendMessage = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Could not establish connection. Receiving end does not exist.'))
+      .mockResolvedValueOnce({ ok: true, recovered: true })
+      .mockRejectedValueOnce(new Error('Extension context invalidated.'));
+    const chromeApi = { runtime: { id: 'ext-test-id', sendMessage } };
+
+    await expect(sendWithWakeRetry({ type: 'PING' }, { chromeApi, delayMs: 0 })).resolves.toEqual({
+      ok: true,
+      recovered: true,
+    });
+    expect(sendMessage).toHaveBeenCalledTimes(2);
+
+    await expect(sendWithWakeRetry({ type: 'PING' }, { chromeApi, delayMs: 0 })).rejects.toThrow(
+      'Extension context invalidated'
+    );
+    expect(sendMessage).toHaveBeenCalledTimes(3);
+
+    // When runtime.id disappears (context unloaded), never retry even on a wake-shaped error.
+    const unloadedSend = vi.fn().mockRejectedValueOnce(new Error('Receiving end does not exist.'));
+    await expect(
+      sendWithWakeRetry({ type: 'PING' }, { chromeApi: { runtime: { sendMessage: unloadedSend } }, delayMs: 0 })
+    ).rejects.toThrow('Receiving end does not exist');
+    expect(unloadedSend).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancela esperas en la cola de concurrencia del cliente clínico al abortar el signal y reintenta transitorios en Antecedentes', async () => {
+    const resolvers: Array<() => void> = [];
+    const fetchWithTimeout = vi.fn(async (url: string) => {
+      await new Promise<void>(resolve => resolvers.push(resolve));
+      return { ok: true, status: 200, json: async () => ({ url }) };
+    });
+    const client = globals.HhrFichaMedicoClinicalClient.create({
+      resolveFetchInfo: async () => ({ info: { token: 'HSP abort', apiOrigin: BACKEND_ORIGIN } }),
+      fetchWithTimeout,
+      defaultTimeoutMs: 15_000,
+      maxConcurrent: 1,
+      retryDelayMs: 0,
+    });
+    const flush = () => new Promise<void>(resolve => setImmediate(resolve));
+    const activeReq = client.readJson({ path: '/api/busy' });
+    const queuedController = new AbortController();
+    const queuedReq = client.readJson({ path: '/api/cancelled', signal: queuedController.signal });
+    const nextReq = client.readJson({ path: '/api/next' });
+    await flush();
+    expect(fetchWithTimeout).toHaveBeenCalledTimes(1);
+
+    queuedController.abort();
+    await expect(queuedReq).rejects.toMatchObject({ name: 'AbortError' });
+    resolvers.shift()?.();
+    await flush();
+    // Aborted queued waiter never invoked fetchWithTimeout; nextReq got the slot directly.
+    expect(fetchWithTimeout).toHaveBeenCalledTimes(2);
+    expect(fetchWithTimeout.mock.calls[1][0]).toContain('/api/next');
+    resolvers.shift()?.();
+    await Promise.all([activeReq, nextReq]);
+
+    const antecedentsFetch = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({}) })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ ObtenerTokenSesionResult: { TokenSesion: 'ticket-ok' } }),
+      })
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ ok: 'data' }) })
+      .mockResolvedValueOnce({ ok: false, status: 400, json: async () => ({}) });
+    const authorize = (
+      globalThis as unknown as {
+        HhrClinicalAntecedentsTransport: {
+          create: (deps: { fetchImpl: unknown; retryDelayMs: number }) => (
+            token: string
+          ) => Promise<(p: string, k: string, v: unknown) => Promise<unknown>>;
+        };
+      }
+    ).HhrClinicalAntecedentsTransport.create({ fetchImpl: antecedentsFetch, retryDelayMs: 0 });
+    const readHistoryJson = await authorize('access-tok');
+    await expect(readHistoryJson('/api/test', 'ParametroFUC', { a: 1 })).resolves.toEqual({ ok: 'data' });
+    await expect(readHistoryJson('/api/bad', 'ParametroFUC', { a: 2 })).rejects.toThrow('HTTP 400');
+    expect(antecedentsFetch).toHaveBeenCalledTimes(5);
   });
 });

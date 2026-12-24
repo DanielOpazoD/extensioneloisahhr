@@ -20,7 +20,9 @@
     if (!AUTO_TYPES.has(event.data.type)) return;
     let result = null;
     try {
-      result = await chrome.runtime.sendMessage({ type: event.data.type, pair: event.data.pair });
+      const send = globalThis.HhrRayenMessageContract?.sendWithWakeRetry ||
+        (payload => chrome.runtime.sendMessage(payload));
+      result = await send({ type: event.data.type, pair: event.data.pair });
     } catch { /* An older/invalidated extension answers null; HHR keeps the manual flow. */ }
     window.postMessage({ type: event.data.type + '_RESULT', reqId: event.data.reqId, result }, window.location.origin);
   }));

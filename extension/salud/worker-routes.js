@@ -86,6 +86,7 @@
         'No se pudo olvidar la conexión de Gestión de Camas.'
       ),
       [M.HHR_SESSION_CHANGED]: runtimeRoute(async (_message, sender) => {
+        ctx.invalidateFetchInfoCache?.();
         ctx.auditDocumentsRuntime.cancelAll();
         try { return await ctx.patientFlowRuntime.revokeAuthorization(sender); }
         finally {

@@ -45,8 +45,10 @@
 (function (root) {
   'use strict';
   const API = 'https://saludteintegrachileapi.rayensalud.cl';
-  const create = ({ fetchImpl }) => {
-    const externalJson = async (path, parameter, value, timeoutMs = 15000, sessionToken) => {
+  const TRANSIENT_STATUS = new Set([429, 502, 503, 504]);
+  const TRANSIENT_NET_RE = /failed to fetch|networkerror|load failed/i;
+  const create = ({ fetchImpl, retryDelayMs = 300 }) => {
+    const externalJsonOnce = async (path, parameter, value, timeoutMs = 15000, sessionToken) => {
       const url = new URL(path, API);
       url.searchParams.set(parameter, JSON.stringify(value));
       const controller = new AbortController();
@@ -61,11 +63,27 @@
           cache: 'no-store',
           signal: controller.signal,
         });
-        if (!response.ok) throw new Error(`Visor de antecedentes: HTTP ${response.status}`);
+        if (!response.ok) {
+          throw Object.assign(new Error(`Visor de antecedentes: HTTP ${response.status}`), {
+            status: response.status,
+          });
+        }
         try { return await response.json(); }
         catch { throw new Error('El visor devolvió una respuesta no JSON.'); }
       } finally {
         clearTimeout(timer);
+      }
+    };
+    const externalJson = async (path, parameter, value, timeoutMs = 15000, sessionToken) => {
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          return await externalJsonOnce(path, parameter, value, timeoutMs, sessionToken);
+        } catch (error) {
+          const transient = TRANSIENT_STATUS.has(Number(error && error.status)) ||
+            (error?.name !== 'AbortError' && TRANSIENT_NET_RE.test(String(error?.message || error || '')));
+          if (attempt > 0 || !transient) throw error;
+          if (retryDelayMs > 0) await new Promise(resolve => setTimeout(resolve, retryDelayMs));
+        }
       }
     };
     return async accessToken => {
