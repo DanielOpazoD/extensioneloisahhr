@@ -94,7 +94,7 @@
     if (data.saveInPage === true && typeof data.reqId === 'string') savedByPage.add(data.reqId);
     // Acknowledged at once, so HHR can tell an outdated extension from a slow download.
     post({ type: 'HHR_RAYEN_AUDIT_DOCUMENTS_PROGRESS', reqId: data.reqId, phase: 'accepted', done: 0, total: 0 });
-    chrome.runtime.sendMessage({
+    globalThis.HhrRayenMessageContract.sendWithWakeRetry({
       type: runtimeMessages.AUDIT_DOCUMENTS_REQUEST,
       requestId: data.reqId,
       patients: data.patients,

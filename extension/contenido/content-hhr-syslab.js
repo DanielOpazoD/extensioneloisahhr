@@ -85,7 +85,10 @@
     }
 
     try {
-      const response = await chrome.runtime.sendMessage({
+      const send = data.type === 'HHR_RAYEN_SYSLAB_LOGIN_OPEN_REQUEST'
+        ? payload => chrome.runtime.sendMessage(payload)
+        : payload => globalThis.HhrRayenMessageContract.sendWithWakeRetry(payload);
+      const response = await send({
         type: route.runtimeType,
         ...route.payload(data),
       });

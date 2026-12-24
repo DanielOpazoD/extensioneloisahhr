@@ -21,11 +21,22 @@
     if (typeof structuredClone === 'function') { try { return structuredClone(data); } catch {} }
     return data;
   };
+  const abortErr = signal => signal?.reason || Object.assign(new Error('Aborted'), { name: 'AbortError' });
   const createConcurrencyGate = limit => {
     const cap = Number.isInteger(limit) && limit > 0 ? limit : DEFAULT_MAX_CONCURRENT;
     let active = 0; const queue = [];
     return async (task, options = null) => {
-      if (active >= cap) await new Promise(resolve => (options?.priority === 'interactive' ? queue.unshift(resolve) : queue.push(resolve)));
+      const signal = options?.signal;
+      if (signal?.aborted) throw abortErr(signal);
+      if (active >= cap) {
+        await new Promise((resolve, reject) => {
+          const run = () => { signal?.removeEventListener?.('abort', onAbort); resolve(); };
+          const onAbort = () => { const i = queue.indexOf(run); if (i >= 0) queue.splice(i, 1); reject(abortErr(signal)); };
+          signal?.addEventListener?.('abort', onAbort, { once: true });
+          if (options?.priority === 'interactive') queue.unshift(run); else queue.push(run);
+        });
+      }
+      if (signal?.aborted) throw abortErr(signal);
       active += 1;
       try { return await task(); } finally { active -= 1; const next = queue.shift(); if (next) next(); }
     };
@@ -53,8 +64,9 @@
     const runScheduled = createConcurrencyGate(deps.maxConcurrent);
     const inFlightGets = new Map();
 
-    const resolveSession = async ({ info, sender, required = [], invalidMessage } = {}) => {
-      const result = info ? { info } : await resolveFetchInfo(sender);
+    const resolveSession = async ({ info, sender, required = [], invalidMessage, maxAgeMs, forceFresh } = {}) => {
+      const fetchArg = (maxAgeMs || forceFresh) ? { sender, maxAgeMs, forceFresh } : sender;
+      const result = info ? { info } : await resolveFetchInfo(fetchArg);
       if (result && result.error) return { error: result.error };
       const session = result && result.info;
       const missingBase = !session || !session.token || !session.apiOrigin;
@@ -95,9 +107,10 @@
       });
     };
     const delayFor = (res = null) => (readErrors.retryDelayFor ? readErrors.retryDelayFor(retryDelayMs, res) : retryDelayMs);
-    const executeRequest = async ({ url, fetchOptions, responseType, timeoutMs, timeoutMessage, priority }) => {
-      const gateOpts = priority ? { priority } : null;
+    const executeRequest = async ({ url, fetchOptions, responseType, timeoutMs, timeoutMessage, priority, signal }) => {
+      const gateOpts = (priority || signal) ? { priority, signal } : null;
       for (let attempt = 0; attempt < 2; attempt += 1) {
+        if (signal?.aborted) throw clinicalReadError('network', errorMessage(abortErr(signal)), { cause: abortErr(signal) });
         const step = await runScheduled(async () => {
           const startedAt = Date.now();
           let response;
@@ -112,11 +125,15 @@
         }, gateOpts);
         if (step.kind === 'ok') return { data: step.data, status: step.status };
         if (step.kind === 'net') {
-          if (attempt === 0 && readErrors.isTransientNetworkError(step.cause)) { await readErrors.waitAbortable(delayFor()); continue; }
+          if (attempt === 0 && !signal?.aborted && readErrors.isTransientNetworkError(step.cause)) {
+            await readErrors.waitAbortable(delayFor(), signal); continue;
+          }
           throw clinicalReadError('network', errorMessage(step.cause), { cause: step.cause });
         }
         if (step.kind === 'http') {
-          if (attempt === 0 && readErrors.isTransientHttpStatus(step.status)) { await readErrors.waitAbortable(delayFor(step.response)); continue; }
+          if (attempt === 0 && !signal?.aborted && readErrors.isTransientHttpStatus(step.status)) {
+            await readErrors.waitAbortable(delayFor(step.response), signal); continue;
+          }
           throw clinicalReadError('http', 'HTTP ' + step.status, { status: step.status });
         }
         throw clinicalReadError(responseType === 'arrayBuffer' ? 'invalid-buffer' : 'invalid-json', errorMessage(step.cause), { cause: step.cause });
@@ -124,7 +141,7 @@
       throw clinicalReadError('network', timeoutMessage);
     };
     const request = async ({
-      info, path, query, responseType, cache, dedupe = true, priority,
+      info, path, query, responseType, cache, dedupe = true, priority, signal,
       timeoutMs = defaultTimeoutMs, timeoutMessage = 'Tiempo de espera agotado consultando Ficha Médico.',
     }) => {
       const session = await resolveSession({ info });
@@ -132,9 +149,9 @@
       const url = buildUrl({ info: session.info, path, query });
       const fetchOptions = {
         headers: { Authorization: session.info.token, Accept: responseType === 'arrayBuffer' ? 'application/pdf' : 'application/json' },
-        credentials: 'omit', ...(cache ? { cache } : {}),
+        credentials: 'omit', ...(cache ? { cache } : {}), ...(signal ? { signal } : {}),
       };
-      if (dedupe === false) return executeRequest({ url, fetchOptions, responseType, timeoutMs, timeoutMessage, priority });
+      if (dedupe === false || signal) return executeRequest({ url, fetchOptions, responseType, timeoutMs, timeoutMessage, priority, signal });
       const key = `${responseType}\0${session.info.token}\0${url}`;
       let entry = inFlightGets.get(key);
       if (!entry) {
@@ -162,23 +179,17 @@
       if (session.error) return session;
       try {
         const result = await readBuffer({
-          info: session.info,
-          path: '/api/report/Resumen_diario_paciente.pdf',
+          info: session.info, path: '/api/report/Resumen_diario_paciente.pdf',
           query: { enc_id: encId, fac_id: session.info.facId, fecha },
         });
         return { buffer: result.data };
       } catch (error) {
-        if (error.kind === 'http') {
-          return { error: 'El servidor de Ficha Médico respondió HTTP ' + error.status + '.' };
-        }
+        if (error.kind === 'http') return { error: 'El servidor de Ficha Médico respondió HTTP ' + error.status + '.' };
         return { error: 'Falló la descarga del PDF de dispositivos: ' + errorMessage(error) };
       }
     };
-
     const { fetchDeviceEvidence } = root.HhrFichaMedicoDeviceEvidenceRuntime.create({
-      resolveSession,
-      readJson,
-      fetchDeviceReportBuffer,
+      resolveSession, readJson, fetchDeviceReportBuffer,
       clinicalSource: readerPilot?.source ?? clinicalSource,
       clinicalDayAt: root.HhrClinicalDayRuntime.clinicalDayAt,
     });
@@ -216,47 +227,31 @@
         return withCoverage({ ok: true, ...projection });
       } catch (error) {
         if (clinicalSource) return { error: 'No se pudo verificar el historial.', errorCode: readErrors.classify(error) };
-        if (error.kind === 'http') {
-          return { error: 'El servidor de Ficha Médico respondió HTTP ' + error.status + '.' };
-        }
-        return {
-          error: 'Falló la descarga del historial de escalas: ' + errorMessage(error),
-        };
+        if (error.kind === 'http') return { error: 'El servidor de Ficha Médico respondió HTTP ' + error.status + '.' };
+        return { error: 'Falló la descarga del historial de escalas: ' + errorMessage(error) };
       }
     };
-
     const fetchPrescriptionEvents = async (encId, knownInfo) => {
-      if (!/^\d+$/.test(String(encId || ''))) {
-        return { error: 'El episodio clínico no es válido.' };
-      }
+      if (!/^\d+$/.test(String(encId || ''))) return { error: 'El episodio clínico no es válido.' };
       const session = await resolveSession({ info: knownInfo });
       if (session.error) return session;
       try {
         const result = await readJson({
           info: session.info,
-          path:
-            `/api/encounter/${encodeURIComponent(encId)}/` +
-            'getPatientEncounterHistoryReportServer/false/0/0/-120',
+          path: `/api/encounter/${encodeURIComponent(encId)}/getPatientEncounterHistoryReportServer/false/0/0/-120`,
         });
         return { events: result.status === 204 ? [] : result.data };
       } catch (error) {
         if (error.kind === 'http' && error.status === 204) return { events: [] };
-        if (error.kind === 'http') {
-          return { error: 'Eloísa respondió HTTP ' + error.status + ' al buscar recetas.' };
-        }
+        if (error.kind === 'http') return { error: 'Eloísa respondió HTTP ' + error.status + ' al buscar recetas.' };
         return { error: 'No se pudieron leer las fechas de recetas: ' + errorMessage(error) };
       }
     };
-
     const fetchCurrentMedicationEntries = async (encId, knownInfo) => {
-      if (!/^\d+$/.test(String(encId || ''))) {
-        return { error: 'El episodio clínico no es válido.' };
-      }
+      if (!/^\d+$/.test(String(encId || ''))) return { error: 'El episodio clínico no es válido.' };
       const session = await resolveSession({
-        info: knownInfo,
-        required: ['practitionerId'],
-        invalidMessage:
-          'La sesión no contiene los datos necesarios para consultar los fármacos activos.',
+        info: knownInfo, required: ['practitionerId'],
+        invalidMessage: 'La sesión no contiene los datos necesarios para consultar los fármacos activos.',
       });
       if (session.error) return session;
       const eventTypeId = /enfermer/i.test(String(session.info.role || '')) ? '2' : '1';
@@ -460,6 +455,7 @@
           info: session.info, path: `/api/encounter/validateTreatment/${encodeURIComponent(encId)}`,
           ...(Number.isFinite(options?.timeoutMs) ? { timeoutMs: options.timeoutMs } : {}),
           ...(options?.priority ? { priority: options.priority } : {}),
+          ...(options?.signal ? { signal: options.signal } : {}),
         });
         return { validation: result.data };
       } catch (error) {

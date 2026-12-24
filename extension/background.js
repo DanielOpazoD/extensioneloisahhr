@@ -112,7 +112,13 @@ const {
   sendToMatchingTab, handleSnapshotRequest, handleOpenEncounter,
   health: handleFichaMedicoHealth,
   getFetchInfo: getFichaFetchInfo,
+  invalidateFetchInfoCache,
 } = fichaMedicoTransportRuntime;
+chrome.tabs?.onRemoved?.addListener(() => invalidateFetchInfoCache());
+chrome.tabs?.onUpdated?.addListener((_tabId, changeInfo, tab) => {
+  if ((changeInfo?.url || changeInfo?.status === 'loading') &&
+      self.HhrEloisaMap.isFichaMedico(changeInfo.url || tab?.url || '')) invalidateFetchInfoCache();
+});
 
 // Only the disposable synthetic comparison substitutes self.HhrClinicalSource here.
 // No storage, messages or page state may enable the candidate.
@@ -340,22 +346,26 @@ const handleSyncBundleRequest = (message, sender) =>
 const fetchBradenHistoryEvents = (encId, knownInfo) => fetchScaleHistoryEvents(encId, knownInfo, 30);
 
 const clinicalPanelRuntime = self.HhrClinicalPanelRuntime.create({
-  fetchClinicalJson: ({ info, path, query, timeoutMs }) =>
+  fetchClinicalJson: ({ info, path, query, timeoutMs, signal }) =>
     fichaMedicoClinicalClient.readJson({
       info,
       path,
       query,
       timeoutMs,
       priority: 'interactive',
+      ...(signal ? { signal } : {}),
       timeoutMessage: 'Tiempo de espera agotado consultando Ficha Médico.',
     }).then(result => result.data),
   fetchMedicationPages: self.HhrClinicalPanelFetch.fetchMedicationPages,
   unwrapRequiredSources: self.HhrClinicalPanelFetch.unwrapRequiredSources,
-  resolveSession: () => resolveFichaClinicalSession(),
-  fetchCurrentValidation: (encId, info) =>
+  resolveSession: opts => resolveFichaClinicalSession(
+    opts?.forceFresh ? { forceFresh: true } : { maxAgeMs: 10_000 }
+  ),
+  fetchCurrentValidation: (encId, info, signal) =>
     fetchTreatmentValidation(encId, info, {
       timeoutMs: CLINICAL_PANEL_REQUEST_TIMEOUT_MS,
       priority: 'interactive',
+      ...(signal ? { signal } : {}),
     }),
   fetchAuditForms: fetchScalesReportWithInfo,
   timeoutMs: CLINICAL_PANEL_REQUEST_TIMEOUT_MS,
@@ -689,6 +699,7 @@ const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
     gateway: nursingHandoffPilot.episodeLabs,
   }),
   handleLoadCenterBundle, handleExtensionDiagnostic: extensionDiagnosticTracker.handleRequest,
+  invalidateFetchInfoCache,
   handleReportDegradation: extensionDiagnosticTracker.handleDegradationReport,
   handleEloisaDriftReport: eloisaDriftReporter.handleReport, careUsageAuditRuntime,
   treatmentValidator: self.HhrTreatmentValidator.create({ client: fichaMedicoClinicalClient, authorize: authorizeEpisode }),

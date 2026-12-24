@@ -46,6 +46,7 @@
           info: context.info,
           path: `/api/evolutionary/${encodeURIComponent(context.patientId)}`,
           cache: 'no-store',
+          priority: 'interactive',
         }),
         fetchClaims(context.info),
       ]);

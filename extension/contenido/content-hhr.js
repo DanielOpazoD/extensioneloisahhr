@@ -35,22 +35,7 @@
   globalThis.__hhrAppRelayInstalled = relayClaim;
   const ownsRelay = () => globalThis.__hhrAppRelayInstalled === relayClaim;
   const post = message => chrome.runtime?.id && window.postMessage(message, window.location.origin);
-  const WAKE_ERROR_RE =
-    /could not establish connection|receiving end does not exist|message (?:channel|port) closed before a response was received/i;
-  const INVALIDATED_RE = /extension context invalidated/i;
-  const sendRuntimeMessage = async payload => {
-    try {
-      return await chrome.runtime.sendMessage(payload);
-    } catch (error) {
-      const detail = String(error?.message || error || '');
-      if (!chrome.runtime?.id || INVALIDATED_RE.test(detail) || !WAKE_ERROR_RE.test(detail)) {
-        throw error;
-      }
-      await new Promise(resolve => setTimeout(resolve, 250));
-      if (!chrome.runtime?.id) throw error;
-      return chrome.runtime.sendMessage(payload);
-    }
-  };
+  const sendRuntimeMessage = payload => globalThis.HhrRayenMessageContract.sendWithWakeRetry(payload);
   const generationRelay = globalThis.HhrBridgeGeneration.createRelay({
     chromeApi: chrome,
     runtimeMessages,

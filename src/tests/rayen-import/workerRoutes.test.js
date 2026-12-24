@@ -75,7 +75,9 @@ describe('service worker', () => {
       const requestedDocuments = runtime.send({ ...request, section: 'documents' }, sender);
       await vi.advanceTimersByTimeAsync(1500);
       expect(await requestedDocuments).toEqual({ documents });
-      expect(readPanel).toHaveBeenCalledTimes(2);
+      // Both concurrent reads from the same tab for the same episode coalesce onto one panel read,
+      // and the on-demand documents request does not trigger an extra panel read.
+      expect(readPanel).toHaveBeenCalledTimes(1);
       expect(readDocuments).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
@@ -108,7 +110,7 @@ describe('service worker', () => {
       const response = runtime.send({
         type: runtime.types.CLINICAL_PANEL_REQUEST, encId: '141336', section: 'documents',
       }, fichaSender());
-      await vi.advanceTimersByTimeAsync(5000);
+      await vi.advanceTimersByTimeAsync(8000);
       expect(await response).toEqual({ documentError: 'Tiempo de espera agotado consultando documentos.' });
     } finally {
       vi.useRealTimers();
