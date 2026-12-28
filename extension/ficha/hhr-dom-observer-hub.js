@@ -91,14 +91,18 @@
     (sub.attrSet && record.type === 'attributes' && sub.attrSet.has(record.attributeName));
 
   const dispatchFiltered = (records, recipients, matches) => {
+    let clean;
+    const withoutNoise = () => (clean ??= records.filter(record => !isEphemeralNoiseRecord(record)));
     for (const sub of recipients) {
       if (!sub.active) continue;
+      const source = sub.ignoreNoise ? withoutNoise() : records;
+      if (!source.length) continue;
       if (sub.coalesce === 'raf') {
         if (sub.frameId !== null) continue;
-        if (records.some(record => matches(sub, record))) deliver(sub);
+        if (source.some(record => matches(sub, record))) deliver(sub);
         continue;
       }
-      const matched = records.filter(record => matches(sub, record));
+      const matched = source.filter(record => matches(sub, record));
       if (matched.length) deliver(sub, matched);
     }
   };
@@ -131,9 +135,9 @@
     treeConfigKey = key;
   };
 
-  const watchTree = (callback, { childList = true, attributes = [], coalesce = 'none' } = {}) => {
+  const watchTree = (callback, { childList = true, attributes = [], coalesce = 'none', ignoreNoise = false } = {}) => {
     const attrSet = Array.isArray(attributes) && attributes.length ? new Set(attributes) : null;
-    const sub = { callback, childList, attrSet, coalesce, active: true, frameId: null };
+    const sub = { callback, childList, attrSet, coalesce, ignoreNoise: Boolean(ignoreNoise), active: true, frameId: null };
     subscribe(treeSubs, sub, treeObserver, dispatchTree);
     syncTree();
     return () => stopSub(treeSubs, sub, syncTree);
@@ -218,6 +222,16 @@
   const scopedTargets = new WeakMap();
   const activeScopedBuckets = new Set();
 
+  const dispatchScoped = (records, recipients) => {
+    let clean;
+    const withoutNoise = () => (clean ??= records.filter(record => !isEphemeralNoiseRecord(record)));
+    for (const sub of recipients) {
+      if (!sub.active || (sub.coalesce === 'raf' && sub.frameId !== null)) continue;
+      const source = sub.ignoreNoise ? withoutNoise() : records;
+      if (source.length) deliver(sub, source);
+    }
+  };
+
   const watchElement = (target, callback, {
     childList = false,
     subtree = false,
@@ -225,6 +239,7 @@
     attributeFilter = null,
     characterData = false,
     coalesce = 'none',
+    ignoreNoise = false,
   } = {}) => {
     if (!target || typeof callback !== 'function') return () => {};
     const useAttrs = Boolean(attributes || (Array.isArray(attributeFilter) && attributeFilter.length));
@@ -247,14 +262,14 @@
     let bucket = byConfig.get(key);
     if (!bucket) {
       const subs = new Set();
-      const observer = observe(subs, dispatchBody);
+      const observer = observe(subs, dispatchScoped);
       observer.observe(target, options);
       bucket = { subs, observer };
       byConfig.set(key, bucket);
       activeScopedBuckets.add(bucket);
     }
-    const sub = { callback, coalesce, active: true, frameId: null };
-    subscribe(bucket.subs, sub, bucket.observer, dispatchBody);
+    const sub = { callback, coalesce, ignoreNoise: Boolean(ignoreNoise), active: true, frameId: null };
+    subscribe(bucket.subs, sub, bucket.observer, dispatchScoped);
     return () => stopSub(bucket.subs, sub, () => {
       if (bucket.subs.size) return;
       bucket.observer.disconnect();

@@ -321,10 +321,10 @@
     const tooltip = document.createElement('div');
     tooltip.id = 'hhr-worklist-novelty-tooltip';
     tooltip.setAttribute('role', 'tooltip');
-    let anchor;
-    const changes = new MutationObserver(() => position());
+    let anchor, stopChanges = null;
     const hide = () => {
-      changes.disconnect();
+      stopChanges?.();
+      stopChanges = null;
       if (!anchor) return;
       window.removeEventListener('scroll', position, true);
       window.removeEventListener('resize', position);
@@ -354,7 +354,14 @@
       if (!target || target === anchor) return;
       hide();
       anchor = target;
-      changes.observe(anchor, { attributes:true, attributeFilter:['data-hhr-novelty-help'] });
+      const obsOpts = { attributes: true, attributeFilter: ['data-hhr-novelty-help'] };
+      stopChanges = globalThis.HhrDomObserverHub?.watchElement
+        ? globalThis.HhrDomObserverHub.watchElement(anchor, () => position(), obsOpts)
+        : (() => {
+            const o = new MutationObserver(() => position());
+            o.observe(anchor, obsOpts);
+            return () => o.disconnect();
+          })();
       window.addEventListener('scroll', position, { capture:true, passive:true });
       window.addEventListener('resize', position);
       anchor.setAttribute('aria-describedby', [anchor.getAttribute('aria-describedby'), tooltip.id].filter(Boolean).join(' '));

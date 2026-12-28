@@ -529,7 +529,7 @@
       try {
         const [ready, result] = await Promise.all([prepare(),readNotes(episode,DAYS,{vitalControls:true})]);
         if (!live() || document.hidden) return;
-        if (!ready || !globalThis.HhrFichaEvolutionWorkspace.verifiedControls(result,episode)) throw new Error();
+        if (!ready || !globalThis.HhrFichaEvolutionWorkspace?.verifiedControls(result,episode)) throw new Error();
         if (result.controls.length) {
           close = globalThis.HhrFichaVitalHistory?.open(document.body,result.controls,null,live);
           if (!close) throw new Error();

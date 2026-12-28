@@ -360,7 +360,7 @@
     ensureStyles();
     scheduleControl();
     window.__hhrExamRequestPrintObserver?.disconnect();
-    stopObserver = globalThis.HhrDomObserverHub.watchTree(scheduleControl);
+    stopObserver = globalThis.HhrDomObserverHub.watchTree(scheduleControl, { ignoreNoise: true });
     window.__hhrExamRequestPrintObserver = { disconnect: dispose };
     window.addEventListener('pagehide', dispose, controller ? { once: true, signal: controller.signal } : { once: true });
     window.addEventListener('popstate', onRouteChange, sig);

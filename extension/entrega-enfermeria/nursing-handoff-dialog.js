@@ -457,7 +457,7 @@
       if (redraw === undefined) redraw = requestAnimationFrame(reconcile);
     };
     const stopChanges = globalThis.HhrDomObserverHub
-      ? globalThis.HhrDomObserverHub.watchTree(onChanges, { childList: true, attributes: ['aria-expanded'] })
+      ? globalThis.HhrDomObserverHub.watchTree(onChanges, { childList: true, attributes: ['aria-expanded'], ignoreNoise: true })
       : (() => {
           const changes = new MutationObserver(onChanges);
           changes.observe(document.body, {

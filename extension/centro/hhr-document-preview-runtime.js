@@ -250,7 +250,7 @@
         }
       }
     });
-    stopWatch = globalThis.HhrDomObserverHub.watchTree(() => { if (!current()) dispose(); });
+    stopWatch = globalThis.HhrDomObserverHub.watchTree(() => { if (!current()) dispose(); }, { ignoreNoise: true });
     root.__hhrDocumentPreview = { dispose, back };
     section.querySelector('[data-preview="back"]').focus();
     prepare(format);

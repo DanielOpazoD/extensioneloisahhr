@@ -32,10 +32,11 @@
       field.style.overflowY = 'auto';
     };
     sync();
-    const observer = new MutationObserver(sync);
-    observer.observe(field, {attributes:true, attributeFilter:['style']});
+    const stop = globalThis.HhrDomObserverHub?.watchElement
+      ? globalThis.HhrDomObserverHub.watchElement(field, sync, { attributes:true, attributeFilter:['style'] })
+      : (() => { const o = new MutationObserver(sync); o.observe(field, { attributes:true, attributeFilter:['style'] }); return () => o.disconnect(); })();
     return () => {
-      observer.disconnect();
+      stop();
       if (previous && field.style.overflowY === 'auto') field.style.overflowY = previous;
     };
   }

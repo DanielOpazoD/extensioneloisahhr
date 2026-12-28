@@ -369,6 +369,9 @@
     let referenceReady = false, referencePending = false;
     const prepareReference = () => {
       if (referenceReady) return true;
+      if (centerBundleContract.getBundle('ficha-reference')?.isLoaded(globalThis)) {
+        referenceReady = true; schedulePresentation(); return true;
+      }
       if (!referencePending && active && fichaView && fichaTheme === 'compact') {
         referencePending = true;
         ensureTabBundle('ficha-reference').then(ready => {
@@ -376,6 +379,7 @@
           if (!ready || !active || !uiLifecycle.owns()) return;
           referenceReady = true;
           globalThis.HhrFichaDialogs?.scan();
+          schedulePresentation();
         });
       }
       return false;

@@ -223,7 +223,7 @@
       const timer = setTimeout(() => finish(isCurrent() ? find() : null), 3500);
       const watchedAttrs = ['open', 'hidden', 'inert', 'aria-hidden', 'aria-expanded', 'class'];
       if (globalThis.HhrDomObserverHub) {
-        stop = globalThis.HhrDomObserverHub.watchTree(check, { childList: true, attributes: watchedAttrs });
+        stop = globalThis.HhrDomObserverHub.watchTree(check, { childList: true, attributes: watchedAttrs, ignoreNoise: true });
       } else {
         const observer = new MutationObserver(check);
         observer.observe(document.body, {

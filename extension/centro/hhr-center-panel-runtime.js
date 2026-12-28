@@ -91,7 +91,8 @@
         || root.querySelector('.hhr-patientbar-name,.hhr-request-source,.hhr-lab-result-name')?.textContent.trim();
       restore.textContent = 'Centro HHR' + (name && name !== '—' ? ' · ' + name : '');
     };
-    const identityObserver = new MutationObserver(syncRestoreLabel);
+    let stopIdentityWatch = null;
+    const stopIdentity = () => { stopIdentityWatch?.(); stopIdentityWatch = null; };
     const apply = () => {
       if (disposed) return;
       const current = preferences.get();
@@ -117,12 +118,18 @@
       if (minimized) {
         syncRestoreLabel();
         const identityTarget = root.querySelector('.hhr-center-patientbar,.hhr-center-main');
-        if (identityTarget) {
-          identityObserver.observe(identityTarget, {
-            childList: true, subtree: true, characterData: true,
-          });
+        if (identityTarget && !stopIdentityWatch) {
+          stopIdentityWatch = globalThis.HhrDomObserverHub?.watchElement
+            ? globalThis.HhrDomObserverHub.watchElement(identityTarget, syncRestoreLabel, {
+                childList: true, subtree: true, characterData: true, coalesce: 'raf', ignoreNoise: true,
+              })
+            : (() => {
+                const o = new MutationObserver(syncRestoreLabel);
+                o.observe(identityTarget, { childList: true, subtree: true, characterData: true });
+                return () => o.disconnect();
+              })();
         }
-      } else identityObserver.disconnect();
+      } else stopIdentity();
     };
     actions.addEventListener('click', event => {
       const action = event.target.closest('[data-panel]')?.dataset.panel;
@@ -192,7 +199,7 @@
       if (frame) cancelAnimationFrame(frame);
       releaseSpace();
       unsubscribe();
-      identityObserver.disconnect();
+      stopIdentity();
       stopRemoval();
       document.removeEventListener('pointerdown', closeOutsideView, true);
       document.removeEventListener('focusin', closeOutsideView, true);

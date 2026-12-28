@@ -6,6 +6,7 @@
     if (signal.aborted) return () => {};
     const stopTree = hub.watchTree(observe, {
       attributes:['aria-selected', 'hidden', 'aria-busy', 'title', 'datetime', 'data-hhr-round-arriving'],
+      ignoreNoise: true,
     });
     let textRoot, stopText;
     const watchText = () => {
@@ -14,7 +15,7 @@
       if (main === textRoot) return;
       stopText?.();
       textRoot = main;
-      stopText = main && hub.watchElement(main, observe, {characterData:true, subtree:true});
+      stopText = main && hub.watchElement(main, observe, {characterData:true, subtree:true, ignoreNoise:true});
     };
     signal.addEventListener('abort',stopTree,{once:true});
     signal.addEventListener('abort',() => { stopText?.(); textRoot = stopText = null; },{once:true});
@@ -123,7 +124,7 @@
         root.__hhrPrescriptionPrintWaiter = null;
         initialize();
       };
-      stop = listen(check, () => root.HhrDomObserverHub.watchTree(check, { childList:true }),
+      stop = listen(check, () => root.HhrDomObserverHub.watchTree(check, { childList:true, ignoreNoise:true }),
         { childList:true, subtree:true });
       root.__hhrPrescriptionPrintWaiter = { disconnect: stop };
     };

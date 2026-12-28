@@ -67,10 +67,10 @@
     const resized = new ResizeObserver(align);
     resized.observe(anchor);
     resized.observe(paper);
-    const moved = new MutationObserver(() => {
-      if (placement() !== measured) align();
-    });
-    moved.observe(paper, { attributes:true, attributeFilter:['style'] });
+    const onMove = () => { if (placement() !== measured) align(); };
+    const stopMove = globalThis.HhrDomObserverHub?.watchElement
+      ? globalThis.HhrDomObserverHub.watchElement(paper, onMove, { attributes:true, attributeFilter:['style'] })
+      : (() => { const m = new MutationObserver(onMove); m.observe(paper, { attributes:true, attributeFilter:['style'] }); return () => m.disconnect(); })();
     const body = anchor.closest('.MuiDialogContent-root');
     body?.addEventListener('scroll', scroll, { passive:true });
     window.addEventListener('resize', align);
@@ -78,7 +78,7 @@
     return () => {
       if (frame) cancelAnimationFrame(frame);
       resized.disconnect();
-      moved.disconnect();
+      stopMove();
       body?.removeEventListener('scroll', scroll);
       window.removeEventListener('resize', align);
       if (minimum !== undefined && paper.style.minWidth === '0px') paper.style.minWidth = minimum;
