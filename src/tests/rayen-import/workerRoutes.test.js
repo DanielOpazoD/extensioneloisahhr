@@ -194,6 +194,36 @@ describe('service worker', () => {
     fireUpdated(12, { status: 'loading' }, { id: 12, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list' });
     expect(invalidate).toHaveBeenCalledTimes(3);
   });
+
+  it('difiere la instanciación de runtimes poco frecuentes hasta su primer uso y mantiene limpias las cancelaciones', async () => {
+    const created = [];
+    const lazyModules = [
+      ['documentos/audit-documents-runtime.js', 'HhrAuditDocumentsRuntime'],
+      ['clinico/care-usage-audit-runtime.js', 'HhrCareUsageAuditRuntime'],
+      ['gestion-camas/gestion-camas-monthly-cudyr-runtime.js', 'HhrGestionCamasMonthlyCudyrRuntime'],
+      ['clinico/clinical-batch-print-runtime.js', 'HhrClinicalBatchPrintRuntime'],
+      ['clinico/clinical-score-runtime.js', 'HhrClinicalScoreRuntime'],
+      ['clinico/clinical-handoff-runtime.js', 'HhrClinicalHandoffRuntime'],
+      ['pabellon/pabellon-client.js', 'HhrPabellonClient'],
+    ];
+    const runtime = loadWorker({
+      afterImport(name, context) {
+        const hit = lazyModules.find(([file]) => file === name);
+        if (!hit) return;
+        const [, globalName] = hit;
+        const orig = context[globalName].create;
+        context[globalName] = {
+          ...context[globalName],
+          create: (...args) => { created.push(globalName); return orig(...args); },
+        };
+      },
+    });
+    expect(created).toEqual([]);
+
+    // Session change clears caches without instantiating unused audit/pabellon runtimes.
+    await runtime.send({ type: runtime.types.HHR_SESSION_CHANGED }, fichaSender());
+    expect(created).toEqual([]);
+  });
 });
 
 // Each runtime the worker needs is checked when it starts: a package without it stops with its own words,

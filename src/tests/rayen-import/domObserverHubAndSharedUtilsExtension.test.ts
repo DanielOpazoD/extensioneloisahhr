@@ -650,4 +650,49 @@ describe('Ola 3: HhrSharedUtils, HhrDomObserverHub y salud consolidada', () => {
     await flushFrame();
     expect(rafHits).toBe(1);
   });
+
+  it('omite ruido efímero MUI en la fuente cuando ignoreNoise es true en watchTree y watchElement', async () => {
+    const hub = (globalThis as unknown as {
+      HhrDomObserverHub: {
+        watchTree: (cb: (records?: MutationRecord[]) => void, opts?: Record<string, unknown>) => () => void;
+        watchElement: (target: Element, cb: (records?: MutationRecord[]) => void, opts?: Record<string, unknown>) => () => void;
+      };
+    }).HhrDomObserverHub;
+
+    const treeHits: number[] = [];
+    const scopedHits: number[] = [];
+    const host = document.createElement('section');
+    const rippleRoot = document.createElement('span');
+    rippleRoot.className = 'MuiTouchRipple-root';
+    host.append(rippleRoot);
+    document.body.append(host);
+
+    cleanups.push(
+      hub.watchTree(recs => { treeHits.push(recs?.length || 0); }, { childList: true, ignoreNoise: true }),
+      hub.watchElement(host, recs => { scopedHits.push(recs?.length || 0); }, { childList: true, subtree: true, ignoreNoise: true }),
+    );
+
+    // Ripple & tooltip mutations never wake ignoreNoise subscribers.
+    const ripple = document.createElement('span');
+    ripple.className = 'MuiTouchRipple-ripple';
+    rippleRoot.append(ripple);
+    ripple.remove();
+    const tooltip = document.createElement('div');
+    tooltip.className = 'MuiTooltip-popper';
+    document.body.append(tooltip);
+    tooltip.remove();
+    await flushMicrotasks();
+
+    expect(treeHits).toEqual([]);
+    expect(scopedHits).toEqual([]);
+
+    // Real clinical DOM mutation wakes both subscribers immediately.
+    const note = document.createElement('p');
+    note.textContent = 'Evolución';
+    host.append(note);
+    await flushMicrotasks();
+
+    expect(treeHits).toEqual([1]);
+    expect(scopedHits).toEqual([1]);
+  });
 });

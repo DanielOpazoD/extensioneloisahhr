@@ -697,10 +697,17 @@
         return;
       }
       const tab = event.target?.closest?.('[role="tab"]');
-      if (!tab || tab.getAttribute('aria-selected') === 'true') return;
-      if (tab.id === map?.tabIds?.plan) warmBundle('ficha-care-plan', 'HhrFichaCarePlan');
-      else if (tab.id === map?.tabIds?.history) warmBundle('ficha-history', 'HhrHistoryDateNavigation');
-      else if (tab.id === map?.tabIds?.discharge) warmBundle('ficha-discharge', 'HhrFichaDischarge');
+      if (tab && tab.getAttribute('aria-selected') !== 'true') {
+        if (tab.id === map?.tabIds?.plan) warmBundle('ficha-care-plan', 'HhrFichaCarePlan');
+        else if (tab.id === map?.tabIds?.history) warmBundle('ficha-history', 'HhrHistoryDateNavigation');
+        else if (tab.id === map?.tabIds?.discharge) warmBundle('ficha-discharge', 'HhrFichaDischarge');
+        return;
+      }
+      if (!tab && map?.isFicha?.(win.location?.pathname) && event.target?.closest?.(
+        '#hhr-summary-new-evolution,button.hhr-evo-entry,[id^="summarybuttonform"],.MuiCardHeader-action button,[data-hhr-round-actions] button'
+      )) {
+        warmBundle('ficha-reference', 'HhrFichaEvolutionWorkspace');
+      }
     };
     const queueBody = (key, isSummary, saved = false) => {
       if (tabTimer) win.clearTimeout(tabTimer);

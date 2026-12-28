@@ -334,7 +334,7 @@
     function reference(key) {
       if (!workspace?.rail || !onEpisode(episode) || document.hidden) return;
       const encounter = episode;
-      toggleResult = globalThis.HhrFichaEvolutionReferences.open({
+      toggleResult = globalThis.HhrFichaEvolutionReferences?.open({
         key,encounter,send,readNotes,el,button,workspace,dialog,showDetail,data,grid,surgical,
         live:panel => modal === panel && encounter === episode && onEpisode(encounter),
       });
@@ -344,7 +344,7 @@
       if (!workspace?.rail || !onEpisode(episode)) return;
       const panel = dialog('Signos vitales', true);
       const current = () => modal === panel && panel.isConnected && !document.hidden && onEpisode(episode);
-      globalThis.HhrFichaVitalAnalysis.mount({ panel, episode, send, current, resume:workspace.resume, el, button,
+      globalThis.HhrFichaVitalAnalysis?.mount({ panel, episode, send, current, resume:workspace.resume, el, button,
         back:() => { close(); workspace?.resume(); } });
       showDetail(panel);
     }

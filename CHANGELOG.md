@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.933
+
+- Ola B de fluidez DOM, apertura más liviana de ficha e instanciación perezosa del Service Worker MV3 (0-PHI, reversible en «Eloísa original», sin cambios visuales):
+  - **Filtrado central de ruido MUI y consolidación de observadores (`hhr-dom-observer-hub.js` y suscriptores):** añade `ignoreNoise: true` con filtrado único perezoso por lote en `watchTree` y `watchElement` (omitiendo ripples y tooltips efímeros antes de despertar suscriptores), lo activa en los 8 suscriptores de producción (incluido `characterData` en `main`) y migra los últimos 4 `MutationObserver` independientes (`hhr-center-panel-runtime.js` con `coalesce: 'raf'`, `hhr-worklist-cudyr.js`, `hhr-native-worklist-presentation.js` y `hhr-ficha-evolution-workspace.js`) al hub compartido.
+  - **Apertura inicial de ficha más liviana (`center-bundle-contract.js`, `hhr-ficha-dialogs.js`, `content-prescription-print.js`, `hhr-ficha-loading-stage.js`):** retira 5 scripts de diálogo/referencia (**-117 KB** de JS en el arranque inicial de `ficha-view`, 48 → 43 JS) moviendo `hhr-ficha-care-picker.js` a `ficha-care-plan` y `hhr-ficha-vital-analysis.js`, `hhr-ficha-evolution-references.js`, `hhr-ficha-evolution-workspace.js` y `hhr-ficha-prescription-dialog.js` a `ficha-reference`, con carga automática al abrir cualquier diálogo compacto y precalentamiento en `pointerdown` sobre botones de acción.
+  - **Instanciación perezosa de runtimes poco frecuentes en el Service Worker (`background.js`):** difiere la construcción de 14 runtimes bajo demanda (auditorías, CUDYR mensual, impresión batch, recetas, entrega, scores, egresos, Pabellón, DAU, Syslab y vistas previas) hasta su primera invocación real, manteniendo íntegras todas las comprobaciones de arranque y sin instanciar runtimes no usados al cancelar o cambiar de sesión.
+
 ## 0.48.932
 
 - Ola A de estabilidad, caché de sesión y eficiencia de red en el Service Worker (0-PHI, fail-closed, sin cambios visuales):

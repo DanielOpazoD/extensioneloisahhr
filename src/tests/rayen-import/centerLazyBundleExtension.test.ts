@@ -158,7 +158,7 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
     let ready = '';
     const scope = {
       HhrNativeFichaPresentation:{create:vi.fn()}, HhrFichaInstruments:{createPresentation:vi.fn()},
-      HhrFichaDialogs:{observeForms:vi.fn()}, HhrFichaLabs:{create:vi.fn()}, HhrFichaEvolutionWorkspace:{create:vi.fn()},
+      HhrFichaDialogs:{observeForms:vi.fn()}, HhrFichaLabs:{create:vi.fn()},
       document:{documentElement:{}}, getComputedStyle:()=>({getPropertyValue:()=>ready}),
     };
     expect(api.bundles['ficha-view'].isLoaded(scope)).toBe(false);
@@ -167,11 +167,14 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
     expect(api.bundles['ficha-view'].files).not.toContain('ficha/hhr-history-date-navigation.js');
     expect(api.bundles['ficha-view'].files).not.toContain('ficha/hhr-ficha-care-plan.js');
     expect(api.bundles['ficha-view'].files).not.toContain('ficha/hhr-ficha-discharge.js');
+    expect(api.bundles['ficha-view'].files).not.toContain('ficha/hhr-ficha-evolution-workspace.js');
+    expect(api.bundles['ficha-view'].files).not.toContain('ficha/hhr-ficha-prescription-dialog.js');
+    expect(api.bundles['ficha-view'].files).not.toContain('ficha/hhr-ficha-care-picker.js');
     expect(api.bundles['ficha-history'].isLoaded({})).toBe(false);
     expect(api.bundles['ficha-history'].isLoaded({ HhrHistoryDateNavigation: {} })).toBe(true);
     expect(api.bundles['ficha-care-plan'].isLoaded({})).toBe(false);
     expect(api.bundles['ficha-care-plan'].isLoaded({ HhrFichaCarePlan: {} })).toBe(false);
-    expect(api.bundles['ficha-care-plan'].isLoaded({ HhrFichaCarePlan: {}, HhrFichaFreePlan: {} })).toBe(true);
+    expect(api.bundles['ficha-care-plan'].isLoaded({ HhrFichaCarePlan: {}, HhrFichaFreePlan: {}, HhrFichaCarePicker: {} })).toBe(true);
     expect(api.bundles['ficha-discharge'].isLoaded({})).toBe(false);
     expect(api.bundles['ficha-discharge'].isLoaded({ HhrFichaDischarge: {} })).toBe(true);
   });

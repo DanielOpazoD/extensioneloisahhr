@@ -348,6 +348,7 @@
       stopWatch = globalThis.HhrDomObserverHub.watchTree(() => { if (enabled) refresh(); }, {
         attributes: ['open', 'hidden', 'aria-hidden', 'inert'],
         coalesce: 'raf',
+        ignoreNoise: true,
       });
     }
     refresh();

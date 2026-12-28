@@ -660,7 +660,8 @@
     if (styled && theme !== 'off') markPopups();
     formMarks.end(); signatureMarks.end(); researchMarks.end();
     const histories = theme === 'compact' ? [...papers].filter(p => p.hasAttribute('data-hhr-vital-history')) : [];
-    if (!histories.length || referenceReady()) globalThis.HhrFichaVitalHistory?.sync(histories);
+    const hasReference = theme === 'compact' && papers.length ? referenceReady() : true;
+    if (!histories.length || hasReference) globalThis.HhrFichaVitalHistory?.sync(histories);
     for (const fn of formObservers) fn(papers);
     if (theme === 'compact') {
       refreshSavedPulse();

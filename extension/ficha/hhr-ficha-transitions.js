@@ -95,6 +95,7 @@
             stop = hub.watchTree(check, {
               childList: true,
               attributes: ['aria-selected'],
+              ignoreNoise: true,
             });
           } else {
             const observer = new MutationObserver(check);

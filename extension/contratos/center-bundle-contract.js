@@ -115,9 +115,6 @@
     'ficha/hhr-ficha-evolution-reader.js',
     'ficha/hhr-ficha-evolution-stack.js',
     'ficha/hhr-ficha-evolution-authors.js',
-    'ficha/hhr-ficha-vital-analysis.js',
-    'ficha/hhr-ficha-evolution-references.js',
-    'ficha/hhr-ficha-evolution-workspace.js',
     'ficha/hhr-ficha-lab-model.js',
     'ficha/hhr-ficha-lab-trend.js',
     'ficha/hhr-ficha-radiology.js',
@@ -134,8 +131,6 @@
     'ficha/hhr-ficha-daily-reports.js',
     'ficha/hhr-native-ficha-presentation.js',
     'clinico/clinical-checklist-evolution.js',
-    'ficha/hhr-ficha-care-picker.js',
-    'ficha/hhr-ficha-prescription-dialog.js',
     'ficha/hhr-ficha-dialog-parts.js',
     'ficha/hhr-ficha-dialogs.js',
     'ficha/hhr-ficha-drafts.js',
@@ -176,6 +171,7 @@
     'ficha/hhr-ficha-free-plan-presets.js',
     'ficha/hhr-ficha-free-plan-bar.js',
     'ficha/hhr-ficha-free-plan.js',
+    'ficha/hhr-ficha-care-picker.js',
     'ficha/hhr-ficha-care-plan-ronda.js',
     'ficha/hhr-ficha-care-plan.js',
   ]);
@@ -245,20 +241,28 @@
           typeof scope.HhrFichaInstruments?.createPresentation === 'function' &&
           typeof scope.HhrFichaDialogs?.observeForms === 'function' &&
           typeof scope.HhrFichaLabs?.create === 'function' &&
-          typeof scope.HhrFichaEvolutionWorkspace?.create === 'function' &&
           scope.document?.documentElement &&
           scope.getComputedStyle(scope.document.documentElement).getPropertyValue('--hhr-ficha-styles-ready').trim() === '1'
       ),
     }),
     'ficha-reference': Object.freeze({
       files: Object.freeze([
+        'ficha/hhr-ficha-vital-analysis.js',
+        'ficha/hhr-ficha-evolution-references.js',
+        'ficha/hhr-ficha-evolution-workspace.js',
+        'ficha/hhr-ficha-prescription-dialog.js',
         'ficha/hhr-ficha-vital-series.js',
         'ficha/hhr-ficha-vital-plot.js',
         'ficha/hhr-ficha-vital-history.js',
       ]),
       css: fichaReferenceCss,
-      isLoaded: (scope = root) => Boolean(scope?.HhrFichaVitalHistory?.open && scope.document?.documentElement &&
-        scope.getComputedStyle(scope.document.documentElement).getPropertyValue('--hhr-reference-ready').trim() === '1'),
+      isLoaded: (scope = root) => Boolean(
+        scope?.HhrFichaVitalHistory?.open &&
+        typeof scope?.HhrFichaEvolutionWorkspace?.create === 'function' &&
+        typeof scope?.HhrFichaPrescriptionDialog?.syncAll === 'function' &&
+        scope.document?.documentElement &&
+        scope.getComputedStyle(scope.document.documentElement).getPropertyValue('--hhr-reference-ready').trim() === '1'
+      ),
     }),
     'ficha-history': Object.freeze({
       files: fichaHistoryFiles,
@@ -268,7 +272,7 @@
     'ficha-care-plan': Object.freeze({
       files: fichaCarePlanFiles,
       css: fichaCarePlanCss,
-      isLoaded: (scope = root) => Boolean(scope && scope.HhrFichaCarePlan && scope.HhrFichaFreePlan),
+      isLoaded: (scope = root) => Boolean(scope && scope.HhrFichaCarePlan && scope.HhrFichaFreePlan && scope.HhrFichaCarePicker),
     }),
     'ficha-discharge': Object.freeze({
       files: fichaDischargeFiles,
