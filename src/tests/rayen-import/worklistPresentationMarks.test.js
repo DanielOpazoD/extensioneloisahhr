@@ -470,3 +470,49 @@ it('omite reescanear la tabla cuando solo mutan las escalas inyectadas (.hhr-sca
     rowScanSpy.mockRestore();
   }
 });
+
+it('omite reescanear la tabla ante atributos propios de novedad/entrega y tooltips de vista previa', () => {
+  list('<tr id="row-1"><td><a href="/dashboard/encounter-list-nurse/50" data-hhr-patient-novelty="" data-hhr-novelty-kind="evolution">Novedad</a>' +
+    '<div class="hhr-novelty-preview"></div></td>' +
+    '<td data-hhr-worklist-doctor=""><span role="combobox">Dra. Ana Ejemplo</span></td></tr>');
+  document.querySelector('#heading').textContent = 'Pacientes hospitalizados (1)';
+  document.body.insertAdjacentHTML('afterbegin', '<header class="MuiAppBar-root" style="position:sticky;top:0px"></header>');
+  const banner = document.querySelector('header.MuiAppBar-root');
+  Object.defineProperty(banner, 'offsetHeight', { configurable: true, value: 52 });
+  const path = '/dashboard/encounter-list-nurse';
+  const doctorCell = document.querySelector('td[data-hhr-worklist-doctor]');
+  const novelty = document.querySelector('[data-hhr-patient-novelty]');
+  const preview = document.querySelector('.hhr-novelty-preview');
+  const row = document.getElementById('row-1');
+  const styleSpy = vi.spyOn(window, 'getComputedStyle');
+
+  view = globalThis.HhrNativeWorklistPresentation.create();
+  view.refresh(path);
+  expect(document.querySelector('table').style.getPropertyValue('--hhr-worklist-sticky-top')).toBe('52px');
+
+  const rowScanSpy = vi.spyOn(doctorCell, 'querySelector');
+  const observer = new MutationObserver(() => {});
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+  try {
+    // Atributos propios de novedad/retorno/popover y el tooltip de vista previa no deben gatillar reescaneo ni lecturas de estilo.
+    styleSpy.mockClear();
+    novelty.setAttribute('data-hhr-novelty-kind', 'indication');
+    novelty.setAttribute('data-hhr-novelty-help', 'Fármacos\nÚltimo cambio médico');
+    novelty.setAttribute('aria-expanded', 'true');
+    novelty.setAttribute('aria-label', 'Ver novedad médica de Fármacos');
+    row.setAttribute('data-hhr-returned-row', '');
+    preview.textContent = 'Vista previa de novedad';
+    view.refresh(path, observer.takeRecords());
+    expect(rowScanSpy).not.toHaveBeenCalled();
+    expect(styleSpy).not.toHaveBeenCalled();
+
+    // Un cambio real en la celda de médico sí refresca la fila normalmente.
+    doctorCell.firstChild.textContent = 'Sin asignar';
+    view.refresh(path, observer.takeRecords());
+    expect(doctorCell.firstChild.hasAttribute('data-hhr-doctor-unassigned')).toBe(true);
+  } finally {
+    observer.disconnect();
+    rowScanSpy.mockRestore();
+    styleSpy.mockRestore();
+  }
+});

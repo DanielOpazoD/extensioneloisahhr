@@ -16,6 +16,23 @@
   const emptySource = { columns: [], children: [] };
   const unsupportedTable = Symbol('unsupported nursing table');
 
+  // Count unique hospitalized episodes across the three nursing sources without building JSX rows or sorting.
+  function countUniqueEpisodes(tables) {
+    const episodes = new Set();
+    let anonymous = 0;
+    for (const source of [1, 2, 0]) {
+      const table = tables[source];
+      if (!table) continue;
+      const printCol = table.columns.findIndex(col => col.id === 'hhrPrint');
+      for (const row of table.children) {
+        const episode = printCol >= 0 ? row.props.children[printCol]?.props?.['data-hhr-worklist-episode'] : '';
+        if (episode) episodes.add(episode);
+        else anonymous += 1;
+      }
+    }
+    return episodes.size + anonymous;
+  }
+
   function joinTables(jsx, tables, handoff = globalThis.HhrNursingHandoffDemo === true) {
     const headers = new Map();
     const children = [];
@@ -309,9 +326,11 @@
       return () => observer.disconnect();
     };
     function Combined({ registry, onIncompatible }) {
-      const tables = React.useSyncExternalStore(registry.subscribe, registry.get, registry.get).slice(0, 3);
-      const loading = !tables.every(Boolean);
-      const incompatible = tables.includes(unsupportedTable);
+      const allTables = React.useSyncExternalStore(registry.subscribe, registry.get, registry.get);
+      const t0 = allTables[0], t1 = allTables[1], t2 = allTables[2];
+      const tables = React.useMemo(() => [t0, t1, t2], [t0, t1, t2]);
+      const loading = !(t0 && t1 && t2);
+      const incompatible = t0 === unsupportedTable || t1 === unsupportedTable || t2 === unsupportedTable;
       const [expanded, setExpanded] = React.useState(false);
       const [visited, setVisited] = React.useState(false);
       const enabled = React.useSyncExternalStore(observeHandoff, handoffEnabled, handoffEnabled);
@@ -323,10 +342,10 @@
         if (incompatible) onIncompatible(true);
         else if (!loading) lastSettled.current = tables;
       }, [incompatible, loading, tables, onIncompatible]);
-      if (incompatible) return null;
       // Keep open editors mounted during refresh, while exposing only the loading table.
       const settled = loading ? lastSettled.current : tables;
-      const result = joinTables(jsx, settled || [], enabled);
+      const result = React.useMemo(() => (incompatible ? null : joinTables(jsx, settled || [], enabled)), [incompatible, settled, enabled]);
+      if (incompatible) return null;
       const columns = !enabled ? result.columns : expanded ? result.columns.filter(column => handoffColumns.has(column.id)).map(column =>
         column.id === 'handoff' ? { ...column, style: { ...column.style, width: '52%' } } : column
       ) : (result.columns.length ? result.columns : loadingColumns).map(column =>
@@ -420,7 +439,7 @@
       const tables = React.useSyncExternalStore(registry.subscribe, registry.get, registry.get);
       const hospitalized = tables.slice(0, 3);
       const hospitalizedCount = hospitalized.every(table => table && table !== emptySource && table !== unsupportedTable)
-        ? joinTables(jsx, hospitalized, true).listLenght : undefined;
+        ? countUniqueEpisodes(hospitalized) : undefined;
       const dischargeCount = tables[3]?.listLenght;
       return jsx(Tabs, {
         value: discharged ? 3 : 0, 'aria-label': 'Gestión de cuidados', onChange,

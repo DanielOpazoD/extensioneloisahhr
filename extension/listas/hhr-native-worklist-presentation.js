@@ -11,7 +11,19 @@
     '/dashboard/encounter-list-nurse': /^(?:Pacientes hospitalizados|Resultados de b[uú]squeda (?:ingresos|con novedad|sin novedad|alta))\s*\((\d+)\)$/i,
   };
   const overlay = 'dialog,[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],.MuiDrawer-root,.MuiPopover-root';
-  const worklistIgnored = overlay + ',.hhr-scale-pair,.hhr-scale-tools';
+  const worklistIgnored = overlay + ',.hhr-scale-pair,.hhr-scale-tools,.hhr-novelty-preview';
+  const selfWorklistAttr = new RegExp(
+    '^(?:data-hhr-(?:(?:novelty|worklist|doctor|filter)-[a-z0-9-]+|' +
+    'handoff-confirmed|returned-row|patient-cell|discharge-chip|new-patient-chip|' +
+    'compact-worklist|complete-worklist)|aria-describedby)$'
+  );
+  const isIgnorableWorklistAttr = record => {
+    if (record.type !== 'attributes') return false;
+    const name = record.attributeName || '';
+    if (selfWorklistAttr.test(name)) return true;
+    return (name === 'aria-expanded' || name === 'aria-label' || name === 'title') &&
+      Boolean(record.target?.matches?.('[data-hhr-patient-novelty],[data-hhr-print-menu],[data-hhr-handoff-episode]'));
+  };
   const tableSelector = '.MuiTableContainer-root > table';
   const markedSelector = `table[${marked}],table[${complete}]`;
   // Keep the search rule local to its marked Paper without scanning every card.
@@ -31,6 +43,7 @@
   };
   const affects = (records, selector, ignored) => {
     for (let i = 0; i < records.length; i += 1) {
+      if (isIgnorableWorklistAttr(records[i])) continue;
       const { target, addedNodes, removedNodes } = records[i];
       const element = target.nodeType === Node.ELEMENT_NODE ? target : target.parentElement;
       if (ignored && element?.closest(ignored)) continue;

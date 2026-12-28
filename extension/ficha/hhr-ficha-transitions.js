@@ -46,8 +46,8 @@
       try { previous?.transition?.skipTransition?.(); } catch { /* Already closed by the browser. */ }
       release(false);
       win.clearTimeout(revealTimer);
-      root.removeAttribute('data-hhr-ficha-revealing');
-      root.removeAttribute('data-hhr-ficha-switching');
+      if (root.hasAttribute('data-hhr-ficha-revealing')) root.removeAttribute('data-hhr-ficha-revealing');
+      if (root.hasAttribute('data-hhr-ficha-switching')) root.removeAttribute('data-hhr-ficha-switching');
     };
     // Check both paths, including the grace timer when React is still mounting the module.
     const readyToShow = () => {

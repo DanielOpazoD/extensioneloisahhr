@@ -150,10 +150,10 @@
         const d = dialog('Radiología · TAC',true);
         const valid = () => modal === d && d.isConnected && current();
         const draftAction = workspace.draftAction;
-        globalThis.HhrFichaRadiology.open({d,current:valid,done,consult,el,button,previewPdf,result,index,draftAction});
+        globalThis.HhrFichaRadiology?.open?.({d,current:valid,done,consult,el,button,previewPdf,result,index,draftAction});
         showDetail(d);
       };
-      return globalThis.HhrFichaRadiology.history({encounter:id,current,consult,el,button,open,link:() => current() && request('connect')});
+      return globalThis.HhrFichaRadiology?.history?.({encounter:id,current,consult,el,button,open,link:() => current() && request('connect')});
     }
     function reference(key) {
       if (!workspace?.rail || !onEpisode(episode) || document.hidden) return;

@@ -157,8 +157,8 @@
       const hidden = Boolean(covered) || line.bottom <= 0 || line.top >= innerHeight;
       // MUI hides body siblings while a portal is open. Reattached controls can miss its cleanup.
       if (!hidden) {
-        trigger.removeAttribute('aria-hidden');
-        popup.removeAttribute('aria-hidden');
+        if (trigger.hasAttribute('aria-hidden')) trigger.removeAttribute('aria-hidden');
+        if (popup.hasAttribute('aria-hidden')) popup.removeAttribute('aria-hidden');
       }
       if (trigger.hidden !== hidden) trigger.hidden = hidden;
       if (menuOpen()) {

@@ -301,6 +301,9 @@
     };
     measure(noteCard);
     measure(noteCard?.querySelector(select.evolutionByline));
+    for (const p of main.querySelectorAll('.MuiGrid-item > p.MuiTypography-body2, .MuiGrid-root:not(.MuiGrid-container) > p.MuiTypography-body2')) {
+      measure(p);
+    }
     for (const section of main.querySelectorAll(select.orderSections)) {
       measure(section);
       measure(section.querySelector(select.cardByline));
@@ -626,9 +629,9 @@
         reset(); return;
       }
       const root = document.documentElement;
-      if (root.dataset.hhrFichaTheme !== theme) root.dataset.hhrFichaTheme = theme;
       const tab = selectedChartTab();
       if (!tab) {
+        if (root.dataset.hhrFichaTheme !== theme) root.dataset.hhrFichaTheme = theme;
         setBarDiagnosis(theme === 'compact');
         actions?.setIndex?.(null);
         actions?.setNewEvolution(null);
@@ -664,6 +667,7 @@
       if (noteWithShortcut) resizeTargets.add(noteWithShortcut);
       // Read vital-sign colors and order clipping before injecting the stylesheet or framing attributes.
       surfaces.refresh(main, theme === 'compact');
+      if (root.dataset.hhrFichaTheme !== theme) root.dataset.hhrFichaTheme = theme;
       if (!style?.isConnected) { style = document.createElement('style'); style.textContent = css; document.head.append(style); }
       if (primary) {
         mark(primary, 'data-hhr-ficha-primary');

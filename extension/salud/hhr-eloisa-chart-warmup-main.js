@@ -33,36 +33,46 @@
   const HEADER_PATH_RE = /^\/api\/encounter\/patientHeaderData\/([1-9]\d{0,15})\/false$/i;
   const SYNC_PATH_RE = /^\/api\/encounter\/sync\/([1-9]\d{0,15})$/i;
 
-  const PRE_SYNC_TEMPLATE_PATTERNS = Object.freeze([
-    /^\/api\/encounter\/dischargeStatus\/\{encId\}$/i,
-    /^\/api\/encounter\/\{encId\}\/isolationEncounter\/\d+\/getAll$/i,
+  const TEMPLATE_BUCKETS = Object.freeze([
+    ['pre', false, [
+      /^\/api\/encounter\/dischargeStatus\/\{encId\}$/i,
+      /^\/api\/encounter\/\{encId\}\/isolationEncounter\/\d+\/getAll$/i,
+    ]],
+    ['post', false, [
+      /^\/api\/encounter\/entrySummary\/[a-zA-Z]+\/\{encId\}(?:\/[a-zA-Z0-9_]+)*$/i,
+      /^\/api\/encounter\/\{encId\}\/encounterEvent\/(?:unsigned\/\d+\/\d+|\d+\/getFinishRegister)$/i,
+      /^\/api\/encounter\/lastEncounterEvent\/\{encId\}$/i,
+      /^\/api\/encounter\/hospitalAdmissionOrder\/getEstimatedDischarge\/\{encId\}$/i,
+      /^\/api\/facility\/\d+\/patient\/getPatientMedicalProblem$/i,
+    ]],
+    ['carePlan', true, [
+      /^\/api\/carePlan(?:Medication|Procedure|AssignedCare|FreeIndication)\/\{encId\}(?:\/\d+)*$/i,
+    ]],
+    ['history', true, [
+      /^\/api\/encounter\/\{encId\}\/getPatientEncounterHistoryReportServer\/[^/?#]+(?:\/[^/?#]+)*$/i,
+      /^\/api\/encounter\/(?:RolesHistoryEntry|categoryEntryListHistory)\/\{encId\}(?:\/\d+)*$/i,
+    ]],
+    ['antecedents', true, [
+      /^\/api\/encounter\/(?:antecedent|patientAntecedent|allergy|medicalHistory|personalHistory)[a-zA-Z]*\/\{encId\}(?:\/\d+)*$/i,
+      /^\/api\/facility\/\d+\/patient\/(?:getPatientAntecedent|getPatientMedicalHistory|getAntecedent)[a-zA-Z]*$/i,
+    ]],
+    ['careExecute', true, [
+      /^\/api\/carePlan(?:Execute|Execution|AssignedCareExecute|MedicationExecute)[a-zA-Z]*\/\{encId\}(?:\/\d+)*$/i,
+    ]],
   ]);
-
-  const POST_SYNC_TEMPLATE_PATTERNS = Object.freeze([
-    /^\/api\/encounter\/entrySummary\/[a-zA-Z]+\/\{encId\}(?:\/[a-zA-Z0-9_]+)*$/i,
-    /^\/api\/encounter\/\{encId\}\/encounterEvent\/(?:unsigned\/\d+\/\d+|\d+\/getFinishRegister)$/i,
-    /^\/api\/encounter\/lastEncounterEvent\/\{encId\}$/i,
-    /^\/api\/encounter\/hospitalAdmissionOrder\/getEstimatedDischarge\/\{encId\}$/i,
-    /^\/api\/facility\/\d+\/patient\/getPatientMedicalProblem$/i,
+  const WORKLIST_GET_PATTERNS = Object.freeze([
+    /^\/api\/encounter\/list\/filter$/i,
+    /^\/api\/encounter\/(?:novelty|uneventful|income|recovered)NurseList\/\d+$/i,
   ]);
-
-  const CARE_PLAN_TEMPLATE_PATTERNS = Object.freeze([
-    /^\/api\/carePlan(?:Medication|Procedure|AssignedCare|FreeIndication)\/\{encId\}(?:\/\d+)*$/i,
+  const SAFE_WORKLIST_QUERY_KEYS = new Set([
+    'facilityId', 'facId', 'hcpId', 'healthCarePractitionerId', 'roleId',
+    'healthCarePractitionerRoleId', 'healthCarePractitionerTid', 'tid',
+    'filterType', 'nurseStationId', 'page', 'pageSize', 'limit', 'size', 'status', 'type', 'active',
   ]);
-
-  const HISTORY_TEMPLATE_PATTERNS = Object.freeze([
-    /^\/api\/encounter\/\{encId\}\/getPatientEncounterHistoryReportServer\/[^/?#]+(?:\/[^/?#]+)*$/i,
-    /^\/api\/encounter\/(?:RolesHistoryEntry|categoryEntryListHistory)\/\{encId\}(?:\/\d+)*$/i,
-  ]);
-
-  const ANTECEDENTS_TEMPLATE_PATTERNS = Object.freeze([
-    /^\/api\/encounter\/(?:antecedent|patientAntecedent|allergy|medicalHistory|personalHistory)[a-zA-Z]*\/\{encId\}(?:\/\d+)*$/i,
-    /^\/api\/facility\/\d+\/patient\/(?:getPatientAntecedent|getPatientMedicalHistory|getAntecedent)[a-zA-Z]*$/i,
-  ]);
-
-  const CARE_EXECUTE_TEMPLATE_PATTERNS = Object.freeze([
-    /^\/api\/carePlan(?:Execute|Execution|AssignedCareExecute|MedicationExecute)[a-zA-Z]*\/\{encId\}(?:\/\d+)*$/i,
-  ]);
+  const SAFE_WORKLIST_VAL_RE = /^[A-Za-z0-9_-]{0,32}$/;
+  const MAX_WORKLIST_TEMPLATES = 6;
+  const LINK_HOVER_DEBOUNCE_MS = 90;
+  const LINK_FOCUS_DEBOUNCE_MS = 120;
 
   const CARE_EXECUTE_TAB_SELECTOR = '[data-testid="encounter-event-tab-care-plan-execute"], #encounter-event-tab-care-plan-execute';
   const CARE_PLAN_TAB_SELECTOR = '[data-testid="encounter-event-tab-care-plan"], #encounter-event-tab-care-plan, [role="tab"][id*="care-plan"]';
@@ -106,64 +116,35 @@
     if (!replaced) return null;
     const fullTemplate = BACK_ORIGIN + pathTemplate + (queryParts.length ? '?' + queryParts.join('&') : '');
 
-    if (PRE_SYNC_TEMPLATE_PATTERNS.some(re => re.test(pathTemplate))) {
-      return { bucket: 'pre', template: fullTemplate };
-    }
-    if (POST_SYNC_TEMPLATE_PATTERNS.some(re => re.test(pathTemplate))) {
-      return { bucket: 'post', template: fullTemplate };
-    }
-    if (CARE_PLAN_TEMPLATE_PATTERNS.some(re => re.test(pathTemplate))) {
-      return { bucket: 'carePlan', pathKey: pathTemplate, template: fullTemplate };
-    }
-    if (HISTORY_TEMPLATE_PATTERNS.some(re => re.test(pathTemplate))) {
-      return { bucket: 'history', pathKey: pathTemplate, template: fullTemplate };
-    }
-    if (ANTECEDENTS_TEMPLATE_PATTERNS.some(re => re.test(pathTemplate))) {
-      return { bucket: 'antecedents', pathKey: pathTemplate, template: fullTemplate };
-    }
-    if (CARE_EXECUTE_TEMPLATE_PATTERNS.some(re => re.test(pathTemplate))) {
-      return { bucket: 'careExecute', pathKey: pathTemplate, template: fullTemplate };
+    for (const [bucket, withKey, patterns] of TEMPLATE_BUCKETS) {
+      if (patterns.some(re => re.test(pathTemplate))) {
+        return withKey ? { bucket, pathKey: pathTemplate, template: fullTemplate } : { bucket, template: fullTemplate };
+      }
     }
     return null;
   }
 
-  function materialize(template, encId) {
-    return template.replace(/\{encId\}/g, encId);
-  }
+  const materialize = (template, encId) => template.replace(/\{encId\}/g, encId);
 
   /** High-impact post-sync seed list used only on the very first chart before live templates are learned. */
   function buildPostSyncSeed(encId, ctx, isNursing) {
-    const urls = [
-      `${BACK_ORIGIN}/api/encounter/lastEncounterEvent/${encId}`,
-      `${BACK_ORIGIN}/api/encounter/hospitalAdmissionOrder/getEstimatedDischarge/${encId}`,
-    ];
+    const base = `${BACK_ORIGIN}/api/encounter`, es = `${base}/entrySummary`;
+    const urls = [`${base}/lastEncounterEvent/${encId}`, `${base}/hospitalAdmissionOrder/getEstimatedDischarge/${encId}`];
     if (ctx.facId) urls.push(`${BACK_ORIGIN}/api/facility/${ctx.facId}/patient/getPatientMedicalProblem?encId=${encId}`);
-    if (ctx.tid) urls.push(`${BACK_ORIGIN}/api/encounter/${encId}/encounterEvent/${ctx.tid}/getFinishRegister`);
+    if (ctx.tid) urls.push(`${base}/${encId}/encounterEvent/${ctx.tid}/getFinishRegister`);
     if (ctx.roleId && ctx.hcpId) {
-      const r = ctx.roleId;
-      const h = ctx.hcpId;
-      urls.push(
-        `${BACK_ORIGIN}/api/encounter/entrySummary/encounterFormEntry/${encId}/${r}/DOC_GENERAL/${h}`,
-        `${BACK_ORIGIN}/api/encounter/entrySummary/encounterFormEntry/${encId}/${r}/VITAL_SIGNS/${h}`,
-        `${BACK_ORIGIN}/api/encounter/entrySummary/encounterFormEntry/${encId}/${r}/DOC_SEGMENTARY/${h}`,
-        `${BACK_ORIGIN}/api/encounter/entrySummary/diagnosisEntry/${encId}/${r}/${r}/${h}`,
-        `${BACK_ORIGIN}/api/encounter/${encId}/encounterEvent/unsigned/${r}/${h}`,
-        `${BACK_ORIGIN}/api/encounter/entrySummary/alertEntry/${encId}/${r}/${h}`,
-        `${BACK_ORIGIN}/api/encounter/entrySummary/medicationRequestEntry/${encId}/${r}/${h}`,
-        `${BACK_ORIGIN}/api/encounter/entrySummary/procedureOrderEntry/${encId}/${r}/${h}`,
-        `${BACK_ORIGIN}/api/encounter/entrySummary/diagnosisTestEntry/${encId}/${r}/${h}`,
-        `${BACK_ORIGIN}/api/encounter/entrySummary/nutritionOrderEntry/${encId}/${h}`,
-        `${BACK_ORIGIN}/api/encounter/entrySummary/restEntry/${encId}/${h}`,
-        `${BACK_ORIGIN}/api/encounter/entrySummary/shiftChangeObservationEntry/${encId}/${h}`
-      );
+      const r = ctx.roleId, h = ctx.hcpId;
+      for (const form of ['DOC_GENERAL', 'VITAL_SIGNS', 'DOC_SEGMENTARY']) urls.push(`${es}/encounterFormEntry/${encId}/${r}/${form}/${h}`);
+      urls.push(`${es}/diagnosisEntry/${encId}/${r}/${r}/${h}`, `${base}/${encId}/encounterEvent/unsigned/${r}/${h}`);
+      for (const ep of ['/alertEntry/', '/medicationRequestEntry/', '/procedureOrderEntry/', '/diagnosisTestEntry/']) {
+        urls.push(`${es}${ep}${encId}/${r}/${h}`);
+      }
+      for (const ep of ['/nutritionOrderEntry/', '/restEntry/', '/shiftChangeObservationEntry/']) {
+        urls.push(`${es}${ep}${encId}/${h}`);
+      }
       if (!isNursing) {
-        urls.push(`${BACK_ORIGIN}/api/encounter/entrySummary/observationEntry/${encId}/${r}/${h}`);
-        if (ctx.tid) {
-          urls.push(
-            `${BACK_ORIGIN}/api/encounter/entrySummary/encounterFormEntry/${encId}/${r}/${ctx.tid}/${h}`,
-            `${BACK_ORIGIN}/api/encounter/entrySummary/diagnosisEntry/${encId}/${ctx.tid}/${r}/${h}`
-          );
-        }
+        urls.push(`${es}/observationEntry/${encId}/${r}/${h}`);
+        if (ctx.tid) urls.push(`${es}/encounterFormEntry/${encId}/${r}/${ctx.tid}/${h}`, `${es}/diagnosisEntry/${encId}/${ctx.tid}/${r}/${h}`);
       }
     }
     return urls;
@@ -179,6 +160,45 @@
     const learned = extractTemplate(parsed, '1');
     if (!learned || learned.bucket !== expectedBucket || learned.template !== rawTemplate) return null;
     return learned;
+  }
+
+  function extractWorklistTemplate(url, routePath) {
+    if (!url || url.hostname !== BACK_HOST) return null;
+    if (!WORKLIST_GET_PATTERNS.some(re => re.test(url.pathname))) return null;
+    const sp = url.searchParams;
+    if (sp.has('dateTimeFrom') || sp.has('dateTimeTo')) return null;
+    const queryParts = [];
+    for (const [key, val] of sp.entries()) {
+      if (!SAFE_WORKLIST_QUERY_KEYS.has(key) || !SAFE_WORKLIST_VAL_RE.test(val)) return null;
+      queryParts.push(`${encodeURIComponent(key)}=${encodeURIComponent(val)}`);
+    }
+    const cleanRoute = String(routePath || '').replace(/\/+$/, '');
+    const isNurseApi = /NurseList\/\d+$/i.test(url.pathname);
+    const kind = isNurseApi || cleanRoute === '/dashboard/encounter-list-nurse' ? 'nursing'
+      : cleanRoute === '/dashboard/encounter-list' ? 'medical' : '';
+    if (!kind) return null;
+    const pathKey = url.pathname + '|' + (sp.get('filterType') || '');
+    const fullUrl = BACK_ORIGIN + url.pathname + (queryParts.length ? '?' + queryParts.join('&') : '');
+    return { kind, pathKey, url: fullUrl };
+  }
+
+  function validateStoredWorklistUrl(kind, rawUrl) {
+    if (typeof rawUrl !== 'string' || !rawUrl.startsWith(BACK_ORIGIN + '/api/')) return null;
+    let parsed;
+    try { parsed = new URL(rawUrl); } catch { return null; }
+    const routePath = kind === 'nursing' ? '/dashboard/encounter-list-nurse' : '/dashboard/encounter-list';
+    const hit = extractWorklistTemplate(parsed, routePath);
+    return hit && hit.kind === kind && hit.url === rawUrl ? hit : null;
+  }
+
+  function worklistKindOf(place, eloisaMap) {
+    if (!place || !eloisaMap?.isWorklist?.(place)) return '';
+    const pathname = typeof place === 'string'
+      ? (() => { try { return new URL(place, 'https://' + FRONT_HOST).pathname; } catch { return ''; } })()
+      : String(place.pathname || '');
+    const clean = pathname.replace(/\/+$/, '');
+    return clean === '/dashboard/encounter-list-nurse' ? 'nursing'
+      : clean === '/dashboard/encounter-list' ? 'medical' : '';
   }
 
   function extractHeaderHint(encId, rawText) {
@@ -212,14 +232,18 @@
     const ctx = { facId: '', hcpId: '', roleId: '', tid: '' };
     const preSyncTemplates = new Set();
     const postSyncTemplates = new Set();
-    const carePlanTemplates = new Map();
-    const historyTemplates = new Map();
-    const antecedentsTemplates = new Map();
-    const careExecuteTemplates = new Map();
+    const tabBuckets = {
+      carePlan: { map: new Map(), limit: MAX_CARE_PLAN_TEMPLATES, lastEnc: '', lastAt: 0 },
+      history: { map: new Map(), limit: MAX_HISTORY_TEMPLATES, lastEnc: '', lastAt: 0 },
+      antecedents: { map: new Map(), limit: MAX_EXTRA_TAB_TEMPLATES, lastEnc: '', lastAt: 0 },
+      careExecute: { map: new Map(), limit: MAX_EXTRA_TAB_TEMPLATES, lastEnc: '', lastAt: 0 },
+    };
+    const worklistBuckets = {
+      medical: { map: new Map(), lastAt: 0 },
+      nursing: { map: new Map(), lastAt: 0 },
+    };
     let currentScope = '', restoredScope = '', activeEncId = '', syncCompletedForEnc = '';
     let lastPreSyncEnc = '', lastPreSyncAt = 0, lastPostSyncEnc = '', lastPostSyncAt = 0;
-    let lastCarePlanEnc = '', lastCarePlanAt = 0, lastHistoryEnc = '', lastHistoryAt = 0;
-    let lastAntecedentsEnc = '', lastAntecedentsAt = 0, lastCareExecuteEnc = '', lastCareExecuteAt = 0;
 
     let persistTimer = 0;
     const cancelPersist = () => { if (persistTimer) { clearTimeout(persistTimer); persistTimer = 0; } };
@@ -236,16 +260,11 @@
       if (!scope || AUTH_ROUTE_RE.test(String(getLocation()?.pathname || ''))) return;
       try {
         sessionStorageRef.setItem(STORAGE_KEY, JSON.stringify({
-          v: 1,
-          scope,
-          savedAt: now(),
-          ctx: { ...ctx },
-          pre: [...preSyncTemplates],
-          post: [...postSyncTemplates],
-          carePlan: [...carePlanTemplates.values()],
-          history: [...historyTemplates.values()],
-          antecedents: [...antecedentsTemplates.values()],
-          careExecute: [...careExecuteTemplates.values()],
+          v: 1, scope, savedAt: now(), ctx: { ...ctx },
+          pre: [...preSyncTemplates], post: [...postSyncTemplates],
+          carePlan: [...tabBuckets.carePlan.map.values()], history: [...tabBuckets.history.map.values()],
+          antecedents: [...tabBuckets.antecedents.map.values()], careExecute: [...tabBuckets.careExecute.map.values()],
+          worklistMedical: [...worklistBuckets.medical.map.values()], worklistNursing: [...worklistBuckets.nursing.map.values()],
         }));
       } catch { /* QuotaExceededError or disabled storage: RAM warm-up stays active */ }
     };
@@ -276,31 +295,26 @@
         const val = String(savedCtx[key] ?? '');
         if (!ctx[key] && DIGIT_PARAM_RE.test(val)) ctx[key] = val;
       }
-      for (const tpl of Array.isArray(parsed.pre) ? parsed.pre : []) {
-        if (preSyncTemplates.size >= MAX_PRE_SYNC_TEMPLATES) break;
-        const ok = validateStoredTemplate('pre', tpl);
-        if (ok) preSyncTemplates.add(ok.template);
-      }
-      for (const tpl of Array.isArray(parsed.post) ? parsed.post : []) {
-        if (postSyncTemplates.size >= MAX_POST_SYNC_TEMPLATES) break;
-        const ok = validateStoredTemplate('post', tpl);
-        if (ok) postSyncTemplates.add(ok.template);
-      }
-      for (const tpl of Array.isArray(parsed.carePlan) ? parsed.carePlan : []) {
-        if (carePlanTemplates.size >= MAX_CARE_PLAN_TEMPLATES) break;
-        const ok = validateStoredTemplate('carePlan', tpl);
-        if (ok && !carePlanTemplates.has(ok.pathKey)) carePlanTemplates.set(ok.pathKey, ok.template);
-      }
-      for (const tpl of Array.isArray(parsed.history) ? parsed.history : []) {
-        if (historyTemplates.size >= MAX_HISTORY_TEMPLATES) break;
-        const ok = validateStoredTemplate('history', tpl);
-        if (ok && !historyTemplates.has(ok.pathKey)) historyTemplates.set(ok.pathKey, ok.template);
-      }
-      for (const [key, mapRef] of [['antecedents', antecedentsTemplates], ['careExecute', careExecuteTemplates]]) {
+      for (const [key, setRef, max] of [['pre', preSyncTemplates, MAX_PRE_SYNC_TEMPLATES], ['post', postSyncTemplates, MAX_POST_SYNC_TEMPLATES]]) {
         for (const tpl of Array.isArray(parsed[key]) ? parsed[key] : []) {
-          if (mapRef.size >= MAX_EXTRA_TAB_TEMPLATES) break;
+          if (setRef.size >= max) break;
           const ok = validateStoredTemplate(key, tpl);
-          if (ok && !mapRef.has(ok.pathKey)) mapRef.set(ok.pathKey, ok.template);
+          if (ok) setRef.add(ok.template);
+        }
+      }
+      for (const [key, bucket] of Object.entries(tabBuckets)) {
+        for (const tpl of Array.isArray(parsed[key]) ? parsed[key] : []) {
+          if (bucket.map.size >= bucket.limit) break;
+          const ok = validateStoredTemplate(key, tpl);
+          if (ok && !bucket.map.has(ok.pathKey)) bucket.map.set(ok.pathKey, ok.template);
+        }
+      }
+      for (const [prop, kind] of [['worklistMedical', 'medical'], ['worklistNursing', 'nursing']]) {
+        const mapRef = worklistBuckets[kind].map;
+        for (const rawUrl of Array.isArray(parsed[prop]) ? parsed[prop] : []) {
+          if (mapRef.size >= MAX_WORKLIST_TEMPLATES) break;
+          const ok = validateStoredWorklistUrl(kind, rawUrl);
+          if (ok && !mapRef.has(ok.pathKey)) mapRef.set(ok.pathKey, ok.url);
         }
       }
       restoredScope = scope;
@@ -311,13 +325,11 @@
       ctx.facId = ctx.hcpId = ctx.roleId = ctx.tid = '';
       preSyncTemplates.clear();
       postSyncTemplates.clear();
-      carePlanTemplates.clear();
-      historyTemplates.clear();
-      antecedentsTemplates.clear();
-      careExecuteTemplates.clear();
+      for (const bucket of Object.values(tabBuckets)) { bucket.map.clear(); bucket.lastEnc = ''; bucket.lastAt = 0; }
+      for (const bucket of Object.values(worklistBuckets)) { bucket.map.clear(); bucket.lastAt = 0; }
       currentScope = restoredScope = activeEncId = syncCompletedForEnc = '';
-      lastPreSyncEnc = lastPostSyncEnc = lastCarePlanEnc = lastHistoryEnc = lastAntecedentsEnc = lastCareExecuteEnc = '';
-      lastPreSyncAt = lastPostSyncAt = lastCarePlanAt = lastHistoryAt = lastAntecedentsAt = lastCareExecuteAt = 0;
+      lastPreSyncEnc = lastPostSyncEnc = '';
+      lastPreSyncAt = lastPostSyncAt = 0;
       clearStorage();
     };
 
@@ -365,10 +377,7 @@
         ['tid', pick('healthCarePractitionerTid', 'tid')],
       ];
       for (const [key, val] of updates) {
-        if (val && ctx[key] !== val) {
-          ctx[key] = val;
-          changed = true;
-        }
+        if (val && ctx[key] !== val) { ctx[key] = val; changed = true; }
       }
       return changed;
     };
@@ -389,25 +398,23 @@
         postSyncTemplates.add(learned.template);
         return true;
       }
-      if (learned.bucket === 'carePlan') {
-        if (carePlanTemplates.get(learned.pathKey) === learned.template) return false;
-        if (carePlanTemplates.has(learned.pathKey) || carePlanTemplates.size < MAX_CARE_PLAN_TEMPLATES) {
-          carePlanTemplates.set(learned.pathKey, learned.template);
-          return true;
-        }
-      } else if (learned.bucket === 'history') {
-        if (historyTemplates.get(learned.pathKey) === learned.template) return false;
-        if (historyTemplates.has(learned.pathKey) || historyTemplates.size < MAX_HISTORY_TEMPLATES) {
-          historyTemplates.set(learned.pathKey, learned.template);
-          return true;
-        }
-      } else if (learned.bucket === 'antecedents' || learned.bucket === 'careExecute') {
-        const mapRef = learned.bucket === 'antecedents' ? antecedentsTemplates : careExecuteTemplates;
-        if (mapRef.get(learned.pathKey) === learned.template) return false;
-        if (mapRef.has(learned.pathKey) || mapRef.size < MAX_EXTRA_TAB_TEMPLATES) {
-          mapRef.set(learned.pathKey, learned.template);
-          return true;
-        }
+      const bucket = tabBuckets[learned.bucket];
+      if (!bucket || bucket.map.get(learned.pathKey) === learned.template) return false;
+      if (bucket.map.has(learned.pathKey) || bucket.map.size < bucket.limit) {
+        bucket.map.set(learned.pathKey, learned.template);
+        return true;
+      }
+      return false;
+    };
+
+    const rememberWorklist = url => {
+      const hit = extractWorklistTemplate(url, getLocation()?.pathname);
+      if (!hit) return false;
+      const mapRef = worklistBuckets[hit.kind].map;
+      if (mapRef.get(hit.pathKey) === hit.url) return false;
+      if (mapRef.has(hit.pathKey) || mapRef.size < MAX_WORKLIST_TEMPLATES) {
+        mapRef.set(hit.pathKey, hit.url);
+        return true;
       }
       return false;
     };
@@ -449,45 +456,36 @@
       return launched;
     };
 
-    const warmTemplateMap = (encId, mapRef, getLast, setLast) => {
-      if (!POSITIVE_ID_RE.test(String(encId || '')) || !optimizer?.stats?.().enabled || !mapRef.size) return 0;
+    const warmBucket = (encId, name, fallbackUrls = null) => {
+      const bucket = tabBuckets[name];
+      if (!bucket || !POSITIVE_ID_RE.test(String(encId || '')) || !optimizer?.stats?.().enabled) return 0;
+      const urls = bucket.map.size ? [...bucket.map.values()].map(tpl => materialize(tpl, encId)) : fallbackUrls;
+      if (!urls?.length) return 0;
       const ts = now();
-      const prev = getLast();
-      if (prev.enc === encId && ts - prev.at < DEDUPE_TRIGGER_MS) return 0;
-      let launched = 0;
-      for (const tpl of mapRef.values()) { if (optimizer.warm(materialize(tpl, encId), { tag: encId })) launched += 1; }
-      if (launched > 0) setLast(encId, ts);
-      return launched;
-    };
-    const warmCarePlan = encId => warmTemplateMap(
-      encId, carePlanTemplates,
-      () => ({ enc: lastCarePlanEnc, at: lastCarePlanAt }),
-      (enc, at) => { lastCarePlanEnc = enc; lastCarePlanAt = at; }
-    );
-    const warmAntecedents = encId => warmTemplateMap(
-      encId, antecedentsTemplates,
-      () => ({ enc: lastAntecedentsEnc, at: lastAntecedentsAt }),
-      (enc, at) => { lastAntecedentsEnc = enc; lastAntecedentsAt = at; }
-    );
-    const warmCareExecute = encId => warmTemplateMap(
-      encId, careExecuteTemplates,
-      () => ({ enc: lastCareExecuteEnc, at: lastCareExecuteAt }),
-      (enc, at) => { lastCareExecuteEnc = enc; lastCareExecuteAt = at; }
-    );
-
-    const warmHistory = encId => {
-      if (!POSITIVE_ID_RE.test(String(encId || '')) || !optimizer?.stats?.().enabled) return 0;
-      const ts = now();
-      if (lastHistoryEnc === encId && ts - lastHistoryAt < DEDUPE_TRIGGER_MS) return 0;
-      const urls = historyTemplates.size > 0
-        ? [...historyTemplates.values()].map(tpl => materialize(tpl, encId))
-        : [
-            `${BACK_ORIGIN}/api/encounter/RolesHistoryEntry/${encId}/7`,
-            `${BACK_ORIGIN}/api/encounter/categoryEntryListHistory/${encId}/7`,
-          ];
+      if (bucket.lastEnc === encId && ts - bucket.lastAt < DEDUPE_TRIGGER_MS) return 0;
       let launched = 0;
       for (const url of urls) { if (optimizer.warm(url, { tag: encId })) launched += 1; }
-      if (launched > 0) { lastHistoryEnc = encId; lastHistoryAt = ts; }
+      if (launched > 0) { bucket.lastEnc = encId; bucket.lastAt = ts; }
+      return launched;
+    };
+    const warmCarePlan = encId => warmBucket(encId, 'carePlan');
+    const warmAntecedents = encId => warmBucket(encId, 'antecedents');
+    const warmCareExecute = encId => warmBucket(encId, 'careExecute');
+    const warmHistory = encId => warmBucket(encId, 'history', [
+      `${BACK_ORIGIN}/api/encounter/RolesHistoryEntry/${encId}/7`,
+      `${BACK_ORIGIN}/api/encounter/categoryEntryListHistory/${encId}/7`,
+    ]);
+
+    const warmWorklist = (kind, { speculative = false } = {}) => {
+      const bucket = worklistBuckets[kind];
+      if (!bucket || !bucket.map.size || !optimizer?.stats?.().enabled) return 0;
+      const tag = 'worklist:' + kind;
+      if (speculative) optimizer.clearWarm(tag, { speculativeOnly: true });
+      const ts = now();
+      if (ts - bucket.lastAt < DEDUPE_TRIGGER_MS) return 0;
+      let launched = 0;
+      for (const url of bucket.map.values()) { if (optimizer.warm(url, { tag })) launched += 1; }
+      if (launched > 0) bucket.lastAt = ts;
       return launched;
     };
 
@@ -505,9 +503,18 @@
     };
 
     const onRouteChange = place => {
-      const nextEnc = String(eloisaMap?.positiveEpisodeOf?.(place ?? getLocation()) || '');
+      const target = place ?? getLocation();
+      const nextEnc = String(eloisaMap?.positiveEpisodeOf?.(target) || '');
       if (nextEnc) {
         warmPreSync(nextEnc, { includeHeader: true });
+        return;
+      }
+      const listKind = worklistKindOf(target, eloisaMap);
+      if (listKind) {
+        activeEncId = '';
+        syncCompletedForEnc = '';
+        optimizer.clearWarm('worklist:' + listKind);
+        warmWorklist(listKind);
       } else if (activeEncId) {
         activeEncId = '';
         syncCompletedForEnc = '';
@@ -534,6 +541,10 @@
         if (changed) persistToStorage();
         const routeEnc = currentRouteEncId();
         if (routeEnc) warmPreSync(routeEnc, { includeHeader: true });
+        else {
+          const listKind = worklistKindOf(getLocation(), eloisaMap);
+          if (listKind) warmWorklist(listKind);
+        }
         return;
       }
       const url = event.url;
@@ -568,7 +579,9 @@
           return;
         }
         const encId = currentRouteEncId() || activeEncId;
-        if (encId && isActiveChart(encId) && rememberTemplate(url, encId)) {
+        if (encId && isActiveChart(encId)) {
+          if (rememberTemplate(url, encId)) persistToStorage();
+        } else if (rememberWorklist(url)) {
           persistToStorage();
         }
       }
@@ -578,8 +591,10 @@
       hasContext: Boolean(ctx.facId && ctx.hcpId && ctx.roleId),
       preTemplates: preSyncTemplates.size,
       postTemplates: postSyncTemplates.size,
-      carePlanTemplates: carePlanTemplates.size,
-      historyTemplates: historyTemplates.size,
+      carePlanTemplates: tabBuckets.carePlan.map.size,
+      historyTemplates: tabBuckets.history.map.size,
+      worklistMedicalTemplates: worklistBuckets.medical.map.size,
+      worklistNursingTemplates: worklistBuckets.nursing.map.size,
       active: Boolean(activeEncId),
     });
 
@@ -590,6 +605,7 @@
       warmHistory,
       warmAntecedents,
       warmCareExecute,
+      warmWorklist,
       onRouteChange,
       reset: resetSession,
       flushPersist: () => { if (persistTimer) persistNow(); },
@@ -677,52 +693,61 @@
       if (encId) activeController[kind]?.(encId);
     };
 
-    // Warm on primary pointerdown of worklist chart links or secondary ficha tabs (~80-120 ms before click).
+    // Warm on primary pointerdown, gentle hover or keyboard focus of chart/worklist links and secondary tabs.
     let hoverTimer = 0;
-    let hoveredTab = null;
+    let hoveredNode = null;
     const cancelHoverWarm = () => {
       if (hoverTimer) { page.clearTimeout(hoverTimer); hoverTimer = 0; }
-      hoveredTab = null;
+      hoveredNode = null;
+    };
+    const matchLinkWarm = (target, speculative) => {
+      const link = target?.closest?.('a[href]');
+      if (!link) return null;
+      const href = link.getAttribute('href') || '';
+      const dest = eloisaMap.chartDestination(href);
+      if (dest?.[2]) return { node: link, run: () => activeController.warmPreSync(dest[2], { includeHeader: true, speculative }) };
+      const listKind = worklistKindOf(href, eloisaMap);
+      if (listKind) return { node: link, run: () => activeController.warmWorklist(listKind, { speculative }) };
+      return null;
+    };
+    const scheduleHoverOrFocus = (target, linkDelayMs, allowTab) => {
+      const linkHit = matchLinkWarm(target, true);
+      const tabHit = !linkHit && allowTab ? matchSecondaryTab(target) : null;
+      const node = linkHit?.node || tabHit?.tab || null;
+      if (!node) { if (allowTab) cancelHoverWarm(); return; }
+      if (node === hoveredNode) return;
+      cancelHoverWarm();
+      hoveredNode = node;
+      const delay = linkHit ? linkDelayMs : TAB_HOVER_DEBOUNCE_MS;
+      hoverTimer = page.setTimeout(() => {
+        hoverTimer = 0;
+        if (hoveredNode !== node || !node.isConnected) return;
+        if (linkHit) linkHit.run();
+        else if (tabHit && node.getAttribute('aria-selected') !== 'true') triggerTabWarm(tabHit.kind);
+      }, delay);
     };
     page.document?.addEventListener('pointerdown', event => {
       try {
         cancelHoverWarm();
         if (event?.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        const target = event.target;
-        if (!target || typeof target.closest !== 'function') return;
-        const link = target.closest('a[href]');
-        if (link) {
-          const dest = eloisaMap.chartDestination(link.getAttribute('href') || '');
-          if (dest?.[2]) {
-            activeController.warmPreSync(dest[2], { includeHeader: true, speculative: true });
-            return;
-          }
-        }
-        const matched = matchSecondaryTab(target);
+        const linkHit = matchLinkWarm(event.target, false);
+        if (linkHit) { linkHit.run(); return; }
+        const matched = matchSecondaryTab(event.target);
         if (matched) triggerTabWarm(matched.kind);
       } catch { /* never interfere with native pointer events */ }
     }, { capture: true, passive: true });
 
-    // Gentle debounced hover warm-up on secondary ficha tabs (~300-500 ms lead time before click, DEC-096).
     page.document?.addEventListener('pointerover', event => {
       try {
         if (event?.pointerType === 'touch') return;
-        const matched = matchSecondaryTab(event?.target);
-        if (!matched) { cancelHoverWarm(); return; }
-        if (matched.tab === hoveredTab) return;
-        cancelHoverWarm();
-        hoveredTab = matched.tab;
-        const kind = matched.kind;
-        hoverTimer = page.setTimeout(() => {
-          hoverTimer = 0;
-          if (hoveredTab?.isConnected && hoveredTab.getAttribute('aria-selected') !== 'true') {
-            triggerTabWarm(kind);
-          }
-        }, TAB_HOVER_DEBOUNCE_MS);
+        scheduleHoverOrFocus(event?.target, LINK_HOVER_DEBOUNCE_MS, true);
       } catch { /* ignore */ }
     }, { capture: true, passive: true });
     page.document?.addEventListener('pointerout', event => {
-      if (hoveredTab && !hoveredTab.contains(event?.relatedTarget)) cancelHoverWarm();
+      if (hoveredNode && !hoveredNode.contains(event?.relatedTarget)) cancelHoverWarm();
+    }, { capture: true, passive: true });
+    page.document?.addEventListener('focusin', event => {
+      try { scheduleHoverOrFocus(event?.target, LINK_FOCUS_DEBOUNCE_MS, false); } catch { /* ignore */ }
     }, { capture: true, passive: true });
 
     // Allow ISOLATED-world navigation aids (bedside prev/next switcher) to hint warm-ups and navigate via SPA router.
@@ -752,24 +777,22 @@
     });
     const hist = page.history;
     if (hist && typeof hist.pushState === 'function' && typeof hist.replaceState === 'function') {
-      const origPush = hist.pushState, origReplace = hist.replaceState;
-      hist.pushState = function (state, title, url) {
-        const r = origPush.apply(this, arguments);
-        try { activeController.onRouteChange(url ? String(url) : page.location); } catch { /* ignore */ }
-        return r;
-      };
-      hist.replaceState = function (state, title, url) {
-        const r = origReplace.apply(this, arguments);
-        try { activeController.onRouteChange(url ? String(url) : page.location); } catch { /* ignore */ }
-        return r;
-      };
+      for (const method of ['pushState', 'replaceState']) {
+        const orig = hist[method];
+        hist[method] = function (_state, _title, url) {
+          const r = orig.apply(this, arguments);
+          try { activeController.onRouteChange(url ? String(url) : page.location); } catch { /* ignore */ }
+          return r;
+        };
+      }
     }
     page.addEventListener('popstate', () => { try { activeController.onRouteChange(page.location); } catch { /* ignore */ } }, { passive: true });
   }
   globalThis.HhrEloisaChartWarmup = Object.freeze({
-    extractTemplate, extractHeaderHint, buildPostSyncSeed, findNextRouter, attemptSpaNavigate, createWarmup,
+    extractTemplate, extractWorklistTemplate, extractHeaderHint, buildPostSyncSeed, findNextRouter, attemptSpaNavigate, createWarmup,
     stats: () => activeController ? activeController.stats() : Object.freeze({
-      hasContext: false, preTemplates: 0, postTemplates: 0, carePlanTemplates: 0, historyTemplates: 0, active: false,
+      hasContext: false, preTemplates: 0, postTemplates: 0, carePlanTemplates: 0, historyTemplates: 0,
+      worklistMedicalTemplates: 0, worklistNursingTemplates: 0, active: false,
     }),
   });
 })();
