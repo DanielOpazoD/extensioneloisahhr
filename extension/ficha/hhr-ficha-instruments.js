@@ -24,11 +24,13 @@
   const WARM_NOTES_TTL_MS = 10_000;
   function shareReads(readNotes) {
     const pending = new Map();
+    const pendingFallback = new Map();
     let warmed = null;
-    const callRead = async (encounter, days, slot) => {
+    const callRead = async (encounter, days, slot, opts = null) => {
       let timer;
       try {
-        const answer = days === DAYS ? readNotes(encounter, days, { includeVitals:true }) : readNotes(encounter, days);
+        const answer = opts ? readNotes(encounter, days, opts)
+          : (days === DAYS ? readNotes(encounter, days, { includeVitals:true }) : readNotes(encounter, days));
         return await Promise.race([answer, new Promise(resolve => {
           slot.cancel = () => resolve({error:'Consulta sustituida.'});
           timer = setTimeout(() => resolve({error:'Eloísa tardó en responder. Vuelve a consultar el historial.'}), 30_000);
@@ -69,12 +71,31 @@
       if (!encounter || typeof readNotes !== 'function') return;
       void read(encounter, days).catch(() => {});
     };
+    read.readVitalFallback = encounter => {
+      const key = String(encounter);
+      if (!pendingFallback.has(key)) {
+        const slot = {};
+        slot.promise = Promise.resolve().then(() => {
+          if (pendingFallback.get(key) !== slot) return {error:'Consulta sustituida.'};
+          return callRead(encounter, DAYS, slot, { vitalFallback:true });
+        }).finally(() => {
+          if (pendingFallback.get(key) === slot) pendingFallback.delete(key);
+        });
+        pendingFallback.set(key, slot);
+      }
+      return pendingFallback.get(key).promise;
+    };
     read.invalidate = (signedEpisode, keepPending = false) => {
       warmed = null;
       if (!signedEpisode && keepPending) return;
       for (const [key,slot] of pending) {
         if (signedEpisode && !key.startsWith(signedEpisode + ':')) continue;
         pending.delete(key);
+        slot.cancel?.();
+      }
+      for (const [key,slot] of pendingFallback) {
+        if (signedEpisode && key !== String(signedEpisode)) continue;
+        pendingFallback.delete(key);
         slot.cancel?.();
       }
     };
@@ -446,6 +467,12 @@
       let answer;
       try { answer = await readNotes(target, DAYS); } catch { answer = null; }
       if (req !== turn || String(currentEpisode()) !== String(target) || !card?.isConnected) return;
+      if (answer?.ok && !answer.error && String(answer.encId) === String(target) &&
+          Array.isArray(answer.vitals) && !answer.vitals.length &&
+          answer.vitalsFallbackPending && typeof readNotes.readVitalFallback === 'function') {
+        try { answer = await readNotes.readVitalFallback(target); } catch { answer = null; }
+        if (req !== turn || String(currentEpisode()) !== String(target) || !card?.isConnected) return;
+      }
       if (!answer?.ok || answer.error || String(answer.encId) !== String(target) ||
           !Array.isArray(answer.vitals) || answer.vitals.some(item =>
             !item?.label?.trim?.() || !String(item.value ?? '').trim())) {

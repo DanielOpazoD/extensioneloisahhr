@@ -462,7 +462,11 @@
         fichaView.patientSwitcher?.refresh(encId, fichaTheme === 'compact' && Boolean(encId));
       }
       if (needsWorklist(window.location.pathname)) void ensureWorklistBundle();
-      worklistPresentation?.refresh(window.location.pathname, resized ? undefined : []);
+      worklistQueued = false;
+      const pendingBatch = pendingWorklistPath === window.location.pathname ? pendingWorklistRecords : [];
+      pendingWorklistRecords = [];
+      pendingWorklistPath = window.location.pathname;
+      worklistPresentation?.refresh(window.location.pathname, resized ? undefined : pendingBatch);
       careExecution.refresh(page, { pathname: window.location.pathname, compact: fichaTheme === 'compact' });
       resized = false;
     };
@@ -565,6 +569,30 @@
       scheduleEnsureButton();
     });
     let barPosFrame = 0;
+    let worklistQueued = false;
+    let pendingWorklistRecords = [];
+    let pendingWorklistPath = '';
+    const flushWorklist = (pathname = window.location.pathname) => {
+      worklistQueued = false;
+      const batch = pendingWorklistRecords;
+      const samePath = pendingWorklistPath === pathname;
+      pendingWorklistRecords = [];
+      pendingWorklistPath = pathname;
+      if (!active || !uiLifecycle.owns() || isAuthRoute(pathname)) return;
+      if (needsWorklist(pathname)) void ensureWorklistBundle();
+      worklistPresentation?.refresh(pathname, samePath ? batch : undefined);
+    };
+    const scheduleWorklistRefresh = (pathname, records, immediate) => {
+      if (!worklistPresentation && !needsWorklist(pathname)) return;
+      if (pendingWorklistPath && pendingWorklistPath !== pathname) pendingWorklistRecords = [];
+      pendingWorklistPath = pathname;
+      for (let i = 0; i < records.length; i += 1) pendingWorklistRecords.push(records[i]);
+      if (immediate) { flushWorklist(pathname); return; }
+      if (!worklistQueued) {
+        worklistQueued = true;
+        queueMicrotask(() => { if (worklistQueued) flushWorklist(window.location.pathname); });
+      }
+    };
     const { hasAccountTrigger, isRelevantMutation } = globalThis.HhrPrescriptionContentRuntime;
     const flushOperationsBarPosition = () => {
       barPosFrame = 0;
@@ -603,7 +631,7 @@
         return;
       }
       if (needsWorklist(pathname)) void ensureWorklistBundle();
-      worklistPresentation?.refresh(pathname, relevant);
+      scheduleWorklistRefresh(pathname, relevant, !sameRoute);
       if (!barPosFrame && !document.hidden) barPosFrame = requestAnimationFrame(flushOperationsBarPosition);
       if (relevant.some(isRelevantMutation)) scheduleEnsureButton();
     };
@@ -642,6 +670,7 @@
       uiLifecycle.runEach([
         stopSupersession, speedTiming.stop, () => cancelAnimationFrame(presenting),
         () => { cancelAnimationFrame(barPosFrame); barPosFrame = 0; },
+        () => { worklistQueued = false; pendingWorklistRecords = []; },
         () => { while (startupTimers.length) window.clearTimeout(startupTimers.pop()); },
         () => lateFrame?.disconnect(),
         () => events.abort(), () => window.clearTimeout(scheduled),
@@ -670,13 +699,21 @@
     const runtime = { owner: uiLifecycle, onRuntimeMessage, isActive: () => active, dispose: () => dispose() };
     const stopSupersession = uiLifecycle.watchSupersession(() => dispose({ superseded: true }));
     globalThis.__hhrPrescriptionPrintRuntime = runtime;
+    const needsStartupSync = () => {
+      if (stale || !document.getElementById(OPERATIONS_BAR_ID)) return true;
+      if (helper.resolveEncounterId(window.location.href) && !fichaView) return true;
+      return needsWorklist(window.location.pathname);
+    };
     if (!isAuthRoute()) {
       if (previousBar && document.body) ensureOperationsBar(currentRouteEncounterId(), previousBar);
       if (helper.resolveEncounterId(window.location.href)) void ensureFichaView();
       else if (globalThis.HhrEloisaMap.isWorklist(window.location.pathname)) void ensureWorklistBundle();
       scheduleEnsureButton();
       [400, 1500].forEach(delay => startupTimers.push(window.setTimeout(() => {
-        if (active && uiLifecycle.owns() && !isAuthRoute()) { stale = true; scheduleEnsureButton(); }
+        if (active && uiLifecycle.owns() && !isAuthRoute() && needsStartupSync()) {
+          stale = true;
+          scheduleEnsureButton();
+        }
       }, delay)));
     }
   };

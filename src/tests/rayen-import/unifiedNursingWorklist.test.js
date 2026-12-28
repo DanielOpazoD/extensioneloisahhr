@@ -591,3 +591,26 @@ it('no lanza TypeError cuando la lista médica con Estadía renderiza cargando o
   expect(medicalChip?.style.backgroundColor).toBe('');
   expect(medicalChip?.style.color).toBe('');
 });
+
+it('salta lecturas de novedades en cola cuando la fila sale de pantalla antes de su turno', async () => {
+  Function(readExtensionAsset('listas/hhr-nursing-novelty.js'))();
+  const fetched = [];
+  const gates = [];
+  const read = globalThis.HhrNursingNovelty.createReader(episode => {
+    fetched.push(episode);
+    return new Promise(resolve => gates.push(() => resolve([])));
+  });
+  const visible = new Set(['101', '102', '103', '104']);
+  const p1 = read('101', '2026-12-16T10:00:00Z', 'Dr. A', () => visible.has('101'));
+  const p2 = read('102', '2026-12-16T10:00:00Z', 'Dr. A', () => visible.has('102'));
+  const p3 = read('103', '2026-12-16T10:00:00Z', 'Dr. A', () => visible.has('103'));
+  const p4 = read('104', '2026-12-16T10:00:00Z', 'Dr. A', () => visible.has('104'));
+  await Promise.resolve();
+  expect(fetched).toEqual(['101', '102']);
+  // Las filas 103 y 104 salen del viewport antes de liberar los carriles -> nunca se piden al backend.
+  visible.delete('103');
+  visible.delete('104');
+  while (gates.length) gates.shift()();
+  await Promise.all([p1, p2, p3, p4]);
+  expect(fetched).toEqual(['101', '102']);
+});

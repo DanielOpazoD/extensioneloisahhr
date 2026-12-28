@@ -189,8 +189,13 @@
       if (primary !== tabs) primary?.style.removeProperty('--hhr-reports-space');
       if (replaced) closeDaily();
       primary = tabs; daily = row; orders = button; route = location.pathname;
-      summary.hidden = !row; summary.autofocus = Boolean(row);
-      print.hidden = !button; print.autofocus = !row; print.disabled = Boolean(button?.matches(':disabled,[aria-disabled="true"]'));
+      const sumHidden = !row, sumAuto = Boolean(row), printHidden = !button, printAuto = !row;
+      const printDisabled = Boolean(button?.matches(':disabled,[aria-disabled="true"]'));
+      if (summary.hidden !== sumHidden) summary.hidden = sumHidden;
+      if (summary.autofocus !== sumAuto) summary.autofocus = sumAuto;
+      if (print.hidden !== printHidden) print.hidden = printHidden;
+      if (print.autofocus !== printAuto) print.autofocus = printAuto;
+      if (print.disabled !== printDisabled) print.disabled = printDisabled;
       if (!trigger.isConnected) {
         trigger.setAttribute('aria-expanded', 'false');
         document.body.append(trigger, popup);

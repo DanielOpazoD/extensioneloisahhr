@@ -124,7 +124,7 @@
     [types.PATIENT_HEADER_REQUEST]: { encId: 'id' }, [types.MANUAL_PATIENT_CODE_REQUEST]: { encId: 'id' },
     [types.EVOLUTION_REFERENCE]: { encId:'id', section:'string' },
     [types.EVOLUTION_NOTES_REQUEST]: {
-      encId: 'id', lookbackDays: 'number?', includeVitals: 'boolean?',
+      encId: 'id', lookbackDays: 'number?', includeVitals: 'boolean?', vitalFallback: 'boolean?',
       vitalAnalysis: 'boolean?', vitalControls: 'boolean?', verifyEvent: 'id?', requireNote: 'boolean?',
     },
     [types.CENSUS_LIST_REQUEST]: { currentEncId: 'id?' },

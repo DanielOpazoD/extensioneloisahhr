@@ -17,7 +17,7 @@
   const SESSION_TTL_MS = 4_000;
   const STATIC_TTL_MS = 10 * 60 * 1000;
   const QUOTA_TTL_MS = 2 * 60 * 1000;
-  const WARM_TTL_MS = 12_000;
+  const WARM_TTL_MS = 6_000;
   const MAX_STATIC_BYTES = 256 * 1024;
   const MAX_WARM_BYTES = 512 * 1024;
   const MAX_SMALL_BYTES = 64 * 1024;
@@ -238,16 +238,24 @@
     const clearStorageStatic = () => {
       for (const key of storageKeys()) { try { sessionStorageRef.removeItem(key); } catch { /* ignore */ } }
     };
+    const deleteWarmSlot = (flightKey, abort = false) => {
+      const item = warmBuffer.get(flightKey);
+      if (!item) return null;
+      if (item.timer) clearTimeout(item.timer);
+      warmBuffer.delete(flightKey);
+      if (abort) item.controller?.abort();
+      return item;
+    };
     const clearWarm = (keepTag = '', opts) => {
       const speculativeOnly = Boolean(opts?.speculativeOnly);
-      for (const [key, item] of warmBuffer) {
-        if (keepTag && item.tag === keepTag) continue;
-        warmBuffer.delete(key);
-        item.controller?.abort();
+      for (const [key, item] of [...warmBuffer.entries()]) {
+        if (speculativeOnly && !item.speculative) continue;
+        if (keepTag && item.tag === keepTag) { if (!speculativeOnly) item.speculative = false; continue; }
+        deleteWarmSlot(key, true);
       }
       for (const [key, entry] of inFlight.entries()) {
-        if (speculativeOnly ? !entry.warmOnly : (!entry.warmOnly && !entry.pendingWarm)) continue;
-        if (keepTag && entry.tag === keepTag) continue;
+        if (speculativeOnly ? !entry.speculative : (!entry.warmOnly && !entry.pendingWarm)) continue;
+        if (keepTag && entry.tag === keepTag) { if (!speculativeOnly) entry.speculative = false; continue; }
         inFlight.delete(key);
         try { entry.controller?.abort(); } catch { /* ignore */ }
       }
@@ -513,15 +521,17 @@
     };
 
     const setWarmBufferEntry = (flightKey, entry) => {
-      if (warmBuffer.size >= MAX_WARM_ENTRIES) {
-        const oldest = warmBuffer.keys().next().value;
-        warmBuffer.get(oldest).controller?.abort();
-        warmBuffer.delete(oldest);
-      }
+      if (warmBuffer.has(flightKey)) deleteWarmSlot(flightKey, false);
+      else if (warmBuffer.size >= MAX_WARM_ENTRIES) deleteWarmSlot(warmBuffer.keys().next().value, true);
+      const remaining = Math.max(0, WARM_TTL_MS - (now() - entry.savedAt));
+      entry.timer = setTimeout(() => {
+        if (warmBuffer.get(flightKey) === entry) deleteWarmSlot(flightKey, true);
+      }, remaining);
+      entry.timer?.unref?.();
       warmBuffer.set(flightKey, entry);
     };
 
-    const warm = (rawUrl, { tag = '' } = {}) => {
+    const warm = (rawUrl, { tag = '', speculative = false } = {}) => {
       if (checkDisabled() || !lastBackRequest) return false;
       const loc = getLocation();
       if (AUTH_ROUTE_RE.test(String(loc?.pathname || ''))) return false;
@@ -534,7 +544,7 @@
       if (inFlight.has(flightKey)) return false;
       const existingWarm = warmBuffer.get(flightKey);
       if (existingWarm && now() - existingWarm.savedAt < WARM_TTL_MS) return false;
-      if (existingWarm) { warmBuffer.delete(flightKey); existingWarm.controller?.abort(); }
+      if (existingWarm) deleteWarmSlot(flightKey, true);
 
       const sharedController = typeof AbortControllerCtor === 'function' ? new AbortControllerCtor() : null;
       const init = { method: 'GET', headers: { ...template.headers } };
@@ -542,7 +552,7 @@
       if (sharedController) init.signal = sharedController.signal;
 
       const epoch = sessionEpoch;
-      const entry = { waiters: [], controller: sharedController, warmOnly: true, tag };
+      const entry = { waiters: [], controller: sharedController, warmOnly: true, tag, speculative: Boolean(speculative) };
       inFlight.set(flightKey, entry);
       metrics.warmedLaunched += 1;
 
@@ -569,14 +579,10 @@
           }
           if (!active || !response || !response.ok || response.status !== 200 ||
               !isJsonContentType(response.headers)) return;
-          const savedAt = now();
-          const ct = readHeader(response.headers, 'content-type');
+          const savedAt = now(), ct = readHeader(response.headers, 'content-type');
           const meta = {
-            status: response.status,
-            statusText: response.statusText || 'OK',
-            headers: ct ? { 'content-type': ct } : {},
-            savedAt,
-            tag,
+            status: response.status, statusText: response.statusText || 'OK',
+            headers: ct ? { 'content-type': ct } : {}, savedAt, tag, speculative: entry.speculative,
           };
           const bodyPromise = typeof response.text === 'function' ? response.text() : null;
           if (!bodyPromise) return;
@@ -585,13 +591,10 @@
           bodyPromise.then(
             text => {
               if (warmBuffer.get(flightKey) !== slot) return;
-              if (!text || text.length > MAX_WARM_BYTES) {
-                warmBuffer.delete(flightKey);
-                return;
-              }
-              warmBuffer.set(flightKey, { ...meta, body: text });
+              if (!text || text.length > MAX_WARM_BYTES) { deleteWarmSlot(flightKey, false); return; }
+              setWarmBufferEntry(flightKey, { ...meta, body: text });
             },
-            () => { if (warmBuffer.get(flightKey) === slot) warmBuffer.delete(flightKey); }
+            () => { if (warmBuffer.get(flightKey) === slot) deleteWarmSlot(flightKey, false); }
           );
         },
         error => {
@@ -722,9 +725,8 @@
       const flightKey = `get|${scope}|${classified.key}|${acceptKey}|${credsKey}`;
       emitRequestEvent({ phase: 'start', kind: 'coalesce', url: classified.url });
       if (callerSignal?.aborted) return Promise.reject(abortError(callerSignal));
-      let slot = warmBuffer.get(flightKey);
+      let slot = deleteWarmSlot(flightKey, false);
       if (slot) {
-        warmBuffer.delete(flightKey);
         if (now() - slot.savedAt >= WARM_TTL_MS) {
           slot.controller?.abort();
           slot = null;
