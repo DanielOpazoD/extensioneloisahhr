@@ -8,6 +8,7 @@
   'use strict';
 
   const PATIENT_HEADER_CACHE_TTL_MS = 60_000;
+  const RAW_HEADER_CACHE_TTL_MS = 15_000;
   const PATIENT_HEADER_CACHE_MAX_ENTRIES = 60;
 
   const errorMessage = error =>
@@ -147,6 +148,15 @@
     }
 
     const patientHeaderCache = new Map();
+    const rawHeaderCache = new Map();
+    const rawHeaderInFlight = new Map();
+    let cacheGeneration = 0;
+
+    const clearCaches = () => {
+      cacheGeneration += 1;
+      patientHeaderCache.clear();
+      rawHeaderCache.clear();
+    };
 
     const mapWithConcurrency = async (items, limit, worker) => {
       const results = new Array(items.length);
@@ -180,6 +190,35 @@
       return `${senderTabId == null ? 'fallback' : senderTabId}:${fingerprint}`;
     };
 
+    const storeRawHeader = (cacheKey, gen, header) => {
+      if (!header || typeof header !== 'object' || gen !== cacheGeneration) return;
+      rawHeaderCache.delete(cacheKey);
+      rawHeaderCache.set(cacheKey, { at: now(), header });
+      if (rawHeaderCache.size > PATIENT_HEADER_CACHE_MAX_ENTRIES) {
+        rawHeaderCache.delete(rawHeaderCache.keys().next().value);
+      }
+    };
+
+    const readCachedPatientHeader = async (encId, info, sender) => {
+      const sessionKey = await fichaSessionCacheKey(info, sender);
+      const cacheKey = `${sessionKey}:${encId}`;
+      const cached = rawHeaderCache.get(cacheKey);
+      if (cached && now() - cached.at < RAW_HEADER_CACHE_TTL_MS) return { ...cached.header };
+      let task = rawHeaderInFlight.get(cacheKey);
+      if (!task) {
+        const gen = cacheGeneration;
+        task = Promise.resolve(fetchPatientHeader(encId, info)).then(header => {
+          storeRawHeader(cacheKey, gen, header);
+          return header;
+        }).finally(() => {
+          if (rawHeaderInFlight.get(cacheKey) === task) rawHeaderInFlight.delete(cacheKey);
+        });
+        rawHeaderInFlight.set(cacheKey, task);
+      }
+      const header = await task;
+      return header && typeof header === 'object' ? { ...header } : header;
+    };
+
     const getClinicalReportContext = async (encId, knownInfo, referenceDateTime, sender) => {
       if (!/^\d+$/.test(String(encId || ''))) {
         return { error: 'El episodio clínico no es válido.' };
@@ -193,7 +232,13 @@
       if (infoResult.error) return infoResult;
       const info = infoResult.info;
       try {
+        // Identity verification before scales, documents or reports must always read live.
+        const gen = cacheGeneration;
         const header = await fetchPatientHeader(encId, info);
+        if (header && typeof header === 'object') {
+          const sessionKey = await fichaSessionCacheKey(info, sender);
+          storeRawHeader(`${sessionKey}:${encId}`, gen, header);
+        }
         const candidate = firstTruthy(
           header && header.patID,
           header && header.patId,
@@ -222,16 +267,20 @@
       }
     };
 
-    const fetchActiveHospitalizedPatients = async info => {
+    const fetchActiveHospitalizedPatients = async (info, options = null) => {
       const rowResult = await fetchActiveEncounterRows(info);
       if (rowResult.error) return rowResult;
+      const useHeaderCache = Boolean(options && options.useHeaderCache === true);
+      const sender = options && options.sender;
       try {
         const normalized = await mapWithConcurrency(rowResult.rows, 6, async item => {
           const encId = encounterIdFromRow(item);
           let header = null;
           if (/^\d+$/.test(encId)) {
             try {
-              header = await fetchPatientHeader(encId, info);
+              header = useHeaderCache
+                ? await readCachedPatientHeader(encId, info, sender)
+                : await fetchPatientHeader(encId, info);
             } catch (error) {
               warn(
                 'No se pudo leer una cabecera de paciente hospitalizado; se usará el censo activo.',
@@ -297,7 +346,7 @@
       const cacheKey = `${sessionKey}:${encounterId}`;
       const cached = patientHeaderCache.get(cacheKey);
       if (cached && now() - cached.at < PATIENT_HEADER_CACHE_TTL_MS) return cached.payload;
-      const context = await getClinicalReportContext(encounterId, infoResult.info);
+      const context = await getClinicalReportContext(encounterId, infoResult.info, null, sender);
       if (context.error) return context;
       const patient = context.patient || {};
       const payload = {
@@ -321,7 +370,7 @@
     const handleCensusListRequest = async ({ currentEncId, sender }) => {
       const infoResult = await resolveSession({ sender });
       if (infoResult.error) return infoResult;
-      const result = await fetchActiveHospitalizedPatients(infoResult.info);
+      const result = await fetchActiveHospitalizedPatients(infoResult.info, { sender, useHeaderCache: true });
       if (result.error) return result;
       return {
         ok: true,
@@ -339,7 +388,7 @@
     const handleVitalsCensusRequest = async ({ currentEncId, sender }) => {
       const infoResult = await resolveSession({ sender });
       if (infoResult.error) return infoResult;
-      const result = await fetchActiveHospitalizedPatients(infoResult.info);
+      const result = await fetchActiveHospitalizedPatients(infoResult.info, { sender, useHeaderCache: true });
       if (result.error) return result;
       const patients = await mapWithConcurrency(result.patients || [], 4, async patient => {
         const report = await fetchScalesReportWithInfo(patient.encounterId, infoResult.info);
@@ -371,6 +420,7 @@
       handlePatientHeaderRequest,
       handleCensusListRequest,
       handleVitalsCensusRequest,
+      clearCaches,
     });
   };
 

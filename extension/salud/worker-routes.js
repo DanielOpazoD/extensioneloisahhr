@@ -87,6 +87,8 @@
       ),
       [M.HHR_SESSION_CHANGED]: runtimeRoute(async (_message, sender) => {
         ctx.invalidateFetchInfoCache?.();
+        ctx.clearClaimsCache?.();
+        ctx.clearPatientContextCaches?.();
         ctx.auditDocumentsRuntime.cancelAll();
         try { return await ctx.patientFlowRuntime.revokeAuthorization(sender); }
         finally {

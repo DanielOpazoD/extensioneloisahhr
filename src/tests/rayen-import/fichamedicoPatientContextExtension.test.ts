@@ -378,6 +378,41 @@ describe('Ficha Médico patient-context owner', () => {
     expect(first.patient.formattedRun).toBe('11.111.111-1');
   });
 
+  it('keeps getClinicalReportContext live while reusing a 15 s session-scoped raw header cache for read-only census lists', async () => {
+    const fetchPatientHeader = vi.fn()
+      .mockResolvedValueOnce({ patID: 71, preferredIdentifierCode: '11111111-1', firstGivenName: 'Ana', firstFamilyName: 'Rapa' })
+      .mockResolvedValue({ patID: 71, preferredIdentifierCode: '22222222-2', firstGivenName: 'Ana', firstFamilyName: 'Rapa' });
+    const { context, advanceTime } = createHarness({ fetchPatientHeader });
+    const sender = { tab: { id: 41 } };
+
+    // Initial live context read populates the 15 s raw cache for follow-up read-only census views on the same tab/session.
+    const r1 = await context.getClinicalReportContext('901', session, null, sender);
+    expect(r1.patient.run).toBe('11111111-1');
+    expect(fetchPatientHeader).toHaveBeenCalledTimes(1);
+
+    // Read-only census and vitals lists within 15 s on the same tab/session reuse the cached raw header.
+    await context.handleCensusListRequest({ currentEncId: '901', sender });
+    await context.handleVitalsCensusRequest({ currentEncId: '901', sender });
+    expect(fetchPatientHeader).toHaveBeenCalledTimes(1);
+
+    // Live identity verification via getClinicalReportContext NEVER serves a cached header (detects live patient change).
+    const liveCheck = await context.getClinicalReportContext('901', session, null, sender);
+    expect(liveCheck.patient.run).toBe('22222222-2');
+    expect(fetchPatientHeader).toHaveBeenCalledTimes(2);
+
+    // Different tab, clearCaches(), or >15 s expiry forces a fresh read on census lists too.
+    await context.handleCensusListRequest({ currentEncId: '901', sender: { tab: { id: 42 } } });
+    expect(fetchPatientHeader).toHaveBeenCalledTimes(3);
+
+    (context as unknown as { clearCaches: () => void }).clearCaches();
+    await context.handleCensusListRequest({ currentEncId: '901', sender });
+    expect(fetchPatientHeader).toHaveBeenCalledTimes(4);
+
+    advanceTime(15_001);
+    await context.handleCensusListRequest({ currentEncId: '901', sender });
+    expect(fetchPatientHeader).toHaveBeenCalledTimes(5);
+  });
+
   it('rejects discharged or deceased encounters and reports changed batch selections', async () => {
     const rows = [
       { id: 901 },

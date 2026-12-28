@@ -116,6 +116,84 @@ describe('service worker', () => {
       vi.useRealTimers();
     }
   });
+
+  it('cachea permisos 0-PHI por sesión, deduplica en vuelo, reintenta 1 fallo transitorio y limpia al cambiar sesión', async () => {
+    let now = 100_000;
+    const fetchWithTimeout = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 503 })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => [{ claim: 'Ver_Cambio_Turno', moduleId: 6 }] })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => [{ claim: 'Otro_Permiso', moduleId: 6 }] });
+    const claimsApi = worker.context.HhrFichaMedicoClaims.create({
+      fetchWithTimeout,
+      now: () => now,
+      ttlMs: 180_000,
+      retryDelayMs: 0,
+    });
+    const sessionA = { apiOrigin: 'https://fichamedicoback.rayensalud.cl', token: 'HSP a', practitionerId: '81', facId: '9' };
+    const sessionB = { ...sessionA, token: 'HSP b' };
+
+    const [first, concurrent] = await Promise.all([
+      claimsApi.fetchFichaClaims(sessionA),
+      claimsApi.fetchFichaClaims(sessionA),
+    ]);
+    expect(first).toEqual({ claims: [{ claim: 'Ver_Cambio_Turno', moduleId: 6 }] });
+    expect(concurrent).toEqual(first);
+    expect(fetchWithTimeout).toHaveBeenCalledTimes(2); // 503 + 1 retry, deduplicated across both callers.
+
+    // Cached copy is isolated from caller mutations and isolated across sessions.
+    first.claims.push({ claim: 'Mutado', moduleId: 6 });
+    expect(await claimsApi.fetchFichaClaims(sessionA)).toEqual({ claims: [{ claim: 'Ver_Cambio_Turno', moduleId: 6 }] });
+    expect(fetchWithTimeout).toHaveBeenCalledTimes(2);
+
+    expect(await claimsApi.fetchFichaClaims(sessionB)).toEqual({ claims: [{ claim: 'Otro_Permiso', moduleId: 6 }] });
+    expect(fetchWithTimeout).toHaveBeenCalledTimes(3);
+
+    // Explicit clearCache() forces a fresh read on the original session.
+    claimsApi.clearCache();
+    fetchWithTimeout.mockResolvedValueOnce({ ok: true, status: 200, json: async () => [] });
+    expect(await claimsApi.fetchFichaClaims(sessionA)).toEqual({ claims: [] });
+    expect(fetchWithTimeout).toHaveBeenCalledTimes(4);
+
+    // Errors are never cached (401 does not populate cache; next call retries and succeeds).
+    const sessionC = { ...sessionA, token: 'HSP c' };
+    fetchWithTimeout.mockResolvedValueOnce({ ok: false, status: 401 });
+    expect(await claimsApi.fetchFichaClaims(sessionC)).toMatchObject({ errorCode: 'session_required' });
+    fetchWithTimeout.mockResolvedValueOnce({ ok: true, status: 200, json: async () => [{ claim: 'Recuperado', moduleId: 6 }] });
+    expect(await claimsApi.fetchFichaClaims(sessionC)).toEqual({ claims: [{ claim: 'Recuperado', moduleId: 6 }] });
+    now += 181_000;
+    fetchWithTimeout.mockResolvedValueOnce({ ok: true, status: 200, json: async () => [] });
+    expect(await claimsApi.fetchFichaClaims(sessionC)).toEqual({ claims: [] });
+  });
+
+  it('conserva la caché de fetchInfo en navegación SPA de Ficha Médico y la invalida en recarga, /auth/ u otro origen', () => {
+    const invalidate = vi.fn();
+    const runtime = loadWorker({
+      afterImport(name, context) {
+        if (name === 'fichamedico/fichamedico-transport-runtime.js') {
+          const orig = context.HhrFichaMedicoTransportRuntime.create;
+          context.HhrFichaMedicoTransportRuntime = {
+            ...context.HhrFichaMedicoTransportRuntime,
+            create: deps => ({ ...orig(deps), invalidateFetchInfoCache: invalidate }),
+          };
+        }
+      },
+    });
+    const onUpdatedListeners = runtime.listeners
+      .filter(([route]) => route === 'chrome.tabs.onUpdated')
+      .map(([, fn]) => fn);
+    expect(onUpdatedListeners.length).toBeGreaterThan(0);
+    const fireUpdated = (tabId, changeInfo, tab) => onUpdatedListeners.forEach(fn => fn(tabId, changeInfo, tab));
+
+    // Same-origin SPA chart switch keeps the session lease warm.
+    fireUpdated(12, { url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/141336' }, { id: 12 });
+    expect(invalidate).not.toHaveBeenCalled();
+
+    // Entering /auth/, navigating off-origin, or reloading invalidates immediately.
+    fireUpdated(12, { url: 'https://fichamedico.rayensalud.cl/auth/login' }, { id: 12 });
+    fireUpdated(12, { url: 'https://example.test/' }, { id: 12 });
+    fireUpdated(12, { status: 'loading' }, { id: 12, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list' });
+    expect(invalidate).toHaveBeenCalledTimes(3);
+  });
 });
 
 // Each runtime the worker needs is checked when it starts: a package without it stops with its own words,
