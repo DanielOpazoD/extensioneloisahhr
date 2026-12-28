@@ -151,15 +151,11 @@
   }
 
   function validateStoredTemplate(expectedBucket, rawTemplate) {
-    if (typeof rawTemplate !== 'string' || !rawTemplate.startsWith(BACK_ORIGIN + '/api/') ||
-        !rawTemplate.includes('{encId}')) {
-      return null;
-    }
+    if (typeof rawTemplate !== 'string' || !rawTemplate.startsWith(BACK_ORIGIN + '/api/') || !rawTemplate.includes('{encId}')) return null;
     let parsed;
     try { parsed = new URL(rawTemplate.replace(/\{encId\}/g, '1')); } catch { return null; }
     const learned = extractTemplate(parsed, '1');
-    if (!learned || learned.bucket !== expectedBucket || learned.template !== rawTemplate) return null;
-    return learned;
+    return learned && learned.bucket === expectedBucket && learned.template === rawTemplate ? learned : null;
   }
 
   function extractWorklistTemplate(url, routePath) {
@@ -194,55 +190,42 @@
   function worklistKindOf(place, eloisaMap) {
     if (!place || !eloisaMap?.isWorklist?.(place)) return '';
     const pathname = typeof place === 'string'
-      ? (() => { try { return new URL(place, 'https://' + FRONT_HOST).pathname; } catch { return ''; } })()
-      : String(place.pathname || '');
+      ? (() => { try { return new URL(place, 'https://' + FRONT_HOST).pathname; } catch { return ''; } })() : String(place.pathname || '');
     const clean = pathname.replace(/\/+$/, '');
-    return clean === '/dashboard/encounter-list-nurse' ? 'nursing'
-      : clean === '/dashboard/encounter-list' ? 'medical' : '';
+    return clean === '/dashboard/encounter-list-nurse' ? 'nursing' : clean === '/dashboard/encounter-list' ? 'medical' : '';
   }
 
   function extractHeaderHint(encId, rawText) {
     if (!POSITIVE_ID_RE.test(String(encId || '')) || typeof rawText !== 'string' || !rawText) return null;
     try {
       const parsed = JSON.parse(rawText);
-      const header = parsed && typeof parsed === 'object'
-        ? (parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed)
-        : null;
+      const header = parsed && typeof parsed === 'object' ? (parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed) : null;
       if (!header) return null;
       const bed = String(header.bedShortName || header.bedName || '').trim().slice(0, 24);
       const birthDate = String(header.birthDate || '').trim().slice(0, 32);
-      const est = Number(header.estimatedAge);
+      const est = Number(header.estimatedAge), estimatedAge = Number.isFinite(est) && est > 0 ? est : 0;
       const ageUnit = String(header.ageUnit || '').replace(/\s+/g, ' ').trim().slice(0, 24);
-      const estimatedAge = Number.isFinite(est) && est > 0 ? est : 0;
-      if (!bed && !birthDate && !estimatedAge) return null;
-      return { encId: String(encId), bed, birthDate, estimatedAge, ageUnit };
+      return bed || birthDate || estimatedAge ? { encId: String(encId), bed, birthDate, estimatedAge, ageUnit } : null;
     } catch { return null; }
   }
 
   /** Creates an isolated chart warm-up controller attached to an optimizer instance. */
   function createWarmup({
-    optimizer,
-    eloisaMap,
-    getLocation = () => globalThis.location,
-    now = () => Date.now(),
-    postMessage = null,
-    sessionStorageRef = null,
-    persistDebounceMs = 0,
+    optimizer, eloisaMap, getLocation = () => globalThis.location, now = () => Date.now(),
+    postMessage = null, sessionStorageRef = null, persistDebounceMs = 0,
   }) {
     const ctx = { facId: '', hcpId: '', roleId: '', tid: '' };
     const preSyncTemplates = new Set();
-    const postSyncTemplates = new Set();
+    const postSyncByRole = { medical: new Set(), nursing: new Set() };
+    const postSetFor = nursing => postSyncByRole[nursing ? 'nursing' : 'medical'];
     const tabBuckets = {
       carePlan: { map: new Map(), limit: MAX_CARE_PLAN_TEMPLATES, lastEnc: '', lastAt: 0 },
       history: { map: new Map(), limit: MAX_HISTORY_TEMPLATES, lastEnc: '', lastAt: 0 },
       antecedents: { map: new Map(), limit: MAX_EXTRA_TAB_TEMPLATES, lastEnc: '', lastAt: 0 },
       careExecute: { map: new Map(), limit: MAX_EXTRA_TAB_TEMPLATES, lastEnc: '', lastAt: 0 },
     };
-    const worklistBuckets = {
-      medical: { map: new Map(), lastAt: 0 },
-      nursing: { map: new Map(), lastAt: 0 },
-    };
-    let currentScope = '', restoredScope = '', activeEncId = '', syncCompletedForEnc = '';
+    const worklistBuckets = { medical: { map: new Map(), lastAt: 0 }, nursing: { map: new Map(), lastAt: 0 } };
+    let currentScope = '', restoredScope = '', activeEncId = '', syncCompletedForEnc = '', lastRouteKey = '';
     let lastPreSyncEnc = '', lastPreSyncAt = 0, lastPostSyncEnc = '', lastPostSyncAt = 0;
 
     let persistTimer = 0;
@@ -261,7 +244,7 @@
       try {
         sessionStorageRef.setItem(STORAGE_KEY, JSON.stringify({
           v: 1, scope, savedAt: now(), ctx: { ...ctx },
-          pre: [...preSyncTemplates], post: [...postSyncTemplates],
+          pre: [...preSyncTemplates], post: [...postSyncByRole.medical], postNursing: [...postSyncByRole.nursing],
           carePlan: [...tabBuckets.carePlan.map.values()], history: [...tabBuckets.history.map.values()],
           antecedents: [...tabBuckets.antecedents.map.values()], careExecute: [...tabBuckets.careExecute.map.values()],
           worklistMedical: [...worklistBuckets.medical.map.values()], worklistNursing: [...worklistBuckets.nursing.map.values()],
@@ -295,10 +278,14 @@
         const val = String(savedCtx[key] ?? '');
         if (!ctx[key] && DIGIT_PARAM_RE.test(val)) ctx[key] = val;
       }
-      for (const [key, setRef, max] of [['pre', preSyncTemplates, MAX_PRE_SYNC_TEMPLATES], ['post', postSyncTemplates, MAX_POST_SYNC_TEMPLATES]]) {
-        for (const tpl of Array.isArray(parsed[key]) ? parsed[key] : []) {
+      for (const [prop, bucketKey, setRef, max] of [
+        ['pre', 'pre', preSyncTemplates, MAX_PRE_SYNC_TEMPLATES],
+        ['post', 'post', postSyncByRole.medical, MAX_POST_SYNC_TEMPLATES],
+        ['postNursing', 'post', postSyncByRole.nursing, MAX_POST_SYNC_TEMPLATES],
+      ]) {
+        for (const tpl of Array.isArray(parsed[prop]) ? parsed[prop] : []) {
           if (setRef.size >= max) break;
-          const ok = validateStoredTemplate(key, tpl);
+          const ok = validateStoredTemplate(bucketKey, tpl);
           if (ok) setRef.add(ok.template);
         }
       }
@@ -324,10 +311,11 @@
     const resetSession = () => {
       ctx.facId = ctx.hcpId = ctx.roleId = ctx.tid = '';
       preSyncTemplates.clear();
-      postSyncTemplates.clear();
+      postSyncByRole.medical.clear();
+      postSyncByRole.nursing.clear();
       for (const bucket of Object.values(tabBuckets)) { bucket.map.clear(); bucket.lastEnc = ''; bucket.lastAt = 0; }
       for (const bucket of Object.values(worklistBuckets)) { bucket.map.clear(); bucket.lastAt = 0; }
-      currentScope = restoredScope = activeEncId = syncCompletedForEnc = '';
+      currentScope = restoredScope = activeEncId = syncCompletedForEnc = lastRouteKey = '';
       lastPreSyncEnc = lastPostSyncEnc = '';
       lastPreSyncAt = lastPostSyncAt = 0;
       clearStorage();
@@ -335,29 +323,14 @@
 
     const ensureScopeHydrated = scope => {
       if (!scope) return;
-      if (currentScope && currentScope !== scope) {
-        resetSession();
-      }
+      if (currentScope && currentScope !== scope) resetSession();
       currentScope = scope;
       restoreFromStorage(scope);
     };
-
     try { if (AUTH_ROUTE_RE.test(String(getLocation()?.pathname || ''))) clearStorage(); } catch { /* ignore */ }
-
-    const emitHint = payload => {
-      if (typeof postMessage !== 'function') return;
-      try { postMessage(payload); } catch { /* never break fetch */ }
-    };
-
-    const currentRouteEncId = () => {
-      try { return String(eloisaMap?.positiveEpisodeOf?.(getLocation()) || ''); } catch { return ''; }
-    };
-
-    const isActiveChart = encId => {
-      if (!POSITIVE_ID_RE.test(String(encId || ''))) return false;
-      const routeEnc = currentRouteEncId();
-      return routeEnc === encId || activeEncId === encId;
-    };
+    const emitHint = payload => { if (typeof postMessage === 'function') { try { postMessage(payload); } catch { /* never break fetch */ } } };
+    const currentRouteEncId = () => { try { return String(eloisaMap?.positiveEpisodeOf?.(getLocation()) || ''); } catch { return ''; } };
+    const isActiveChart = encId => POSITIVE_ID_RE.test(String(encId || '')) && (currentRouteEncId() === encId || activeEncId === encId);
 
     const harvestContext = url => {
       if (!url || url.hostname !== BACK_HOST) return false;
@@ -391,11 +364,9 @@
         return true;
       }
       if (learned.bucket === 'post') {
-        if (syncCompletedForEnc !== encId || postSyncTemplates.has(learned.template) ||
-            postSyncTemplates.size >= MAX_POST_SYNC_TEMPLATES) {
-          return false;
-        }
-        postSyncTemplates.add(learned.template);
+        const postSet = postSetFor(Boolean(eloisaMap?.isNursingFicha?.(getLocation())));
+        if (syncCompletedForEnc !== encId || postSet.has(learned.template) || postSet.size >= MAX_POST_SYNC_TEMPLATES) return false;
+        postSet.add(learned.template);
         return true;
       }
       const bucket = tabBuckets[learned.bucket];
@@ -411,11 +382,14 @@
       const hit = extractWorklistTemplate(url, getLocation()?.pathname);
       if (!hit) return false;
       const mapRef = worklistBuckets[hit.kind].map;
-      if (mapRef.get(hit.pathKey) === hit.url) return false;
-      if (mapRef.has(hit.pathKey) || mapRef.size < MAX_WORKLIST_TEMPLATES) {
+      if (hit.kind === 'medical') {
+        if (mapRef.size === 1 && mapRef.get(hit.pathKey) === hit.url) return false;
+        mapRef.clear();
         mapRef.set(hit.pathKey, hit.url);
         return true;
       }
+      if (mapRef.get(hit.pathKey) === hit.url) return false;
+      if (mapRef.has(hit.pathKey) || mapRef.size < MAX_WORKLIST_TEMPLATES) { mapRef.set(hit.pathKey, hit.url); return true; }
       return false;
     };
 
@@ -437,7 +411,7 @@
       if (ctx.tid) urls.add(`${BACK_ORIGIN}/api/encounter/${encId}/isolationEncounter/${ctx.tid}/getAll`);
       for (const tpl of preSyncTemplates) urls.add(materialize(tpl, encId));
       let launched = 0;
-      for (const url of urls) { if (optimizer.warm(url, { tag: encId })) launched += 1; }
+      for (const url of urls) { if (optimizer.warm(url, { tag: encId, speculative })) launched += 1; }
       if (launched > 0) { lastPreSyncEnc = encId; lastPreSyncAt = ts; }
       return launched;
     };
@@ -447,9 +421,8 @@
       const ts = now();
       if (lastPostSyncEnc === encId && ts - lastPostSyncAt < DEDUPE_TRIGGER_MS) return 0;
       const isNursing = Boolean(eloisaMap?.isNursingFicha?.(getLocation()));
-      const urls = postSyncTemplates.size > 0
-        ? [...postSyncTemplates].map(tpl => materialize(tpl, encId))
-        : buildPostSyncSeed(encId, ctx, isNursing);
+      const postSet = postSetFor(isNursing);
+      const urls = postSet.size > 0 ? [...postSet].map(tpl => materialize(tpl, encId)) : buildPostSyncSeed(encId, ctx, isNursing);
       let launched = 0;
       for (const url of urls) { if (optimizer.warm(url, { tag: encId })) launched += 1; }
       if (launched > 0) { lastPostSyncEnc = encId; lastPostSyncAt = ts; }
@@ -484,7 +457,7 @@
       const ts = now();
       if (ts - bucket.lastAt < DEDUPE_TRIGGER_MS) return 0;
       let launched = 0;
-      for (const url of bucket.map.values()) { if (optimizer.warm(url, { tag })) launched += 1; }
+      for (const url of bucket.map.values()) { if (optimizer.warm(url, { tag, speculative })) launched += 1; }
       if (launched > 0) bucket.lastAt = ts;
       return launched;
     };
@@ -506,19 +479,24 @@
       const target = place ?? getLocation();
       const nextEnc = String(eloisaMap?.positiveEpisodeOf?.(target) || '');
       if (nextEnc) {
+        lastRouteKey = 'chart:' + nextEnc;
         warmPreSync(nextEnc, { includeHeader: true });
         return;
       }
       const listKind = worklistKindOf(target, eloisaMap);
       if (listKind) {
-        activeEncId = '';
-        syncCompletedForEnc = '';
-        optimizer.clearWarm('worklist:' + listKind);
-        warmWorklist(listKind);
-      } else if (activeEncId) {
-        activeEncId = '';
-        syncCompletedForEnc = '';
-        optimizer.clearWarm();
+        const nextKey = 'worklist:' + listKind;
+        const enteredList = lastRouteKey !== nextKey;
+        lastRouteKey = nextKey;
+        activeEncId = syncCompletedForEnc = '';
+        if (enteredList) { optimizer.clearWarm(nextKey); warmWorklist(listKind); }
+      } else {
+        const prev = lastRouteKey;
+        lastRouteKey = '';
+        if (activeEncId || prev.startsWith('worklist:')) {
+          activeEncId = syncCompletedForEnc = '';
+          optimizer.clearWarm();
+        }
       }
     };
 
@@ -590,7 +568,7 @@
     const stats = () => Object.freeze({
       hasContext: Boolean(ctx.facId && ctx.hcpId && ctx.roleId),
       preTemplates: preSyncTemplates.size,
-      postTemplates: postSyncTemplates.size,
+      postTemplates: postSyncByRole.medical.size + postSyncByRole.nursing.size,
       carePlanTemplates: tabBuckets.carePlan.map.size,
       historyTemplates: tabBuckets.history.map.size,
       worklistMedicalTemplates: worklistBuckets.medical.map.size,

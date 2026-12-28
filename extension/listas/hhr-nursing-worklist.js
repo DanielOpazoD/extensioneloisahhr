@@ -188,24 +188,37 @@
       const read = React.useContext(ReadNovelty);
       const linkRef = React.useRef(null);
       const previewRef = React.useRef(null);
+      const visibleRef = React.useRef(false);
+      const requestedRef = React.useRef(false);
       const [expanded, setExpanded] = React.useState(false);
       const [resolved, setResolved] = React.useState();
       React.useEffect(() => {
         setExpanded(false);
+        visibleRef.current = false;
+        requestedRef.current = false;
         const link = linkRef.current;
         if (!read || !link || typeof IntersectionObserver !== 'function') return;
         let active = true;
+        const current = () => active && link.isConnected &&
+          location.pathname.replace(/\/$/, '') === '/dashboard/encounter-list-nurse';
         const observer = new IntersectionObserver(entries => {
-          if (!entries.some(entry => entry.isIntersecting)) return;
-          observer.disconnect();
-          const current = () => active && link.isConnected &&
-            location.pathname.replace(/\/$/, '') === '/dashboard/encounter-list-nurse';
-          void read(episode, publication, publisher, current).then(detail => {
-            if (current()) setResolved({ episode, publication, publisher, detail });
+          const seen = entries.some(entry => entry.isIntersecting);
+          visibleRef.current = seen;
+          if (!seen || requestedRef.current) return;
+          requestedRef.current = true;
+          const stillVisible = () => current() && visibleRef.current;
+          void read(episode, publication, publisher, stillVisible).then(detail => {
+            if (!active) return;
+            if (detail !== undefined) {
+              observer.disconnect();
+              if (current()) setResolved({ episode, publication, publisher, detail });
+            } else if (!visibleRef.current) {
+              requestedRef.current = false;
+            }
           });
         });
         observer.observe(link);
-        return () => { active = false; observer.disconnect(); };
+        return () => { active = false; visibleRef.current = false; observer.disconnect(); };
       }, [episode, publication, publisher, read]);
       const ready = resolved?.episode === episode && resolved.publication === publication && resolved.publisher === publisher;
       const detail = ready ? resolved.detail : undefined;
@@ -224,6 +237,14 @@
         if (typeof preview?.showPopover !== 'function') return;
         event.preventDefault();
         if (preview.matches(':popover-open')) { preview.hidePopover(); return; }
+        if (!ready && read && linkRef.current?.isConnected) {
+          const link = linkRef.current;
+          const current = () => link.isConnected &&
+            location.pathname.replace(/\/$/, '') === '/dashboard/encounter-list-nurse';
+          void read(episode, publication, publisher, current).then(nextDetail => {
+            if (nextDetail !== undefined && current()) setResolved({ episode, publication, publisher, detail: nextDetail });
+          });
+        }
         preview.showPopover();
         align(preview);
         preview.querySelector('a').focus({ preventScroll: true });
@@ -272,10 +293,13 @@
       const novelty = React.useContext(Novelty);
       const countOnly = React.useContext(DischargeCountOnly);
       const adapted = React.useMemo(() => {
+        if (source === 3 && countOnly) {
+          return { listLenght: Number.isInteger(props?.listLenght) ? props.listLenght : undefined };
+        }
         const publications = novelty && new Map(novelty.flatMap(row => row?.lastPhysicianPublishDatetime
           ? [[String(row.id), { publication: row.lastPhysicianPublishDatetime, publisher: row.legalHcpName }]] : []));
         return adapt(jsx, props, '/dashboard/encounter-list-nurse', { publications, NoveltyLink });
-      }, [props, novelty]);
+      }, [props, novelty, source, countOnly]);
       React.useLayoutEffect(() => {
         if (!registry || source == null) return;
         registry.set(source, source !== 3 && adapted === props ? unsupportedTable : adapted);

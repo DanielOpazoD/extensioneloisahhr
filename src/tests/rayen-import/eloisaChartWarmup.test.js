@@ -700,4 +700,77 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
     expect(warmup2.stats().worklistMedicalTemplates).toBe(0);
     expect(warmup2.stats().worklistNursingTemplates).toBe(0);
   });
+
+  it('protege la ficha activa frente a hover ajeno, separa plantillas médico/enfermería, evita recalentar la misma lista y expira warmBuffer', async () => {
+    vi.useFakeTimers();
+    try {
+      let pathname = '/dashboard/encounter-list/100';
+      const authHeaders = { Authorization: 'HSP tok-ola-d' };
+      const aborted = [];
+      const pendingResolvers = new Map();
+      const nativeFetch = vi.fn((url, init) => {
+        const s = String(url);
+        if (init?.signal) init.signal.addEventListener('abort', () => aborted.push(s));
+        if (s.includes('/alertEntry/100/')) {
+          return new Promise(resolve => { pendingResolvers.set(s, () => resolve(jsonResponse({ ok: true }))); });
+        }
+        return Promise.resolve(jsonResponse({ ok: true }));
+      });
+      const opt = optimizerApi.createOptimizer({
+        nativeFetch,
+        getLocation: () => ({ origin: FRONT, pathname }),
+        now: () => Date.now(),
+      });
+      const warmup = warmupApi.createWarmup({
+        optimizer: opt,
+        eloisaMap,
+        getLocation: () => ({ origin: FRONT, pathname }),
+        now: () => Date.now(),
+      });
+
+      // 1. Ficha activa A (100) lanza post-sync con alerta lenta en vuelo.
+      await opt.fetch(`${BACK}/api/encounter/list/filter?facilityId=10&healthCarePractitionerId=20&healthCarePractitionerRoleId=2&healthCarePractitionerTid=3`, { headers: authHeaders });
+      await opt.fetch(`${BACK}/api/encounter/sync/100`, { headers: authHeaders });
+      const alertUrl = `${BACK}/api/encounter/entrySummary/alertEntry/100/2/20`;
+      expect(pendingResolvers.has(alertUrl)).toBe(true);
+
+      // Hover sobre paciente B (200) NO debe abortar la lectura activa de A (100).
+      warmup.warmPreSync('200', { includeHeader: true, speculative: true });
+      expect(aborted).not.toContain(alertUrl);
+      pendingResolvers.get(alertUrl)();
+      await Promise.resolve();
+
+      // 2. Separación médico/enfermería: plantilla médica aprendida no desplaza semillas de enfermería (DEC-084).
+      await opt.fetch(`${BACK}/api/encounter/entrySummary/observationEntry/100/2/20`, { headers: authHeaders });
+      pathname = '/dashboard/encounter-list-nurse/300';
+      warmup.onRouteChange(pathname);
+      nativeFetch.mockClear();
+      await opt.fetch(`${BACK}/api/encounter/sync/300`, { headers: authHeaders });
+      const nurseUrls = nativeFetch.mock.calls.map(([u]) => String(u));
+      expect(nurseUrls.some(u => u.includes('/observationEntry/'))).toBe(false);
+      expect(nurseUrls.some(u => u.includes('/VITAL_SIGNS/'))).toBe(true);
+
+      // 3. Listado médico retiene solo el último filtro activo y no recalienta al permanecer en la misma lista.
+      pathname = '/dashboard/encounter-list';
+      warmup.onRouteChange(pathname);
+      await opt.fetch(`${BACK}/api/encounter/list/filter?facilityId=10&filterType=UNASSIGNED`, { headers: authHeaders });
+      await opt.fetch(`${BACK}/api/encounter/list/filter?facilityId=10&filterType=ASSIGNED`, { headers: authHeaders });
+      expect(warmup.stats().worklistMedicalTemplates).toBe(1);
+      nativeFetch.mockClear();
+      vi.advanceTimersByTime(5_000);
+      warmup.onRouteChange('/dashboard/encounter-list?tab=1');
+      expect(nativeFetch).not.toHaveBeenCalled();
+
+      // 4. warmBuffer expira activamente por temporizador (<= 6 s) liberando cuerpos no consumidos.
+      warmup.warmPreSync('400', { includeHeader: true, speculative: true });
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(opt.stats().warmEntries).toBeGreaterThan(0);
+      vi.advanceTimersByTime(6_500);
+      expect(opt.stats().warmEntries).toBe(0);
+      warmup.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

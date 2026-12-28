@@ -34,12 +34,23 @@
     try { version = chromeApi.runtime.getManifest().version; } catch (_error) {}
     const modal = () => root.document?.getElementById(MODAL_ID);
     // Opening and removing a layer still change the host. Its internal renders belong to that layer.
+    const OWN_LAYERS = '#' + MODAL_ID + ', #hhr-clinical-page-notices, #hhr-evolution-reference, ' +
+      '.hhr-episode-labs, #hhr-daily-reports, #hhr-daily-reports-menu, #hhr-summary-new-evolution';
+    const OWN_INSERT = '[data-hhr-evo-native-head],[data-hhr-balance-filter],' +
+      '[data-hhr-entry-open],[data-hhr-round-proxy],.hhr-round-overview';
+    const isOwnInsert = node => node.nodeType === 1 && node.matches(OWN_INSERT);
     const isLayerUpdate = record => {
       const node = record.target;
       // The connected parent reports the replacement. Ignore queued edits in the discarded subtree.
       if (node.isConnected === false) return true;
       const element = node.nodeType === 1 ? node : node.parentElement;
-      return Boolean(element?.closest('#' + MODAL_ID + ', #hhr-clinical-page-notices, #hhr-evolution-reference, .hhr-episode-labs'));
+      if (element?.closest(OWN_LAYERS)) return true;
+      if (record.type === 'childList') {
+        const added = record.addedNodes, removed = record.removedNodes;
+        if ((added.length || removed.length) &&
+            [...added].every(isOwnInsert) && [...removed].every(isOwnInsert)) return true;
+      }
+      return false;
     };
     // The new world claims the bar before its deferred ficha bundle arrives. Release the old
     // layout in the same task as the first replacement render. No patient data crosses worlds.

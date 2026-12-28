@@ -199,6 +199,48 @@ it('tracks one active main per injection and drops every subscription on abort',
   }
 });
 
+it('filtra inserciones propias de la ficha y evita escrituras redundantes de hidden en informes diarios', async () => {
+  await import('../../../extension/contratos/eloisa-map.js');
+  await import('../../../extension/ficha/hhr-ficha-marks.js');
+  await import('../../../extension/ficha/hhr-ficha-daily-reports.js');
+
+  const owner = copy();
+  const main = document.createElement('main');
+  main.innerHTML = '<div class="MuiTabs-root"><button role="tab" aria-selected="true">Resumen</button></div>' +
+    '<div class="MuiGrid-item"><form><label for="d1">Resumen diario del paciente</label>' +
+    '<input id="d1"><button type="submit">Imprimir</button></form></div>';
+  document.body.append(main);
+  const tabs = main.querySelector('.MuiTabs-root');
+  const reports = globalThis.HhrFichaDailyReports.create(() => {});
+
+  const observer = new MutationObserver(() => {});
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  try {
+    // 1. Inserciones propias conocidas de presentación quedan filtradas, mientras un nodo nativo sigue visible.
+    const ownHead = document.createElement('div');
+    ownHead.setAttribute('data-hhr-evo-native-head', '');
+    const ownOpen = document.createElement('button');
+    ownOpen.setAttribute('data-hhr-entry-open', '');
+    const ownProxy = document.createElement('div');
+    ownProxy.setAttribute('data-hhr-round-proxy', 'rest');
+    const nativeCard = document.createElement('section');
+    main.append(ownHead, ownOpen, ownProxy);
+    expect(observer.takeRecords().every(owner.isLayerUpdate)).toBe(true);
+    main.append(nativeCard);
+    expect(observer.takeRecords().some(r => !owner.isLayerUpdate(r))).toBe(true);
+
+    // 2. Con solo uno de los dos informes diarios, refrescos repetidos no generan mutaciones de hidden.
+    reports.refresh(main, tabs, '1');
+    observer.takeRecords();
+    reports.refresh(main, tabs, '1');
+    reports.refresh(main, tabs, '1');
+    expect(observer.takeRecords()).toHaveLength(0);
+  } finally {
+    observer.disconnect();
+    reports.clear();
+  }
+});
+
 it('keeps the replacement and live edits when the old summary queues a final update', () => {
   const owner = copy();
   document.body.innerHTML = '<main><article>Old</article></main>';

@@ -408,6 +408,7 @@
       }
       const analysis = message.vitalAnalysis === true;
       const controls = !analysis && message.vitalControls === true;
+      const vitalFallbackOnly = !analysis && !controls && message.vitalFallback === true;
       const wantVitals = Boolean(message && message.includeVitals);
       const readLegacyVitalForms = async () => {
         const hcpId = text(session.info && (session.info.healthCarePractitionerId || session.info.hcpId)) || '0';
@@ -421,10 +422,23 @@
           if (fb?.status !== 200 || !belongsToEpisode(fb.data,encId,['metaCampList'])) throw new Error('Formulario no verificable');
           return projectVitalForms(fb.data, analysis, controls);
         } catch (error) {
-          if (analysis || controls) throw error;
+          if (analysis || controls || vitalFallbackOnly) throw error;
           return null;
         }
       };
+      if (vitalFallbackOnly) {
+        try {
+          const formVitals = await readLegacyVitalForms();
+          return { ok: true, encId, days, vitals: formVitals, vitalsSource: formVitals?.length ? 'vital-forms' : '' };
+        } catch (error) {
+          return {
+            error: error && error.kind === 'http'
+              ? 'El servidor de Ficha Médico respondió HTTP ' + error.status + '.'
+              : 'No se pudieron consultar los signos vitales en Ficha Médico.',
+            errorCode: error?.message === 'Formulario no verificable' ? 'invalid_response' : undefined,
+          };
+        }
+      }
       try {
         const result = await readJson({
           info: session.info,
@@ -444,16 +458,17 @@
         }
         if (result.status === 204) {
           if (!wantVitals) return { ok: true, encId, days, older, notes: [] };
-          const formVitals = await readLegacyVitalForms();
-          return { ok: true, encId, days, older, notes: [], vitals: formVitals, vitalsSource: formVitals?.length ? 'vital-forms' : '' };
+          return { ok: true, encId, days, older, notes: [], vitals: [], vitalsSource: '', vitalsFallbackPending: true };
         }
         if (!Array.isArray(result.data)) return { error: 'El historial clínico no es verificable.' };
         const notes = project(result.data);
         if (!wantVitals) return { ok: true, encId, days, older, notes };
         const historyVitals = projectVitals(result.data);
-        const vitals = historyVitals.length ? historyVitals : await readLegacyVitalForms();
-        const vitalsSource = historyVitals.length ? 'history' : (vitals?.length ? 'vital-forms' : '');
-        return { ok: true, encId, days, older, notes, vitals, vitalsSource };
+        return {
+          ok: true, encId, days, older, notes, vitals: historyVitals,
+          vitalsSource: historyVitals.length ? 'history' : '',
+          vitalsFallbackPending: !historyVitals.length,
+        };
       } catch (error) {
         // A failed read is not «no evolutions»: the reader says it failed.
         return { error: error && error.kind === 'http' ? 'El servidor de Ficha Médico respondió HTTP ' + error.status + '.' :

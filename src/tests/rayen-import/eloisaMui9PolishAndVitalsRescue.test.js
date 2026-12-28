@@ -177,18 +177,20 @@ describe('DEC-136 — Rescate de Signos vitales (worker + UI + plantillas)', () 
     ]);
   });
 
-  it('el handler del worker respeta contrato includeVitals y usa respaldo VITAL_SIGNS solo si historial viene vacío', async () => {
+  it('el handler del worker desacopla includeVitals del respaldo VITAL_SIGNS y lo ejecuta bajo demanda con vitalFallback', async () => {
     loadInWindow('contratos/message-contract.js');
     loadInWindow('fichamedico/fichamedico-clinical-source.js');
     loadInWindow('ficha/ficha-evolution-notes.js');
 
-    const validation = globalThis.HhrRayenMessageContract.validateRuntimeMessage({
-      type: globalThis.HhrRayenMessageContract.types.EVOLUTION_NOTES_REQUEST,
-      encId: '9001',
-      lookbackDays: 14,
-      includeVitals: true,
-    });
-    expect(validation.ok).toBe(true);
+    for (const extra of [{ includeVitals: true }, { vitalFallback: true }]) {
+      const validation = globalThis.HhrRayenMessageContract.validateRuntimeMessage({
+        type: globalThis.HhrRayenMessageContract.types.EVOLUTION_NOTES_REQUEST,
+        encId: '9001',
+        lookbackDays: 14,
+        ...extra,
+      });
+      expect(validation.ok).toBe(true);
+    }
 
     const calls = [];
     const handler = globalThis.HhrFichaEvolutionNotes.create({
@@ -217,13 +219,21 @@ describe('DEC-136 — Rescate de Signos vitales (worker + UI + plantillas)', () 
     expect(plain).toEqual({ ok: true, encId: '9001', days: 14, older: 60, notes: [] });
     expect(calls).toHaveLength(1);
 
-    // With includeVitals: true and empty history, falls back to VITAL_SIGNS.
-    const rescued = await handler.handle({ encId: '9001', lookbackDays: 14, includeVitals: true }, sender);
+    // With includeVitals: true and empty history, returns notes immediately without blocking on VITAL_SIGNS.
+    const primary = await handler.handle({ encId: '9001', lookbackDays: 14, includeVitals: true }, sender);
+    expect(primary).toEqual({
+      ok: true, encId: '9001', days: 14, older: 60, notes: [], vitals: [], vitalsSource: '', vitalsFallbackPending: true,
+    });
+    expect(calls.some(p => p.includes('/2/VITAL_SIGNS/77'))).toBe(false);
+
+    // Only when vitalFallback: true is requested (empty native card) does the worker fetch VITAL_SIGNS directly.
+    const callsBefore = calls.length;
+    const rescued = await handler.handle({ encId: '9001', lookbackDays: 14, vitalFallback: true }, sender);
     expect(rescued.ok).toBe(true);
     expect(rescued.vitalsSource).toBe('vital-forms');
     expect(rescued.vitals).toHaveLength(1);
     expect(rescued.vitals[0]).toMatchObject({ key: 'SatO2', value: '97%' });
-    expect(calls.some(p => p.includes('/2/VITAL_SIGNS/77'))).toBe(true);
+    expect(calls.slice(callsBefore)).toEqual(['/api/encounter/entrySummary/encounterFormEntry/9001/2/VITAL_SIGNS/77']);
   });
 
   function emptyRescue(readNotes) {
