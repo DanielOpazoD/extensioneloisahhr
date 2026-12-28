@@ -15,15 +15,21 @@
   // A reinjection must give back native attributes before the new observer reads the same dialog.
   const previous = globalThis.HhrFichaDialogs?.dispose?.();
   const OWNER = 'hhrDialogsOwner', token = Math.random().toString(36).slice(2);
-  const { select, words, barDiagnosisLabel, episodeOf, SIGNATURE_RESULT } = globalThis.HhrEloisaMap;
+  const { select, words, episodeOf, SIGNATURE_RESULT } = globalThis.HhrEloisaMap;
   const { owner, pass } = globalThis.HhrFichaMarks;
   const researchMarks = owner('evolution-research-protocol');
   const signatureMarks = owner('signature-confirmation');
   const pendingMarks = owner('pending-changes-confirmation');
   const intentMarks = owner('pending-write-intent');
   const formMarks = owner('form-action-rows');
-  const { create, DANGER, PICKER_NODES, count } = globalThis.HhrFichaDialogParts;
+  const {
+    create, createPatientDetails, createSignatureHelpers, DANGER, PICKER_NODES, count,
+  } = globalThis.HhrFichaDialogParts;
   const dialogParts = create(formMarks, 'data-hhr-dialog');
+  const { patientDetails, clearPatientDetailsActions } = createPatientDetails(formMarks);
+  const {
+    signatureId, signatureGroup, patientContext, signatureContext, signatureActions, signatureParts, sectionNames,
+  } = createSignatureHelpers(signatureMarks, token);
   const AFFIRM = /^(?:s[ií]|aceptar|confirmar|continuar|ok)$/i;
   const SAFE = /^(?:no|cancelar|volver|seguir editando|mantener|cerrar)$/i;
   const DESTRUCTIVE = /\b(?:eliminar|borrar|descartar|anular|suspender|archivar|quitar)\b/i;
@@ -50,7 +56,6 @@
   ];
   let noticeTimer = 0, signatureConfirmedUntil = 0, waitingNotice = null, lastReceipt = null;
   let currentPath = location.pathname;
-  let nextId = 0;
 
   const timeFmt = new Intl.DateTimeFormat('es-CL', { timeZone: 'Pacific/Easter', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const time = date => timeFmt.format(date);
@@ -92,99 +97,6 @@
       });
     }
     return actions;
-  }
-
-  const findNativeTraceButton = () => {
-    const bar = document.querySelector(select.bar);
-    if (!bar) return null;
-    const marked = bar.querySelector('[data-hhr-bar-tool="trace"]');
-    if (marked) return marked;
-    for (const button of bar.querySelectorAll('button[aria-label]')) {
-      const label = globalThis.HhrSharedUtils.foldLower(button.getAttribute('aria-label') || '').replace(/\*/g, '').trim();
-      if (label === 'trazabilidad del paciente') return button;
-    }
-    return null;
-  };
-
-  function syncPatientDetailsTrace(paper) {
-    const nativeTrace = findNativeTraceButton();
-    let actions = paper.querySelector(':scope > [data-hhr-detail-actions]');
-    if (!nativeTrace) {
-      actions?.remove();
-      return;
-    }
-    if (!actions) {
-      actions = document.createElement('div');
-      actions.setAttribute('data-hhr-detail-actions', '');
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.setAttribute('data-hhr-detail-trace', '');
-      button.textContent = 'Trazabilidad del paciente';
-      button.addEventListener('click', () => {
-        const target = findNativeTraceButton();
-        if (!target || target.disabled) return;
-        paper.querySelector(':scope > button.MuiIconButton-root')?.click();
-        target.click();
-      });
-      actions.append(button);
-      paper.append(actions);
-    }
-    const button = actions.querySelector('[data-hhr-detail-trace]');
-    if (button) button.disabled = Boolean(nativeTrace.disabled);
-  }
-
-  function clearPatientDetailsActions(keepSet = null) {
-    for (const actions of document.querySelectorAll('[data-hhr-detail-actions]')) {
-      if (!keepSet || !keepSet.has(actions.parentElement)) actions.remove();
-    }
-  }
-
-  // The green header opens a read-only MUI dialog with three groups of native label/value rows.
-  function patientDetails(paper, activeDetails) {
-    const content = paper.querySelector(select.signatureContent);
-    if (!content) return;
-    const headings = [...content.querySelectorAll(':scope > h6')];
-    const names = [/^informaci[oó]n general$/i, /^informaci[oó]n de contacto$/i, /^informaci[oó]n de hospitalizaci[oó]n$/i];
-    if (headings.length !== names.length || !headings.every((heading, i) => names[i].test(words(heading)))) return;
-    const close = paper.querySelector(':scope > button.MuiIconButton-root');
-    if (!close) return;
-    activeDetails?.add(paper);
-    formMarks.set(paper, 'data-hhr-patient-details', '');
-    formMarks.set(paper, 'aria-label', 'Datos del paciente');
-    formMarks.set(close, 'aria-label', 'Cerrar datos del paciente');
-    const sections = ['general', 'contact', 'stay'];
-    const phones = [];
-    let section;
-    for (const row of content.children) {
-      if (headings.includes(row)) {
-        section = sections[headings.indexOf(row)];
-        const title = {general:'Datos generales', contact:'Contacto', stay:'Hospitalización'}[section];
-        formMarks.set(row, 'data-hhr-detail-title', title);
-        formMarks.set(row, 'aria-label', title);
-      }
-      formMarks.set(row, 'data-hhr-detail-group', section);
-      if (row.matches('.MuiStack-root') && row.children.length === 2 && words(row.firstElementChild).endsWith(':')) {
-        const label = words(row.firstElementChild).replace(/:$/, '').toLocaleLowerCase('es');
-        const value = words(row.lastElementChild);
-        let field = '';
-        if (section === 'general' && label === 'nombre' && value) {
-          field = 'name';
-          formMarks.set(row.lastElementChild, 'role', 'heading');
-          formMarks.set(row.lastElementChild, 'aria-level', '2');
-        }
-        if (section === 'general' && /^(?:run|rut|pasaporte|identificación|identificador|documento de identidad)$/.test(label)) field = 'id';
-        if (section === 'general' && label === 'edad') field = 'age';
-        if (section === 'stay' && label === 'discapacidad') formMarks.set(row, 'data-hhr-detail-group', 'general');
-        if (section === 'stay' && label === 'diagnóstico') field = 'diagnosis';
-        if (section === 'stay' && /^(?:ubicación|cama)$/.test(label)) field = 'bed';
-        if (section === 'contact' && /^teléfono (?:m[oó]vil|fijo)$/.test(label)) phones.push({row, label, value});
-        formMarks.set(row, 'data-hhr-detail-row', field);
-      }
-    }
-    if (new Set(phones.map(phone => phone.label)).size === 2 && phones.every(phone => /^(?:sin información)?$/i.test(phone.value))) {
-      phones.forEach(({row}, index) => formMarks.set(row, 'data-hhr-detail-row', index ? 'hidden-phone' : 'empty-phones'));
-    }
-    syncPatientDetailsTrace(paper);
   }
 
   function markResearchProtocol(paper) {
@@ -230,107 +142,6 @@
   }
   pass('pending-changes-confirmation', main => globalThis.HhrFichaDialogs?.pendingChanges(main), () => globalThis.HhrFichaDialogs?.clearPending());
 
-  function signatureId(element) {
-    const id = element.id || `hhr-signature-${token}-${++nextId}`;
-    signatureMarks.set(element, 'id', id);
-    return id;
-  }
-
-  function readSignatureGroup(group) {
-    const [label, list] = group.children;
-    if (group.children.length !== 2 || label.childElementCount) return;
-    const modified = /^modificaste:?$/i.test(words(label));
-    if (!modified && !/^mantuviste:?$/i.test(words(label))) return;
-    const items = [...list.children];
-    if (items.some(item => !item.matches('p') || item.childElementCount || !words(item)) || (!items.length && words(list))) return;
-    return { group, label, list, modified, items };
-  }
-
-  // Keep the native items where possible. If Eloísa removes the reviewed rows during the
-  // request, project just their labels onto its list slot, with a matching accessible name.
-  function signatureGroup({ group, label, list, items, modified }, names = [], expanded) {
-    const mark = signatureMarks.set;
-    if (!names.length) {
-      mark(group, 'data-hhr-signature', 'empty');
-      return;
-    }
-    mark(group, 'data-hhr-signature', modified ? 'modified' : 'unchanged');
-    mark(list, 'data-hhr-signature', 'list');
-    const visible = new Set();
-    for (const item of items) if (words(item) === names[visible.size]) visible.add(item);
-    if (visible.size === names.length) {
-      mark(list, 'role', 'list');
-    } else {
-      mark(list, 'data-hhr-signature-reviewed', names.join('\n'));
-      mark(list, 'role', 'group');
-      mark(list, 'aria-label', names.join('. '));
-      visible.clear();
-    }
-    for (const item of items) {
-      if (visible.has(item)) mark(item, 'role', 'listitem');
-      else mark(item, 'data-hhr-signature-omitted', '');
-    }
-    if (modified) {
-      mark(label, 'data-hhr-signature', 'label');
-      return;
-    }
-    mark(label, 'data-hhr-signature', 'toggle');
-    mark(label, 'role', 'button');
-    mark(label, 'tabindex', '0');
-    mark(label, 'aria-label', names.length === 1 ? '1 sección sin cambios' : `${names.length} secciones sin cambios`);
-    mark(label, 'aria-expanded', String(expanded));
-    mark(label, 'aria-controls', signatureId(list));
-  }
-
-  function patientContext() {
-    const name = document.querySelector(select.barName);
-    const patient = words(name);
-    const label = barDiagnosisLabel(document);
-    const value = label && name?.closest(select.barPatient)?.contains(label) ? words(label.nextElementSibling) : '';
-    return { patient, diagnosis: value.replace(/^:\s*/, '').replace(/^[—–-]$/, '') };
-  }
-
-  function signatureContext(paper, title, date, { patient, diagnosis }) {
-    if (!patient) return;
-    const mark = signatureMarks.set;
-    mark(title, 'data-hhr-signature-patient', patient);
-    if (diagnosis) mark(date, 'data-hhr-signature-diagnosis', diagnosis);
-    const existing = signatureMarks.original(paper, 'aria-description');
-    const description = [existing, `Paciente ${patient}.`, diagnosis && `Diagnóstico ${diagnosis}.`].filter(Boolean).join(' ');
-    mark(paper, 'aria-description', description);
-  }
-
-  function signatureActions(actions) {
-    const mark = signatureMarks.set;
-    mark(actions, 'data-hhr-signature', 'actions');
-    // Its label changes to «Firmando» while the native action is disabled.
-    mark(actions, 'aria-live', 'polite');
-    for (const button of actions.querySelectorAll('button')) {
-      const text = words(button);
-      const busy = /^firmando\b/i.test(text);
-      if (/^volver$/i.test(text)) {
-        mark(button, 'data-hhr-confirm-action', 'back');
-      } else if (button.matches('[type="submit"]') || /^firmar$/i.test(text) || busy) {
-        mark(button, 'data-hhr-confirm-action', 'sign');
-        if (busy) {
-          mark(button, 'data-hhr-signature-busy', '');
-          mark(button.querySelector('[role="progressbar"]'), 'aria-label', 'Firmando');
-        }
-      }
-    }
-  }
-
-  function signatureParts(paper) {
-    const title = paper?.querySelector(select.signatureTitle);
-    const date = title?.nextElementSibling;
-    if (!/^confirmar firma$/i.test(words(title)) || !/^fecha y hora:/i.test(words(date))) return;
-    const content = paper.querySelector(select.signatureContent);
-    if (!content) return;
-    const actions = paper.querySelector(select.signatureActions);
-    const groups = [...content.querySelectorAll(select.signatureGroup)].map(readSignatureGroup).filter(Boolean);
-    return { title, date, content, actions, groups };
-  }
-  const sectionNames = groups => Object.fromEntries(groups.map(({ modified, items }) => [modified ? 'modified' : 'unchanged', items.map(words)]));
   function signature(paper) {
     if (paper.closest('.MuiModal-hidden,[hidden]')) { reviews.delete(paper); return; }
     if (!paper.matches('[role="dialog"]') || paper.closest('[aria-hidden="true"]')) return;

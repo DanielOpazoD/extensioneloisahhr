@@ -375,14 +375,260 @@
     return marks;
   }
 
+  const byId = (root, id) => {
+    const el = root.isConnected ? document.getElementById(id) : null;
+    return el && root.contains(el) ? el : (el || !root.isConnected ? root.querySelector('#' + id) : null);
+  };
+  const cardOf = el => el?.matches('.MuiCard-root') ? el : el?.querySelector('.MuiCard-root');
+  const breakpoints = { xs: 0, sm: 600, md: 900, lg: 1200, xl: 1536 };
+  function gridSpan(peer) {
+    const fraction = getComputedStyle(peer).flexBasis;
+    if (/^\d+(?:\.\d+)?%$/.test(fraction)) return Math.max(1, Math.min(12, Math.round(parseFloat(fraction) * 12 / 100)));
+    let min = -1, span = 12;
+    for (const name of peer.classList) {
+      const match = /^MuiGrid-grid-(xs|sm|md|lg|xl)-([1-9]|1[0-2])$/.exec(name);
+      if (!match) continue;
+      const width = breakpoints[match[1]];
+      if (width > min && width <= innerWidth) { min = width; span = Number(match[2]); }
+    }
+    return span;
+  }
+  // Pure geometry. The native sections stay in DOM order, even when the panel opens upwards.
+  function planTiles(items, available, inset, padding, trigger, viewport) {
+    const width = trigger ? Math.min(560, available) : available;
+    const step = 16;
+    let top = padding, x = 0, line = 0, indent = inset;
+    const placements = items.map(item => {
+      let wrap = false;
+      if (item.lead) {
+        if (line) top += line + (trigger ? 6 : 2);
+        x = inset; line = 0; indent = inset + item.labelOffset;
+      } else if (x + step + item.width > width - inset && x > indent) {
+        top += line + 2; x = indent; line = 0; wrap = true;
+      } else x += step;
+      const result = { top, x, wrap };
+      x += item.width; line = Math.max(line, item.height);
+      return result;
+    });
+    if (!trigger) return { placements, panel: null };
+    const height = top + line + padding;
+    const below = viewport - trigger.bottom;
+    const above = below < height + 8 && trigger.top > below;
+    const gap = trigger.height / 2 + 5;
+    return { placements, panel: { width, height, offset: above ? -gap - height : gap } };
+  }
+  const ROUND_SECTION_IDS = new Set([
+    'vitalSignsEntry', 'vitalSignEntryForm', 'alertEntrySection', 'medicationEntrySection', 'freeIndicationEntrySection',
+    'diagnosisEntrySection', 'procedureOrderEntrySection', 'inputOutputHydricBalanceEntrySection', 'procedureEntrySection',
+    'referralRequestEntrySection', 'diagnosisTestEntrySection', 'operationTheaterRequestEntrySection', 'invasiveDeviceEntrySection',
+  ]);
+  const ALL_SECTION_IDS = [...ROUND_SECTION_IDS, 'dilutionEntrySection'];
+  const ORDER_BLEED_IDS = new Set([
+    'medicationEntrySection', 'dilutionEntrySection', 'freeIndicationEntrySection', 'procedureOrderEntrySection',
+  ]);
+  const TABLE_BLEED_IDS = new Set([
+    'inputOutputHydricBalanceEntrySection', 'procedureEntrySection', 'referralRequestEntrySection',
+    'diagnosisTestEntrySection', 'operationTheaterRequestEntrySection', 'invasiveDeviceEntrySection',
+  ]);
+  const isTableNode = el => Boolean(el && (el.matches('table,.MuiTableContainer-root') || (el.matches('.MuiPaper-root') &&
+    el.childElementCount === 1 && el.firstElementChild.matches('.MuiTableContainer-root') &&
+    el.firstElementChild.querySelector(':scope > table'))));
+  const isOrderBleedBody = body => {
+    const kids = body ? [...body.children] : [];
+    if (!kids.length) return false;
+    const start = kids[0].matches('[data-hhr-reading="order-validator"]') ? 1 : 0;
+    const end = kids.length - start > 1 && kids.at(-1).matches('form') ? kids.length - 1 : kids.length;
+    return end - start === 1 && isTableNode(kids[start]);
+  };
+  const setSurfaceAttr = (map, el, name, value) => {
+    if (!el) return;
+    let attrs = map.get(el);
+    if (!attrs) map.set(el, attrs = new Map());
+    attrs.set(name, value);
+  };
+  function computeSurfaceMarks(round, attribute = 'data-hhr-round') {
+    const attrs = new Map();
+    if (!round) return attrs;
+    const directChildren = [...round.children];
+    const noteIdx = directChildren.findIndex(el => el.getAttribute(attribute) === 'note');
+    const handoffIdx = directChildren.findIndex(el => el.getAttribute(attribute) === 'handoff');
+    const leadStop = noteIdx >= 0 && handoffIdx >= 0 ? Math.min(noteIdx, handoffIdx) : -1;
+    for (let i = 0; i < directChildren.length; i += 1) {
+      const child = directChildren[i];
+      const role = child.getAttribute(attribute);
+      if (i < leadStop && role !== 'peer') setSurfaceAttr(attrs, child, 'data-hhr-round-lead-before', '');
+      if (child.matches(GRID_ITEM) && child.childElementCount === 1 && ROUND_SECTION_IDS.has(child.firstElementChild.id)) {
+        setSurfaceAttr(attrs, child, 'data-hhr-round-item', 'section');
+      }
+      if (role === 'before' && child.matches(GRID_ITEM) && child.querySelector(':scope > [data-hhr-update-label]') &&
+          child.querySelector('form :is(input,.MuiPickersTextField-root)')) {
+        setSurfaceAttr(attrs, child, 'data-hhr-round-before', 'daily-form');
+      }
+      if (role === 'peer') {
+        if (!byId(child, 'medicationEntrySection') && child.querySelector(EMPTY_CARD)) {
+          setSurfaceAttr(attrs, child, 'data-hhr-round-empty', child.querySelector('label') ? 'filtered' : '');
+        }
+        for (const kid of child.children) {
+          const cards = (kid.id === 'restEntrySection' || kid.id === 'nutritionOrderEntrySection')
+            ? [...kid.children] : (kid.id === 'rest' || kid.id === 'nutritionOrder') ? [kid] : [];
+          for (const c of cards) if (c.matches('.MuiCard-root')) setSurfaceAttr(attrs, c, 'data-hhr-round-care-pending', '');
+        }
+      }
+      if (role === 'note') {
+        for (let cell = byId(child, 'observationEntrySection')?.parentElement; cell && cell !== child; cell = cell.parentElement) {
+          if (cell.matches(GRID_ITEM)) setSurfaceAttr(attrs, cell, 'data-hhr-round-note-cell', '');
+        }
+      }
+      if (role === 'note' || role === 'vitals' || role === 'alerts' || role === 'diagnosis') {
+        for (const card of child.querySelectorAll('.MuiCard-root')) {
+          const content = card.querySelector(':scope > .MuiCardContent-root');
+          if (content?.firstElementChild?.matches('.MuiSkeleton-root') && !content.querySelector(':scope > :not(.MuiSkeleton-root)')) {
+            setSurfaceAttr(attrs, card, 'data-hhr-round-placeholder', '');
+          }
+        }
+      }
+    }
+    for (const req of round.querySelectorAll('[data-hhr-round="empty-request"]')) {
+      setSurfaceAttr(attrs, req, 'data-hhr-round-empty', req.querySelector('label') ? 'filtered' : '');
+    }
+    for (const care of round.querySelectorAll(CARE)) {
+      const careState = care.querySelector('[data-hhr-round="care-row"]')
+        ? 'rows compact' : care.getAttribute(attribute) === 'care-card' ? 'card compact' : 'plain';
+      setSurfaceAttr(attrs, care, 'data-hhr-round-care', careState);
+      for (const grid of care.querySelectorAll('.MuiGrid-container')) {
+        const tokens = [];
+        if (grid.querySelector(`:scope > :is(${GRID_ITEM}) [data-hhr-round="care-row"]`)) {
+          tokens.push('rows');
+          for (const item of grid.children) {
+            if (item.matches(GRID_ITEM) && item.querySelector('[data-hhr-round="care-empty"]')) {
+              setSurfaceAttr(attrs, item, 'data-hhr-round-care-item', 'empty');
+            }
+          }
+        }
+        if (grid.querySelector(':scope > [data-hhr-round="care-hidden"]')) tokens.push('hidden');
+        if (tokens.length) setSurfaceAttr(attrs, grid, 'data-hhr-round-care-grid', tokens.join(' '));
+      }
+    }
+    for (const hidden of round.querySelectorAll('[data-hhr-round="care-hidden"]')) {
+      const grid = hidden.parentElement;
+      if (grid?.matches('.MuiGrid-container') && !attrs.get(grid)?.has('data-hhr-round-care-grid')) {
+        setSurfaceAttr(attrs, grid, 'data-hhr-round-care-grid', 'hidden');
+      }
+    }
+    for (const card of round.querySelectorAll('[data-hhr-round="care-card"], [data-hhr-round="care-row"]')) {
+      setSurfaceAttr(attrs, card, 'data-hhr-round-care-entry', '');
+      if (card.querySelector('.MuiCardHeader-subheader[data-hhr-update-label]:not([data-hhr-round="same-stamp"])')) {
+        setSurfaceAttr(attrs, card, 'data-hhr-round-care-stamp', '');
+      }
+      for (const wrap of card.querySelectorAll('.MuiCardContent-root :is(.MuiStack-root,.MuiBox-root)')) {
+        if (wrap.querySelector(':scope > [data-hhr-round="care-value"]')) {
+          setSurfaceAttr(attrs, wrap, 'data-hhr-round-care-wrap', 'value');
+        }
+      }
+      for (const box of card.querySelectorAll(':is([data-hhr-round="care-value"],[data-hhr-round="care-observation"]) > .MuiBox-root')) {
+        if (box.childElementCount === 1 && box.firstElementChild.matches('.MuiTypography-root')) {
+          setSurfaceAttr(attrs, box, 'data-hhr-round-care-wrap', 'inline-text');
+        }
+      }
+    }
+    for (const statusCard of round.querySelectorAll('[data-hhr-reading="status-card"]')) {
+      const action = statusCard.querySelector(':scope > .MuiCardHeader-root > .MuiCardHeader-action');
+      if (action?.querySelector('[data-hhr-reading-toggle="suspended"]')) {
+        setSurfaceAttr(attrs, action, 'data-hhr-round-action', 'suspended');
+      }
+      for (const kid of statusCard.children) {
+        if (kid.querySelector('[data-hhr-reading="status-message"],[data-hhr-reading="status-denied"]')) {
+          setSurfaceAttr(attrs, kid, 'data-hhr-round-status-slot', '');
+        }
+      }
+    }
+    const vitalGrid = ['vitalSignsEntry', 'vitalSignEntryForm'].map(id => byId(round, id))
+      .find(el => el?.closest('[data-hhr-round="vitals"]'))?.querySelector('[data-hhr-reading="vital-grid"]');
+    if (vitalGrid) {
+      const tiles = [...vitalGrid.children].filter(el => el.matches('[data-hhr-reading="vital-tile"]'));
+      const tokens = [];
+      if (tiles.length >= 9) tokens.push('ge9');
+      if (tiles.length === 9 && tiles[0]?.querySelector('[data-hhr-reading="vital-pam"]')) tokens.push('pam9');
+      if (tokens.length) setSurfaceAttr(attrs, vitalGrid, 'data-hhr-round-vital-grid', tokens.join(' '));
+    }
+    const qIn = (id, role, sel, el = byId(round, id)) =>
+      el?.closest('[data-hhr-round="' + role + '"]') ? el.querySelectorAll(sel) : [];
+    for (const block of qIn('evolution', 'note', '[data-hhr-evolution-block]:not([data-hhr-evo-duplicate])')) {
+      if (!block.querySelector(':scope > [data-hhr-note-text]')) continue;
+      setSurfaceAttr(attrs, block, 'data-hhr-round-note-block', '');
+      for (const box of block.children) {
+        if (box.matches('.MuiBox-root') && box.childElementCount === 1 && box.firstElementChild.matches('button[data-hhr-note-disclosure]')) {
+          setSurfaceAttr(attrs, box, 'data-hhr-round-note-toggle', '');
+        }
+      }
+    }
+    for (const stack of qIn('diagnosisEntrySection', 'diagnosis', ':scope > .MuiCard-root td:nth-child(2) > .MuiStack-root')) {
+      const pair = stack.children.length >= 2 && stack.firstElementChild.matches('.MuiBox-root,.MuiTypography-root') &&
+        stack.children[1].matches('.MuiBox-root,.MuiTypography-root');
+      if (!pair) continue;
+      const both = Boolean(stack.firstElementChild.textContent.trim() && stack.children[1].textContent.trim());
+      setSurfaceAttr(attrs, stack, 'data-hhr-round-diag-stack', both ? 'pair' : '');
+    }
+    const alertCard = cardOf(directChildren.find(el => el.getAttribute(attribute) === 'alerts'));
+    for (const stack of alertCard?.querySelectorAll(':scope > .MuiCardContent-root > .MuiStack-root') || []) {
+      if (stack.querySelector('[data-hhr-reading-toggle="alert"]')) {
+        setSurfaceAttr(attrs, stack, 'data-hhr-round-alert-toggle', '');
+      }
+    }
+    const med = byId(round, 'medicationEntrySection');
+    if (med?.parentElement.matches('[data-hhr-round="peer"]')) setSurfaceAttr(attrs, med.parentElement, 'data-hhr-round-medication', '');
+    if (med?.childElementCount === 1 && med.firstElementChild.id === 'dilutionEntrySection' &&
+        med.firstElementChild.childElementCount === 1 && med.firstElementChild.firstElementChild.matches('.MuiCard-root')) {
+      setSurfaceAttr(attrs, med, 'data-hhr-round-section', 'wrap');
+    }
+    for (const id of ALL_SECTION_IDS) {
+      const sec = byId(round, id);
+      if (!sec || sec.childElementCount !== 1) continue;
+      const only = sec.firstElementChild;
+      if (only.matches('.MuiCard-root:not([data-hhr-reading="status-card"])')) {
+        setSurfaceAttr(attrs, sec, 'data-hhr-round-section', 'card');
+        const heading = only.querySelector(':scope > .MuiCardHeader-root > .MuiCardHeader-content');
+        if (heading?.querySelector(':scope > [data-hhr-update-label]')) {
+          setSurfaceAttr(attrs, heading, 'data-hhr-round-heading', 'updated');
+        }
+        if (TABLE_BLEED_IDS.has(id)) {
+          const body = only.querySelector(':scope > .MuiCardContent-root');
+          if (body?.querySelector('table')) {
+            setSurfaceAttr(attrs, body, 'data-hhr-round-bleed', 'table');
+            for (const part of body.children) {
+              if (!part.matches('table,.MuiTableContainer-root') && !part.querySelector('table')) {
+                setSurfaceAttr(attrs, part, 'data-hhr-round-inset', '');
+              }
+            }
+          }
+        }
+      }
+      if (ORDER_BLEED_IDS.has(id) && only.matches('.MuiCard-root')) {
+        const body = only.querySelector(':scope > .MuiCardContent-root');
+        if (isOrderBleedBody(body)) setSurfaceAttr(attrs, body, 'data-hhr-round-bleed', 'orders');
+      }
+      if ((id === 'diagnosisEntrySection' || id === 'procedureOrderEntrySection') &&
+          only.matches('[data-hhr-reading="status-card"]')) {
+        setSurfaceAttr(attrs, sec, 'data-hhr-round-section', 'empty');
+      }
+    }
+    return attrs;
+  }
+
   globalThis.HhrFichaRoundMap = Object.freeze({
     EMPTY_CARD,
+    GRID_ITEM,
     HOLDS,
     CARE,
     FRAME_HOLDS,
     FRAME_ROLES,
     RAIL,
     PAGE,
+    byId,
+    cardOf,
+    gridSpan,
+    planTiles,
+    computeSurfaceMarks,
     layout,
     measureVisibility,
   });

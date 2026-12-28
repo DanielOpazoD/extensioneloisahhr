@@ -116,75 +116,9 @@
       sendReport: report => sendMessage({ type: runtimeMessages.ELOISA_DRIFT_REPORT, report }),
     });
 
-    const onWorklistEdit = async event => {
-      const button = event.target.closest?.('button[data-hhr-edit-episode]');
-      if (!event.isTrusted || !button || !uiLifecycle.owns() ||
-          !/^\/dashboard\/encounter-list-nurse\/?$/.test(location.pathname) ||
-          !button.closest('table[data-hhr-compact-worklist]')) return;
-      event.stopPropagation();
-      if (button.disabled) return;
-      button.disabled = true;
-      try {
-        const result = await sendMessage({
-          type: runtimeMessages.WORKLIST_PATIENT_EDIT,
-          encId: button.dataset.hhrEditEpisode,
-        });
-        if (!result?.ok && active) {
-          showPageNotice(result?.error || 'No se pudo abrir Gestión de Camas.', { title: 'Modificar paciente', error: true });
-        }
-      } finally {
-        button.disabled = false;
-      }
-    };
-    document.addEventListener('click', onWorklistEdit, { capture:true, signal });
-
-    const onWorklistCopyRun = async event => {
-      const button = event.target.closest?.('button[data-hhr-copy-run]');
-      const run = button?.dataset.hhrCopyRun;
-      if (!event.isTrusted || !uiLifecycle.owns() ||
-          !globalThis.HhrEloisaMap.isWorklist(location) ||
-          !/^\d{1,9}-[\dK]$/.test(run) || !button.closest('table[data-hhr-compact-worklist]')) return;
-      event.stopPropagation();
-      try {
-        await sharedUtils.copyText(run);
-        if (active) showPageNotice('RUN copiado.', { title: 'Portapapeles', duration: 1600 });
-      } catch {
-        if (active) showPageNotice('No se pudo copiar el RUN.', { title: 'Portapapeles', error: true });
-      }
-    };
-    document.addEventListener('click', onWorklistCopyRun, { capture:true, signal });
-    const pendingWorklistPrints = new Set();
-    const onWorklistPrint = async event => {
-      if (!event.isTrusted || !uiLifecycle.owns() || !globalThis.HhrEloisaMap.isWorklist(location) ||
-          !event.target.closest?.('table[data-hhr-compact-worklist] td.hhr-worklist-documents')) return;
-      const button = event.target.closest('button[data-hhr-print-document]');
-      if (!button) return globalThis.HhrPrescriptionContentRuntime.printMenu(event,signal);
-      if (button.disabled || !button.parentElement.validTarget?.()) return;
-      const cell = button.closest('td.hhr-worklist-documents'), printer = cell.querySelector('[data-hhr-print-menu]');
-      button.parentElement.hidePopover(); printer.focus({preventScroll:true});
-      const encId = cell.dataset.hhrWorklistEpisode, documentKind = button.dataset.hhrPrintDocument;
-      if (!/^[1-9]\d*$/.test(encId) || !['indications', 'prescription'].includes(documentKind)) return;
-      event.stopPropagation();
-      const key = encId + '/' + documentKind;
-      if (pendingWorklistPrints.has(key)) return;
-      pendingWorklistPrints.add(key);
-      printer.setAttribute('aria-busy', 'true');
-      try {
-        const result = await sendMessage({
-          type: runtimeMessages.WORKLIST_DOCUMENT_PRINT_REQUEST,
-          encId,
-          documentKind,
-          expectedPatientId: cell.dataset.hhrWorklistPatient,
-        });
-        if (!result?.ok && active) {
-          showPageNotice(result?.error || 'No se pudo abrir la impresión.', { title: 'Imprimir', error: true });
-        }
-      } finally {
-        pendingWorklistPrints.delete(key);
-        printer.removeAttribute('aria-busy');
-      }
-    };
-    document.addEventListener('click', onWorklistPrint, { capture:true, signal });
+    globalThis.HhrPrescriptionContentRuntime.bindWorklistInteractions({
+      signal, uiLifecycle, sendMessage, runtimeMessages, sharedUtils, showPageNotice, isActive: () => active,
+    });
 
     let clinicalWriteClientRuntime = null;
     const ensureClinicalWriteClient = () => {
@@ -264,30 +198,13 @@
       connectionBadgeRuntime.invalidateBadge();
     };
 
-    let handoffReceipt = 0;
     const onRuntimeMessage = (message, _sender, sendResponse) => {
       if (message?.type === 'HHR_PRINT_IN_FICHA') {
         sendResponse({ok:active && uiLifecycle.owns() && globalThis.HhrPrescriptionContentRuntime.receivePrint(message, _sender)});
         return;
       }
-      if (message?.type === 'RAYEN_NURSING_HANDOFF_CONFIRMED' && _sender.id === chrome.runtime.id &&
-          /^[1-9]\d*$/.test(message.episode) && /^\d{4}-\d{2}-\d{2}$/.test(message.date) &&
-          ['day', 'night'].includes(message.shift)) {
-        const button = document.querySelector(`button[data-hhr-handoff-episode="${message.episode}"]`);
-        if (button) {
-          const label = 'Guardado en HHR · ' + (message.shift === 'day' ? 'Día' : 'Noche') +
-            ' · ' + message.date.split('-').reverse().join('-');
-          const receipt = String(++handoffReceipt);
-          button.dataset.hhrHandoffConfirmed = receipt;
-          button.title = label;
-          button.setAttribute('aria-label', label + '. Abrir entrega de turno');
-          setTimeout(() => {
-            if (button.dataset.hhrHandoffConfirmed !== receipt) return;
-            delete button.dataset.hhrHandoffConfirmed;
-            button.title = 'Abrir entrega de turno';
-            button.setAttribute('aria-label', button.title);
-          }, 8000);
-        }
+      if (message?.type === 'RAYEN_NURSING_HANDOFF_CONFIRMED') {
+        globalThis.HhrPrescriptionContentRuntime.showHandoffConfirmed(message, _sender);
         return;
       }
       if (message?.type === 'RAYEN_EXTENSION_FICHA_UI_PING') {
@@ -648,9 +565,7 @@
       scheduleEnsureButton();
     });
     let barPosFrame = 0;
-    const hasAccountTrigger = () => Boolean(document.querySelector('header.MuiAppBar-root button[aria-controls="menu-appbar"]') ||
-      [...document.querySelectorAll('header.MuiAppBar-root button[aria-haspopup], header.MuiAppBar-root button[aria-controls]')].some(
-        b => !b.closest('[data-hhr-ops-account-slot], #hhr-clinical-operations-bar') && b.querySelector('.MuiAvatar-root')));
+    const { hasAccountTrigger, isRelevantMutation } = globalThis.HhrPrescriptionContentRuntime;
     const flushOperationsBarPosition = () => {
       barPosFrame = 0;
       if (!active || !uiLifecycle.owns() || isAuthRoute()) return;
@@ -665,27 +580,9 @@
       }
     };
 
-    // React can replace a summary card inside an animation frame without resizing main.
-    // Re-arm the existing pre-paint pass only for structural inserts. The usual frame
-    // still wins when it arrives first, and clears stale so the observer does no work.
-    const { cardTitle, summaryActionsMenu } = globalThis.HhrEloisaMap.select;
-    const cardParts = 'section[id],.MuiCard-root,.MuiCardHeader-root,.MuiCardContent-root,.MuiGrid-root,' + cardTitle;
-    // Nursing can render the round without the medical section rail or its grid markers.
-    const summaryGrid = '[data-hhr-round="frame"],[data-hhr-summary-grid],[data-hhr-ficha-summary-grid]';
-    const redrawsSummary = record => {
-      if (record.type !== 'childList') return false;
-      // A new grid has no marks yet. Recognise it by the grid React detached.
-      for (const node of record.removedNodes) {
-        if (node.nodeType !== 1) continue;
-        if (node.matches(summaryGrid) || (record.target === watched && node.querySelector(summaryGrid))) return true;
-      }
-      for (const node of record.addedNodes) {
-        if (node.nodeType !== 1 || !node.isConnected) continue;
-        if (node.matches(cardParts) && node.closest(summaryGrid)) return true;
-        if (node.matches(summaryActionsMenu) || (node.classList.contains('MuiSpeedDial-root') && node.querySelector(summaryActionsMenu))) return true;
-      }
-      return false;
-    };
+    const redrawsSummary = globalThis.HhrPrescriptionContentRuntime.createSummaryRedrawDetector(
+      globalThis.HhrEloisaMap.select
+    );
 
     const onMutations = records => {
       if (!active || !uiLifecycle.owns()) return;
@@ -698,7 +595,7 @@
       if (sameRoute && !stale && fichaTheme === 'compact' && watched?.isConnected && !document.hidden &&
           fichaView?.nativePresentation?.refreshTimes?.(relevant)) return;
       if (!rearmed && sameRoute && fichaView && fichaTheme === 'compact' && lateFrame && watched?.isConnected && !document.hidden &&
-          relevant.some(redrawsSummary)) {
+          relevant.some(record => redrawsSummary(record, watched))) {
         lateFrame.unobserve(watched); lateFrame.observe(watched); rearmed = true;
       }
       if (relevant.every(record => record.attributeName === 'aria-busy')) {
@@ -708,18 +605,7 @@
       if (needsWorklist(pathname)) void ensureWorklistBundle();
       worklistPresentation?.refresh(pathname, relevant);
       if (!barPosFrame && !document.hidden) barPosFrame = requestAnimationFrame(flushOperationsBarPosition);
-      if (relevant.some(record => {
-        if (record.type === 'attributes' && ['title', 'datetime'].includes(record.attributeName)) {
-          return !!record.target.closest('[data-hhr-reading="vital-time"]');
-        }
-        if (record.type !== 'characterData') return true;
-        const label = record.target.parentElement;
-        const presented = '[data-hhr-ficha-summary-card],[data-hhr-reading],[data-hhr-update-label],' +
-          '[data-hhr-note-disclosure],[data-hhr-history-timeline] .MuiCardHeader-root';
-        if (label?.closest(presented)) return true;
-        return label?.matches('.MuiChip-root > .MuiChip-label') &&
-          (label.textContent.trim() === 'Nuevo' || label.parentElement.hasAttribute('data-hhr-history-new'));
-      })) scheduleEnsureButton();
+      if (relevant.some(isRelevantMutation)) scheduleEnsureButton();
     };
     const watchText = uiLifecycle.watchFicha({
       hub:globalThis.HhrDomObserverHub, signal, refresh:scheduleEnsureButton,

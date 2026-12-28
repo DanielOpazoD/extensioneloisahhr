@@ -306,5 +306,134 @@
     }
   }
 
-  globalThis.HhrFichaVitalStrip = Object.freeze({ create, identify, isArterialPair, readAge, groupTimes });
+  function vitalLabel(el, compact) {
+    const children = [...el.children];
+    // The native medical card puts its caption beside the label's text node, in a MUI Box.
+    // Read the name separately so a unit or extra detail in that Box remains on screen.
+    if (compact && el.matches('.MuiTypography-root') && children.some(child => child.matches('.MuiBox-root')) &&
+        children.every(child => child.matches('.MuiBox-root,sup,sub'))) {
+      const name = [...el.childNodes].filter(node =>
+        node.nodeType === Node.TEXT_NODE || (node.nodeType === Node.ELEMENT_NODE && node.matches('sup,sub'))
+      ).map(node => node.textContent).join('').trim();
+      const sign = identify(name);
+      if (sign) return sign;
+    }
+    // A unit may be typeset inside the label, e.g. O<sub>2</sub>.
+    if (children.every(child => child.matches('sub,sup,b,strong,em,span')) &&
+        !children.some(child => identify(child.textContent))) return identify(el.textContent);
+  }
+  const hospitalClock = new Intl.DateTimeFormat('es-CL', {
+    timeZone: 'Pacific/Easter', dateStyle: 'short', timeStyle: 'short',
+  });
+  function measurementSource(detail) {
+    // Metadata belongs to this measurement only. The card header describes the section update.
+    const time = detail.matches('time') ? detail : detail.querySelector(':scope > time:only-child');
+    const hint = (time?.getAttribute('title') || detail.getAttribute('title') || '').trim();
+    if (/\b(?:[01]?\d|2[0-3]):[0-5]\d\b/.test(hint)) return hint;
+    const author = /^(?:autor(?:a)?|profesional|registrad[oa] por)\s*:/i.test(hint) ? hint : '';
+    const iso = time?.dateTime;
+    if (!iso || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:\d{2})$/i.test(iso)) return author;
+    const instant = new Date(iso);
+    return Number.isFinite(instant.getTime()) ? [hospitalClock.format(instant), author].filter(Boolean).join(' · ') : author;
+  }
+  function markTiles(card, next, compact, elapsed, older, sources, labelsToShorten, shared, flagged) {
+    // Rebuild on each refresh. Eloísa reuses nodes when switching patients.
+    const signMap = new Map();
+    for (const el of card.querySelectorAll('span,p,dt,h4,h5,h6,div')) {
+      if (el.closest('table,dialog,[role=dialog],.hhr-ficha-vitals')) continue;
+      const sign = vitalLabel(el, compact);
+      if (sign) signMap.set(el, sign);
+    }
+    if (signMap.size < 2) return;
+    const labels = [...signMap.keys()];
+    let grid = labels[0].parentElement;
+    while (grid !== card && !labels.every(el => grid.contains(el))) grid = grid.parentElement;
+    const tiles = [...grid.children];
+    const tileLabels = new Map();
+    for (const label of labels) {
+      if (label === grid) return;
+      let tile = label;
+      while (tile.parentElement !== grid) tile = tile.parentElement;
+      if (tileLabels.has(tile)) return; // Ambiguous grouping. Leave the native grid intact.
+      tileLabels.set(tile, label);
+    }
+    if (!tiles.every(tile => tileLabels.has(tile) ||
+        (compact && tile.matches('.MuiCard-root') && tile.querySelector(':scope > .MuiCardContent-root')))) return;
+    next.set(grid, 'vital-grid');
+    const ages = [];
+    let measured = 0, excluded = 0;
+    for (const tile of tiles) {
+      next.set(tile, 'vital-tile');
+      // Keep an unrecognised native card intact alongside known measurements.
+      const nativeLabel = tileLabels.get(tile);
+      if (!nativeLabel) continue;
+      const sign = signMap.get(nativeLabel);
+      let shell = tile;
+      while (shell.childElementCount === 1 && shell.firstElementChild !== nativeLabel) {
+        shell = shell.firstElementChild;
+        next.set(shell, 'vital-inner');
+      }
+      const [title, value, ...details] = shell.children;
+      if (!(compact ? title?.contains(nativeLabel) : nativeLabel === title) || !value ||
+          !/^[−+<>≤≥-]?\s*\d/.test(value.textContent.trim()) ||
+          shell.querySelector('button,input,select,textarea,a,svg,[contenteditable],[role="button"]') ||
+          [...shell.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim())) continue;
+      if (compact && sign.hideCompact) {
+        next.set(tile, 'vital-ear');
+        excluded++;
+        continue;
+      }
+      next.set(title, 'vital-label');
+      measured++;
+      if (compact) {
+        const caption = nativeLabel.querySelector(':scope > .MuiBox-root')?.textContent.trim();
+        if (sign.label && (!sign.pairedPressure || isArterialPair(value.textContent, caption) ||
+            (value.firstElementChild && isArterialPair(value.firstElementChild.textContent, caption)))) {
+          labelsToShorten.set(nativeLabel, sign);
+        }
+      }
+      // Pressure has a value row (two numbers separated by a slash) and a separate PAM row.
+      const [pressure, pam] = value.children;
+      if (compact && value.childElementCount === 2 && /^\s*\d+\s*\/\s*\d+\s*$/.test(pressure.textContent) &&
+          /^\s*pam\s*:\s*\d+(?:[.,]\d+)?\s*$/i.test(pam.textContent)) {
+        next.set(value, 'vital-pressure-group');
+        next.set(pressure, 'vital-value');
+        next.set(pam, 'vital-pam');
+      } else next.set(value, 'vital-value');
+      // Eloísa paints a value out of its range in pure red. The value is flagged so that the view draws it in
+      // the ink of every value (the owner asked for the signs without red, 27-11-2026). Its own red says it
+      // is flagged; once flagged, the ink this view gave it no longer shows that red, so the mark stays.
+      if (compact) {
+        const readings = value.childElementCount === 2 && next.get(value) === 'vital-pressure-group'
+          ? [value.firstElementChild] : [value];
+        for (const reading of readings) {
+          if (reading.hasAttribute('data-hhr-vital-flag')) { flagged.add(reading); continue; }
+          const [r, g, b] = (getComputedStyle(reading).color.match(/\d+/g) || []).map(Number);
+          if (r >= 180 && g <= 90 && b <= 90) flagged.add(reading);
+        }
+      }
+      const tileAges = [];
+      for (const detail of details) {
+        if (/^pam\s*:/i.test(detail.textContent.trim())) next.set(detail, 'vital-pam');
+        else {
+          const age = readAge(detail, elapsed, compact);
+          if (!age) continue;
+          next.set(detail, 'vital-time');
+          if (compact && Number.isSafeInteger(age.minutes + age.precision)) tileAges.push(age);
+        }
+      }
+      if (tileAges.length === 1) {
+        ages.push(tileAges[0]);
+        const source = measurementSource(tileAges[0].detail);
+        if (source) sources.set(shell, source);
+      }
+    }
+    const complete = compact && ages.length === measured && measured === tiles.length - excluded;
+    groupTimes(card, ages, complete, elapsed, older, shared);
+    if (complete && ages.length) return { card, details: ages.map(age => age.detail) };
+  }
+
+  globalThis.HhrFichaVitalStrip = Object.freeze({
+    create, identify, isArterialPair, readAge, groupTimes, vitalLabel, markTiles,
+  });
 })();

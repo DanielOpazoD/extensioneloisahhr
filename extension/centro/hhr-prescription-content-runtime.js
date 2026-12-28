@@ -225,7 +225,148 @@
       return true;
     } catch { return false; }
   };
+  function bindWorklistInteractions({
+    signal, uiLifecycle, sendMessage, runtimeMessages, sharedUtils, showPageNotice, isActive,
+  }) {
+    const onWorklistEdit = async event => {
+      const button = event.target.closest?.('button[data-hhr-edit-episode]');
+      if (!event.isTrusted || !button || !uiLifecycle.owns() ||
+          !/^\/dashboard\/encounter-list-nurse\/?$/.test(location.pathname) ||
+          !button.closest('table[data-hhr-compact-worklist]')) return;
+      event.stopPropagation();
+      if (button.disabled) return;
+      button.disabled = true;
+      try {
+        const result = await sendMessage({
+          type: runtimeMessages.WORKLIST_PATIENT_EDIT,
+          encId: button.dataset.hhrEditEpisode,
+        });
+        if (!result?.ok && isActive()) {
+          showPageNotice(
+            result?.error || 'No se pudo abrir Gestión de Camas.',
+            { title: 'Modificar paciente', error: true }
+          );
+        }
+      } finally {
+        button.disabled = false;
+      }
+    };
+    const onWorklistCopyRun = async event => {
+      const button = event.target.closest?.('button[data-hhr-copy-run]');
+      const run = button?.dataset.hhrCopyRun;
+      if (!event.isTrusted || !uiLifecycle.owns() ||
+          !root.HhrEloisaMap.isWorklist(location) ||
+          !/^\d{1,9}-[\dK]$/.test(run) || !button.closest('table[data-hhr-compact-worklist]')) return;
+      event.stopPropagation();
+      try {
+        await sharedUtils.copyText(run);
+        if (isActive()) showPageNotice('RUN copiado.', { title: 'Portapapeles', duration: 1600 });
+      } catch {
+        if (isActive()) showPageNotice('No se pudo copiar el RUN.', { title: 'Portapapeles', error: true });
+      }
+    };
+    const pendingWorklistPrints = new Set();
+    const onWorklistPrint = async event => {
+      if (!event.isTrusted || !uiLifecycle.owns() || !root.HhrEloisaMap.isWorklist(location) ||
+          !event.target.closest?.('table[data-hhr-compact-worklist] td.hhr-worklist-documents')) return;
+      const button = event.target.closest('button[data-hhr-print-document]');
+      if (!button) return printMenu(event, signal);
+      if (button.disabled || !button.parentElement.validTarget?.()) return;
+      const cell = button.closest('td.hhr-worklist-documents');
+      const printer = cell.querySelector('[data-hhr-print-menu]');
+      button.parentElement.hidePopover();
+      printer.focus({ preventScroll: true });
+      const encId = cell.dataset.hhrWorklistEpisode;
+      const documentKind = button.dataset.hhrPrintDocument;
+      if (!/^[1-9]\d*$/.test(encId) || !['indications', 'prescription'].includes(documentKind)) return;
+      event.stopPropagation();
+      const key = encId + '/' + documentKind;
+      if (pendingWorklistPrints.has(key)) return;
+      pendingWorklistPrints.add(key);
+      printer.setAttribute('aria-busy', 'true');
+      try {
+        const result = await sendMessage({
+          type: runtimeMessages.WORKLIST_DOCUMENT_PRINT_REQUEST,
+          encId,
+          documentKind,
+          expectedPatientId: cell.dataset.hhrWorklistPatient,
+        });
+        if (!result?.ok && isActive()) {
+          showPageNotice(result?.error || 'No se pudo abrir la impresión.', { title: 'Imprimir', error: true });
+        }
+      } finally {
+        pendingWorklistPrints.delete(key);
+        printer.removeAttribute('aria-busy');
+      }
+    };
+    document.addEventListener('click', onWorklistEdit, { capture: true, signal });
+    document.addEventListener('click', onWorklistCopyRun, { capture: true, signal });
+    document.addEventListener('click', onWorklistPrint, { capture: true, signal });
+  }
+
+  let handoffReceipt = 0;
+  function showHandoffConfirmed(message, sender) {
+    if (sender?.id !== chrome.runtime.id ||
+        !/^[1-9]\d*$/.test(message.episode) || !/^\d{4}-\d{2}-\d{2}$/.test(message.date) ||
+        !['day', 'night'].includes(message.shift)) return;
+    const button = document.querySelector(`button[data-hhr-handoff-episode="${message.episode}"]`);
+    if (!button) return;
+    const label = 'Guardado en HHR · ' + (message.shift === 'day' ? 'Día' : 'Noche') +
+      ' · ' + message.date.split('-').reverse().join('-');
+    const receipt = String(++handoffReceipt);
+    button.dataset.hhrHandoffConfirmed = receipt;
+    button.title = label;
+    button.setAttribute('aria-label', label + '. Abrir entrega de turno');
+    setTimeout(() => {
+      if (button.dataset.hhrHandoffConfirmed !== receipt) return;
+      delete button.dataset.hhrHandoffConfirmed;
+      button.title = 'Abrir entrega de turno';
+      button.setAttribute('aria-label', button.title);
+    }, 8000);
+  }
+
+  const hasAccountTrigger = () => Boolean(
+    document.querySelector('header.MuiAppBar-root button[aria-controls="menu-appbar"]') ||
+    [...document.querySelectorAll('header.MuiAppBar-root button[aria-haspopup], header.MuiAppBar-root button[aria-controls]')]
+      .some(b => !b.closest('[data-hhr-ops-account-slot], #hhr-clinical-operations-bar') && b.querySelector('.MuiAvatar-root'))
+  );
+
+  // React can replace a summary card inside an animation frame without resizing main.
+  // Re-arm the existing pre-paint pass only for structural inserts.
+  function createSummaryRedrawDetector({ cardTitle, summaryActionsMenu }) {
+    const cardParts = 'section[id],.MuiCard-root,.MuiCardHeader-root,.MuiCardContent-root,.MuiGrid-root,' + cardTitle;
+    const summaryGrid = '[data-hhr-round="frame"],[data-hhr-summary-grid],[data-hhr-ficha-summary-grid]';
+    return (record, watched) => {
+      if (record.type !== 'childList') return false;
+      for (const node of record.removedNodes) {
+        if (node.nodeType !== 1) continue;
+        if (node.matches(summaryGrid) || (record.target === watched && node.querySelector(summaryGrid))) return true;
+      }
+      for (const node of record.addedNodes) {
+        if (node.nodeType !== 1 || !node.isConnected) continue;
+        if (node.matches(cardParts) && node.closest(summaryGrid)) return true;
+        if (node.matches(summaryActionsMenu) ||
+            (node.classList.contains('MuiSpeedDial-root') && node.querySelector(summaryActionsMenu))) return true;
+      }
+      return false;
+    };
+  }
+
+  const PRESENTED_TEXT = '[data-hhr-ficha-summary-card],[data-hhr-reading],[data-hhr-update-label],' +
+    '[data-hhr-note-disclosure],[data-hhr-history-timeline] .MuiCardHeader-root';
+  const isRelevantMutation = record => {
+    if (record.type === 'attributes' && ['title', 'datetime'].includes(record.attributeName)) {
+      return Boolean(record.target.closest('[data-hhr-reading="vital-time"]'));
+    }
+    if (record.type !== 'characterData') return true;
+    const label = record.target.parentElement;
+    if (label?.closest(PRESENTED_TEXT)) return true;
+    return label?.matches('.MuiChip-root > .MuiChip-label') &&
+      (label.textContent.trim() === 'Nuevo' || label.parentElement.hasAttribute('data-hhr-history-new'));
+  };
+
   root.HhrPrescriptionContentRuntime = Object.freeze({
     bindChartPrinter, printMenu, receivePrint, createSendMessage, createTabResolver, createRouteLoader, bindTabPreload,
+    bindWorklistInteractions, showHandoffConfirmed, hasAccountTrigger, createSummaryRedrawDetector, isRelevantMutation,
   });
 })(typeof self !== 'undefined' ? self : globalThis);
