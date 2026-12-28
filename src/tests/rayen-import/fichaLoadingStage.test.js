@@ -1445,3 +1445,86 @@ it('precalienta los paquetes diferidos de Plan de tratamiento, Historial y Egres
     wrap.remove();
   }
 });
+
+it('precalienta ficha-view y worklist al pasar el puntero o enfocar enlaces, omite prerrequisitos ya cargados y revela listas compactas al instante', () => {
+  vi.useFakeTimers();
+  const sendMessage = vi.fn(() => Promise.resolve({ ok: true }));
+  const prevPrintFlag = document.documentElement.dataset.hhrPrescriptionPrintScript;
+  const prevUtils = globalThis.HhrSharedUtils;
+  const prevHub = globalThis.HhrDomObserverHub;
+  const prevPath = location.pathname;
+  globalThis.HhrSharedUtils = globalThis.HhrSharedUtils || {};
+  globalThis.HhrDomObserverHub = globalThis.HhrDomObserverHub || {};
+  document.documentElement.dataset.hhrPrescriptionPrintScript = '1';
+  history.replaceState({}, '', '/dashboard/encounter-list');
+  document.body.innerHTML =
+    '<main><a id="chart-link" href="/dashboard/encounter-list/88">Paciente</a>' +
+    '<a id="nurse-link" href="/dashboard/encounter-list-nurse">Enfermería</a></main>';
+  let localStage = globalThis.HhrFichaLoadingStage.create({
+    themes: { cached: () => 'compact' },
+    chromeApi: { runtime: { sendMessage } },
+    runtimeMessages: { LOAD_CENTER_BUNDLE: 'RAYEN_LOAD_CENTER_BUNDLE' },
+  });
+  try {
+    localStage.start();
+    sendMessage.mockClear();
+
+    // Un hover táctil o menor a 80 ms no dispara precalentamiento.
+    const chartLink = document.getElementById('chart-link');
+    const touchOver = new MouseEvent('pointerover', { bubbles: true });
+    Object.defineProperty(touchOver, 'pointerType', { value: 'touch' });
+    chartLink.dispatchEvent(touchOver);
+    vi.advanceTimersByTime(100);
+    expect(sendMessage).not.toHaveBeenCalled();
+
+    const mouseOver = new MouseEvent('pointerover', { bubbles: true });
+    Object.defineProperty(mouseOver, 'pointerType', { value: 'mouse' });
+    chartLink.dispatchEvent(mouseOver);
+    vi.advanceTimersByTime(40);
+    chartLink.dispatchEvent(new MouseEvent('pointerout', { bubbles: true }));
+    vi.advanceTimersByTime(100);
+    expect(sendMessage).not.toHaveBeenCalled();
+
+    // Hover sostenido >= 80 ms precalienta ficha-view con skipPrereqs cuando document_end ya está presente.
+    chartLink.dispatchEvent(mouseOver);
+    vi.advanceTimersByTime(85);
+    expect(sendMessage).toHaveBeenCalledWith({ type: 'RAYEN_LOAD_CENTER_BUNDLE', bundle: 'ficha-view', skipPrereqs: true });
+
+    // En foco por teclado (>= 120 ms) sobre enlace de listado desde una ficha, precalienta el paquete worklist.
+    localStage.dispose();
+    sendMessage.mockClear();
+    history.replaceState({}, '', '/dashboard/encounter-list/88');
+    document.body.innerHTML = '<nav><a id="nurse-link" href="/dashboard/encounter-list-nurse">Enfermería</a></nav>';
+    localStage = globalThis.HhrFichaLoadingStage.create({
+      themes: { cached: () => 'compact' },
+      chromeApi: { runtime: { sendMessage } },
+      runtimeMessages: { LOAD_CENTER_BUNDLE: 'RAYEN_LOAD_CENTER_BUNDLE' },
+    });
+    localStage.start();
+    sendMessage.mockClear();
+    const nurseLink = document.getElementById('nurse-link');
+    nurseLink.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    vi.advanceTimersByTime(125);
+    expect(sendMessage).toHaveBeenCalledWith({ type: 'RAYEN_LOAD_CENTER_BUNDLE', bundle: 'worklist' });
+
+    // Al volver a una lista ya compactada en DOM, levanta el velo inmediatamente sin esperar GRACE_MS.
+    localStage.dispose();
+    history.replaceState({}, '', '/dashboard/encounter-list-nurse');
+    document.body.innerHTML =
+      '<header id="menu-app-bar-element"></header>' +
+      '<main><table data-hhr-compact-worklist="results"><tbody><tr><td>R1</td></tr></tbody></table></main>';
+    localStage = globalThis.HhrFichaLoadingStage.create({ themes: { cached: () => 'compact' } });
+    localStage.start({ settlingRoute: true });
+    expect(localStage.isActive()).toBe(false);
+    expect(document.documentElement.hasAttribute('data-hhr-ficha-loading')).toBe(false);
+  } finally {
+    localStage?.dispose();
+    document.body.replaceChildren();
+    history.replaceState({}, '', prevPath);
+    if (prevPrintFlag === undefined) delete document.documentElement.dataset.hhrPrescriptionPrintScript;
+    else document.documentElement.dataset.hhrPrescriptionPrintScript = prevPrintFlag;
+    globalThis.HhrSharedUtils = prevUtils;
+    globalThis.HhrDomObserverHub = prevHub;
+    vi.useRealTimers();
+  }
+});

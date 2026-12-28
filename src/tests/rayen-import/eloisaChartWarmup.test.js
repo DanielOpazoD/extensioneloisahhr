@@ -251,6 +251,8 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
       postTemplates: 0,
       carePlanTemplates: 0,
       historyTemplates: 0,
+      worklistMedicalTemplates: 0,
+      worklistNursingTemplates: 0,
       active: false,
     });
   });
@@ -587,5 +589,115 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
     opt.clear();
     expect(warmup.warmAntecedents('778')).toBe(0);
     expect(warmup.warmCareExecute('778')).toBe(0);
+  });
+
+  it('aprende listados médico y de enfermería sin parámetros de búsqueda libre, los precalienta al volver y persiste en sesión', async () => {
+    // 1. Filtro estricto de URLs de listado (sin búsqueda libre ni rangos abiertos de fecha).
+    expect(warmupApi.extractWorklistTemplate(
+      new URL(`${BACK}/api/encounter/list/filter?facilityId=10&filterType=ASSIGNED`),
+      '/dashboard/encounter-list'
+    )).toEqual({
+      kind: 'medical',
+      pathKey: '/api/encounter/list/filter|ASSIGNED',
+      url: `${BACK}/api/encounter/list/filter?facilityId=10&filterType=ASSIGNED`,
+    });
+    expect(warmupApi.extractWorklistTemplate(
+      new URL(`${BACK}/api/encounter/noveltyNurseList/10`),
+      '/dashboard/encounter-list-nurse'
+    )).toEqual({
+      kind: 'nursing',
+      pathKey: '/api/encounter/noveltyNurseList/10|',
+      url: `${BACK}/api/encounter/noveltyNurseList/10`,
+    });
+    expect(warmupApi.extractWorklistTemplate(
+      new URL(`${BACK}/api/encounter/list/filter?facilityId=10&search=Juan`),
+      '/dashboard/encounter-list'
+    )).toBeNull();
+    expect(warmupApi.extractWorklistTemplate(
+      new URL(`${BACK}/api/encounter/list/filter?facilityId=10&dateTimeFrom=2026-12-01`),
+      '/dashboard/encounter-list'
+    )).toBeNull();
+
+    // 2. Auto-aprendizaje en vivo, calentamiento al regresar por ruta SPA y limpieza por sesión.
+    let pathname = '/dashboard/encounter-list';
+    const authHeaders = { Authorization: 'HSP tok-wl' };
+    const requested = [];
+    const store = new Map();
+    const sessionStorageRef = {
+      getItem: k => store.get(k) ?? null,
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: k => store.delete(k),
+    };
+    const nativeFetch = vi.fn(url => {
+      requested.push(String(url));
+      return Promise.resolve(jsonResponse({ data: [] }));
+    });
+    let clock = 10_000;
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname }),
+      now: () => clock,
+    });
+    const warmup = warmupApi.createWarmup({
+      optimizer: opt,
+      eloisaMap,
+      getLocation: () => ({ origin: FRONT, pathname }),
+      now: () => clock,
+      sessionStorageRef,
+    });
+
+    await opt.fetch(`${BACK}/api/encounter/list/filter?facilityId=10&filterType=ASSIGNED`, { headers: authHeaders });
+    pathname = '/dashboard/encounter-list-nurse';
+    await opt.fetch(`${BACK}/api/encounter/noveltyNurseList/10`, { headers: authHeaders });
+    await opt.fetch(`${BACK}/api/encounter/uneventfulNurseList/10`, { headers: authHeaders });
+    expect(warmup.stats().worklistMedicalTemplates).toBe(1);
+    expect(warmup.stats().worklistNursingTemplates).toBe(2);
+
+    // Al volver a la lista de enfermería o médica, precalienta las rutas aprendidas en paralelo (un solo uso).
+    requested.length = 0;
+    clock += 5_000;
+    pathname = '/dashboard/encounter-list-nurse';
+    warmup.onRouteChange('/dashboard/encounter-list-nurse');
+    expect(requested).toEqual([
+      `${BACK}/api/encounter/noveltyNurseList/10`,
+      `${BACK}/api/encounter/uneventfulNurseList/10`,
+    ]);
+
+    requested.length = 0;
+    pathname = '/dashboard/encounter-list';
+    warmup.onRouteChange('/dashboard/encounter-list');
+    expect(requested).toEqual([
+      `${BACK}/api/encounter/list/filter?facilityId=10&filterType=ASSIGNED`,
+    ]);
+
+    // Una nueva instancia en la misma pestaña y scope restaura las rutas de listado aprendidas.
+    const opt2 = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname }),
+      now: () => clock + 1_000,
+    });
+    const warmup2 = warmupApi.createWarmup({
+      optimizer: opt2,
+      eloisaMap,
+      getLocation: () => ({ origin: FRONT, pathname }),
+      now: () => clock + 1_000,
+      sessionStorageRef,
+    });
+    await opt2.fetch(`${BACK}/api/encounter/patientHeaderData/321/false`, { headers: authHeaders });
+    expect(warmup2.stats().worklistMedicalTemplates).toBe(1);
+    expect(warmup2.stats().worklistNursingTemplates).toBe(2);
+
+    // Precalentamiento especulativo (hover) no desactiva la ficha en curso.
+    pathname = '/dashboard/encounter-list/321';
+    warmup2.onRouteChange('/dashboard/encounter-list/321');
+    expect(warmup2.stats().active).toBe(true);
+    requested.length = 0;
+    expect(warmup2.warmPreSync('654', { includeHeader: true, speculative: true })).toBeGreaterThan(0);
+    expect(warmup2.stats().active).toBe(true);
+    expect(requested.some(u => u.includes('/patientHeaderData/654/false'))).toBe(true);
+
+    opt2.clear();
+    expect(warmup2.stats().worklistMedicalTemplates).toBe(0);
+    expect(warmup2.stats().worklistNursingTemplates).toBe(0);
   });
 });

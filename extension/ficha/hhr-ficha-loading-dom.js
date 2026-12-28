@@ -381,15 +381,18 @@
   const REFERENCE_WARM_SELECTOR =
     '#hhr-summary-new-evolution,button.hhr-evo-entry,[id^="summarybuttonform"],' +
     '.MuiCardHeader-action button,[data-hhr-round-actions] button';
+  function linkWarmTarget(node, map) {
+    const link = node?.closest?.('a[href]');
+    if (!link) return null;
+    const href = link.getAttribute('href') || '';
+    if (map?.chartDestination?.(href)) return ['ficha-view', 'HhrNativeFichaPresentation', link];
+    if (map?.isWorklist?.(href)) return ['worklist', 'HhrNativeWorklistPresentation', link];
+    return null;
+  }
   function pointerWarmTarget(event, map, pathname) {
     if (event?.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
-    const link = event.target?.closest?.('a[href]');
-    if (link) {
-      const href = link.getAttribute('href') || '';
-      if (map?.chartDestination?.(href)) return ['ficha-view', 'HhrNativeFichaPresentation'];
-      if (map?.isWorklist?.(href)) return ['worklist', 'HhrNativeWorklistPresentation'];
-      return null;
-    }
+    const linkHit = linkWarmTarget(event.target, map);
+    if (linkHit) return [linkHit[0], linkHit[1]];
     const tab = event.target?.closest?.('[role="tab"]');
     if (tab && tab.getAttribute('aria-selected') !== 'true') {
       if (tab.id === map?.tabIds?.plan) return ['ficha-care-plan', 'HhrFichaCarePlan'];
@@ -422,6 +425,7 @@
     hasVitalsGrid, replacingVitals, readingRow, summaryRow, sameReadingRow,
     hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
     hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
-    syncDashboardView, isThemeAllowedForRoute, syncSplashMarks, readBarMetric, pointerWarmTarget, parsePatientHeaderHint,
+    syncDashboardView, isThemeAllowedForRoute, syncSplashMarks, readBarMetric,
+    linkWarmTarget, pointerWarmTarget, parsePatientHeaderHint,
   });
 })();

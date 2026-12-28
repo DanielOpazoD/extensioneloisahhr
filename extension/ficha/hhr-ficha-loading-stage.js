@@ -18,7 +18,8 @@
     hasVitalsGrid, replacingVitals, readingRow, summaryRow, sameReadingRow,
     hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
     hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
-    syncDashboardView, isThemeAllowedForRoute, syncSplashMarks, readBarMetric, pointerWarmTarget, parsePatientHeaderHint,
+    syncDashboardView, isThemeAllowedForRoute, syncSplashMarks, readBarMetric,
+    linkWarmTarget, pointerWarmTarget, parsePatientHeaderHint,
   } = globalThis.HhrFichaLoadingDom;
   const MAX_TOTAL_MS = 3500;
   const MAX_ROUND_MS = 2500;
@@ -73,8 +74,12 @@
       const send = chromeApi?.runtime?.sendMessage;
       if (!loadType || typeof send !== 'function') return false;
       requestedBundles.add(bundle);
+      const skipPrereqs = bundle === 'ficha-view' && Boolean(
+        root.dataset?.hhrPrescriptionPrintScript && win.HhrSharedUtils && win.HhrClinicalFormatters && win.HhrDomObserverHub
+      );
+      const payload = skipPrereqs ? { type: loadType, bundle, skipPrereqs: true } : { type: loadType, bundle };
       try {
-        Promise.resolve(send.call(chromeApi.runtime, { type: loadType, bundle }))
+        Promise.resolve(send.call(chromeApi.runtime, payload))
           .then(result => { if (result && result.ok === false) requestedBundles.delete(bundle); })
           .catch(() => { requestedBundles.delete(bundle); });
         return true;
@@ -386,7 +391,8 @@
         return;
       }
 
-      const settlingRoute = Boolean(fromRouteChange && !sawNativeLoader && (now() - startedAt) < GRACE_MS);
+      const compactWorklistRows = Boolean(realRows && scope?.querySelector('table[data-hhr-compact-worklist] tbody tr'));
+      const settlingRoute = Boolean(fromRouteChange && !sawNativeLoader && !compactWorklistRows && (now() - startedAt) < GRACE_MS);
       if (!settlingRoute && (compactReady || realRows || visibleAlert)) { finish({ remember: true, fade: true }); return; }
       const hasEmptyTable = Boolean(scope?.querySelector('table'));
       if (!settlingRoute && !sawNativeLoader && !fromRouteChange && doc.readyState === 'complete' && !hasEmptyTable) {
@@ -633,8 +639,35 @@
       }
     };
 
+    let hoverWarmTimer = 0, hoverWarmNode = null;
+    const cancelHoverWarm = () => {
+      if (hoverWarmTimer) { win.clearTimeout(hoverWarmTimer); hoverWarmTimer = 0; }
+      hoverWarmNode = null;
+    };
+    const scheduleLinkWarm = (event, delayMs) => {
+      if (disposed || doc.hidden) return;
+      if (event?.type === 'pointerover' && event.pointerType === 'touch') return;
+      const hit = linkWarmTarget(event?.target, map);
+      if (!hit) { if (event?.type === 'pointerover') cancelHoverWarm(); return; }
+      const [bundle, loadedGlobal, link] = hit;
+      if (requestedBundles.has(bundle) || win[loadedGlobal]) { cancelHoverWarm(); return; }
+      if (hoverWarmNode === link) return;
+      cancelHoverWarm();
+      hoverWarmNode = link;
+      hoverWarmTimer = win.setTimeout(() => {
+        hoverWarmTimer = 0;
+        if (!disposed && hoverWarmNode === link && link.isConnected) warmBundle(bundle, loadedGlobal);
+        hoverWarmNode = null;
+      }, delayMs);
+    };
+    const onPointerOver = event => scheduleLinkWarm(event, 80);
+    const onPointerOut = event => {
+      if (hoverWarmNode && !hoverWarmNode.contains(event?.relatedTarget)) cancelHoverWarm();
+    };
+    const onFocusIn = event => scheduleLinkWarm(event, 120);
     const onPointerDown = event => {
       if (disposed) return;
+      cancelHoverWarm();
       const target = pointerWarmTarget(event, map, win.location?.pathname);
       if (target) warmBundle(target[0], target[1]);
     };
@@ -686,6 +719,9 @@
     };
     const docListeners = [
       ['load', onViewerLoad, { capture: true }], ['DOMContentLoaded', onReady],
+      ['pointerover', onPointerOver, { capture: true, passive: true }],
+      ['pointerout', onPointerOut, { capture: true, passive: true }],
+      ['focusin', onFocusIn, { capture: true, passive: true }],
       ['pointerdown', onPointerDown, { capture: true, passive: true }], ['click', onTabClick, { capture: true, passive: true }],
     ];
     const winListeners = [
@@ -696,7 +732,7 @@
     for (const [ev, fn, opts] of docListeners) doc.addEventListener(ev, fn, opts);
     for (const [ev, fn, opts] of winListeners) win.addEventListener(ev, fn, opts);
     const dispose = () => {
-      disposed = true; root.removeAttribute(DASHBOARD); latestHint = null; finish({ remember: false }); host.remove();
+      disposed = true; cancelHoverWarm(); root.removeAttribute(DASHBOARD); latestHint = null; finish({ remember: false }); host.remove();
       for (const [ev, fn, opts] of docListeners) doc.removeEventListener(ev, fn, Boolean(opts?.capture));
       for (const [ev, fn] of winListeners) win.removeEventListener(ev, fn);
     };

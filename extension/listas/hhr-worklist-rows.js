@@ -52,11 +52,6 @@
         }
       }
     }
-    for (const row of on ? document.querySelectorAll('[data-hhr-patient-name-row]') : []) {
-      const name = row.getAttribute('data-hhr-patient-name-row');
-      const kind = name === 'discharge' ? 'discharge' : name === '' ? 'plain' : undefined;
-      for (let cell = row.parentElement?.closest('td'); cell; cell = cell.parentElement?.closest('td')) add(cell, 'data-hhr-patient-cell', kind);
-    }
     // Preserve the original name and assignment control under the compact label (DEC-119).
     const singleLeaf = root => {
       let node = root;
@@ -65,38 +60,46 @@
       }
       return node.children.length === 0 ? node : null;
     };
-    for (const cell of on ? document.querySelectorAll('td[data-hhr-worklist-doctor]') : []) {
-      const muiSelect = cell.querySelector('.MuiSelect-select, [role="combobox"]:not(input)');
-      if (muiSelect) {
-        const leaf = singleLeaf(muiSelect);
-        if (!leaf) continue;
-        const trimmed = leaf.textContent.replace(/\u200b/g, '').trim();
-        if (!trimmed || unassignedDoctor.test(trimmed)) {
-          add(leaf, 'data-hhr-doctor-unassigned', '');
-          add(cell, 'data-hhr-doctor-unassigned-cell', '');
+    const scopes = on ? (entries.length ? entries.map(entry => entry.table) : [document]) : [];
+    for (const scope of scopes) {
+      for (const row of scope.querySelectorAll('[data-hhr-patient-name-row]')) {
+        const name = row.getAttribute('data-hhr-patient-name-row');
+        const kind = name === 'discharge' ? 'discharge' : name === '' ? 'plain' : undefined;
+        for (let cell = row.parentElement?.closest('td'); cell; cell = cell.parentElement?.closest('td')) add(cell, 'data-hhr-patient-cell', kind);
+      }
+      for (const cell of scope.querySelectorAll('td[data-hhr-worklist-doctor]')) {
+        const muiSelect = cell.querySelector('.MuiSelect-select, [role="combobox"]:not(input)');
+        if (muiSelect) {
+          const leaf = singleLeaf(muiSelect);
+          if (!leaf) continue;
+          const trimmed = leaf.textContent.replace(/\u200b/g, '').trim();
+          if (!trimmed || unassignedDoctor.test(trimmed)) {
+            add(leaf, 'data-hhr-doctor-unassigned', '');
+            add(cell, 'data-hhr-doctor-unassigned-cell', '');
+            continue;
+          }
+          const raw = trimmed.replace(/^\s*(?:dra?\.?|doctora?)\s+/i, '');
+          const short = globalThis.HhrFichaProfessionalName?.short(raw) || raw.replace(/\s+/g, ' ');
+          if (short && short !== leaf.textContent.trim()) add(leaf, 'data-hhr-doctor-name', short);
           continue;
         }
-        const raw = trimmed.replace(/^\s*(?:dra?\.?|doctora?)\s+/i, '');
-        const short = globalThis.HhrFichaProfessionalName?.short(raw) || raw.replace(/\s+/g, ' ');
-        if (short && short !== leaf.textContent.trim()) add(leaf, 'data-hhr-doctor-name', short);
-        continue;
-      }
-      const nativeSelect = cell.querySelector('select');
-      if (nativeSelect) {
-        const option = nativeSelect.selectedOptions?.[0] || nativeSelect.options?.[nativeSelect.selectedIndex];
-        const trimmed = String(option?.textContent || '').replace(/\u200b/g, '').trim();
-        if (!trimmed || unassignedDoctor.test(trimmed)) {
-          add(nativeSelect, 'data-hhr-doctor-unassigned', '');
+        const nativeSelect = cell.querySelector('select');
+        if (nativeSelect) {
+          const option = nativeSelect.selectedOptions?.[0] || nativeSelect.options?.[nativeSelect.selectedIndex];
+          const trimmed = String(option?.textContent || '').replace(/\u200b/g, '').trim();
+          if (!trimmed || unassignedDoctor.test(trimmed)) {
+            add(nativeSelect, 'data-hhr-doctor-unassigned', '');
+            add(cell, 'data-hhr-doctor-unassigned-cell', '');
+          }
+          continue;
+        }
+        const leaf = singleLeaf(cell);
+        if (!leaf) continue;
+        const trimmed = leaf.textContent.replace(/\u200b/g, '').trim();
+        if (trimmed && unassignedDoctor.test(trimmed)) {
+          add(leaf, 'data-hhr-doctor-unassigned', '');
           add(cell, 'data-hhr-doctor-unassigned-cell', '');
         }
-        continue;
-      }
-      const leaf = singleLeaf(cell);
-      if (!leaf) continue;
-      const trimmed = leaf.textContent.replace(/\u200b/g, '').trim();
-      if (trimmed && unassignedDoctor.test(trimmed)) {
-        add(leaf, 'data-hhr-doctor-unassigned', '');
-        add(cell, 'data-hhr-doctor-unassigned-cell', '');
       }
     }
   };
