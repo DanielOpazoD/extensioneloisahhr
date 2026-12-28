@@ -115,8 +115,12 @@ const {
 } = fichaMedicoTransportRuntime;
 chrome.tabs?.onRemoved?.addListener(tabId => invalidateFetchInfoCache(tabId));
 chrome.tabs?.onUpdated?.addListener((tabId, changeInfo, tab) => {
-  if ((changeInfo?.url || changeInfo?.status === 'loading') &&
-      self.HhrEloisaMap.isFichaMedico(changeInfo.url || tab?.url || '')) invalidateFetchInfoCache(tabId);
+  const url = changeInfo?.url || tab?.url || '';
+  let isAuth = false;
+  try { isAuth = Boolean(url) && new URL(url).pathname.startsWith('/auth/'); } catch (_e) {}
+  if (changeInfo?.status === 'loading' || (changeInfo?.url && (!self.HhrEloisaMap.isFichaMedico(url) || isAuth))) {
+    invalidateFetchInfoCache(tabId);
+  }
 });
 
 // Only the disposable synthetic comparison substitutes self.HhrClinicalSource here.
@@ -169,6 +173,7 @@ const {
   handlePatientHeaderRequest,
   handleCensusListRequest,
   handleVitalsCensusRequest,
+  clearCaches: clearPatientContextCaches,
 } = fichaMedicoPatientContext;
 const patientDocumentManagerRuntime = self.HhrPatientDocumentManagerRuntime.create({
   chrome, getClinicalReportContext, readJson: fichaMedicoClinicalClient.readJson,
@@ -477,7 +482,8 @@ const {
   withWriteLock: withClinicalWriteLock,
 } = clinicalWriteRuntime;
 
-const { fetchFichaClaims, hasFichaClaim, resolveSessionHandoffKind } = self.HhrFichaMedicoClaims.create({ fetchWithTimeout });
+const { fetchFichaClaims, hasFichaClaim, resolveSessionHandoffKind, clearCache: clearClaimsCache } =
+  self.HhrFichaMedicoClaims.create({ fetchWithTimeout });
 
 const clinicalHandoffRuntime = self.HhrClinicalHandoffRuntime.create({
   chrome,
@@ -698,7 +704,7 @@ const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
     gateway: nursingHandoffPilot.episodeLabs,
   }),
   handleLoadCenterBundle, handleExtensionDiagnostic: extensionDiagnosticTracker.handleRequest,
-  invalidateFetchInfoCache,
+  invalidateFetchInfoCache, clearClaimsCache, clearPatientContextCaches,
   handleReportDegradation: extensionDiagnosticTracker.handleDegradationReport,
   handleEloisaDriftReport: eloisaDriftReporter.handleReport, careUsageAuditRuntime,
   treatmentValidator: self.HhrTreatmentValidator.create({ client: fichaMedicoClinicalClient, authorize: authorizeEpisode }),

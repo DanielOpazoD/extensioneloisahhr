@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.932
+
+- Ola A de estabilidad, caché de sesión y eficiencia de red en el Service Worker (0-PHI, fail-closed, sin cambios visuales):
+  - **Invalidación SPA precisa de `fetchInfo` (`background.js`, `worker-routes.js`):** mantiene caliente el lease de sesión al cambiar de paciente dentro de Ficha Médico (`/dashboard/encounter-list/*`), invalidándolo de inmediato ante recargas reales (`status === 'loading'`), navegación a `/auth/`, cambio de origen o `HHR_SESSION_CHANGED`.
+  - **Caché por sesión y resiliencia en permisos (`fichamedico-claims.js`):** añade caché en memoria 0-PHI acotada por origen/token/profesional/establecimiento (TTL 3 min, máx. 8 entradas), deduplicación single-flight y 1 reintento acotado ante cortes transitorios (`429/502/503/504` o fallo de red), sin cachear errores ni `401/403` y purgando al cambiar sesión.
+  - **Deduplicación compartida para GETs abortables (`fichamedico-clinical-client.js`):** permite compartir `inFlightGets` entre lectores con `AbortSignal` (como el panel lateral clínico), cancelando el `fetch` subyacente únicamente cuando todos los solicitantes abortan.
+  - **Reutilización acotada de cabeceras en listados de solo lectura (`fichamedico-patient-context.js`):** agrega caché raw de 15 s y deduplicación en vuelo aislada por `sessionKey` + pestaña exclusivamente para los listados de solo lectura (`handleCensusListRequest`, `handleVitalsCensusRequest`), manteniendo siempre en vivo `getClinicalReportContext` (verificación de identidad previa a escalas/informes) y `verifyEncounterStillHospitalized`.
+
 ## 0.48.931
 
 - Corrección del hueco en el borde superior del editor de Evolución y rediseño estético/tipográfico minimalista del panel de edición de Evolución (`DEC-177`, 0-PHI, reversible en «Eloísa original»):

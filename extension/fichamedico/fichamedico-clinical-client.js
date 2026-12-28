@@ -140,31 +140,63 @@
       }
       throw clinicalReadError('network', timeoutMessage);
     };
+    const waitShared = (key, entry, responseType, signal) => new Promise((resolve, reject) => {
+      entry.waiters += 1; entry.remaining += 1; entry.active += 1;
+      let done = false;
+      const cleanup = () => { signal?.removeEventListener?.('abort', onAbort); };
+      const onAbort = () => {
+        if (done) return;
+        done = true; cleanup();
+        entry.active -= 1; entry.remaining -= 1;
+        if (entry.active === 0 && entry.controller) {
+          if (inFlightGets.get(key) === entry) inFlightGets.delete(key);
+          try { entry.controller.abort(signal.reason); } catch {}
+        }
+        reject(abortErr(signal));
+      };
+      signal?.addEventListener?.('abort', onAbort, { once: true });
+      entry.promise.then(outcome => {
+        if (done) return;
+        done = true; cleanup();
+        entry.active -= 1; entry.remaining -= 1;
+        const data = entry.waiters === 1 || entry.remaining === 0 ? outcome.data : cloneResultData(outcome.data, responseType);
+        resolve({ data, status: outcome.status });
+      }, err => {
+        if (done) return;
+        done = true; cleanup();
+        entry.active -= 1; entry.remaining -= 1;
+        reject(err);
+      });
+    });
     const request = async ({
       info, path, query, responseType, cache, dedupe = true, priority, signal,
       timeoutMs = defaultTimeoutMs, timeoutMessage = 'Tiempo de espera agotado consultando Ficha Médico.',
     }) => {
+      if (signal?.aborted) throw abortErr(signal);
       const session = await resolveSession({ info });
       if (session.error) throw clinicalReadError('session', session.error);
       const url = buildUrl({ info: session.info, path, query });
-      const fetchOptions = {
+      const baseOptions = {
         headers: { Authorization: session.info.token, Accept: responseType === 'arrayBuffer' ? 'application/pdf' : 'application/json' },
-        credentials: 'omit', ...(cache ? { cache } : {}), ...(signal ? { signal } : {}),
+        credentials: 'omit', ...(cache ? { cache } : {}),
       };
-      if (dedupe === false || signal) return executeRequest({ url, fetchOptions, responseType, timeoutMs, timeoutMessage, priority, signal });
+      if (dedupe === false) {
+        const fetchOptions = signal ? { ...baseOptions, signal } : baseOptions;
+        return executeRequest({ url, fetchOptions, responseType, timeoutMs, timeoutMessage, priority, signal });
+      }
       const key = `${responseType}\0${session.info.token}\0${url}`;
       let entry = inFlightGets.get(key);
+      if (entry?.controller?.signal?.aborted) entry = null;
       if (!entry) {
-        entry = { waiters: 0, remaining: 0, promise: null };
-        entry.promise = executeRequest({ url, fetchOptions, responseType, timeoutMs, timeoutMessage, priority })
-          .finally(() => { if (inFlightGets.get(key) === entry) inFlightGets.delete(key); });
+        const controller = signal && typeof AbortController === 'function' ? new AbortController() : null;
+        const fetchOptions = controller ? { ...baseOptions, signal: controller.signal } : baseOptions;
+        entry = { waiters: 0, remaining: 0, active: 0, controller, promise: null };
+        const reqOpts = { url, fetchOptions, responseType, timeoutMs, timeoutMessage, priority, ...(controller ? { signal: controller.signal } : {}) };
+        entry.promise = executeRequest(reqOpts).finally(() => { if (inFlightGets.get(key) === entry) inFlightGets.delete(key); });
+        entry.promise.catch(() => {});
         inFlightGets.set(key, entry);
       }
-      entry.waiters += 1; entry.remaining += 1;
-      const outcome = await entry.promise;
-      entry.remaining -= 1;
-      const data = entry.waiters === 1 || entry.remaining === 0 ? outcome.data : cloneResultData(outcome.data, responseType);
-      return { data, status: outcome.status };
+      return waitShared(key, entry, responseType, signal);
     };
 
     const readJson = options => request({ ...options, responseType: 'json' });
@@ -271,14 +303,7 @@
         return { entries };
       } catch (error) {
         if (error.kind === 'http' && error.status === 204) return { entries: [] };
-        if (error.kind === 'http') {
-          return {
-            error:
-              'Eloísa respondió HTTP ' +
-              error.status +
-              ' al consultar los fármacos activos.',
-          };
-        }
+        if (error.kind === 'http') return { error: 'Eloísa respondió HTTP ' + error.status + ' al consultar los fármacos activos.' };
         return { error: 'No se pudieron consultar los fármacos activos: ' + errorMessage(error) };
       }
     };
@@ -330,10 +355,7 @@
         const failures = results.filter(result => result.error);
         if (failures.length) {
           return {
-            error:
-              'Eloísa no permitió verificar todas las fuentes de instrumentos (' +
-              failures.map(result => result.error).join(', ') +
-              ').',
+            error: 'Eloísa no permitió verificar todas las fuentes de instrumentos (' + failures.map(r => r.error).join(', ') + ').',
             errorCode: failures[0].errorCode,
           };
         }
@@ -402,11 +424,7 @@
         return { events };
       } catch (error) {
         if (error.kind === 'http' && error.status === 204) return { events: [] };
-        if (error.kind === 'http') {
-          return {
-            error: 'Eloísa respondió HTTP ' + error.status + ' al buscar instrumentos.',
-          };
-        }
+        if (error.kind === 'http') return { error: 'Eloísa respondió HTTP ' + error.status + ' al buscar instrumentos.' };
         return { error: 'No se pudo leer el historial de instrumentos: ' + errorMessage(error) };
       }
     };
@@ -431,14 +449,8 @@
         });
         return { entry: result.data };
       } catch (error) {
-        if (error.kind === 'http' && error.status === 204) {
-          return { entry: null };
-        }
-        if (error.kind === 'http') {
-          return {
-            error: 'Eloísa respondió HTTP ' + error.status + ' al consultar el régimen.',
-          };
-        }
+        if (error.kind === 'http' && error.status === 204) return { entry: null };
+        if (error.kind === 'http') return { error: 'Eloísa respondió HTTP ' + error.status + ' al consultar el régimen.' };
         return { error: 'No se pudo consultar el régimen: ' + errorMessage(error) };
       }
     };
@@ -459,14 +471,8 @@
         });
         return { validation: result.data };
       } catch (error) {
-        if (error.kind === 'http' && (error.status === 204 || error.status === 404)) {
-          return { validation: null };
-        }
-        if (error.kind === 'http') {
-          return {
-            error: 'Eloísa respondió HTTP ' + error.status + ' al buscar la validación.',
-          };
-        }
+        if (error.kind === 'http' && (error.status === 204 || error.status === 404)) return { validation: null };
+        if (error.kind === 'http') return { error: 'Eloísa respondió HTTP ' + error.status + ' al buscar la validación.' };
         return { error: 'No se pudo leer la última validación: ' + errorMessage(error) };
       }
     };
@@ -555,11 +561,7 @@
         });
         return { rows: Array.isArray(result.data) ? result.data : [] };
       } catch (error) {
-        if (error.kind === 'http') {
-          return {
-            error: 'Eloísa respondió HTTP ' + error.status + ' al listar hospitalizados.',
-          };
-        }
+        if (error.kind === 'http') return { error: 'Eloísa respondió HTTP ' + error.status + ' al listar hospitalizados.' };
         return { error: 'No se pudo leer la lista activa: ' + errorMessage(error) };
       }
     };

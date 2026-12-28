@@ -628,6 +628,57 @@ describe('Ficha Médico read-only clinical client', () => {
       .rejects.toMatchObject({ kind: 'network' });
   });
 
+  it('shares in-flight GETs across abortable callers and aborts upstream only when all waiters abort', async () => {
+    let seenSignal: AbortSignal | undefined;
+    let resolveJson!: (v: unknown) => void;
+    const fetchWithTimeout = vi.fn(async (_url: string, opts: { signal?: AbortSignal }) => {
+      seenSignal = opts?.signal;
+      return response({
+        json: () => new Promise((resolve, reject) => {
+          resolveJson = resolve;
+          opts?.signal?.addEventListener('abort', () => reject(opts.signal?.reason || new Error('Aborted')), { once: true });
+        }),
+      });
+    });
+    const sharedClient = factory.create({
+      resolveFetchInfo: async () => ({ info: session }),
+      fetchWithTimeout: fetchWithTimeout as (...args: unknown[]) => Promise<unknown>,
+      defaultTimeoutMs: 5_000,
+    });
+
+    // Already-aborted caller rejects fast without issuing a fetch.
+    const preAborted = new AbortController();
+    preAborted.abort(new DOMException('cancelled', 'AbortError'));
+    await expect(sharedClient.readJson({ info: session, path: '/api/panel/pre', signal: preAborted.signal }))
+      .rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetchWithTimeout).not.toHaveBeenCalled();
+
+    // Two concurrent abortable callers share 1 upstream request; aborting one keeps the other alive.
+    const c1 = new AbortController();
+    const c2 = new AbortController();
+    const p1 = sharedClient.readJson({ info: session, path: '/api/panel/evo', signal: c1.signal });
+    const p2 = sharedClient.readJson({ info: session, path: '/api/panel/evo', signal: c2.signal });
+    await vi.waitFor(() => expect(fetchWithTimeout).toHaveBeenCalledTimes(1));
+    c1.abort(new DOMException('panel switched', 'AbortError'));
+    await expect(p1).rejects.toMatchObject({ name: 'AbortError' });
+    expect(seenSignal?.aborted).toBe(false);
+    resolveJson({ items: ['ok'] });
+    await expect(p2).resolves.toEqual({ data: { items: ['ok'] }, status: 200 });
+
+    // When every waiter aborts, the upstream AbortController aborts immediately.
+    const c3 = new AbortController();
+    const c4 = new AbortController();
+    const p3 = sharedClient.readJson({ info: session, path: '/api/panel/cancel-all', signal: c3.signal });
+    const p4 = sharedClient.readJson({ info: session, path: '/api/panel/cancel-all', signal: c4.signal });
+    await vi.waitFor(() => expect(fetchWithTimeout).toHaveBeenCalledTimes(2));
+    c3.abort(new DOMException('first', 'AbortError'));
+    expect(seenSignal?.aborted).toBe(false);
+    c4.abort(new DOMException('last', 'AbortError'));
+    await expect(p3).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(p4).rejects.toMatchObject({ name: 'AbortError' });
+    expect(seenSignal?.aborted).toBe(true);
+  });
+
   it('keeps background as wiring and the read client free of writes or persistence', () => {
     const background = readExtensionAsset('background.js');
     const source = readExtensionAsset('fichamedico/fichamedico-clinical-client.js');
