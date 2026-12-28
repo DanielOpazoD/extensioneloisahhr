@@ -1,5 +1,19 @@
 # Cambios
 
+## 0.48.934
+
+- Descompresión quirúrgica de 11 archivos saturados al techo de 800 líneas y poda de CSS diferible en `ficha-view` (0 archivos nuevos, 0-PHI, reversible en «Eloísa original», sin cambios funcionales ni visuales):
+  - **Descompresión de 9 módulos JS críticos hacia sus hermanos ya co-cargados (-1.270 líneas de presión en el techo de 800 L):**
+    - `hhr-ficha-evolution-workspace.js` (798 → 549 L) → `hhr-ficha-evolution-references.js` (herramientas de plantilla, sello, mediciones, grilla de vitales y `verifiedControls`).
+    - `hhr-ficha-round-layout.js` (798 → 577 L) → `hhr-ficha-round-map.js` (geometría pura `gridSpan`/`planTiles` y clasificación solo lectura `computeSurfaceMarks`).
+    - `hhr-ficha-dialogs.js` (797 → 608 L) y `hhr-ficha-drafts.js` (799 → 737 L) → `hhr-ficha-dialog-parts.js` (detalles de paciente, helpers de firma y barra compartida `createDraftOfferBar` que unifica 5 bloques duplicados `.hhr-draft-offer`).
+    - `hhr-ficha-labs.js` (798 → 622 L) → `hhr-ficha-lab-model.js` (constructores de grilla, búsqueda y vista previa PDF).
+    - `hhr-ficha-reading-surfaces.js` (799 → 677 L) → `hhr-ficha-vital-strip.js` (reconocimiento y marcado de tarjetas de signos vitales `vitalLabel`/`markTiles`).
+    - `content-prescription-print.js` (798 → 684 L) → `hhr-prescription-content-runtime.js` (interacciones de worklist, confirmación de entrega y filtros de mutación).
+    - `hhr-ficha-loading-stage.js` (796 → 717 L) → `hhr-ficha-loading-dom.js` (helpers de rutas, splash, métricas de barra, precalentamiento y hint de cabecera).
+    - `hhr-ficha-reading-labels.js` (796 → 738 L) → `hhr-ficha-professional-name.js` (parseo puro de sellos, fechas relativas y edades).
+  - **CSS más liviano en la carga inicial de Resumen (-270 líneas en los 2 CSS al límite):** traslada las 172 líneas de estilos del diálogo de recetas (`[data-hhr-rx-*]`, ~10 KB) desde `hhr-ficha-dialogs.css` (`ficha-view`, 795 → 623 L) a `hhr-ficha-evolution-workspace.css` (`ficha-reference`, co-cargado con `hhr-ficha-prescription-dialog.js`) y reubica 98 líneas de tablas secundarias (`physical-exam` y Balance Hídrico) desde `hhr-ficha-themes.css` (795 → 697 L) a `hhr-ficha-controls.css` manteniendo el mismo orden de cascada.
+
 ## 0.48.933
 
 - Ola B de fluidez DOM, apertura más liviana de ficha e instanciación perezosa del Service Worker MV3 (0-PHI, reversible en «Eloísa original», sin cambios visuales):

@@ -44,12 +44,11 @@
   const ask = message => (requests = requests.then(() => typeof message === 'function' ? message() : request(message)));
   const encIdOf = (place = location) => globalThis.HhrEloisaMap.episodeOf(place);
   const { select } = globalThis.HhrEloisaMap;
+  const {
+    draftAgo: ago, writeDraftText: write, collectDraftEntries, createDraftOfferBar, hasSaveFailureAlert,
+  } = globalThis.HhrFichaDialogParts;
   const fieldOf = paper => paper.querySelector(select.dialogText);
   const isNote = paper => NOTE.test(words(paper.querySelector(select.dialogTitle))) && Boolean(fieldOf(paper));
-  const ago = at => {
-    const minutes = Math.max(1, Math.round((Date.now() - at) / 60000));
-    return minutes < 60 ? 'hace ' + minutes + ' min' : 'hace ' + Math.round(minutes / 60) + ' h';
-  };
 
   const open = new Map();
   let staged = null;
@@ -76,50 +75,33 @@
     if (staged === draft) staged = null;
     void ask({ action: 'forget', encId: draft.encId, id: draft.id, owner:draft.owner });
   }
-  function write(field, text) {
-    field.dataset.hhrDraftApplying = '1';
-    try {
-      field.focus();
-      try { field.setSelectionRange(0, field.value.length); } catch { /* Non-selectable input type. */ }
-      const typed = document.execCommand?.('insertText', false, text);
-      if (!typed || field.value !== text) {
-        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value').set.call(field, text);
-        field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
-        field.dispatchEvent(new Event('change', { bubbles: true }));
-      }
-    } finally {
-      delete field.dataset.hhrDraftApplying;
-    }
-  }
   function offer(paper, encId, draft, other) {
     const field = fieldOf(paper);
     if (!field || field.value.trim() || paper.querySelector('.hhr-draft-offer')) return;
-    const bar = document.createElement('div');
-    bar.className = 'hhr-draft-offer';
-    bar.setAttribute('role', 'status');
-    const said = document.createElement('span');
-    said.textContent = 'Tienes un borrador sin guardar, ' + ago(draft.at) + '.' +
-      (other ? ' Hay un borrador de otra pestaña. Revisa antes de firmar.' : '');
-    const take = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Recuperar borrador' });
-    const drop = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Descartar' });
-    take.addEventListener('click', async () => {
-      take.disabled = true;
-      const current = await ask({action:'draft', encId, owner:open.get(paper)?.owner});
-      if (!bar.isConnected || !viewOn() || !owned() || encIdOf() !== encId || fieldOf(paper) !== field || field.value.trim()) return bar.remove();
-      if (!current?.draft || current.draft.id !== draft.id || current.draft.text !== draft.text) {
-        bar.replaceChildren('El borrador cambió o no se pudo verificar la sesión. Vuelve a abrir el editor.');
-        return;
-      }
-      bar.remove();
-      write(field, current.draft.text);
+    const bar = createDraftOfferBar({
+      text: 'Tienes un borrador sin guardar, ' + ago(draft.at) + '.' +
+        (other ? ' Hay un borrador de otra pestaña. Revisa antes de firmar.' : ''),
+      buttons: [
+        ['Recuperar borrador', async (el, btn) => {
+          btn.disabled = true;
+          const current = await ask({ action: 'draft', encId, owner: open.get(paper)?.owner });
+          if (!el.isConnected || !viewOn() || !owned() || encIdOf() !== encId ||
+              fieldOf(paper) !== field || field.value.trim()) return el.remove();
+          if (!current?.draft || current.draft.id !== draft.id || current.draft.text !== draft.text) {
+            el.replaceChildren('El borrador cambió o no se pudo verificar la sesión. Vuelve a abrir el editor.');
+            return;
+          }
+          el.remove();
+          write(field, current.draft.text);
+        }],
+        ['Descartar', el => {
+          if (encIdOf() !== encId || !owned() || !viewOn()) return;
+          el.remove();
+          void ask({ action: 'forget', encId, id: draft.id, owner: open.get(paper)?.owner });
+          field.focus();
+        }],
+      ],
     });
-    drop.addEventListener('click', () => {
-      if (encIdOf() !== encId || !owned() || !viewOn()) return;
-      bar.remove();
-      void ask({action:'forget', encId, id:draft.id, owner:open.get(paper)?.owner});
-      field.focus();
-    });
-    bar.append(said, take, drop);
     const heading = paper.querySelector(':scope > .MuiDivider-root') || paper.firstElementChild;
     heading?.after(bar);
   }
@@ -154,25 +136,8 @@
     panel && panel.contains(field) && field.matches?.(DISCHARGE_TEXT) && !field.matches('[role="combobox"]') &&
     !field.disabled && !field.readOnly && !field.closest('[aria-hidden="true"],[hidden],dialog,[role="dialog"]')
   );
-  function collectEntries(container, prefix, filterFn, stepLabel = '') {
-    const seen = new Map();
-    const entries = [];
-    let index = 0;
-    for (const field of container.querySelectorAll(DISCHARGE_TEXT)) {
-      if (!filterFn(field)) continue;
-      index += 1;
-      const labelNode = field.labels?.[0] || field.closest('.MuiFormControl-root')?.querySelector('.MuiInputLabel-root,.MuiFormLabel-root');
-      const rawLabel = words(labelNode) || (field.getAttribute('aria-label') || '').trim() || (field.placeholder || '').trim();
-      const label = rawLabel.replace(/\s*\*\s*$/, '').replace(/:\s*$/, '').trim();
-      const stableId = field.id && !/^:r|^mui-/i.test(field.id) ? 'id:' + field.id : '';
-      const base = foldKey(rawLabel) || (field.name ? 'name:' + foldKey(field.name) : '') || stableId || ('campo-' + index);
-      const count = (seen.get(base) || 0) + 1;
-      seen.set(base, count);
-      const key = prefix + '::' + (count > 1 ? base + '#' + count : base);
-      entries.push({ field, key, step: stepLabel, label });
-    }
-    return entries;
-  }
+  const collectEntries = (container, prefix, filterFn, stepLabel = '') =>
+    collectDraftEntries(container, prefix, filterFn, stepLabel, DISCHARGE_TEXT);
   function dischargeEntries(panel) {
     const step = dischargeStep();
     const stepKey = foldKey(step) || 'alta';
@@ -226,30 +191,26 @@
         if (entry && entry.field.value !== text) restorable.push({ entry, text });
       }
       if (!restorable.length) return;
-      const bar = document.createElement('div');
-      bar.className = 'hhr-draft-offer';
-      bar.dataset.hhrContextDraft = ctx.scope;
-      bar.setAttribute('role', 'status');
-      const said = document.createElement('span');
       const n = restorable.length;
-      said.textContent = `Tienes un borrador de ${ctx.name} sin guardar` +
-        (n > 1 ? ` (${n} campos)` : '') + `, ${ago(answer.draft.at)}.`;
-      const take = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Recuperar borrador' });
-      const drop = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Descartar' });
-      take.addEventListener('click', () => {
-        bar.remove();
-        state.applying = true;
-        try {
-          for (const { entry, text } of restorable) if (entry.field.isConnected) write(entry.field, text);
-        } finally { state.applying = false; }
-        restorable[0]?.entry.field.focus();
+      const bar = createDraftOfferBar({
+        text: `Tienes un borrador de ${ctx.name} sin guardar${n > 1 ? ` (${n} campos)` : ''}, ${ago(answer.draft.at)}.`,
+        dataset: { hhrContextDraft: ctx.scope },
+        buttons: [
+          ['Recuperar borrador', el => {
+            el.remove();
+            state.applying = true;
+            try {
+              for (const { entry, text } of restorable) if (entry.field.isConnected) write(entry.field, text);
+            } finally { state.applying = false; }
+            restorable[0]?.entry.field.focus();
+          }],
+          ['Descartar', el => {
+            el.remove();
+            void ask({ action: 'forgetContext', encId, scope: ctx.scope });
+            restorable[0]?.entry.field.focus();
+          }],
+        ],
       });
-      drop.addEventListener('click', () => {
-        bar.remove();
-        void ask({ action: 'forgetContext', encId, scope: ctx.scope });
-        restorable[0]?.entry.field.focus();
-      });
-      bar.append(said, take, drop);
       const heading = paper.querySelector(':scope > .MuiDivider-root') || paper.firstElementChild;
       heading?.after(bar);
     });
@@ -323,27 +284,25 @@
         if (!savedText.trim() || field.value.trim()) return;
         if (spec.scope === 'alert' && IGNORED_ALERT_VALUE.test(savedText.trim())) return;
         section.querySelector(`.hhr-draft-offer[data-hhr-inline-draft="${spec.scope}"]`)?.remove();
-        const bar = document.createElement('div');
-        bar.className = 'hhr-draft-offer';
-        bar.dataset.hhrInlineDraft = spec.scope;
-        bar.setAttribute('role', 'region');
-        bar.setAttribute('aria-label', `Borrador local de ${spec.name}`);
-        const said = document.createElement('span');
-        said.textContent = `Borrador sin guardar, ${ago(answer.draft.at)}.`;
-        const take = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Recuperar borrador' });
-        const drop = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Descartar' });
-        take.addEventListener('click', () => {
-          bar.remove();
-          const opener = section.querySelector('[data-hhr-entry-open]');
-          if (opener && field.closest('[data-hhr-entry-folded]')) opener.click();
-          write(field, savedText);
-          field.focus();
+        const bar = createDraftOfferBar({
+          text: `Borrador sin guardar, ${ago(answer.draft.at)}.`,
+          role: 'region',
+          ariaLabel: `Borrador local de ${spec.name}`,
+          dataset: { hhrInlineDraft: spec.scope },
+          buttons: [
+            ['Recuperar borrador', el => {
+              el.remove();
+              const opener = section.querySelector('[data-hhr-entry-open]');
+              if (opener && field.closest('[data-hhr-entry-folded]')) opener.click();
+              write(field, savedText);
+              field.focus();
+            }],
+            ['Descartar', el => {
+              el.remove();
+              void ask({ action: 'forgetContext', encId, scope: spec.scope });
+            }],
+          ],
         });
-        drop.addEventListener('click', () => {
-          bar.remove();
-          void ask({ action: 'forgetContext', encId, scope: spec.scope });
-        });
-        bar.append(said, take, drop);
         const host = section.querySelector(':scope > .MuiCard-root > .MuiCardContent-root') ||
           section.querySelector('.MuiCardContent-root') || section;
         host.append(bar);
@@ -408,42 +367,36 @@
       }
     }
     if (!restorable.length && !otherSteps.length) return;
-    const bar = document.createElement('div');
-    bar.className = 'hhr-draft-offer';
-    bar.setAttribute('role', 'status');
-    const said = document.createElement('span');
-    const drop = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Descartar' });
-    drop.addEventListener('click', () => {
-      forgetDischarge(encId);
-      entries[0]?.field.focus();
-    });
+    const onDrop = () => { forgetDischarge(encId); entries[0]?.field.focus(); };
+    let bar;
     if (restorable.length) {
-      bar.dataset.hhrDischargeDraft = 'ready';
       const n = restorable.length;
-      said.textContent = `Tienes un borrador de Alta sin guardar (${n === 1 ? '1 campo' : n + ' campos'}), ${ago(draft.at)}.`;
-      const take = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Recuperar borrador' });
-      take.addEventListener('click', () => {
-        bar.remove();
-        const state = ensureDischargeState(encId);
-        state.applying = true;
-        try {
-          for (const { entry, text } of restorable) {
-            if (entry.field.isConnected) write(entry.field, text);
-          }
-        } finally {
-          state.applying = false;
-        }
-        state.offered = null;
-        restorable[0]?.entry.field.focus();
+      bar = createDraftOfferBar({
+        text: `Tienes un borrador de Alta sin guardar (${n === 1 ? '1 campo' : n + ' campos'}), ${ago(draft.at)}.`,
+        dataset: { hhrDischargeDraft: 'ready' },
+        buttons: [
+          ['Recuperar borrador', el => {
+            el.remove();
+            const state = ensureDischargeState(encId);
+            state.applying = true;
+            try {
+              for (const { entry, text } of restorable) if (entry.field.isConnected) write(entry.field, text);
+            } finally { state.applying = false; }
+            state.offered = null;
+            restorable[0]?.entry.field.focus();
+          }],
+          ['Descartar', onDrop],
+        ],
       });
-      bar.append(said, take, drop);
     } else {
-      bar.dataset.hhrDischargeDraft = 'other-step';
       const n = otherSteps.length;
       const steps = [...new Set(otherSteps.map(item => item.step).filter(Boolean))];
       const where = steps.length ? ' en ' + steps.join(', ') : '';
-      said.textContent = `Hay un borrador local de Alta guardado (${n === 1 ? '1 campo' : n + ' campos'}${where}), ${ago(draft.at)}.`;
-      bar.append(said, drop);
+      bar = createDraftOfferBar({
+        text: `Hay un borrador local de Alta guardado (${n === 1 ? '1 campo' : n + ' campos'}${where}), ${ago(draft.at)}.`,
+        dataset: { hhrDischargeDraft: 'other-step' },
+        buttons: [['Descartar', onDrop]],
+      });
     }
     panel.prepend(bar);
   }
@@ -542,7 +495,6 @@
     }
     soon();
   };
-  const ERROR_ALERT_RE = /(?:error|fall[oó]|no se pudo|sin conexi[oó]n|502|503|504|tiempo de espera|sesi[oó]n|intente nuevamente)/i;
   const RECENT_SUBMIT_MS = 15_000;
   let lastSubmitted = null;
   async function protectContext({encId,scope,container,fields,text}) {
@@ -554,22 +506,15 @@
   }
   function showProtectedNotice(container, textToCopy, saved) {
     if (!container || !viewOn()) return;
-    const existing = container.querySelector('.hhr-draft-offer[data-hhr-draft-protected="true"]');
-    existing?.remove();
-    const bar = document.createElement('div');
-    bar.className = 'hhr-draft-offer';
-    bar.dataset.hhrDraftProtected = 'true';
-    bar.setAttribute('role', 'status');
-    const said = document.createElement('span');
-    said.textContent = !saved ? 'No se confirmó el respaldo. Copia tu texto antes de cerrar.' :
-      'Eloísa no pudo guardar ahora. Tu texto quedó resguardado en este equipo.';
-    const copyBtn = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Copiar texto' });
-    copyBtn.addEventListener('click', () => {
-      void globalThis.HhrSharedUtils?.copyText?.(textToCopy).then(() => {
-        copyBtn.textContent = 'Copiado';
-      }).catch(() => {});
+    container.querySelector('.hhr-draft-offer[data-hhr-draft-protected="true"]')?.remove();
+    const bar = createDraftOfferBar({
+      text: !saved ? 'No se confirmó el respaldo. Copia tu texto antes de cerrar.' :
+        'Eloísa no pudo guardar ahora. Tu texto quedó resguardado en este equipo.',
+      dataset: { hhrDraftProtected: 'true' },
+      buttons: [['Copiar texto', (_el, btn) => {
+        void globalThis.HhrSharedUtils?.copyText?.(textToCopy).then(() => { btn.textContent = 'Copiado'; }).catch(() => {});
+      }]],
     });
-    bar.append(said, copyBtn);
     const heading = container.querySelector(':scope > .MuiDivider-root') ||
       container.querySelector('.MuiCardContent-root') || container.firstElementChild;
     if (heading && heading.matches?.('.MuiCardContent-root')) heading.append(bar);
@@ -599,13 +544,6 @@
     }
     const snap = lastSubmitted;
     if (snap && Date.now() - snap.at <= RECENT_SUBMIT_MS) void protectContext(snap);
-  }
-  function hasSaveFailureAlert(node) {
-    if (!node || node.nodeType !== 1) return false;
-    const alerts = node.matches?.('[role="alert"],.MuiAlert-standardError,.MuiAlert-filledError')
-      ? [node]
-      : [...(node.querySelectorAll?.('[role="alert"],.MuiAlert-standardError,.MuiAlert-filledError') || [])];
-    return alerts.some(el => !el.closest('.hhr-draft-offer') && ERROR_ALERT_RE.test(words(el)));
   }
 
   function clearContextDialog(paper) {

@@ -310,12 +310,118 @@
     return true;
   }
 
+  const hasPatientHeaderStack = header => Boolean(
+    header?.id === 'menu-app-bar-element' &&
+    [...header.querySelectorAll('.MuiToolbar-root > .MuiStack-root')].some(
+      el => !el.hasAttribute('data-hhr-ops-account-slot') &&
+        !el.querySelector(':scope > ' + ACCOUNT_TRIGGER) &&
+        !el.querySelector(':scope > button[aria-haspopup] .MuiAvatar-root') &&
+        Boolean(el.querySelector('p, span.MuiTypography-caption'))
+    )
+  );
+
+  function syncDashboardView(root, win, map, theme, attr) {
+    const path = win.location?.pathname;
+    // Worklist chrome is also enabled outside Compacto. The layout mark follows only once rows exist.
+    const view = theme && theme !== 'off' && map?.isWorklist?.(path)
+      ? 'worklist' : theme === 'compact' && map?.dashboardView?.(path);
+    if (view) {
+      if (root.getAttribute(attr) !== view) root.setAttribute(attr, view);
+    } else if (root.hasAttribute(attr)) root.removeAttribute(attr);
+  }
+
+  function isThemeAllowedForRoute(root, themes, kind, { allowCached = false } = {}) {
+    if (!kind) return false;
+    if (kind === 'worklist') {
+      const cached = themes?.cached?.();
+      if (cached) return cached !== 'off';
+      return root.getAttribute('data-hhr-ficha-theme') === 'compact';
+    }
+    const attr = root.getAttribute('data-hhr-ficha-theme');
+    if (attr) return attr === 'compact';
+    if (!allowCached) return false;
+    const cached = themes?.cached?.();
+    if (cached === 'compact') {
+      root.setAttribute('data-hhr-ficha-theme', 'compact');
+      return true;
+    }
+    return false;
+  }
+
+  function syncSplashMarks(doc, markedSplashes, splashAttr) {
+    const next = new Set();
+    if (doc.body) {
+      for (const img of doc.querySelectorAll(SPLASH_SELECTOR)) {
+        const box = findSplashContainer(img, doc.body);
+        if (box) {
+          if (!box.hasAttribute(splashAttr)) box.setAttribute(splashAttr, '');
+          next.add(box);
+        }
+      }
+    }
+    for (const prev of markedSplashes) {
+      if (!next.has(prev)) prev.removeAttribute(splashAttr);
+    }
+    return next;
+  }
+
+  function readBarMetric(win, el, cache, min, max, fallback) {
+    if (!el) return fallback;
+    const width = win.innerWidth || 0;
+    if (cache.el === el && cache.width === width && el.isConnected) return cache.bottom;
+    const rect = el.getBoundingClientRect?.();
+    const bottom = rect ? Math.round(rect.bottom) : 0;
+    if (bottom >= min && bottom <= max) {
+      cache.el = el; cache.width = width; cache.bottom = bottom;
+      return bottom;
+    }
+    return fallback;
+  }
+
+  const REFERENCE_WARM_SELECTOR =
+    '#hhr-summary-new-evolution,button.hhr-evo-entry,[id^="summarybuttonform"],' +
+    '.MuiCardHeader-action button,[data-hhr-round-actions] button';
+  function pointerWarmTarget(event, map, pathname) {
+    if (event?.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
+    const link = event.target?.closest?.('a[href]');
+    if (link) {
+      const href = link.getAttribute('href') || '';
+      if (map?.chartDestination?.(href)) return ['ficha-view', 'HhrNativeFichaPresentation'];
+      if (map?.isWorklist?.(href)) return ['worklist', 'HhrNativeWorklistPresentation'];
+      return null;
+    }
+    const tab = event.target?.closest?.('[role="tab"]');
+    if (tab && tab.getAttribute('aria-selected') !== 'true') {
+      if (tab.id === map?.tabIds?.plan) return ['ficha-care-plan', 'HhrFichaCarePlan'];
+      if (tab.id === map?.tabIds?.history) return ['ficha-history', 'HhrHistoryDateNavigation'];
+      if (tab.id === map?.tabIds?.discharge) return ['ficha-discharge', 'HhrFichaDischarge'];
+      return null;
+    }
+    if (!tab && map?.isFicha?.(pathname) && event.target?.closest?.(REFERENCE_WARM_SELECTOR)) {
+      return ['ficha-reference', 'HhrFichaEvolutionWorkspace'];
+    }
+    return null;
+  }
+
+  function parsePatientHeaderHint(data, map, pathname) {
+    if (data?.type !== 'HHR_PATIENT_HEADER_HINT' || !/^[1-9]\d{0,15}$/.test(String(data.encId || ''))) return null;
+    if (map.episodeOf(pathname) !== String(data.encId)) return null;
+    return {
+      encId: String(data.encId),
+      bed: typeof data.bed === 'string' ? data.bed.trim().slice(0, 24) : '',
+      birthDate: typeof data.birthDate === 'string' ? data.birthDate.trim().slice(0, 32) : '',
+      estimatedAge: Number.isFinite(Number(data.estimatedAge)) ? Number(data.estimatedAge) : null,
+      ageUnit: typeof data.ageUnit === 'string' ? data.ageUnit.trim().slice(0, 24) : '',
+    };
+  }
+
   globalThis.HhrFichaLoadingDom = Object.freeze({
     SPLASH_SELECTOR, ACCOUNT_TRIGGER, SUMMARY_CONTENT, findRealTab, findSummaryTab, isSummaryTabNode, isKnownChartTab,
-    hasNativeAccountBtn, findTopBar, findSplashContainer, isOnlyStageMutation,
+    hasNativeAccountBtn, hasPatientHeaderStack, findTopBar, findSplashContainer, isOnlyStageMutation,
     STAGE_ID, HOST_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON, TAB_LOADER,
     hasVitalsGrid, replacingVitals, readingRow, summaryRow, sameReadingRow,
     hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
     hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
+    syncDashboardView, isThemeAllowedForRoute, syncSplashMarks, readBarMetric, pointerWarmTarget, parsePatientHeaderHint,
   });
 })();

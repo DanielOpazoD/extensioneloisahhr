@@ -46,5 +46,84 @@
     const brief = ((keepRole ? title.trim() + ' ' : '') + short(name)).trim();
     return brief === raw.trim().replace(/\s+/g, ' ') ? null : brief;
   }
-  globalThis.HhrFichaProfessionalName = Object.freeze({ short, isProfession, role, evoRoleLabel, shortenPerson });
+  const stampPattern = /^Última actualización:\s*(\d{2}[-/]\d{2}[-/]\d{4})(?:,\s*|\s+)(\d{1,2}:\d{2})(?::\d{2})?\s*(?:,|[-–·])\s*(.+)$/i;
+  // The name keeps the spaces Eloísa wrote: they say which of its fields are empty.
+  function readStamp(text) {
+    const parts = stampPattern.exec(text.replace(/^\s+/, '').replace(/[^\S ]\s*$/, ''));
+    if (!parts) return null;
+    const roleMatch = role.exec(parts[3]);
+    return {
+      date: parts[1],
+      time: parts[2].padStart(5, '0'),
+      role: roleMatch ? roleMatch[0].trim() : '',
+      author: short(parts[3].replace(role, '')),
+    };
+  }
+  // One way of saying when (owner, 29-11-2026): today and yesterday in a word, an older day in full.
+  // The hospital's day is the one of Pacific/Easter. The exact date stays on hover.
+  const hospitalDay = new Intl.DateTimeFormat('es-CL', {
+    timeZone: 'Pacific/Easter', day: '2-digit', month: '2-digit', year: 'numeric',
+  });
+  const dayParts = ms => {
+    const out = {};
+    for (const { type, value } of hospitalDay.formatToParts(ms)) {
+      if (type === 'day' || type === 'month' || type === 'year') out[type] = value;
+    }
+    return { text: `${out.day}-${out.month}-${out.year}`, utc: Date.UTC(Number(out.year), Number(out.month) - 1, Number(out.day)) };
+  };
+  let dayCache = { minute: NaN, today: '', todayUtc: NaN, yesterday: '' };
+  const hospitalToday = now => {
+    const ms = Number(now), minute = Math.floor(ms / 6e4);
+    if (dayCache.minute !== minute) {
+      const t = dayParts(ms);
+      dayCache = { minute, today: t.text, todayUtc: t.utc, yesterday: '' };
+    }
+    return dayCache;
+  };
+  // DEC-007: date relative to the hospital day, except for dates a hundred days or more away.
+  const DATE_FIGURES = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/;
+  function diagnosisDate(text) {
+    return text.replace(DATE_FIGURES, (_, d, m, y) => d.padStart(2, '0') + '-' + m.padStart(2, '0') + '-' + y);
+  }
+  function diagnosisStamp(section, date) {
+    for (const td of section.querySelectorAll('tbody td')) {
+      if (DATE_FIGURES.test(td.textContent.trim())) return '';
+    }
+    return diagnosisDate(date);
+  }
+  function dateAge(text, now = Date.now()) {
+    const parts = DATE_FIGURES.exec(text);
+    const todayUtc = parts ? hospitalToday(now).todayUtc : NaN;
+    if (!Number.isFinite(todayUtc)) return null;
+    const days = Math.round((todayUtc - Date.UTC(parts[3], parts[2] - 1, parts[1])) / 864e5);
+    if (Math.abs(days) >= 100) return null;
+    return days === 0 ? 'hoy' : days === 1 ? 'ayer' : days === -1 ? 'mañana'
+      : days > 0 ? 'hace ' + days + ' d' : 'en ' + -days + ' d';
+  }
+  function dayWord(date, now = Date.now()) {
+    const day = date.replace(/\//g, '-'), cache = hospitalToday(now);
+    if (day === cache.today) return 'hoy';
+    cache.yesterday ||= dayParts(Number(now) - 864e5).text;
+    return day === cache.yesterday ? 'ayer' : day;
+  }
+  // How long ago, as Eloísa writes it («2 horas», «1 hora», «35 minutos», «3 días», «4h»): «hace 2 h», «hace 35 min», «hace 3 d».
+  const ageUnits = {
+    min: 'min', minuto: 'min', minutos: 'min', h: 'h', hr: 'h', hrs: 'h',
+    hora: 'h', horas: 'h', d: 'd', 'día': 'd', dia: 'd', 'días': 'd', dias: 'd',
+  };
+  function age(text) {
+    const parts = /^(?:hace\s+)?(\d+)\s*([a-zíA-ZÍ]+)\.?$/.exec(String(text).trim());
+    const unit = parts && ageUnits[parts[2].toLowerCase()];
+    return unit ? 'hace ' + Number(parts[1]) + ' ' + unit : null;
+  }
+  // The byline of a card: its day, its hour and who signed it.
+  function stamp(text, now) {
+    const read = readStamp(text);
+    return read && dayWord(read.date, now) + ' · ' + read.time + ' · ' + read.author;
+  }
+
+  globalThis.HhrFichaProfessionalName = Object.freeze({
+    short, isProfession, role, evoRoleLabel, shortenPerson,
+    readStamp, diagnosisDate, diagnosisStamp, dateAge, dayWord, age, stamp,
+  });
 })();

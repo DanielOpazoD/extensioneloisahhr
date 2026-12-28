@@ -12,12 +12,13 @@
   const FADE_ATTR = 'data-hhr-loading-fading';
   const TAB_PENDING_ATTR = 'data-hhr-tab-pending';
   const {
-    SPLASH_SELECTOR, ACCOUNT_TRIGGER, SUMMARY_CONTENT, findRealTab, findSummaryTab, isSummaryTabNode, isKnownChartTab,
-    hasNativeAccountBtn, findTopBar, findSplashContainer, isOnlyStageMutation,
+    SUMMARY_CONTENT, findRealTab, findSummaryTab, isSummaryTabNode, isKnownChartTab,
+    hasNativeAccountBtn, hasPatientHeaderStack, findTopBar, isOnlyStageMutation,
     STAGE_ID, HOST_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON,
     hasVitalsGrid, replacingVitals, readingRow, summaryRow, sameReadingRow,
     hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
     hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
+    syncDashboardView, isThemeAllowedForRoute, syncSplashMarks, readBarMetric, pointerWarmTarget, parsePatientHeaderHint,
   } = globalThis.HhrFichaLoadingDom;
   const MAX_TOTAL_MS = 3500;
   const MAX_ROUND_MS = 2500;
@@ -87,15 +88,7 @@
 
     // React can replace main before the next presentation pass. Name standalone routes on html
     // synchronously, including back/forward and cold entry, without enabling patient features.
-    const syncDashboard = (theme = themes?.cached?.()) => {
-      const path = win.location?.pathname;
-      // Worklist chrome is also enabled outside Compacto. The layout mark follows only once rows exist.
-      const view = theme && theme !== 'off' && map?.isWorklist?.(path)
-        ? 'worklist' : theme === 'compact' && map?.dashboardView?.(path);
-      if (view) {
-        if (root.getAttribute(DASHBOARD) !== view) root.setAttribute(DASHBOARD, view);
-      } else if (root.hasAttribute(DASHBOARD)) root.removeAttribute(DASHBOARD);
-    };
+    const syncDashboard = (theme = themes?.cached?.()) => syncDashboardView(root, win, map, theme, DASHBOARD);
     syncDashboard();
 
     const currentRoute = () => {
@@ -105,23 +98,7 @@
       return null;
     };
 
-    const isThemeAllowed = (kind, { allowCached = false } = {}) => {
-      if (!kind) return false;
-      if (kind === 'worklist') {
-        const cached = themes?.cached?.();
-        if (cached) return cached !== 'off';
-        return root.getAttribute('data-hhr-ficha-theme') === 'compact';
-      }
-      const attr = root.getAttribute('data-hhr-ficha-theme');
-      if (attr) return attr === 'compact';
-      if (!allowCached) return false;
-      const cached = themes?.cached?.();
-      if (cached === 'compact') {
-        root.setAttribute('data-hhr-ficha-theme', 'compact');
-        return true;
-      }
-      return false;
-    };
+    const isThemeAllowed = (kind, opts) => isThemeAllowedForRoute(root, themes, kind, opts);
 
     const clearTimers = () => {
       if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
@@ -139,14 +116,7 @@
 
     const isTopBarReady = (header, hasSplash, isFicha) => {
       if (!header || hasSplash) { headerSeenAt = 0; return false; }
-      const hasPatientStack = isFicha && header.id === 'menu-app-bar-element' &&
-        [...header.querySelectorAll('.MuiToolbar-root > .MuiStack-root')].some(
-          el => !el.hasAttribute('data-hhr-ops-account-slot') &&
-            !el.querySelector(':scope > ' + ACCOUNT_TRIGGER) &&
-            !el.querySelector(':scope > button[aria-haspopup] .MuiAvatar-root') &&
-            Boolean(el.querySelector('p, span.MuiTypography-caption'))
-        );
-      const needsPatient = Boolean(hasPatientStack && !header.hasAttribute('data-hhr-patient-header'));
+      const needsPatient = Boolean(isFicha && hasPatientHeaderStack(header) && !header.hasAttribute('data-hhr-patient-header'));
       const needsOps = Boolean(
         header.matches?.('header.MuiAppBar-root') && hasNativeAccountBtn(header) &&
         !header.hasAttribute('data-hhr-ops-header')
@@ -242,35 +212,11 @@
     };
 
     const syncSplashes = () => {
-      const next = new Set();
-      if (doc.body) {
-        for (const img of doc.querySelectorAll(SPLASH_SELECTOR)) {
-          const box = findSplashContainer(img, doc.body);
-          if (box) {
-            if (!box.hasAttribute(SPLASH_ATTR)) box.setAttribute(SPLASH_ATTR, '');
-            next.add(box);
-          }
-        }
-      }
-      for (const prev of markedSplashes) {
-        if (!next.has(prev)) prev.removeAttribute(SPLASH_ATTR);
-      }
-      markedSplashes = next;
-      return next.size > 0;
+      markedSplashes = syncSplashMarks(doc, markedSplashes, SPLASH_ATTR);
+      return markedSplashes.size > 0;
     };
 
-    const readBarMetric = (el, cache, min, max, fallback) => {
-      if (!el) return fallback;
-      const width = win.innerWidth || 0;
-      if (cache.el === el && cache.width === width && el.isConnected) return cache.bottom;
-      const rect = el.getBoundingClientRect?.();
-      const bottom = rect ? Math.round(rect.bottom) : 0;
-      if (bottom >= min && bottom <= max) {
-        cache.el = el; cache.width = width; cache.bottom = bottom;
-        return bottom;
-      }
-      return fallback;
-    };
+    const measureBar = (el, cache, min, max, fallback) => readBarMetric(win, el, cache, min, max, fallback);
 
     const setStageSize = (name, value) => {
       const style = stageNode.style;
@@ -281,8 +227,8 @@
 
     const applyChrome = ({ mode, header, tabsBar = null, topbarReady, isFicha, fallbackBar = '' }) => {
       // Read geometry before mutating root attributes/CSS vars to prevent forced reflows (DEC-082).
-      const top = topbarReady ? readBarMetric(header, cachedTopBar, 44, 88, 64) : 0;
-      const bar = topbarReady ? (isFicha ? readBarMetric(tabsBar, cachedTabsBar, Math.max(48, top + 1), 140, top + 40) : top) : 0;
+      const top = topbarReady ? measureBar(header, cachedTopBar, 44, 88, 64) : 0;
+      const bar = topbarReady ? (isFicha ? measureBar(tabsBar, cachedTabsBar, Math.max(48, top + 1), 140, top + 40) : top) : 0;
       if (appliedChrome.mode !== mode) {
         if (root.getAttribute(ROOT_ATTR) !== mode) root.setAttribute(ROOT_ATTR, mode);
         appliedChrome.mode = mode;
@@ -400,7 +346,7 @@
         const tabsBar = realTab?.closest?.('.MuiAppBar-root') || main?.querySelector('header.MuiAppBar-root') || null;
         if (tabStageKind === 'ficha') trackArrival(main);
         if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
-        const fallbackBar = header ? '' : readBarMetric(tabsBar, cachedTabsBar, 48, 140, 104) + 'px';
+        const fallbackBar = header ? '' : measureBar(tabsBar, cachedTabsBar, 48, 140, 104) + 'px';
         applyChrome({ mode: 'tab-body', header, tabsBar, topbarReady: Boolean(header), isFicha: true, fallbackBar });
         ensureStageMounted(tabStageKind);
         return;
@@ -688,26 +634,9 @@
     };
 
     const onPointerDown = event => {
-      if (disposed || event?.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const link = event.target?.closest?.('a[href]');
-      if (link) {
-        const href = link.getAttribute('href') || '';
-        if (map?.chartDestination?.(href)) warmFichaBundle();
-        else if (map?.isWorklist?.(href)) warmWorklistBundle();
-        return;
-      }
-      const tab = event.target?.closest?.('[role="tab"]');
-      if (tab && tab.getAttribute('aria-selected') !== 'true') {
-        if (tab.id === map?.tabIds?.plan) warmBundle('ficha-care-plan', 'HhrFichaCarePlan');
-        else if (tab.id === map?.tabIds?.history) warmBundle('ficha-history', 'HhrHistoryDateNavigation');
-        else if (tab.id === map?.tabIds?.discharge) warmBundle('ficha-discharge', 'HhrFichaDischarge');
-        return;
-      }
-      if (!tab && map?.isFicha?.(win.location?.pathname) && event.target?.closest?.(
-        '#hhr-summary-new-evolution,button.hhr-evo-entry,[id^="summarybuttonform"],.MuiCardHeader-action button,[data-hhr-round-actions] button'
-      )) {
-        warmBundle('ficha-reference', 'HhrFichaEvolutionWorkspace');
-      }
+      if (disposed) return;
+      const target = pointerWarmTarget(event, map, win.location?.pathname);
+      if (target) warmBundle(target[0], target[1]);
     };
     const queueBody = (key, isSummary, saved = false) => {
       if (tabTimer) win.clearTimeout(tabTimer);
@@ -742,16 +671,8 @@
 
     const onWindowMessage = event => {
       if (disposed || event.source !== win || event.origin !== win.location?.origin) return;
-      const data = event.data;
-      if (data?.type !== 'HHR_PATIENT_HEADER_HINT' || !/^[1-9]\d{0,15}$/.test(String(data.encId || ''))) return;
-      if (map.episodeOf(win.location.pathname) !== String(data.encId)) return;
-      latestHint = {
-        encId: String(data.encId),
-        bed: typeof data.bed === 'string' ? data.bed.trim().slice(0, 24) : '',
-        birthDate: typeof data.birthDate === 'string' ? data.birthDate.trim().slice(0, 32) : '',
-        estimatedAge: Number.isFinite(Number(data.estimatedAge)) ? Number(data.estimatedAge) : null,
-        ageUnit: typeof data.ageUnit === 'string' ? data.ageUnit.trim().slice(0, 24) : '',
-      };
+      const hint = parsePatientHeaderHint(event.data, map, win.location.pathname);
+      if (hint) latestHint = hint;
     };
 
     const onPageHide = () => { latestHint = null; finish({ remember: false }); episodeKey = completedEpisode = ''; };
