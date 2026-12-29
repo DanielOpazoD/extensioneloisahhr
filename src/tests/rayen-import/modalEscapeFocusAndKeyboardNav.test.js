@@ -386,6 +386,63 @@ describe('Escape jerárquico, foco, cierre por ruta y navegación por teclado (D
     }
   });
 
+  it('clinical-checklist-dialog retira la instancia previa al recargarse y nunca duplica «Escalas HHR» en Evolución (DEC-189)', async () => {
+    const origResolve = globalThis.HhrClinicalFormatters.resolveEncounterId;
+    globalThis.HhrClinicalFormatters = { ...globalThis.HhrClinicalFormatters, resolveEncounterId: () => '101' };
+    const removeListener = vi.fn();
+    vi.stubGlobal('chrome', {
+      runtime: { id: 'ext-check', sendMessage: vi.fn(async () => ({})) },
+      storage: {
+        local: { get: vi.fn(async () => ({ 'hhr-clinical-checklists-enabled': true })) },
+        onChanged: { addListener: vi.fn(), removeListener },
+      },
+    });
+    const mountEvolutionDialog = () => {
+      document.body.innerHTML =
+        '<div class="MuiDialog-root"><div class="MuiDialog-paper" role="dialog" aria-labelledby="ev-title">' +
+        '<h2 class="MuiDialogTitle-root" id="ev-title">Evolución</h2>' +
+        '<div class="MuiDialogContent-root"><div class="MuiFormControl-root">' +
+        '<div class="hhr-writing-actions">' +
+        '<span class="hhr-checklist-launcher" data-hhr-checklist="stale-world"><button class="hhr-checklist-trigger">Escalas HHR</button></span>' +
+        '<button type="button" class="hhr-writing-scales">Activar escalas</button>' +
+        '</div><textarea></textarea></div></div></div></div>';
+      for (const el of document.querySelectorAll('.MuiDialog-paper, .hhr-writing-actions, textarea')) {
+        el.getClientRects = () => [{ width: 320, height: 120 }];
+      }
+    };
+    try {
+      // Primera instancia (mundo aislado 1).
+      delete globalThis.hhrClinicalChecklistDialogInstalled;
+      delete globalThis.HhrChecklistDialog;
+      await import('../../../extension/clinico/clinical-checklist-dialog.js?owner1=' + Date.now());
+      await Promise.resolve();
+      await Promise.resolve();
+      mountEvolutionDialog();
+      window.dispatchEvent(new Event('hhr:fichamedico-locationchange'));
+      expect(document.querySelectorAll('.hhr-writing-actions .hhr-checklist-launcher')).toHaveLength(1);
+      const firstToken = document.documentElement.dataset.hhrChecklistOwner;
+      expect(firstToken).toBeTruthy();
+
+      // Segunda instancia tras recargar la extensión (mundo aislado 2) en la misma pestaña abierta.
+      removeListener.mockClear();
+      delete globalThis.hhrClinicalChecklistDialogInstalled;
+      delete globalThis.HhrChecklistDialog;
+      await import('../../../extension/clinico/clinical-checklist-dialog.js?owner2=' + (Date.now() + 1));
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(document.documentElement.dataset.hhrChecklistOwner).not.toBe(firstToken);
+      expect(removeListener).toHaveBeenCalledTimes(1);
+
+      // Reabrir el modal de Evolución con un launcher huérfano: solo queda exactamente 1 «Escalas HHR».
+      mountEvolutionDialog();
+      window.dispatchEvent(new Event('hhr:fichamedico-locationchange'));
+      expect(document.querySelectorAll('.hhr-writing-actions .hhr-checklist-launcher')).toHaveLength(1);
+      expect(document.querySelectorAll('.hhr-checklist-trigger')).toHaveLength(1);
+    } finally {
+      globalThis.HhrClinicalFormatters = { ...globalThis.HhrClinicalFormatters, resolveEncounterId: origResolve };
+    }
+  });
+
   it('mantiene anillos :focus-visible en Centro HHR, barra de cuenta y listas', () => {
     globalThis.HhrCenterStyles.ensureCenterStyles(document, globalThis.HhrUI);
     const centerCss = document.getElementById('hhr-prescription-print-styles')?.textContent || '';
