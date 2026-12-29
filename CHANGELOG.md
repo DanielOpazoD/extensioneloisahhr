@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.940
+
+- Limpieza de Escalas en Gestión de cuidados y ficha clínica, y corrección + repliegue discreto de **Protocolo operatorio** en Evolución clínica (0-PHI, fail-closed, 100 % reversible en «Eloísa original»):
+  - **Sin Escalas en Gestión de cuidados (`hhr-native-worklist-presentation.js`, `hhr-nursing-worklist.css`, `center-bundle-contract.js`, `worklist-return-navigation.js`, `worklist-return-state.js`, `message-contract.js`, `worker-routes.js`, `clinical-score-runtime.js`):** retira por completo la barra `Escalas` / `Cerrar escalas`, la columna `Reevaluación`, el paquete `hhr-worklist-scales.js` y la ruta `WORKLIST_SCALES` sin uso.
+  - **Sin atajo de Dispositivos invasivos dentro de Escalas en la ficha clínica (`hhr-ficha-instruments.js`):** la franja `Escalas` bajo Instrumentos de evaluación conserva únicamente `Braden` y `Caídas`.
+  - **Protocolo operatorio discreto, bajo demanda y sin falsos errores de episodio (`background.js`, `hhr-ficha-surgical-protocol.js`, `hhr-ficha-surgical-protocol.css`, `hhr-ficha-evolution-workspace.js`, `hhr-ficha-evolution-workspace.css`, `hhr-ficha-evolution-stack.js`):** corrige la causa raíz de *«Este episodio no coincide con la ficha abierta.»* al autorizar el episodio contra la URL activa de la pestaña (`sender.tab.url` y respaldo `chrome.tabs.get`) en lugar de `sender.url` (que en navegaciones SPA puede quedar en un episodio anterior), pliega `Protocolo operatorio` como una línea sutil al pie del panel derecho de Evolución (sin tarjeta blanca, botón `Conectar Pabellón` ni consultas automáticas mientras está cerrado) y difiere la consulta de Pabellón hasta abrirlo o entrar a la pestaña «Otros», manteniendo intactas la visualización e inserción reversible al desplegarlo.
+
 ## 0.48.939
 
 - Consulta progresiva y caché de sesión en **Antecedentes clínicos (HCC)** para HHR (`clinical-antecedents-runtime.js`, `clinical-antecedents-model.js`, `content-hhr.js`, `message-contract.js`):

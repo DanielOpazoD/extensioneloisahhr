@@ -528,8 +528,6 @@ const handleHandoffSaveRequest = (...a) => getClinicalHandoffRuntime().handleSav
 const handleHandoffReportRequest = (...a) => getClinicalHandoffRuntime().handleReportRequest(...a);
 
 const getClinicalScoreRuntime = lazy(() => self.HhrClinicalScoreRuntime.create({
-  readScaleSummary: (encId, info, patient) => self.HhrFichaEvolutionNotes.readScaleSummary(
-    encId, info, patient, fichaMedicoClinicalClient.readJson),
   chrome,
   crypto,
   fetchWithTimeout,
@@ -651,11 +649,21 @@ const authorizeEpisode = async (sender, encId) => {
 const authorizeChartEpisode = async (sender, encId) => {
   if (!(await authorizeEpisode(sender, encId))) return false;
   const clean = String(encId || '');
-  const urlEnc = self.HhrEloisaMap.episodeOf(sender?.url || '');
-  const tabEnc = self.HhrEloisaMap.episodeOf(sender?.tab?.url || '');
-  if (urlEnc && urlEnc !== clean) return false;
-  if (tabEnc && tabEnc !== clean) return false;
-  return true;
+  // On SPA navigation Eloísa updates sender.tab.url while sender.url may stay on a prior route.
+  const openUrl = sender?.tab?.url || sender?.url || '';
+  const openEnc = self.HhrEloisaMap.episodeOf(openUrl);
+  if (openEnc === clean) return true;
+  if (openUrl && !openEnc && !self.HhrEloisaMap.isFichaMedico(openUrl)) return true;
+  if (Number.isInteger(sender?.tab?.id) && typeof chrome.tabs?.get === 'function') {
+    try {
+      const liveTab = await chrome.tabs.get(sender.tab.id);
+      const liveUrl = liveTab?.url || '';
+      const liveEnc = self.HhrEloisaMap.episodeOf(liveUrl);
+      if (liveEnc === clean) return true;
+      if (liveUrl && !liveEnc && !self.HhrEloisaMap.isFichaMedico(liveUrl)) return true;
+    } catch { /* fail closed */ }
+  }
+  return false;
 };
 const getPabellonClient = lazy(() => self.HhrPabellonClient.create({
   pabellonAuth, authorizeEpisode: authorizeChartEpisode, getClinicalReportContext, fetchImpl: fetch,
@@ -745,7 +753,6 @@ const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
   }),
   handleStatisticalDischargeReportDownload, handleStatisticalDischargeEvidenceRead,
   worklistCudyrLast: (...a) => getClinicalScoreRuntime().worklistCudyrLast(...a),
-  worklistScales: (...a) => getClinicalScoreRuntime().worklistScales(...a),
   handleCudyrCategoriesRequest, patientDocumentManagerRuntime, handlePatientHeaderRequest,
   handleManualPatientCodeRequest, handleCensusListRequest, handleVitalsCensusRequest,
   handlePatientClinicalBundleRequest, handleClinicalPanelRequest, clinicalAntecedentsRuntime,

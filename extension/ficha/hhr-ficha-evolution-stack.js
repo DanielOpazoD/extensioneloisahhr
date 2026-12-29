@@ -162,7 +162,7 @@
     return item;
   }
 
-  function create({ readNotes, currentEpisode = () => episodeOf(location) } = {}) {
+  function create({ readNotes, currentEpisode = () => episodeOf(location), onOtherVisible } = {}) {
     const stack = document.createElement('section');
     stack.setAttribute('data-hhr-evo-stack', '');
     stack.setAttribute('aria-label', 'Evoluciones del resumen');
@@ -400,6 +400,7 @@
       }
       if (expandedCard && expandedCard !== summary) collapse();
       if (stack.previousElementSibling !== content) content.after(stack);
+      if (hasOtherSlot && otherHost.isConnected) onOtherVisible?.();
       if (!stopDayWatch) {
         stopDayWatch = globalThis.HhrDomObserverHub?.watchDayChange
           ? globalThis.HhrDomObserverHub.watchDayChange(updateDay)

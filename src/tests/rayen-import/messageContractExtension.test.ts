@@ -42,7 +42,7 @@ const contract = (globalThis as typeof globalThis & { HhrRayenMessageContract: M
 describe('shared Rayen runtime-message contract', () => {
   it('DEC-170 rejects writes from HHR before dispatch, keeping native Ficha actions and reads', async () => {
     const worker = loadWorker();
-    await expect(worker.send({type:worker.types.WORKLIST_SCALES, encId:'123'},
+    await expect(worker.send({type:worker.types.WORKLIST_CUDYR_LAST, encId:'123'},
       {url:'https://hhr-hospitalizados.app/census'})).resolves.toMatchObject({code:'SOURCE_NOT_ALLOWED'});
     const M = contract.types;
     const ficha = 'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse/123';
@@ -65,7 +65,7 @@ describe('shared Rayen runtime-message contract', () => {
     }
     for (const message of [
       { type:M.HANDOFF_SAVE_REQUEST, encId:'123', batchId:'batch', observation:'test' },
-      { type:M.WORKLIST_SCALES, encId:'123' },
+      { type:M.WORKLIST_CUDYR_LAST, encId:'123' },
       { type:M.NURSING_HANDOFF_EDITOR, id:'id', action:'save', date:'2026-12-17', shift:'day', version:'v', text:'test' },
       { type:M.CLINICAL_ANTECEDENTS_REQUEST, encId:'123', operation:'save' },
       { type:M.PATIENT_DOCUMENT_MANAGER_REQUEST, encId:'123', operation:'edit' },
@@ -89,13 +89,11 @@ describe('shared Rayen runtime-message contract', () => {
   it('registers every service-worker request type once', () => {
     const values = Object.values(contract.types);
 
-    expect(values).toHaveLength(96);
+    expect(values).toHaveLength(95);
     expect(contract.validateRuntimeMessage({ type: contract.types.SURGICAL_PROTOCOL_REQUEST, encId: '1', action: 'list' }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.SURGICAL_PROTOCOL_REQUEST, encId: '1', action: 'read', opreId: '42' }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.PABELLON_AUTH_REQUEST, flowId: 'f1', operation: 'status' }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.EPISODE_LABS_REQUEST, encId: '1', action: 'read' }).ok).toBe(true);
-    expect(contract.validateRuntimeMessage({ type: contract.types.WORKLIST_SCALES, encId: '42' }).ok).toBe(true);
-    expect(contract.validateRuntimeMessage({ type: contract.types.WORKLIST_SCALES }).ok).toBe(false);
     const retry = {type:contract.types.WORKLIST_CUDYR_LAST, encId:'42', refresh:true};
     expect(contract.validateRuntimeMessage(retry).ok).toBe(true);
     expect(contract.validateRuntimeMessage({...retry,refresh:'yes'}).ok).toBe(false);

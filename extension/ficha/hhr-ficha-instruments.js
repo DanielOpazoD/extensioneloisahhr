@@ -139,13 +139,6 @@
       action.addEventListener('click', () => apply(id));
       tools.append(action);
     }
-    const devices = button('Dispositivos');
-    devices.addEventListener('click', () => {
-      if (!devices.isConnected) return;
-      const target = globalThis.HhrEloisaMap.deviceSectionOf(document);
-      target?.scrollIntoView({ block:'center' });
-    });
-    if (globalThis.HhrEloisaMap.deviceSectionOf(document)) tools.append(devices);
     if (failure) return tools;
     const groups = new Set(rows.map(row => row.templateId));
     for (const id of groups) {
@@ -603,7 +596,10 @@
     const authors = isolate(null, () => globalThis.HhrFichaEvolutionAuthors.create({ readNotes: shared }));
     const surgical = isolate(null, () => globalThis.HhrFichaSurgicalProtocol?.create());
     const labs = isolate(null, () => globalThis.HhrFichaLabs?.create(undefined, shared, surgical));
-    const stack = isolate(null, () => globalThis.HhrFichaEvolutionStack.create({ readNotes: shared }));
+    const stack = isolate(null, () => globalThis.HhrFichaEvolutionStack.create({
+      readNotes: shared,
+      onOtherVisible: () => isolate(surgical, () => surgical?.ensureLoaded?.()),
+    }));
     surgical?.onCurrentCount?.(count => stack?.setOtherBadge?.(count > 0));
     const instruments = isolate(null, () => create({ readNotes: shared }));
     const historyAccess = createHistoryAccess(readNotes, prepare);

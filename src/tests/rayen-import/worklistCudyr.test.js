@@ -53,7 +53,7 @@ function fixture({ beds, row = {}, changes = {}, authors = [{ id:7, fullName:'Au
     prescriptionPrint:{ deriveScaleHistory:unused }, gestionCamasCudyr:globalThis.HhrGestionCamasCudyr,
     ...changes,
   });
-  return { scales:(origin = sender)=>api.worklistScales({encId:'91'},origin), read:(origin = sender,refresh = false)=>api.worklistCudyrLast({encId:'91',refresh},origin), fetchWithTimeout, getFichaFetchInfo };
+  return { read:(origin = sender,refresh = false)=>api.worklistCudyrLast({encId:'91',refresh},origin), fetchWithTimeout, getFichaFetchInfo };
 }
 
 describe('Último CUDYR de la fila de Gestión de cuidados', () => {
@@ -188,60 +188,5 @@ describe('Último CUDYR de la fila de Gestión de cuidados', () => {
     const {read, getFichaFetchInfo} = fixture();
     getFichaFetchInfo.mockResolvedValueOnce({info}).mockResolvedValueOnce({info:{...info,practitionerId:23}});
     expect(await read()).toEqual({status:'unavailable',reason:'ficha'});
-  });
-});
-
-describe('Escalas desde Gestión de cuidados', () => {
-  const patient = {birthDate:'1980-02-01'};
-  const getClinicalReportContext = async () => ({patientId:'501', patient});
-  it('exige permiso de instrumentos, episodio activo y una única sesión (DEC-173)', async () => {
-    const readScaleSummary = vi.fn(async () => ({date:'2026-01-07'}));
-    const run = changes => fixture({changes:{getClinicalReportContext,readScaleSummary,...changes}});
-    const denied = {status:'unavailable'};
-    expect(await run().scales({...sender,frameId:1})).toEqual(denied);
-    expect(await run({resolveSessionHandoffKind:()=>'other'}).scales()).toEqual(denied);
-    for (const role of ['medical','nursing']) {
-      const blocked = run({resolveSessionHandoffKind:()=>role,hasFichaClaim:()=>false});
-      expect(await blocked.scales()).toEqual({status:'permission_denied'});
-    }
-    expect(await run({getClinicalReportContext:async()=>({patientId:'503',patient})}).scales()).toEqual(denied);
-    expect(readScaleSummary).not.toHaveBeenCalled();
-    const changed = run();
-    changed.getFichaFetchInfo.mockResolvedValueOnce({info}).mockResolvedValueOnce({info:{...info,token:'otro'}});
-    expect(await changed.scales()).toEqual(denied);
-    expect(await run().scales()).toEqual({status:'verified',date:'2026-01-07'});
-  });
-
-  it('acepta la sesión médica solo después de comprobar el permiso y el paciente', async () => {
-    const medical = {...info, practitionerRoleId:'1'};
-    const fetchFichaClaims = vi.fn(async()=>({claims:['Ver_Instrumento_Evaluacion']}));
-    const readScaleSummary = vi.fn(async()=>({date:'2026-12-17'}));
-    const {scales} = fixture({changes:{getClinicalReportContext,readScaleSummary,fetchFichaClaims,
-      getFichaFetchInfo:async()=>({info:medical}),resolveSessionHandoffKind:()=>'medical',
-      hasFichaClaim:({claims},name)=>claims.includes(name)}});
-    expect(await scales()).toEqual({status:'verified',date:'2026-12-17'});
-    expect(fetchFichaClaims).toHaveBeenCalledWith(medical);
-    expect(readScaleSummary).toHaveBeenCalledWith('91',medical,patient);
-  });
-
-  it('distingue permiso, sesión y conexión sin revelar datos ni indicar ausencia de registros', async () => {
-    const run = changes => fixture({changes:{getClinicalReportContext,...changes}}).scales();
-    for (const [status,code] of [[401,'session_required'],[403,'permission_denied'],[503,'source_unavailable']]) {
-      const error = {error:'detalle interno',errorCode:code};
-      expect(await run({fetchFichaClaims:async()=>error})).toEqual({status:code});
-      expect(await run({verifyEncounterStillHospitalized:async()=>error})).toEqual({status:code});
-      expect(await run({getClinicalReportContext:async()=>error})).toEqual({status:code});
-      const readScaleSummary = async()=>{throw Object.assign(new Error('detalle interno'),{kind:'http',status});};
-      expect(await run({readScaleSummary})).toEqual({status:code});
-    }
-  });
-
-  it('separa un historial vacío de un fallo o una respuesta de otro episodio', async () => {
-    const check = (data,status = 200) => globalThis.HhrFichaEvolutionNotes.readScaleSummary('91',info,patient,async()=>({status,data}));
-    expect(await check([],503)).toBeNull();
-    expect(await check([{encId:91,evolutionResume:[{encounterId:92}]}])).toBeNull();
-    expect(await check([{encounterId:92}])).toBeNull();
-    expect(await check([{encId:91,evolutionResume:'incompleto'}])).toBeNull();
-    expect(await check([],204)).toMatchObject({braden:{status:'empty'},falls:{status:'empty'}});
   });
 });

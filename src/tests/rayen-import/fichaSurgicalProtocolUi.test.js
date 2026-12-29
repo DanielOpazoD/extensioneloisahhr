@@ -416,4 +416,71 @@ describe('HhrFichaSurgicalProtocol UI (DEC-177)', () => {
     inline.unmount();
     expect(rail.querySelector('.hhr-surgical-protocols')).toBeNull();
   });
+
+  it('starts collapsed and lazy in Evolución rail, hides errors while closed, and recovers on expand (DEC-177)', async () => {
+    let calls = 0;
+    const send = vi.fn(async msg => {
+      if (msg.action === 'list') {
+        calls += 1;
+        if (calls === 1) return { ok: false, error: 'Error transitorio.' };
+        return {
+          ok: true,
+          connected: true,
+          surgeries: [{
+            opreId: '4077',
+            isCurrentEpisode: true,
+            dateDisplay: '18-12-2026',
+            intervention: 'Apendicectomia',
+          }],
+        };
+      }
+      return { ok: true };
+    });
+
+    // Detached Otros slot (user reading Medicina/Enfermería) must not query Pabellón prematurely.
+    const detachedSlot = document.createElement('div');
+    detachedSlot.className = 'hhr-evo-other-slot';
+    const view = globalThis.HhrFichaSurgicalProtocol.create({ send });
+    view.refresh('555', main, detachedSlot);
+    await flush();
+    expect(calls).toBe(0);
+
+    // Collapsible companion rail stays collapsed with zero network requests and no visible button/error.
+    const rail = document.createElement('aside');
+    document.body.append(rail);
+    const inline = view.mountInline({ encId: '555', container: rail, compact: true, collapsible: true });
+    await flush();
+    expect(calls).toBe(0);
+    const disclosure = rail.querySelector('details.hhr-surgical-disclosure');
+    expect(disclosure?.open).toBe(false);
+    expect(rail.querySelector('button')).toBeNull();
+    expect(rail.querySelector('.hhr-surgical-error')).toBeNull();
+
+    // First expand loads on demand; closing hides the transient error; reopening retries and succeeds.
+    disclosure.open = true;
+    await flush();
+    await flush();
+    expect(calls).toBe(1);
+    expect(rail.querySelector('.hhr-surgical-error')?.textContent).toContain('Error transitorio.');
+
+    disclosure.open = false;
+    await flush();
+    expect(rail.querySelector('.hhr-surgical-error')).toBeNull();
+
+    disclosure.open = true;
+    await flush();
+    await flush();
+    expect(calls).toBe(2);
+    expect(rail.querySelector('.hhr-surgical-error')).toBeNull();
+    expect(rail.textContent).toContain('Apendicectomia');
+
+    // Attaching the Otros slot and calling ensureLoaded reuses loaded state without duplicate fetch.
+    card.append(detachedSlot);
+    view.ensureLoaded();
+    await flush();
+    expect(calls).toBe(2);
+    expect(detachedSlot.textContent).toContain('Apendicectomia');
+
+    inline.unmount();
+  });
 });

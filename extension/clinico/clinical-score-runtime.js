@@ -524,7 +524,7 @@
     const scoresTabId = sender => sender?.tab?.id;
     const scoresIdentityReady = info => Boolean(info.identityVerified &&
       /^\d+$/.test(String(info.practitionerId || '')) && /^\d+$/.test(String(info.practitionerRoleId || '')));
-    const readScoresAccess = async (sender, instruments = false) => {
+    const readScoresAccess = async sender => {
       if (!Number.isInteger(scoresTabId(sender))) return { error: 'La pestaña de Scores no es válida.' };
       const infoResult = await getFichaFetchInfo(sender);
       if (infoResult.error) return infoResult;
@@ -533,7 +533,7 @@
       if (!scoresIdentityReady(info) || !['medical', 'nursing'].includes(clinicalRoleKind)) {
         return { error: 'No se pudo verificar una sesión médica o de enfermería.' };
       }
-      const requireClaim = instruments || clinicalRoleKind !== 'medical';
+      const requireClaim = clinicalRoleKind !== 'medical';
       const claimsResult = requireClaim ? await fetchFichaClaims(info) : { claims: [] };
       if (claimsResult.error) return claimsResult;
       if (requireClaim && !hasFichaClaim(claimsResult, 'Ver_Instrumento_Evaluacion')) {
@@ -543,23 +543,23 @@
     };
 
     // Authorize one active episode before reading, then verify the same session before delivery.
-    const worklistContext = async (encId, sender, instruments = false) => {
+    const worklistContext = async (encId, sender) => {
       const fromList = url => root.HhrEloisaMap.isFichaMedico(url) && root.HhrEloisaMap.isWorklist(url) &&
         root.HhrClinicalFormatters.isNursingRouteUrl(url);
       if (sender?.frameId !== 0 || !fromList(sender.url) || !fromList(sender.tab?.url) ||
           !/^[1-9]\d{0,15}$/.test(String(encId))) return null;
-      const access = await readScoresAccess(sender, instruments);
-      if (access.error) return instruments ? { errorCode: access.errorCode } : null;
+      const access = await readScoresAccess(sender);
+      if (access.error) return null;
       const { info } = access;
       const scope = root.HhrGestionCamasSession.fichaScopeOf(info);
       if (!scope) return null;
       const active = await verifyEncounterStillHospitalized(encId, { ...info, listSource: 'nursing' });
-      if (!active?.ok) return instruments ? { errorCode: active?.errorCode } : null;
+      if (!active?.ok) return null;
       const row = active.encounter;
       if (String(row?.id ?? row?.encounterId) !== String(encId) ||
           (row.encounterId != null && String(row.encounterId) !== String(encId))) return null;
       const context = await dependencies.getClinicalReportContext(encId, info);
-      if (!context || context.error || context.ok === false) return instruments ? { errorCode: context?.errorCode } : null;
+      if (!context || context.error || context.ok === false) return null;
       const patientId = String(context.patientId || '');
       if (!/^[1-9]\d*$/.test(patientId) ||
           [row.patientId, row.patient?.patID, row.patient?.patientId].some(id => id != null && String(id) !== patientId)) return null;
@@ -570,18 +570,6 @@
       const current = session?.info;
       return !session?.error && current?.identityVerified && current.token === info.token &&
         root.HhrGestionCamasSession.fichaScopeOf(current) === scope;
-    };
-
-    const worklistScales = async ({ encId }, sender) => {
-      try {
-        const context = await worklistContext(encId, sender, true);
-        if (!context?.patient) return { status:context?.errorCode || 'unavailable' };
-        const result = await dependencies.readScaleSummary(encId, context.info, context.patient);
-        if (!result || !await stillCurrent(sender, context)) return { status:'unavailable' };
-        return { status:'verified', ...result };
-      } catch (error) {
-        return { status:root.HhrClinicalReadErrors.classify(error) };
-      }
     };
 
     const worklistCudyrLast = async ({ encId, refresh }, sender) => {
@@ -785,7 +773,7 @@
     };
     return Object.freeze({
       fetchCudyrCategories, fetchCudyrDefinitions, getScaleDefinition, resolveCudyrFormId, readScoresBatch,
-      worklistCudyrLast, worklistScales, handleOptionsRequest: handleScoresOptionsRequest,
+      worklistCudyrLast, handleOptionsRequest: handleScoresOptionsRequest,
       handleFormRequest: handleScoreFormRequest, handleCudyrCategoriesRequest,
     });
   };

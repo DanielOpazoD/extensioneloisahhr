@@ -365,15 +365,21 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     assert.equal(await rail.locator('.hhr-labs-chart').count(),0);
     await signs.waitFor();
     assert.equal(await page.evaluate(() => window.notesOpened),undefined);
-    // DEC-177: surgical protocol visible in annotation rail with direct reversible insertion.
+    // DEC-177: surgical protocol starts collapsed in annotation rail; expands on demand with direct reversible insertion.
     const surgicalSection = rail.locator('.hhr-surgical-inline');
-    await surgicalSection.getByText('Apendicectomía laparoscópica').waitFor();
+    const surgicalDisclosure = surgicalSection.locator('details.hhr-surgical-disclosure');
+    assert.equal(await surgicalDisclosure.evaluate(el => el.open), false);
+    assert.equal(await surgicalSection.locator('button').count(), 0);
     await page.screenshot({path:path.join(directory,'evolucion-escritorio.png')});
+    await surgicalDisclosure.locator('> summary').click();
+    await surgicalSection.getByText('Apendicectomía laparoscópica').waitFor();
     const beforeSurgical = await note.inputValue();
     await surgicalSection.getByRole('button', { name: 'Insertar protocolo operatorio en evolución' }).click();
     await page.waitForFunction(() => document.querySelector('[data-hhr-writing-field]')?.value.includes('Apendicectomía laparoscópica'));
     await surgicalSection.getByRole('button', { name: 'Deshacer inserción' }).click();
     assert.equal(await note.inputValue(), beforeSurgical);
+    await surgicalDisclosure.locator('> summary').click();
+    assert.equal(await surgicalDisclosure.evaluate(el => el.open), false);
     await (await import('./check-evolution-references.mjs')).checkReferences({page,rail,note,directory,settle});
     await rail.locator('.hhr-labs-copy').click();
     await rail.locator('.hhr-labs-copy-dialog').getByText('Na',{exact:true}).click();

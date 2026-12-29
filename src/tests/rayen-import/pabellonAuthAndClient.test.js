@@ -615,6 +615,42 @@ describe('HhrPabellonClient', () => {
     expect(crossList.ok).toBe(false);
     const crossDisc = await worker.send({ type: worker.types.SURGICAL_PROTOCOL_REQUEST, encId: '999999', action: 'disconnect' }, sender);
     expect(crossDisc.ok).toBe(false);
+
+    // SPA navigation (DEC-177): sender.url can stay on a prior episode while sender.tab.url tracks the open chart.
+    const spaNursingSender = {
+      id: 'extension',
+      frameId: 0,
+      url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse/11111',
+      tab: { id: 7, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse/141336' },
+    };
+    const spaListed = await worker.send({ type: worker.types.SURGICAL_PROTOCOL_REQUEST, encId: '141336', action: 'list' }, spaNursingSender);
+    expect(spaListed.ok).toBe(true);
+    expect(spaListed.connected).toBe(true);
+
+    // A Ficha worklist tab (not on any chart) still fails closed.
+    const worklistSender = {
+      id: 'extension',
+      frameId: 0,
+      url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse',
+      tab: { id: 7, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse' },
+    };
+    const worklistDenied = await worker.send({ type: worker.types.SURGICAL_PROTOCOL_REQUEST, encId: '141336', action: 'list' }, worklistSender);
+    expect(worklistDenied.ok).toBe(false);
+
+    // When sender.tab.url lags by one SPA tick, chrome.tabs.get resolves the authoritative active chart URL.
+    const liveWorker = loadWorker({
+      answers: {
+        'chrome.tabs.get': { id: 7, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse/141336' },
+      },
+    });
+    const laggedSender = {
+      id: 'extension',
+      frameId: 0,
+      url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse/11111',
+      tab: { id: 7, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse/11111' },
+    };
+    const liveInitial = await liveWorker.send({ type: liveWorker.types.SURGICAL_PROTOCOL_REQUEST, encId: '141336', action: 'list' }, laggedSender);
+    expect(liveInitial).toEqual({ ok: true, connected: false, surgeries: [] });
   });
 
   it('detects schema-drifted 200 [{}] rows, incomplete single-day-only 204 coverage, and isolates tokenless professional keys', async () => {

@@ -11,7 +11,7 @@
     '/dashboard/encounter-list-nurse': /^(?:Pacientes hospitalizados|Resultados de b[uú]squeda (?:ingresos|con novedad|sin novedad|alta))\s*\((\d+)\)$/i,
   };
   const overlay = 'dialog,[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],.MuiDrawer-root,.MuiPopover-root';
-  const worklistIgnored = overlay + ',.hhr-scale-pair,.hhr-scale-tools,.hhr-novelty-preview';
+  const worklistIgnored = overlay + ',.hhr-novelty-preview';
   const selfWorklistAttr = new RegExp(
     '^(?:data-hhr-(?:(?:novelty|worklist|doctor|filter)-[a-z0-9-]+|' +
     'handoff-confirmed|returned-row|patient-cell|discharge-chip|new-patient-chip|' +
@@ -466,8 +466,7 @@
       if (document.activeElement === input) event.preventDefault();
     };
     document.addEventListener('keydown', focusSearch);
-    const scales = globalThis.HhrWorklistScales?.create(options?.readScales);
-    const round = globalThis.HhrWorklistReturnNavigation?.create(options?.returnContext, scales);
+    const round = globalThis.HhrWorklistReturnNavigation?.create(options?.returnContext);
     const cudyr = globalThis.HhrWorklistCudyr?.create(options?.readLastCudyr);
     const drawerTools = globalThis.HhrWorklistDrawer?.create(options);
     const renamedLabels = new Map();
@@ -740,13 +739,11 @@
         const updateRows = full || (onWorklist && affects(records, rowScope, worklistIgnored));
         if (updateRows || (onWorklist && affects(records, toolbarScope, worklistIgnored))) {
           refreshTables(pathname, updateRows);
-          scales?.refresh();
           round?.refresh();
         }
       },
       dispose({ keepMarks = false } = {}) {
         document.removeEventListener('keydown', focusSearch);
-        scales?.dispose();
         cudyr?.dispose();
         noveltyTooltip.dispose();
         round?.dispose();
