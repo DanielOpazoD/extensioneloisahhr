@@ -70,3 +70,16 @@ it('clears the query on leaving the clinical session or closing its tab', async 
   await events.onRemoved(7);
   expect(state.size).toBe(0);
 });
+
+it('usa sender.tab.url tras navegación SPA manteniendo validación de origen en sender.url (DEC-190)', async () => {
+  const { handle } = setup();
+  const spaSender = {
+    url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse/2013',
+    id: 'extension',
+    frameId: 0,
+    tab: { id: 7, url },
+  };
+  await handle({ action: 'remember', snapshot }, spaSender);
+  expect((await handle(back, spaSender)).snapshot?.query).toBe('sintético');
+  expect(await handle(back, { ...spaSender, url: 'https://evil.example/dashboard/encounter-list-nurse' })).toEqual({});
+});

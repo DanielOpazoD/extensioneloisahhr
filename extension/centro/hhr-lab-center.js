@@ -353,7 +353,7 @@
           examIds: requestExamIds,
         });
         const currentExamIds = [...selected].sort();
-        if (!root.isConnected || root.dataset.activeModule !== 'lab' || generation !== requestGeneration ||
+        if (!viewCurrent() || generation !== requestGeneration ||
             requestBatchId !== batchId || requestExamIds.join('|') !== currentExamIds.join('|')) return;
         isAnalyzing = false;
         filter.disabled = false;
@@ -371,7 +371,7 @@
         }
         analysis = response.analysis;
         activeTab = 'comparison';
-        updateSelection();
+        renderList();
         showAnalysis();
         results.scrollIntoView({ block: 'start', behavior: 'smooth' });
       });

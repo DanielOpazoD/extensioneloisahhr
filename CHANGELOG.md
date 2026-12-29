@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.956
+
+- **Ola 1 proactiva — Integridad clínica, carreras SPA y bloqueos de interfaz (`DEC-190`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):**
+  - **Cero contaminación A→B en barra de paciente y novedades (`ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-news.js`):** omite leer secciones DOM mientras `data-hhr-ficha-loading` está activo, purga la caché si cambia la firma visible de cabecera (`barSig`), limpia el estado DNR derivado solo del ícono nativo al desaparecer este y corrige `cleanText`→`plain` al buscar la pestaña Resumen por texto.
+  - **Cierre completo de `sender.tab.url` tras navegación SPA (`entrega-enfermeria/nursing-handoff-pilot.js`, `listas/worklist-return-state.js`):** valida la ruta activa desde `sender.tab.url` exigiendo origen Ficha Médico en `sender.url`, evitando fallos en entrega de turno y retorno de lista al navegar por SPA sin F5.
+  - **Desbloqueo de checkboxes de laboratorio y guardas de vista desmontada (`centro/hhr-lab-center.js`, `centro/hhr-hospitalized-documents-center.js`, `contenido/content-prescription-print.js`):** re-renderiza la lista tras analizar exámenes para rehabilitar checkboxes y botones PDF, comprueba `viewCurrent()` / `body.isConnected` y valida `/auth` y episodio activo en todas las aperturas diferidas de Centro HHR.
+  - **Cierre total de la carrera `sync → ficha` y caché clínica (`salud/hhr-eloisa-net-optimizer-main.js`, `salud/hhr-eloisa-chart-warmup-main.js`, `ficha/hhr-ficha-validator.js`, `plantillas/hhr-nurse-templates-picker.js`):** extiende `postSyncEncOf` a `carePlan*`, `encounterEvent/unsigned`, `lastEncounterEvent`, `validateTreatment`, `getEstimatedDischarge` y `getPatientMedicalProblem`; arma `sync-gate` (`1200 ms`) en Lista→Ficha y `pointerdown`, bloquea warm-up post-sync durante el gate, descarta `carePlan*` vacíos, difiere `triggerTabWarm` hasta completar `sync`, invalida lecturas tras mutaciones aun al volver rápido al listado, ignora respuestas vencidas en `HhrFichaValidator` con backoff breve (`5 s`) ante fallos transitorios y limpia la caché de `HhrNurseTemplatesPicker` en `/auth`, firma aceptada y error transitorio.
+
 ## 0.48.955
 
 - **Cero duplicación intermitente del botón «Escalas HHR» en el modal de Evolución (`DEC-189`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):**

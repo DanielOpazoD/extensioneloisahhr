@@ -164,6 +164,12 @@ describe('Centro HHR Laboratorio runtime', () => {
       expect(root.querySelector('.hhr-lab-stat')?.textContent).toBe('2 informes');
       expect(root.querySelector('.hhr-lab-comparison')?.textContent).toContain('Hemoglobina');
     });
+    // DEC-190: al finalizar el análisis, los checkboxes y botones PDF vuelven a quedar habilitados.
+    const boxes = [...root.querySelectorAll<HTMLInputElement>('.hhr-lab-exam-row input[type="checkbox"]')];
+    const pdfBtns = [...root.querySelectorAll<HTMLButtonElement>('.hhr-lab-exam-row button')];
+    expect(boxes.length).toBe(2);
+    expect(boxes.every(el => !el.disabled)).toBe(true);
+    expect(pdfBtns.every(el => !el.disabled)).toBe(true);
   });
 
   it('shows the linked bridge list without a local login and restores local analysis on refresh', async () => {

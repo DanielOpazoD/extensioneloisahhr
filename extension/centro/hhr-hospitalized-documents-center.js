@@ -237,7 +237,7 @@
               type: runtimeMessages.HOSPITALIZED_INDICATIONS_OPTIONS_REQUEST,
               currentEncId: encId || '',
             });
-            if (!root.isConnected) return;
+            if (!body.isConnected) return;
             if (!refreshed || refreshed.error || !refreshed.batchId) {
               showPrintError((refreshed && refreshed.error) || 'No se pudo actualizar la lista de hospitalizados.', updateSelection);
               return;
@@ -250,7 +250,7 @@
             batchId: activeBatchId,
             encIds: selected.map(input => input.value),
           });
-          if (!root.isConnected)
+          if (!body.isConnected)
             return;
           if (!result || result.error) {
             const errorMessage = (result && result.error) || 'No se pudo preparar el documento solicitado.';
@@ -274,7 +274,7 @@
         type: runtimeMessages.HOSPITALIZED_INDICATIONS_OPTIONS_REQUEST,
         currentEncId: encId || '',
       }).then(response => {
-        if (!root.isConnected)
+        if (!body.isConnected)
           return;
         if (!response || response.error) {
           renderError((response && response.error) || 'No se pudo leer la lista de hospitalizados.');

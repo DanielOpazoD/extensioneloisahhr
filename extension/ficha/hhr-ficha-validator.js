@@ -10,7 +10,7 @@
 (() => {
   'use strict';
   const TYPE = globalThis.HhrRayenMessageContract?.types?.TREATMENT_VALIDATION || 'RAYEN_TREATMENT_VALIDATION';
-  const FRESH_MS = 60_000;
+  const FRESH_MS = 60_000, FAIL_MS = 5_000;
   const plain = text => globalThis.HhrSharedUtils.foldLower(text).replace(/[^a-z ]/g, ' ')
     .split(/\s+/).filter(Boolean);
   let cache = null;
@@ -44,8 +44,15 @@
   function check(row, { location: place = location } = {}) {
     const encId = globalThis.HhrEloisaMap.episodeOf(place);
     if (!encId || !row) return Promise.resolve();
-    if (!cache || cache.encId !== encId || Date.now() - cache.at > FRESH_MS) cache = { encId, at: Date.now(), promise: ask(encId) };
-    return cache.promise.then(result => apply(row, result));
+    if (!cache || cache.encId !== encId || Date.now() - cache.at > cache.ttl) {
+      cache = { encId, at: Date.now(), ttl: FRESH_MS, promise: ask(encId) };
+    }
+    const request = cache;
+    return request.promise.then(result => {
+      if (!result && cache === request) request.ttl = FAIL_MS;
+      if (cache !== request || globalThis.HhrEloisaMap.episodeOf(place) !== encId) return;
+      apply(row, result);
+    });
   }
 
   globalThis.HhrFichaValidator = Object.freeze({ check, samePerson, reset: () => { cache = null; } });

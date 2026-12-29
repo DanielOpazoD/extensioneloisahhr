@@ -1,6 +1,6 @@
 // Fármacos' «Medico Validador:» is Eloísa's last validation, whoever made it: the role is read, and a validation
 // that was not a physician's reads «Última validación» with that role (owner, 29-11-2026).
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../../extension/fichamedico/treatment-validator-runtime.js';
 import '../../../extension/ficha/hhr-ficha-validator.js';
 
@@ -46,5 +46,43 @@ describe('validador del tratamiento', () => {
     answer({ name: 'Ana Ejemplo Prueba', role: 'Enfermera(o)', physician: false });
     await globalThis.HhrFichaValidator.check(row, { location: place });
     expect(row.hasAttribute('data-hhr-validator-role')).toBe(false);
+  });
+
+  it('descarta respuestas tardías tras cambiar de episodio y aplica backoff breve en fallos transitorios (DEC-190)', async () => {
+    vi.useFakeTimers();
+    try {
+      document.body.innerHTML = '<div data-hhr-reading="order-validator"><span class="MuiTypography-root">Medico Validador:</span>' +
+        '<span class="MuiTypography-root">Ana Prueba - (28-11-2026)</span></div>';
+      const row = document.querySelector('[data-hhr-reading]');
+      const place = { pathname: '/dashboard/encounter-list/501' };
+      let pendingReply = null;
+      let calls = 0;
+      globalThis.chrome = {
+        runtime: {
+          lastError: null,
+          sendMessage: (_m, reply) => {
+            calls += 1;
+            if (calls === 1) { pendingReply = reply; return; }
+            if (calls === 2) { reply(null); return; }
+            reply({ ok: true, validation: { name: 'Ana Ejemplo Prueba', role: 'Enfermera(o)', physician: false } });
+          },
+        },
+      };
+      const staleCheck = globalThis.HhrFichaValidator.check(row, { location: place });
+      place.pathname = '/dashboard/encounter-list/502';
+      pendingReply({ ok: true, validation: { name: 'Ana Ejemplo Prueba', role: 'Enfermera(o)', physician: false } });
+      await staleCheck;
+      expect(row.hasAttribute('data-hhr-validator-role')).toBe(false);
+
+      // Fallo transitorio (null) evita tormenta inmediata en mutaciones DOM y reintenta tras 5 s.
+      await globalThis.HhrFichaValidator.check(row, { location: place });
+      expect(row.hasAttribute('data-hhr-validator-role')).toBe(false);
+      await globalThis.HhrFichaValidator.check(row, { location: place });
+      expect(calls).toBe(2);
+      vi.advanceTimersByTime(5_100);
+      await globalThis.HhrFichaValidator.check(row, { location: place });
+      expect(row.dataset.hhrValidatorRole).toBe('other');
+      expect(calls).toBe(3);
+    } finally { vi.useRealTimers(); }
   });
 });

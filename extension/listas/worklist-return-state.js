@@ -42,7 +42,8 @@
     return { snapshot: s };
   };
   const handle = async (message, sender) => {
-    const path = listPath(sender?.url);
+    const originOk = !sender?.url || self.HhrEloisaMap.isFichaMedico(sender.url);
+    const path = originOk ? listPath(sender?.tab?.url || sender?.url) : '';
     const tabId = sender?.tab?.id;
     if (!path || sender.id !== chrome.runtime.id || sender.frameId !== 0 || !Number.isInteger(tabId)) return {};
     return inTab(tabId, () => apply(message, keyFor(tabId), path));

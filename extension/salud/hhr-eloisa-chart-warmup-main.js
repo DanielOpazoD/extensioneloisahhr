@@ -228,7 +228,14 @@
       medical: { map: new Map(), lastEnc: '', lastAt: 0 },
       nursing: { map: new Map(), lastEnc: '', lastAt: 0 },
     };
+    const routeKeyOf = place => {
+      const enc = String(eloisaMap?.positiveEpisodeOf?.(place) || '');
+      if (enc) return 'chart:' + enc;
+      const list = worklistKindOf(place, eloisaMap);
+      return list ? 'worklist:' + list : '';
+    };
     let currentScope = '', restoredScope = '', activeEncId = '', syncCompletedForEnc = '', lastRouteKey = '';
+    try { lastRouteKey = routeKeyOf(getLocation()); } catch { lastRouteKey = ''; }
     let pendingTabEnc = '', pendingTabKind = '';
     const preStamp = { lastEnc: '', lastAt: 0 }, postStamp = { lastEnc: '', lastAt: 0 };
 
@@ -483,7 +490,7 @@
       const target = place ?? getLocation();
       const nextEnc = String(eloisaMap?.positiveEpisodeOf?.(target) || '');
       if (nextEnc) {
-        if (lastRouteKey.startsWith('chart:') && lastRouteKey !== 'chart:' + nextEnc) optimizer.armSyncGate?.(nextEnc);
+        if (lastRouteKey !== 'chart:' + nextEnc) optimizer.armSyncGate?.(nextEnc);
         lastRouteKey = 'chart:' + nextEnc;
         warmPreSync(nextEnc, { includeHeader: true });
         return;
@@ -584,7 +591,8 @@
 
     return Object.freeze({
       warmPreSync, warmPostSync, warmCarePlan, warmHistory, warmAntecedents, warmCareExecute, warmWorklist,
-      setPendingTab, onRouteChange, reset: resetSession, flushPersist: () => { if (persistTimer) persistNow(); },
+      setPendingTab, isSyncComplete: encId => Boolean(encId && syncCompletedForEnc === String(encId)),
+      onRouteChange, reset: resetSession, flushPersist: () => { if (persistTimer) persistNow(); },
       stop: () => { cancelPersist(); unsubscribe(); }, stats,
     });
   }
@@ -667,7 +675,9 @@
     };
     const triggerTabWarm = kind => {
       const encId = eloisaMap.positiveEpisodeOf(page.location);
-      if (encId) activeController[kind]?.(encId);
+      if (!encId) return;
+      if (activeController.isSyncComplete?.(encId)) activeController[kind]?.(encId);
+      else activeController.setPendingTab?.(encId, kind.replace(/^warm/, '').replace(/^./, c => c.toLowerCase()));
     };
 
     // Warm on primary pointerdown, gentle hover or keyboard focus of chart/worklist links and secondary tabs.
@@ -682,7 +692,10 @@
       if (!link) return null;
       const href = link.getAttribute('href') || '';
       const dest = eloisaMap.chartDestination(href);
-      if (dest?.[2]) return { node: link, run: () => activeController.warmPreSync(dest[2], { includeHeader: true, speculative }) };
+      if (dest?.[2]) return { node: link, run: () => {
+        if (!speculative) optimizer.armSyncGate?.(dest[2]);
+        activeController.warmPreSync(dest[2], { includeHeader: true, speculative });
+      } };
       const listKind = worklistKindOf(href, eloisaMap);
       if (listKind) return { node: link, run: () => activeController.warmWorklist(listKind, { speculative }) };
       return null;

@@ -541,3 +541,58 @@ it('no dispara readHeader ni readCount mientras la cabecera está en skeleton y 
     history.replaceState(null, '', '/');
   }
 });
+
+it('impide contaminación A->B bajo data-hhr-ficha-loading o relevo de cabecera, limpia DNR nativo y salta a Resumen por texto (DEC-190)', () => {
+  vi.useFakeTimers();
+  const bar = globalThis.HhrFichaPatientBar;
+  const makeHeader = (name, run, withNativeDnr = false) =>
+    '<header id="menu-app-bar-element"><div class="MuiToolbar-root"><div class="MuiStack-root">' +
+    `<div class="MuiStack-root"><p class="MuiTypography-root">${name}</p></div>` +
+    `<div class="MuiStack-root">${pair('RUN', run)}</div>` +
+    (withNativeDnr ? '<span class="MuiBox-root"><svg aria-label="Orden de no reanimación" data-testid="WarningAmberIcon"></svg></span>' : '') +
+    '</div></div></header>';
+  try {
+    // 1. Paciente A (930) con Alergia y DNR nativo.
+    history.replaceState(null, '', '/dashboard/encounter-list/930');
+    document.body.innerHTML = makeHeader('Paciente Alfa', '11111111', true) + '<main>' +
+      '<section id="allergyEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><p>Penicilina</p></div></div></section></main>';
+    bar.refresh(true);
+    expect(document.querySelector('[data-hhr-bar-allergy]')?.textContent).toBe('Alergias');
+    expect(document.querySelector('[data-hhr-bar-dnr]')?.textContent).toBe('No reanimación');
+
+    // 2. Navega a Paciente B (931) mientras data-hhr-ficha-loading sigue activo y el DOM aún tiene a Paciente A: 0 píldoras heredadas.
+    document.documentElement.setAttribute('data-hhr-ficha-loading', '');
+    history.replaceState(null, '', '/dashboard/encounter-list/931');
+    bar.refresh(true);
+    expect(document.querySelector('[data-hhr-bar-allergy]')).toBeNull();
+    expect(document.querySelector('[data-hhr-bar-dnr]')).toBeNull();
+    document.documentElement.removeAttribute('data-hhr-ficha-loading');
+
+    // 3. Aun si un tick leyera DOM previo antes del relevo de cabecera, al cambiar nombre/RUN a Paciente B se purga la caché.
+    bar.refresh(true);
+    expect(document.querySelector('[data-hhr-bar-allergy]')?.textContent).toBe('Alergias');
+    document.body.innerHTML = makeHeader('Paciente Beta', '22222222', false) +
+      '<main><button role="tab">Resumen</button><div id="plan">Plan</div></main>';
+    bar.refresh(true);
+    expect(document.querySelector('[data-hhr-bar-allergy]')).toBeNull();
+    expect(document.querySelector('[data-hhr-bar-dnr]')).toBeNull();
+
+    // 4. DNR derivado solo del ícono nativo se limpia al desaparecer dicho ícono; clic sin id en tab Resumen usa plain() sin ReferenceError.
+    document.body.innerHTML = makeHeader('Paciente Beta', '22222222', true) +
+      '<main><button role="tab" id="tab-no-id">Resumen</button><div id="plan">Plan</div></main>';
+    const tabClicks = vi.fn();
+    document.getElementById('tab-no-id').addEventListener('click', tabClicks);
+    bar.refresh(true);
+    const dnrPill = document.querySelector('[data-hhr-bar-dnr]');
+    expect(dnrPill?.textContent).toBe('No reanimación');
+    dnrPill.click();
+    expect(tabClicks).toHaveBeenCalledTimes(1);
+    document.body.innerHTML = makeHeader('Paciente Beta', '22222222', false) + '<main><div id="plan">Plan</div></main>';
+    bar.refresh(true);
+    expect(document.querySelector('[data-hhr-bar-dnr]')).toBeNull();
+  } finally {
+    document.documentElement.removeAttribute('data-hhr-ficha-loading');
+    bar.clear();
+    history.replaceState(null, '', '/');
+  }
+});
