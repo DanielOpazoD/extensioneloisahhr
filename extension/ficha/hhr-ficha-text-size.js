@@ -4,7 +4,13 @@
 // root, read by ficha/hhr-ficha-tokens.css. Eloísa's own view («Eloísa original») is never resized.
 (() => {
   'use strict';
-  if (globalThis.HhrFichaTextSize) return;
+  const OWNER = 'hhrTextSizeOwner';
+  const token = Math.random().toString(36).slice(2);
+  const hadRuntimeId = Boolean(globalThis.chrome?.runtime?.id);
+  const rootEl = globalThis.document?.documentElement;
+  if (rootEl) rootEl.dataset[OWNER] = token;
+  const owned = () => (!rootEl || rootEl.dataset[OWNER] === token) &&
+    (!hadRuntimeId || Boolean(globalThis.chrome?.runtime?.id));
   const key = 'hhr-ficha-text-size-v1';
   const choices = new Map([['compact', 'Compacta'], ['comfortable', 'Cómoda']]);
   const normalize = value => choices.has(value) ? value : 'compact';
@@ -16,11 +22,16 @@
   };
   let originalOff = false;
   try { originalOff = globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { originalOff = false; }
-  chrome.storage.onChanged.addListener((changes, area) => {
+  const onChanged = (changes, area) => {
+    if (!owned()) {
+      try { chrome.storage.onChanged.removeListener(onChanged); } catch { /* invalidated context */ }
+      return;
+    }
     if (area !== 'local' || !Object.hasOwn(changes, key)) return;
     revision++;
     if (!originalOff) apply(changes[key].newValue);
-  });
+  };
+  chrome.storage.onChanged.addListener(onChanged);
   async function load() {
     const before = revision;
     const stored = await chrome.storage.local.get(key);
@@ -33,6 +44,6 @@
   if (!originalOff) void load().catch(() => {});
   globalThis.HhrFichaTextSize = Object.freeze({
     choices: () => [...choices], get: () => current, load,
-    save: value => chrome.storage.local.set({ [key]: normalize(value) }),
+    save: async value => chrome.storage.local.set({ [key]: normalize(value) }),
   });
 })();

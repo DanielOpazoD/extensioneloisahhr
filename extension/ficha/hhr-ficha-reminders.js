@@ -28,7 +28,10 @@
       chrome.runtime.sendMessage({ type: TYPE, ...message }, answer => resolve(chrome.runtime.lastError ? null : answer || null));
     } catch (_error) { resolve(null); }
   });
-  const viewOn = () => document.documentElement.hasAttribute('data-hhr-ficha-theme') || document.documentElement.hasAttribute('data-hhr-worklist-page');
+  const viewOn = () => {
+    const theme = document.documentElement.getAttribute('data-hhr-ficha-theme');
+    return Boolean((theme && theme !== 'off') || document.documentElement.hasAttribute('data-hhr-worklist-page'));
+  };
   const el = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children); return node; };
   const clockFmt = new Intl.DateTimeFormat('es-CL', { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const clock = at => clockFmt.format(at);
@@ -305,10 +308,16 @@
   async function check() {
     if (!owned()) { dispose(true); return; }
     if (document.visibilityState === 'hidden') return;
-    if (!viewOn()) { watchViewReady(); return; }
+    if (!viewOn()) {
+      clearTimeout(timer); timer = 0;
+      shelf?.remove(); shelf = null;
+      watchViewReady();
+      return;
+    }
     clearViewWatch();
     const answer = await ask({ action: 'due', withNext: true });
     if (!owned()) { dispose(true); return; }
+    if (!viewOn()) { shelf?.remove(); shelf = null; watchViewReady(); return; }
     if (answer) checkedOnce = true;
     const due = answer?.reminders || [];
     const nextDueAt = Number.isFinite(answer?.nextDueAt) ? answer.nextDueAt : null;
@@ -320,6 +329,7 @@
       else { clearTimeout(timer); timer = 0; }
       return;
     }
+    for (const stray of document.querySelectorAll('.hhr-reminder-shelf')) if (stray !== shelf) stray.remove();
     if (!shelf?.isConnected) {
       shelf = el('section', { className: 'hhr-reminder-shelf', ariaLabel: 'Recordatorios' });
       document.body.append(shelf);
@@ -390,16 +400,19 @@
       activeDialogEncId = '';
     }
   };
+  let stopThemeWatch = null;
+  let started = false;
   function dispose(superseded = false) {
     if (disposed) return;
     disposed = true;
     clearTimeout(timer); timer = 0;
     clearTimeout(storageDebounce); storageDebounce = 0;
     clearViewWatch();
+    stopThemeWatch?.(); stopThemeWatch = null;
     controller?.abort();
     try { globalThis.chrome?.storage?.onChanged?.removeListener?.(onStorageChanged); } catch { /* Invalidated context. */ }
+    shelf?.remove(); shelf = null;
     if (!superseded) {
-      shelf?.remove(); shelf = null;
       if (activeDialog?.isConnected) { restoreDialogFocus = false; activeDialog.remove(); restoreDialogFocus = true; }
       activeDialog = null;
       activeDialogEncId = '';
@@ -410,7 +423,8 @@
     try { return globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { return false; }
   };
   function start() {
-    if (!owned() || isOriginalOff()) return;
+    if (started || !owned() || isOriginalOff()) return;
+    started = true;
     const opts = controller ? { signal: controller.signal } : undefined;
     document.addEventListener('visibilitychange', onVisible, opts);
     window.addEventListener('popstate', onRouteChange, opts);
@@ -418,7 +432,21 @@
     try { globalThis.chrome?.storage?.onChanged?.addListener?.(onStorageChanged); } catch { /* No storage listener. */ }
     timer = setTimeout(() => { timer = 0; void check(); }, 2000);
   }
-  if (!isOriginalOff()) {
+  if (typeof globalThis.HhrFichaThemes?.observe === 'function') {
+    stopThemeWatch = globalThis.HhrFichaThemes.observe(theme => {
+      if (!owned()) { dispose(true); return; }
+      if (theme === 'off') {
+        clearTimeout(timer); timer = 0;
+        shelf?.remove(); shelf = null;
+        return;
+      }
+      if (!started) {
+        if (document.body) start(); else addEventListener('DOMContentLoaded', start, { once: true });
+      } else if (document.visibilityState !== 'hidden') {
+        void check();
+      }
+    });
+  } else if (!isOriginalOff()) {
     if (document.body) start(); else addEventListener('DOMContentLoaded', start, { once: true });
   }
 

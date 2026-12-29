@@ -3,6 +3,7 @@
   'use strict';
   if (root.HhrGestionCamasConnectionIndicator) return;
   const HOST_ID = 'hhr-gc-connection-indicator';
+  const OWNER = 'hhrGcIndicatorOwner';
   const HEALTH_PUSH_TYPE = 'RAYEN_EXTENSION_HEALTH_PUSH';
 
   const create = ({
@@ -18,6 +19,10 @@
     }
 
     let disposed = false;
+    const token = Math.random().toString(36).slice(2);
+    const hadRuntimeId = Boolean(chromeApi?.runtime?.id);
+    const owned = () => !disposed && documentRef.documentElement?.dataset?.[OWNER] === token &&
+      (!hadRuntimeId || Boolean(chromeApi?.runtime?.id));
     let host = null;
     let shadow = null;
     let latestReport = null;
@@ -259,16 +264,23 @@
       if (!panel.hidden) void refresh();
     };
     const onDocumentPointerDown = event => {
+      if (!owned()) { dispose(); return; }
       if (host && !event.composedPath().includes(host)) close();
     };
     const onDocumentKeyDown = event => {
+      if (!owned()) { dispose(); return; }
       if (event.key === 'Escape') close();
     };
     const onVisibility = () => {
+      if (!owned()) { dispose(); return; }
       if (!documentRef.hidden) void refresh();
     };
-    const refreshOnWindowEvent = () => void refresh();
+    const refreshOnWindowEvent = () => {
+      if (!owned()) { dispose(); return; }
+      void refresh();
+    };
     const onRuntimeMessage = (message, _sender, sendResponse) => {
+      if (!owned()) { dispose(); return; }
       if (message?.type === 'RAYEN_EXTENSION_INDICATOR_PING') {
         sendMessage({ type: runtimeMessages.EXTENSION_RUNTIME_CONTEXT_REQUEST })
           .then(context => sendResponse({ indicatorReady: Boolean(context?.runtimeGeneration) }))
@@ -287,8 +299,8 @@
 
     const install = () => {
       if (disposed || !documentRef.body) return false;
-      const existing = documentRef.getElementById(HOST_ID);
-      if (existing) {
+      if (documentRef.documentElement) documentRef.documentElement.dataset[OWNER] = token;
+      for (const existing of documentRef.querySelectorAll('#' + HOST_ID)) {
         try {
           if (typeof existing.__hhrDispose === 'function') existing.__hhrDispose();
         } catch (_error) {

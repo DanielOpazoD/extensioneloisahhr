@@ -63,16 +63,24 @@
     clearTimeout(writeScrollTimer); writeScrollTimer = 0; writeScroll = null;
     document.documentElement.removeAttribute(KEEP_SCROLL_ATTR);
   };
+  const findWriteScroller = trigger => {
+    const main = trigger?.closest?.('main') || document.querySelector('main');
+    for (let el = main; el && el !== document.body; el = el.parentElement) {
+      if (/(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight) return el;
+    }
+    return document.scrollingElement || document.documentElement;
+  };
   const captureWriteScroll = (episode, trigger = null) => {
     clearWriteScroll();
     if (!compact() || !episode) return;
-    const scroller = document.scrollingElement || document.documentElement;
-    const scrollY = Math.max(window.scrollY || 0, scroller?.scrollTop || 0);
+    const scroller = findWriteScroller(trigger);
+    const isWindow = !scroller || scroller === document.scrollingElement || scroller === document.documentElement;
+    const scrollY = isWindow ? Math.max(window.scrollY || 0, scroller?.scrollTop || 0) : (scroller.scrollTop || 0);
     const section = trigger?.closest?.('section[id]') || null;
     const sectionId = section?.id || '';
     if (scrollY <= 40 && !sectionId) return;
     const expiresAt = Date.now() + WRITE_SCROLL_TTL_MS;
-    writeScroll = { episode, path: location.pathname, scrollY, sectionId, expiresAt };
+    writeScroll = { episode, path: location.pathname, scrollY, sectionId, scroller: isWindow ? null : scroller, expiresAt };
     document.documentElement.setAttribute(KEEP_SCROLL_ATTR, String(expiresAt));
     writeScrollTimer = setTimeout(clearWriteScroll, WRITE_SCROLL_TTL_MS);
   };
@@ -83,20 +91,28 @@
       if (saved && (saved.path !== location.pathname || Date.now() > saved.expiresAt)) clearWriteScroll();
       return false;
     }
-    const scroller = document.scrollingElement || document.documentElement;
-    const maxScroll = Math.max(0, (scroller?.scrollHeight || 0) - window.innerHeight);
+    const container = saved.scroller?.isConnected ? saved.scroller : null;
+    const scroller = container || document.scrollingElement || document.documentElement;
+    const viewportH = container ? container.clientHeight : window.innerHeight;
+    const maxScroll = Math.max(0, (scroller?.scrollHeight || 0) - viewportH);
     if (maxScroll <= 0 && saved.scrollY > 40) return false;
     const targetY = Math.min(saved.scrollY, maxScroll);
-    if (Math.abs((window.scrollY || 0) - targetY) > 24) {
-      try { window.scrollTo({ top: targetY, behavior: 'instant' }); }
-      catch { if (scroller) scroller.scrollTop = targetY; }
+    const currentY = container ? container.scrollTop : (window.scrollY || 0);
+    if (Math.abs(currentY - targetY) > 24) {
+      if (container) container.scrollTop = targetY;
+      else {
+        try { window.scrollTo({ top: targetY, behavior: 'instant' }); }
+        catch { if (scroller) scroller.scrollTop = targetY; }
+      }
     }
     clearWriteScroll();
     return true;
   };
   const onStageSettled = () => { if (owned()) restoreWriteScroll(); };
   const onManualScroll = event => {
-    if (!writeScroll || document.documentElement.hasAttribute('data-hhr-ficha-loading') || signatureOpen()) return;
+    if (!writeScroll || document.documentElement.hasAttribute('data-hhr-ficha-loading') ||
+        document.documentElement.hasAttribute('data-hhr-ficha-modal-open') || signatureOpen() ||
+        event.target?.closest?.('dialog,[role="dialog"]')) return;
     if (event.type === 'keydown' && !['PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'Home', 'End', ' '].includes(event.key)) return;
     clearWriteScroll();
   };
@@ -586,7 +602,11 @@
   });
   let stopBodyWatch = null, stopThemeWatch = null;
   const onThemeChange = records => {
-    if (records.some(record => record.oldValue !== document.documentElement.getAttribute('data-hhr-ficha-theme'))) later();
+    const next = document.documentElement.getAttribute('data-hhr-ficha-theme');
+    if (!records.some(record => record.oldValue !== next)) return;
+    if (next === 'off') { inside.disconnect(); watchedTargets = []; }
+    else watchPortals();
+    later();
   };
   function onLocation() {
     if (location.pathname !== currentPath) {

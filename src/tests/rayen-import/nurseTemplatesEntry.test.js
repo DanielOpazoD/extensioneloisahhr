@@ -48,3 +48,33 @@ it('permite reanudar tras fallo transitorio y agrupa entradas durante la carga',
   expect(syncField).toHaveBeenCalledTimes(1);
   expect(count).not.toHaveBeenCalled();
 });
+
+it('sin TDZ en open() al arrancar en OFF y activar ON sin recargar (DEC-191)', async () => {
+  const open = vi.fn();
+  const dispose = vi.fn();
+  let listener = null;
+  vi.stubGlobal('HhrFichaThemes', {
+    cached: () => 'off',
+    observe: fn => { listener = fn; fn('off'); return () => { listener = null; }; },
+  });
+  const send = vi.fn(async () => {
+    vi.stubGlobal('HhrNurseTemplatesPicker', { create: () => ({ open, dispose, syncField: vi.fn() }) });
+    return { ok: true };
+  });
+  vi.stubGlobal('chrome', { runtime: { id: 'ext-1', sendMessage: send } });
+  const field = document.createElement('textarea');
+  document.body.append(field);
+  await import('../../../extension/plantillas/hhr-nurse-templates-entry.js');
+
+  // En OFF no carga ni abre.
+  expect(await globalThis.HhrNurseTemplatesEntry.open(field)).toBeUndefined();
+  expect(send).not.toHaveBeenCalled();
+
+  // Al pasar a ON sin F5, open() carga y abre sin ReferenceError (TDZ), y volver a OFF desmonta limpio.
+  listener('compact');
+  expect(await globalThis.HhrNurseTemplatesEntry.open(field)).toBe(true);
+  expect(open).toHaveBeenCalledWith(field, null, true);
+  listener('off');
+  expect(dispose).toHaveBeenCalledTimes(1);
+  globalThis.HhrNurseTemplatesEntry.dispose();
+});

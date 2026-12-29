@@ -44,6 +44,11 @@
         'salud/bridge-generation.js',
         'contenido/content-fichamedico.js',
         'ficha/hhr-ficha-themes.js',
+        'ficha/hhr-ficha-loading-dom.js',
+        'ficha/hhr-ficha-experience.js',
+        'ficha/hhr-ficha-loading-stage.js',
+        'ficha/hhr-plan-hours.js',
+        'ficha/hhr-ficha-text-size.js',
       ]),
     }),
     'contenido/content-gestioncamas.js': Object.freeze({

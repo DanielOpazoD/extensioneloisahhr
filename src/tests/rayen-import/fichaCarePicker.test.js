@@ -233,4 +233,18 @@ describe('Selector categorizado de cuidados en «Agregar cuidados» (DEC-150)', 
     expect(dlg.paper.querySelector('[data-hhr-care-picker-ui]')).toBeNull();
     expect(dlg.paper.querySelectorAll('[data-hhr-care-hidden]')).toHaveLength(0);
   });
+
+  it('reintenta autoSelectAllCares cuando el combobox pasa de deshabilitado a habilitado (DEC-191)', async () => {
+    const dlg = createAddCareDialog({ preload: false, names: SAMPLE_CATALOG });
+    dlg.combo.setAttribute('aria-disabled', 'true');
+    picker().syncDialog(dlg.paper);
+    expect(dlg.getListboxOpens()).toBe(0);
+
+    dlg.combo.removeAttribute('aria-disabled');
+    picker().syncDialog(dlg.paper);
+    await vi.waitFor(() => {
+      expect(dlg.combo.textContent).toBe('Todos los cuidados');
+      expect(dlg.visibleNames().length).toBeGreaterThan(0);
+    }, { timeout: 3000 });
+  });
 });

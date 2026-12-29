@@ -539,6 +539,7 @@
     const combo = findLabeledField(paper, /^grupo de cuidados\b/, '[role="combobox"]') ||
       paper.querySelector('[role="combobox"]');
     if (!combo || combo.getAttribute('aria-disabled') === 'true') return;
+    autoLoadedPapers.add(paper);
     const currentText = plain(combo.textContent);
     if (currentText && !/^seleccione una opcion$/.test(currentText)) return;
 
@@ -576,7 +577,6 @@
     ensureBar(paper);
     applyFilter(paper);
     if (!autoLoadedPapers.has(paper) && collectCareItems(paper).length === 0) {
-      autoLoadedPapers.add(paper);
       void autoSelectAllCares(paper);
     }
     return true;

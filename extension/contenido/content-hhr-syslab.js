@@ -65,14 +65,21 @@
     ? 'La extensión se actualizó. Recarga HHR y vuelve a intentarlo.'
     : 'No se pudo comunicar con la extensión Eloísa. Recarga HHR y vuelve a intentarlo.';
 
-  chrome.runtime.onMessage.addListener(message => {
+  if (globalThis.__hhrSyslabProgressListener) {
+    try { chrome.runtime.onMessage.removeListener(globalThis.__hhrSyslabProgressListener); } catch { /* ignore */ }
+  }
+  chrome.runtime.onMessage.addListener((globalThis.__hhrSyslabProgressListener = message => {
+    if (!chrome.runtime?.id) {
+      try { chrome.runtime.onMessage.removeListener(globalThis.__hhrSyslabProgressListener); } catch { /* ignore */ }
+      return;
+    }
     if (!message || message.type !== runtimeMessages.LAB_PDF_BUNDLE_PROGRESS) return;
     post({
       type: 'HHR_RAYEN_SYSLAB_PDF_BUNDLE_PROGRESS',
       reqId: String(message.requestId || ''),
       progress: message.progress,
     });
-  });
+  }));
 
   window.removeEventListener('message', globalThis.__hhrSyslabRelayListener);
   window.addEventListener('message', (globalThis.__hhrSyslabRelayListener = async event => {

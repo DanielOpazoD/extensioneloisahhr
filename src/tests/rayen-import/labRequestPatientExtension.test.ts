@@ -216,4 +216,17 @@ describe('origen del paciente en la solicitud de exámenes', () => {
     freshController.refresh();
     expect(freshController.printablePatient()?.diagnosis).toBe('Sospecha de TEP');
   });
+
+  it('reemplaza el aviso de carga cuando falla la lectura del episodio y limpia al reintentar (DEC-191)', () => {
+    const main = mount('141121');
+    const controller = owner().createController({ main, readEpisodePatient: () => null });
+    expect(controller.summaryText()).toContain('Cargando');
+
+    controller.setLoadError('No se pudo leer la cabecera del episodio.');
+    expect(controller.summaryText()).toBe('No se pudo leer la cabecera del episodio.');
+    expect(main.querySelector('.hhr-labreq-patient-summary')?.textContent).toBe('No se pudo leer la cabecera del episodio.');
+
+    controller.setLoadError('');
+    expect(controller.summaryText()).toContain('Cargando');
+  });
 });

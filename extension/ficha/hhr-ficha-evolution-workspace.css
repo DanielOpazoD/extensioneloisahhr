@@ -524,13 +524,13 @@ stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'
       > .MuiInputLabel-root.Mui-error.Mui-focused { color:var(--hhr-ficha-action); }
       .MuiOutlinedInput-root.Mui-error {
         border-color:var(--hhr-ficha-button-line);
-        fieldset { border-color:var(--hhr-ficha-button-line); }
+        .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-button-line); }
         &:hover { border-color:var(--hhr-ficha-button-line-hover); }
-        &:hover fieldset { border-color:var(--hhr-ficha-button-line-hover); }
+        &:hover .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-button-line-hover); }
         &.Mui-focused { border-color:var(--hhr-ficha-focus); }
-        &.Mui-focused fieldset { border-color:var(--hhr-ficha-focus); }
+        &.Mui-focused .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-focus); }
       }
-      .MuiFormHelperText-root { display:none; }
+      .MuiFormHelperText-root.Mui-error { display:none; }
     }
     .MuiAutocomplete-root .MuiOutlinedInput-root { padding-block:0; padding-inline-start:10px; min-block-size:var(--hhr-ficha-form-control); }
     .MuiAutocomplete-root .MuiOutlinedInput-root .MuiAutocomplete-input {

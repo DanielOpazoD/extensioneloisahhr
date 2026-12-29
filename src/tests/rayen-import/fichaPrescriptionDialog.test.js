@@ -644,4 +644,51 @@ describe('rediseño compacto y modo continuo de «Indicaciones - Fármacos» (DE
     expect(fcDose.hasAttribute('data-hhr-rx-empty-pristine')).toBe(false);
     expect(countDose.getAttribute('data-hhr-rx-quiet-count')).toBe('1');
   });
+
+  it('extiende empty-pristine a textarea y Select vacíos y limpia attemptedForms al cambiar de pestaña en Rx (DEC-191)', () => {
+    document.body.insertAdjacentHTML('beforeend', `
+      <div class="MuiDialog-root MuiModal-root"><div class="MuiDialog-container">
+        <div class="MuiPaper-root MuiDialog-paper" role="dialog" aria-labelledby="rx-tab-title">
+          <div class="MuiStack-root"><h2 class="MuiDialogTitle-root" id="rx-tab-title">Indicaciones - Fármacos</h2>
+            <div class="MuiStack-root"><button type="button" class="MuiIconButton-root" aria-label="Cerrar">×</button></div></div>
+          <div class="MuiDialogContent-root"><div class="MuiStack-root">
+            <div role="tablist">
+              <button type="button" role="tab" id="tab-med" aria-selected="true">Medicamento</button>
+              <button type="button" role="tab" id="tab-free" aria-selected="false">Indicaciones Libres</button>
+            </div>
+            <form class="MuiStack-root" id="rx-tab-form">
+              <div class="MuiFormControl-root" id="fc-sel">
+                <label class="MuiInputLabel-root Mui-error">Vía *</label>
+                <div class="MuiOutlinedInput-root Mui-error">
+                  <div class="MuiSelect-select" role="combobox">Seleccione una opción</div>
+                  <input class="MuiSelect-nativeInput" value="">
+                </div>
+              </div>
+              <div class="MuiFormControl-root" id="fc-ta">
+                <label class="MuiInputLabel-root Mui-error">Indicación libre *</label>
+                <div class="MuiOutlinedInput-root MuiInputBase-multiline Mui-error"><textarea id="ta-free"></textarea></div>
+              </div>
+              <div class="MuiBox-root"><button type="submit" class="MuiButton-root MuiButton-contained">Agregar</button></div>
+            </form>
+          </div></div>
+        </div></div></div>`);
+
+    globalThis.HhrFichaDialogs.scan();
+    expect(document.getElementById('fc-sel').getAttribute('data-hhr-rx-empty-pristine')).toBe('1');
+    expect(document.getElementById('fc-ta').getAttribute('data-hhr-rx-empty-pristine')).toBe('1');
+
+    // Al enviar, ambos revelan sus errores.
+    document.getElementById('rx-tab-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(document.getElementById('fc-sel').hasAttribute('data-hhr-rx-empty-pristine')).toBe(false);
+    expect(document.getElementById('fc-ta').hasAttribute('data-hhr-rx-empty-pristine')).toBe(false);
+
+    // Al cambiar de pestaña dentro del modal, vuelve a limpiar attemptedForms y al escribir en textarea revela estado real.
+    document.getElementById('tab-free').click();
+    expect(document.getElementById('fc-sel').getAttribute('data-hhr-rx-empty-pristine')).toBe('1');
+    expect(document.getElementById('fc-ta').getAttribute('data-hhr-rx-empty-pristine')).toBe('1');
+    const ta = document.getElementById('ta-free');
+    ta.value = 'Reposo relativo';
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(document.getElementById('fc-ta').hasAttribute('data-hhr-rx-empty-pristine')).toBe(false);
+  });
 });

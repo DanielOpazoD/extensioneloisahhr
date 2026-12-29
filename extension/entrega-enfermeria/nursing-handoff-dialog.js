@@ -1,23 +1,39 @@
 (() => {
   'use strict';
   const slotDateFmt = new Intl.DateTimeFormat('es-CL', { timeZone: 'UTC', day: 'numeric', month: 'short' });
-  if (globalThis.__hhrNursingHandoffMounted) return;
+  const OWNER = 'hhrHandoffOwner';
+  const token = Math.random().toString(36).slice(2);
+  const hadRuntimeId = Boolean(globalThis.chrome?.runtime?.id);
+  if (globalThis.__hhrNursingHandoffMounted && document.documentElement?.dataset?.[OWNER] === token) return;
   globalThis.__hhrNursingHandoffMounted = true;
+  let retired = false;
+  const owned = () => !retired && document.documentElement?.dataset?.[OWNER] === token &&
+    (!hadRuntimeId || Boolean(globalThis.chrome?.runtime?.id));
+  document.documentElement.dataset[OWNER] = token;
+  document.querySelectorAll('.hhr-handoff-controls, .hhr-handoff-connection').forEach(el => el.remove());
   const { types } = HhrRayenMessageContract;
   if (typeof getComputedStyle === 'function' && !getComputedStyle(document.documentElement).getPropertyValue('--hhr-handoff-css').trim()) {
-    void chrome.runtime.sendMessage({ type: types.LOAD_CENTER_BUNDLE, bundle: 'nursing-handoff' }).catch(() => {});
+    try { void chrome.runtime.sendMessage({ type: types.LOAD_CENTER_BUNDLE, bundle: 'nursing-handoff' }).catch(() => {}); } catch { /* ignore */ }
   }
   const extensionOrigin = chrome.runtime.getURL('').slice(0, -1);
   const editorUrl = chrome.runtime.getURL('nursing-handoff-editor.html');
   const sourcePath = /^\/dashboard\/encounter-list-nurse\/?$/;
-  const openEditor = (encId, inline = false) =>
-    chrome.runtime.sendMessage({ type: types.NURSING_HANDOFF_OPEN, encId, inline })
-      .catch(() => ({ error: 'Recarga la ficha y vuelve a abrir la entrega.' }));
-  const revoke = id => chrome.runtime.sendMessage({
-    type: types.NURSING_HANDOFF_EDITOR, id, action: 'close',
-  }).catch(() => {});
+  const isOriginalOff = () => {
+    if (globalThis.HhrFichaThemes?.cached?.() === 'off') return true;
+    try { return globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { return false; }
+  };
+  let themeOff = isOriginalOff();
+  const openEditor = async (encId, inline = false) => {
+    try { return await chrome.runtime.sendMessage({ type: types.NURSING_HANDOFF_OPEN, encId, inline }); }
+    catch { return { error: 'Recarga la ficha y vuelve a abrir la entrega.' }; }
+  };
+  const revoke = async id => {
+    try { await chrome.runtime.sendMessage({ type: types.NURSING_HANDOFF_EDITOR, id, action: 'close' }); }
+    catch { /* invalidated context */ }
+  };
   let active;
   const tables = new WeakMap();
+  const activeCleanups = new Set();
 
   function watchTable(panel, firstClick) {
     const entries = new Map();
@@ -100,8 +116,10 @@
       else if (next === 'error') connect.textContent = 'Reintentar';
       placeConnection();
     };
-    const requestAccess = (action, data = {}) => chrome.runtime.sendMessage({ type: types.NURSING_HANDOFF_TABLE, action, ...data })
-      .catch(() => ({ code: 'UNAVAILABLE', error: 'Se perdió la comunicación con la extensión. Intenta de nuevo.' }));
+    const requestAccess = async (action, data = {}) => {
+      try { return await chrome.runtime.sendMessage({ type: types.NURSING_HANDOFF_TABLE, action, ...data }); }
+      catch { return { code: 'UNAVAILABLE', error: 'Se perdió la comunicación con la extensión. Intenta de nuevo.' }; }
+    };
     const checkConnection = async (force = false) => {
       if (!isExpanded() || (!force && state === 'checking')) return;
       const current = ++checkId;
@@ -416,21 +434,28 @@
       if (entry.id) void revoke(entry.id);
       if (batchSave?.pending.delete(entry)) finishSave(batchSave);
     };
+    const teardownTable = () => {
+      if (redraw !== undefined) { cancelAnimationFrame(redraw); redraw = undefined; }
+      observer.disconnect();
+      stopChanges();
+      connection.remove();
+      controls.remove();
+      if (batchSave) clearTimeout(batchSave.timeout);
+      batchSave = undefined;
+      delete panel.dataset.hhrHandoffState;
+      window.removeEventListener('message', receiveRow);
+      window.removeEventListener('focus', reconnect);
+      try { chrome.runtime.onMessage.removeListener(receiveAccess); } catch { /* invalidated context */ }
+      for (const [host, entry] of entries) cleanup(host, entry);
+      tables.delete(panel);
+      activeCleanups.delete(teardownTable);
+    };
+    activeCleanups.add(teardownTable);
     const reconcile = () => {
       redraw = undefined;
-      if (!panel.isConnected || !sourcePath.test(location.pathname)) {
-        observer.disconnect();
-        stopChanges();
-        connection.remove();
-        controls.remove();
-        if (batchSave) clearTimeout(batchSave.timeout);
-        batchSave = undefined;
-        delete panel.dataset.hhrHandoffState;
-        window.removeEventListener('message', receiveRow);
-        window.removeEventListener('focus', reconnect);
-        chrome.runtime.onMessage.removeListener(receiveAccess);
-        for (const [host, entry] of entries) cleanup(host, entry);
-        tables.delete(panel);
+      if (!owned() || themeOff || !panel.isConnected || !sourcePath.test(location.pathname)) {
+        teardownTable();
+        if (!owned()) retire();
         return;
       }
       for (const [host, entry] of entries) if (!panel.contains(host)) cleanup(host, entry);
@@ -531,10 +556,9 @@
     }
   }
 
-  globalThis.HhrNursingHandoffDialog = Object.freeze({ handleInteraction });
-
-  document.addEventListener('click', event => {
-    if (!event.isTrusted || globalThis.HhrNursingHandoffPreference?.get() === false || !sourcePath.test(location.pathname)) return;
+  const onClick = event => {
+    if (!owned()) { retire(); return; }
+    if (themeOff || !event.isTrusted || globalThis.HhrNursingHandoffPreference?.get() === false || !sourcePath.test(location.pathname)) return;
     const toggle = event.target.closest?.('[data-hhr-handoff-toggle]');
     const panel = toggle?.closest('.hhr-hospitalized-panel') || null;
     const button = event.target.closest?.('button[data-hhr-handoff-episode]');
@@ -546,5 +570,29 @@
       button,
       timeStamp: event.timeStamp,
     });
-  }, true);
+  };
+  let stopOwnerWatch = null;
+  let stopThemeWatch = null;
+  function retire() {
+    if (retired) return;
+    retired = true;
+    document.removeEventListener('click', onClick, true);
+    stopOwnerWatch?.(); stopOwnerWatch = null;
+    stopThemeWatch?.(); stopThemeWatch = null;
+    for (const fn of [...activeCleanups]) fn();
+    if (active) { try { active.close?.(); } catch { /* ignore */ } active.remove(); active = undefined; }
+  }
+  stopOwnerWatch = globalThis.HhrDomObserverHub?.watchRootAttribute?.('data-hhr-handoff-owner', () => {
+    if (!owned()) retire();
+  }) || null;
+  stopThemeWatch = globalThis.HhrFichaThemes?.observe?.(theme => {
+    if (!owned()) { retire(); return; }
+    themeOff = theme === 'off';
+    if (themeOff) {
+      for (const fn of [...activeCleanups]) fn();
+      if (active) { try { active.close?.(); } catch { /* ignore */ } active.remove(); active = undefined; }
+    }
+  }) || null;
+  globalThis.HhrNursingHandoffDialog = Object.freeze({ handleInteraction, dispose: retire });
+  document.addEventListener('click', onClick, true);
 })();

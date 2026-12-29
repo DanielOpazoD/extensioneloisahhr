@@ -312,4 +312,26 @@ describe('HhrRelayReinjectionRuntime direct unit coverage (DEC-102)', () => {
     listeners.onActivated[0]({ tabId: 99 });
     await vi.waitFor(() => expect(chromeApi.tabs.get).toHaveBeenCalledWith(99));
   });
+
+  it('reinyecta los 5 módulos document_start omitidos de Ficha Médico para preservar Ajustes y loading-stage sin F5 (DEC-191)', async () => {
+    const { runtime, executed } = createHarness({
+      tabs: [{ id: 70, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/42' }],
+      sendMessage: (_tabId, msg) => {
+        if (msg.type === 'RAYEN_EXTENSION_RELAY_PING') return { relayReady: 'fichamedico' };
+        if (msg.type === 'RAYEN_EXTENSION_FICHA_UI_PING') return { uiReady: true, uiBuildVersion: realManifest.version };
+        if (msg.type === 'RAYEN_EXTENSION_MAIN_PING') return { mainReady: true };
+        return {};
+      },
+    });
+    const res = await runtime.reinjectTab({ tabId: 70, requiredFile: 'contenido/content-fichamedico.js' });
+    expect(res).toEqual({ injected: true });
+    const isolatedFiles = executed[1].files as string[];
+    expect(isolatedFiles).toEqual(expect.arrayContaining([
+      'ficha/hhr-ficha-loading-dom.js',
+      'ficha/hhr-ficha-experience.js',
+      'ficha/hhr-ficha-loading-stage.js',
+      'ficha/hhr-plan-hours.js',
+      'ficha/hhr-ficha-text-size.js',
+    ]));
+  });
 });

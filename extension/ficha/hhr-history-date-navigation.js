@@ -276,7 +276,10 @@
       timelineRoot = timeline;
       timeline.setAttribute('data-hhr-history-timeline', '');
       horizontalScroll = rail.closest('.MuiTabs-scroller') || rail;
-      if (!document.getElementById(STYLE_ID)) {
+      const existingStyle = document.getElementById(STYLE_ID);
+      if (existingStyle) {
+        if (existingStyle.textContent !== railCss) existingStyle.textContent = railCss;
+      } else {
         const style = document.createElement('style');
         style.id = STYLE_ID;
         style.textContent = railCss;

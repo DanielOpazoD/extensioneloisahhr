@@ -7,7 +7,8 @@
   if (root.HhrCenterStyles) return;
   const CENTER_STYLE_ID = 'hhr-prescription-print-styles';
   const installStyle = (document, id, css) => {
-    if (document.getElementById(id)) return;
+    const existing = document.getElementById(id);
+    if (existing) { if (existing.textContent !== css) existing.textContent = css; return; }
     const style = document.createElement('style');
     style.id = id;
     style.textContent = css;

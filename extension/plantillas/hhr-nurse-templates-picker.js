@@ -12,6 +12,7 @@
   const episode = () => globalThis.HhrEloisaMap.episodeOf(location) || null;
   const DATA_MS = 60_000, DATA_WAIT_MS = 6000;
   const OWNER = 'hhrTemplatesOwner', token = Math.random().toString(36).slice(2);
+  const hadRuntimeId = Boolean(globalThis.chrome?.runtime?.id);
   const MAX_SHOWN = 8, FRESH_MS = 30_000;
   const TEXT_INPUT = 'input:not([type]), input[type="text"]';
   const ask = (...args) => globalThis.HhrNurseTemplatesChannel.ask(...args);
@@ -92,8 +93,9 @@
   }
 
   function create({ documentRef = document } = {}) {
-    let view = null, loadedAt = 0, loading = null;
+    let view = null, loadedAt = 0, loading = null, disposed = false;
     let state = null; // { field, range, query, matches, selected }
+    documentRef.querySelectorAll('[data-hhr-templates-ui="picker"]').forEach(el => el.remove());
     const host = documentRef.createElement('div');
     host.setAttribute('data-hhr-templates-ui', 'picker');
     // Out of the flow of whatever it is mounted in: Eloísa's dialog keeps its layout and gaps.
@@ -327,7 +329,8 @@
       if (chipField) { if (state) close(); else open(chipField, null); }
     });
 
-    const owned = () => documentRef.documentElement.dataset[OWNER] === token && Boolean(chrome.runtime?.id);
+    const owned = () => !disposed && documentRef.documentElement.dataset[OWNER] === token &&
+      (!hadRuntimeId || Boolean(globalThis.chrome?.runtime?.id));
     const onInput = event => {
       if (!owned()) return dispose();
       const field = event.target;
@@ -338,6 +341,7 @@
       else if (state?.field === field && state.range) close();
     };
     const onKey = event => {
+      if (!owned()) { dispose(); return; }
       if (!state || event.target !== state.field) return;
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         state.selected = (state.selected + (event.key === 'ArrowDown' ? 1 : -1) + Math.max(1, state.matches.length)) % Math.max(1, state.matches.length);
@@ -385,30 +389,40 @@
     }
     const chipObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(showChip) : null;
     const onPointer = event => {
+      if (!owned()) { dispose(); return; }
       const next = Boolean(chipField) && (event.target === chipField || event.target === host);
       if (next !== hovering) { hovering = next; showChip(); }
     };
     const onBlur = event => {
+      if (!owned()) { dispose(); return; }
       if (event.target === chipField && !shadow.activeElement) setTimeout(() => {
         if (documentRef.activeElement !== chipField) { chip.hidden = true; chipField = null; close(); }
       }, 150);
     };
     const outside = event => {
+      if (!owned()) { dispose(); return; }
       if (state?.simple && event.target !== host && !event.target.closest?.('.hhr-writing-templates')) close();
     };
     documentRef.addEventListener('pointerdown', outside, true);
-    const onScroll = () => { if (state) place(); else showChip(); };
+    const onScroll = () => { if (!owned()) { dispose(); return; } if (state) place(); else showChip(); };
     const onRoute = () => {
+      if (!owned()) { dispose(); return; }
       if (/^\/auth(?:\/|$)/i.test(String(location.pathname || ''))) {
         view = null; loadedAt = 0; loading = null; patient = null; close();
         return;
       }
       if (patient && patient.encId !== episode()) patient = null;
     };
-    const onSignature = event => { if (event?.detail?.accepted === true) patient = null; };
+    const onSignature = event => {
+      if (!owned()) { dispose(); return; }
+      if (event?.detail?.accepted === true) patient = null;
+    };
     const sigEvent = globalThis.HhrEloisaMap?.SIGNATURE_RESULT || 'hhr:fichamedico-signature-result';
 
     documentRef.documentElement.dataset[OWNER] = token;
+    const stopOwnerWatch = globalThis.HhrDomObserverHub?.watchRootAttribute?.('data-hhr-templates-owner', () => {
+      if (!owned()) dispose();
+    }) || null;
     documentRef.addEventListener('input', onInput, true);
     documentRef.addEventListener('keydown', onKey, true);
     documentRef.addEventListener('focusin', onFocus, true);
@@ -420,6 +434,9 @@
     addEventListener('hhr:fichamedico-locationchange', onRoute);
     addEventListener(sigEvent, onSignature);
     function dispose() {
+      if (disposed) return;
+      disposed = true;
+      stopOwnerWatch?.();
       documentRef.removeEventListener('pointerdown', outside, true);
       documentRef.removeEventListener('input', onInput, true);
       documentRef.removeEventListener('keydown', onKey, true);

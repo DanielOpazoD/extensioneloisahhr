@@ -17,17 +17,18 @@
   let scheduled = false;
 
   const sendMessage = message => new Promise(resolve => {
-    chrome.runtime.sendMessage(message, response => {
-      const error = chrome.runtime.lastError;
-      resolve(error ? { error: error.message } : response || { error: 'Sin respuesta de la extensión.' });
-    });
+    try {
+      chrome.runtime.sendMessage(message, response => {
+        const error = chrome.runtime.lastError;
+        resolve(error ? { error: error.message } : response || { error: 'Sin respuesta de la extensión.' });
+      });
+    } catch (error) {
+      resolve({ error: 'Se perdió la comunicación con la extensión. Recarga la pestaña.' });
+    }
   });
 
   const ensureStyles = () => {
-    if (document.getElementById(STYLE_ID)) return;
-    const style = document.createElement('style');
-    style.id = STYLE_ID;
-    style.textContent = `
+    const css = `
       #${CONTROL_ID} { display:flex; justify-content:flex-end; margin:8px 0 10px; }
       #${CONTROL_ID} button {
         border:1px solid var(--hhr-ficha-action, #285f59); border-radius:var(--hhr-ficha-button-radius, 6px);
@@ -119,6 +120,11 @@
       }
       #${MODAL_ID} button:disabled { cursor:not-allowed; opacity:.5; }
     `;
+    const existing = document.getElementById(STYLE_ID);
+    if (existing) { if (existing.textContent !== css) existing.textContent = css; return; }
+    const style = document.createElement('style');
+    style.id = STYLE_ID;
+    style.textContent = css;
     (document.head || document.documentElement).appendChild(style);
   };
 
@@ -307,10 +313,11 @@
   const sig = controller ? { signal: controller.signal } : undefined;
   const owned = () => !disposed && document.documentElement.dataset[OWNER] === token &&
     (!hadRuntimeId || Boolean(globalThis.chrome?.runtime?.id));
-  const dispose = () => {
+  const dispose = (superseded = false) => {
     if (disposed) return;
     disposed = true;
     closeModal(false);
+    if (!superseded) document.getElementById(CONTROL_ID)?.remove();
     window.clearTimeout(timer);
     timer = 0;
     scheduled = false;

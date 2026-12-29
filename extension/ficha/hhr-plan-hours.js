@@ -11,6 +11,14 @@
   const fit = width => Math.max(7, Math.min(14, Math.floor((Number(width) - 440) / 60) || 7));
   const hoursFor = (choice, width) => choice === 'auto' ? fit(width) : choice;
 
+  const OWNER = 'hhrPlanHoursOwner';
+  const token = Math.random().toString(36).slice(2);
+  const hadRuntimeId = Boolean(globalThis.chrome?.runtime?.id);
+  const rootEl = globalThis.document?.documentElement;
+  if (rootEl) rootEl.dataset[OWNER] = token;
+  const owned = () => (!rootEl || rootEl.dataset[OWNER] === token) &&
+    (!hadRuntimeId || Boolean(globalThis.chrome?.runtime?.id));
+
   let choice = 'auto';
   const apply = () => {
     const root = globalThis.document?.documentElement;
@@ -22,18 +30,30 @@
   const storage = globalThis.chrome?.storage;
   let originalOff = false;
   try { originalOff = globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { originalOff = false; }
+  const cleanup = () => {
+    try { storage?.onChanged?.removeListener?.(onStorage); } catch { /* invalidated context */ }
+    globalThis.removeEventListener?.('resize', onResize);
+  };
+  const onStorage = (changes, area) => {
+    if (!owned()) { cleanup(); return; }
+    if (area === 'local' && Object.hasOwn(changes, key)) { choice = normalize(changes[key].newValue); apply(); }
+  };
+  const onResize = () => {
+    if (!owned()) { cleanup(); return; }
+    if (choice === 'auto') apply();
+  };
   if (!originalOff && storage?.local && /^\/dashboard\//.test(globalThis.location?.pathname || '')) {
-    storage.local.get(key).then(stored => { choice = normalize(stored[key]); apply(); }).catch(apply);
-    storage.onChanged?.addListener((changes, area) => {
-      if (area === 'local' && Object.hasOwn(changes, key)) { choice = normalize(changes[key].newValue); apply(); }
-    });
-    globalThis.addEventListener?.('resize', () => { if (choice === 'auto') apply(); });
+    Promise.resolve().then(() => storage.local.get(key)).then(stored => {
+      if (owned()) { choice = normalize(stored[key]); apply(); }
+    }).catch(apply);
+    storage.onChanged?.addListener(onStorage);
+    globalThis.addEventListener?.('resize', onResize);
     apply();
   }
 
   globalThis.HhrPlanHours = Object.freeze({
     key, choices, fit, hoursFor,
-    load: () => storage.local.get(key).then(stored => normalize(stored[key])),
-    save: value => storage.local.set({ [key]: normalize(value) }),
+    load: async () => normalize((await storage.local.get(key))[key]),
+    save: async value => storage.local.set({ [key]: normalize(value) }),
   });
 })();
