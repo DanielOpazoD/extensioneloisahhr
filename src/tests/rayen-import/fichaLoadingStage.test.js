@@ -1682,4 +1682,67 @@ describe('armonía de transiciones en listas de trabajo: F5 sin destello gris, w
       history.replaceState({}, '', prevPath);
     }
   });
+
+  it('usa worklist-table con debounce de 180 ms al cambiar pestañas lentas en lista médica y omite cambios rápidos o en OFF (DEC-182)', () => {
+    vi.useFakeTimers();
+    const prevPath = location.pathname;
+    history.replaceState({}, '', '/dashboard/encounter-list');
+    let localStage = null;
+    try {
+      document.body.innerHTML =
+        '<header class="MuiAppBar-root" data-hhr-ops-header=""><button aria-controls="menu-appbar">U</button></header>' +
+        '<main><div class="MuiBox-root" data-hhr-worklist-layout="medical">' +
+        '<div data-hhr-worklist-rail="" role="tablist">' +
+        '<button role="tab" id="t0" aria-selected="true">Pacientes sin médico</button>' +
+        '<button role="tab" id="t1" aria-selected="false">Mis pacientes</button>' +
+        '</div>' +
+        '<div data-hhr-worklist-filterbar="" class="MuiPaper-root"><input id="search-encounter-list"></div>' +
+        '<div role="tabpanel"><table><tbody><tr><td>H1C1</td></tr></tbody></table></div>' +
+        '</div></main>';
+      localStage = globalThis.HhrFichaLoadingStage.create({ themes: { cached: () => 'compact' } });
+      expect(localStage.start()).toBe(false);
+
+      // 1. Cambio rápido (<180 ms, el panel ya tiene filas): nunca activa worklist-table.
+      const tab1 = document.getElementById('t1');
+      tab1.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }));
+      expect(document.documentElement.hasAttribute('data-hhr-tab-pending')).toBe(true);
+      vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.TAB_DEBOUNCE_MS + 20);
+      expect(localStage.isActive()).toBe(false);
+      expect(document.documentElement.hasAttribute('data-hhr-ficha-loading')).toBe(false);
+
+      // 2. Cambio lento (>180 ms, [role="tabpanel"] queda vacío esperando red): activa worklist-table bajo el riel real.
+      const panel = document.querySelector('[role="tabpanel"]');
+      panel.innerHTML = '';
+      tab1.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }));
+      vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.TAB_DEBOUNCE_MS - 10);
+      expect(localStage.isActive()).toBe(false);
+      vi.advanceTimersByTime(20);
+      expect(localStage.isActive()).toBe(true);
+      expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('worklist-table');
+      expect(document.documentElement.hasAttribute('data-hhr-loading-topbar')).toBe(true);
+
+      // Al llegar «No hay pacientes asignados» (o filas reales), cede suavemente.
+      panel.innerHTML = '<p>No hay pacientes asignados</p>';
+      localStage.sync();
+      expect(localStage.isActive()).toBe(false);
+      expect(document.documentElement.hasAttribute('data-hhr-ficha-loading')).toBe(false);
+
+      // 3. Si existe la tabla compacta de carga de Gestión de cuidados, nunca se superpone.
+      panel.innerHTML = '<div data-hhr-worklist-loading=""><table><tbody><tr aria-hidden="true"><td></td></tr></tbody></table></div>';
+      tab1.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }));
+      vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.TAB_DEBOUNCE_MS + 20);
+      expect(localStage.isActive()).toBe(false);
+
+      // 4. En Eloísa original (OFF), nunca se activa.
+      localStage.dispose();
+      panel.innerHTML = '';
+      localStage = globalThis.HhrFichaLoadingStage.create({ themes: { cached: () => 'off' } });
+      tab1.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }));
+      vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.TAB_DEBOUNCE_MS + 20);
+      expect(localStage.isActive()).toBe(false);
+    } finally {
+      localStage?.dispose();
+      history.replaceState({}, '', prevPath);
+    }
+  });
 });

@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.948
+
+- Unificación total del ritmo de movimiento en Centro HHR, cierre de la trampa `border-color` en controles hermanos y cobertura `worklist-table` en cambios lentos de pestañas internas de listas (`DEC-182`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):
+  - **100 % de la extensión en un solo ritmo de movimiento (`centro/hhr-ui-styles.js`, `motionTokens.test.js`):** reemplaza las 10 transiciones escritas a mano (`.14s`/`.15s`/`.16s`/`.22s ease`) de la barra operativa por los tokens canónicos `--hhr-motion-fast` (`120ms`), `--hhr-motion-standard` (`160ms`) y `--hhr-motion-ease` (`cubic-bezier(.2, 0, 0, 1)`), eliminando la excepción `centroIn` de `motionTokens.test.js` para que Centro HHR (ventana, workspace y barra) comparta exactamente la misma física que la ficha y las listas.
+  - **Cero destellos hermanos de `border-color` al montar (`ficha/hhr-ficha-chrome.css`):** acota `transition-property: ..., border-color` exclusivamente a los 3 controles cuyo borde sí cambia al interactuar (`#long-button`, `.MuiOutlinedInput-notchedOutline`, `.hhr-favorite-links a`), retirándolo de pestañas (ficha, listas e Informes), `#hhr-daily-reports` (preservando su borde de `forced-colors`), menú lateral y listas desplegables.
+  - **Cambios de pestaña internos en listas sin vacío gris (`ficha/hhr-ficha-loading-dom.js`, `ficha/hhr-ficha-loading-stage.js`, `ficha/hhr-ficha-loading.css`):** al pulsar otra pestaña dentro de `[data-hhr-worklist-rail]` (como *Mis pacientes*, *Interconsultas* o *Egresados*), aplica debounce de `180 ms` y activa `worklist-table` bajo el riel real solo si el panel sigue vacío o cargando, omitiendo cambios rápidos, la tabla compacta de Gestión de cuidados y «Eloísa original».
+
 ## 0.48.947
 
 - Armonía de transiciones y carga `F5`/SPA en Lista de trabajo Médico y Gestión de cuidados (`DEC-181`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):

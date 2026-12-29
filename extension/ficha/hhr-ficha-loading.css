@@ -235,10 +235,10 @@
     border-radius:var(--hhr-ficha-radius); box-shadow:none; background-color:var(--hhr-ficha-surface);
     .MuiCardHeader-title { font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans); }
   }
-  /* Mute raw spinners/skeletons during the 180 ms tab-switch debounce before tab-body activates (DEC-118). */
-  html[data-hhr-ficha-theme="compact"][data-hhr-tab-pending]
+  /* Mute raw spinners/skeletons during the 180 ms tab-switch debounce before tab-body/worklist-table activates (DEC-118, DEC-182). */
+  html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page])[data-hhr-tab-pending]
     main .MuiCircularProgress-root:not(:is(dialog, [role="dialog"], button, [role="button"], header.MuiAppBar-root) *),
-  html[data-hhr-ficha-theme="compact"][data-hhr-tab-pending]
+  html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page])[data-hhr-tab-pending]
     main .MuiSkeleton-root:not(:is(dialog, [role="dialog"], button, [role="button"], header.MuiAppBar-root) *) {
     opacity:0;
   }

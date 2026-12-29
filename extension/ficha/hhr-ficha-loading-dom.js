@@ -108,6 +108,15 @@
     );
   }
 
+  function isWorklistTabPending(scope) {
+    if (!scope?.querySelector?.('[data-hhr-worklist-layout]') || hasVisibleAlert(scope) ||
+        hasCompactWorklistLoader(scope) || hasRealWorklistRow(scope)) {
+      return false;
+    }
+    return hasEmptyWorklistBody(scope) || hasVisibleProgress(scope) ||
+      hasVisibleLoader(scope, WORKLIST_SKELETON, COMPACT_WORKLIST_LOADING);
+  }
+
   function hasVisibleText(root, excluded) {
     const stack = [root];
     while (stack.length) {
@@ -282,6 +291,7 @@
   const isKnownChartTab = tab => Boolean(
     tab && !localTab(tab) && (tab.matches?.(chartSelector()) || KNOWN_TAB_LABELS.has(normalizeTabLabel(tab.textContent)))
   );
+  const isWorklistTabNode = tab => Boolean(tab && !localTab(tab) && tab.closest?.('[data-hhr-worklist-rail]'));
   const findRealTab = doc => Array.prototype.find.call(doc.querySelectorAll(chartSelector()), isKnownChartTab) ||
     [...doc.querySelectorAll('header.MuiAppBar-root [role="tab"], main [role="tablist"] [role="tab"]')].find(isKnownChartTab) ||
     null;
@@ -501,12 +511,12 @@
   }
 
   globalThis.HhrFichaLoadingDom = Object.freeze({
-    SPLASH_SELECTOR, ACCOUNT_TRIGGER, SUMMARY_CONTENT, findRealTab, findSummaryTab, isSummaryTabNode, isKnownChartTab,
+    SPLASH_SELECTOR, ACCOUNT_TRIGGER, SUMMARY_CONTENT, findRealTab, findSummaryTab, isSummaryTabNode, isKnownChartTab, isWorklistTabNode,
     hasNativeAccountBtn, hasPatientHeaderStack, findTopBar, findSplashContainer, isOnlyStageMutation,
     STAGE_ID, HOST_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON, TAB_LOADER,
     hasVitalsGrid, replacingVitals, readingRow, summaryRow, sameReadingRow,
     hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
-    hasWorklistLayoutShell, isWorklistShellUnmounted, hasEmptyWorklistBody,
+    hasWorklistLayoutShell, isWorklistShellUnmounted, hasEmptyWorklistBody, isWorklistTabPending,
     hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
     syncDashboardView, isThemeAllowedForRoute, syncSplashMarks, readBarMetric,
     linkWarmTarget, pointerWarmTarget, parsePatientHeaderHint,
