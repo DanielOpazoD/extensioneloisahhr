@@ -273,6 +273,7 @@
               operation: data.operation,
               entryId: data.entryId,
               beforeDate: data.beforeDate,
+              ...(typeof data.source === 'string' ? { source: data.source } : {}),
             }
           : null;
       if (!request) return;
