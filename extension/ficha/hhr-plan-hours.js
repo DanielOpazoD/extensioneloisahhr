@@ -20,7 +20,9 @@
   };
 
   const storage = globalThis.chrome?.storage;
-  if (storage?.local && /^\/dashboard\//.test(globalThis.location?.pathname || '')) {
+  let originalOff = false;
+  try { originalOff = globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { originalOff = false; }
+  if (!originalOff && storage?.local && /^\/dashboard\//.test(globalThis.location?.pathname || '')) {
     storage.local.get(key).then(stored => { choice = normalize(stored[key]); apply(); }).catch(apply);
     storage.onChanged?.addListener((changes, area) => {
       if (area === 'local' && Object.hasOwn(changes, key)) { choice = normalize(changes[key].newValue); apply(); }

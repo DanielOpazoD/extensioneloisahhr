@@ -636,8 +636,10 @@
   const page = globalThis.window;
   const optimizer = globalThis.HhrEloisaNetOptimizer;
   const eloisaMap = globalThis.HhrEloisaMap;
+  let originalOff = false;
+  try { originalOff = page?.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { originalOff = false; }
 
-  if (page && optimizer && eloisaMap && String(page.location?.hostname || '') === FRONT_HOST) {
+  if (!originalOff && page && optimizer && eloisaMap && String(page.location?.hostname || '') === FRONT_HOST) {
     activeController = createWarmup({
       optimizer,
       eloisaMap,

@@ -405,8 +405,12 @@
       activeDialogEncId = '';
     }
   }
+  const isOriginalOff = () => {
+    if (globalThis.HhrFichaThemes?.cached?.() === 'off') return true;
+    try { return globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { return false; }
+  };
   function start() {
-    if (!owned()) return;
+    if (!owned() || isOriginalOff()) return;
     const opts = controller ? { signal: controller.signal } : undefined;
     document.addEventListener('visibilitychange', onVisible, opts);
     window.addEventListener('popstate', onRouteChange, opts);
@@ -414,7 +418,9 @@
     try { globalThis.chrome?.storage?.onChanged?.addListener?.(onStorageChanged); } catch { /* No storage listener. */ }
     timer = setTimeout(() => { timer = 0; void check(); }, 2000);
   }
-  if (document.body) start(); else addEventListener('DOMContentLoaded', start, { once: true });
+  if (!isOriginalOff()) {
+    if (document.body) start(); else addEventListener('DOMContentLoaded', start, { once: true });
+  }
 
   globalThis.HhrFichaReminders = Object.freeze({ open, check, when, dispose });
 })();

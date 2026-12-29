@@ -14,18 +14,23 @@
     current = normalize(value);
     globalThis.document?.documentElement.toggleAttribute('data-hhr-text-comfortable', current === 'comfortable');
   };
+  let originalOff = false;
+  try { originalOff = globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { originalOff = false; }
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !Object.hasOwn(changes, key)) return;
     revision++;
-    apply(changes[key].newValue);
+    if (!originalOff) apply(changes[key].newValue);
   });
   async function load() {
     const before = revision;
     const stored = await chrome.storage.local.get(key);
-    if (revision === before) apply(stored[key]);
+    if (revision === before) {
+      if (originalOff) current = normalize(stored[key]);
+      else apply(stored[key]);
+    }
     return current;
   }
-  void load().catch(() => {});
+  if (!originalOff) void load().catch(() => {});
   globalThis.HhrFichaTextSize = Object.freeze({
     choices: () => [...choices], get: () => current, load,
     save: value => chrome.storage.local.set({ [key]: normalize(value) }),

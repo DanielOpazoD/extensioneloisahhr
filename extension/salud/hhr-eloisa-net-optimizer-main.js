@@ -764,16 +764,13 @@
 
   let activeInstance = null;
   const page = globalThis.window;
-  if (page && typeof page.fetch === 'function' && RAYEN_HOST_RE.test(String(page.location?.hostname || ''))) {
-    const nativeFetch = page.fetch.bind(page);
+  const localRef = (() => { try { return page?.localStorage || null; } catch { return null; } })();
+  if (localRef?.getItem?.(ORIGINAL_FLAG) !== '1' && page && typeof page.fetch === 'function' &&
+      RAYEN_HOST_RE.test(String(page.location?.hostname || ''))) {
     activeInstance = createOptimizer({
-      nativeFetch,
-      getLocation: () => page.location,
-      localStorageRef: (() => { try { return page.localStorage; } catch { return null; } })(),
+      nativeFetch: page.fetch.bind(page), getLocation: () => page.location, localStorageRef: localRef,
       sessionStorageRef: (() => { try { return page.sessionStorage; } catch { return null; } })(),
-      ResponseCtor: page.Response,
-      RequestCtor: page.Request,
-      AbortControllerCtor: page.AbortController,
+      ResponseCtor: page.Response, RequestCtor: page.Request, AbortControllerCtor: page.AbortController,
     });
     page.fetch = activeInstance.fetch;
     if (String(page.location?.hostname || '') === FRONT_HOST && activeInstance.stats().enabled) {

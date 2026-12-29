@@ -365,8 +365,50 @@
       (label.textContent.trim() === 'Nuevo' || label.parentElement.hasAttribute('data-hhr-history-new'));
   };
 
+  /** Starts PerformanceObserver only when active view needs it or settings inspects speed. */
+  const createLazySpeedTiming = startWatch => {
+    let instance = null;
+    const ensure = () => (instance ||= startWatch());
+    const stop = () => { instance?.stop?.(); instance = null; };
+    return { ensure, stop, recent: () => ensure().recent(), hour: () => ensure().hour(), profile: () => ensure().profile() };
+  };
+
+  /** Self-disconnecting header mount watcher used while Eloísa original (OFF) is active. */
+  const createStandbyBarController = ({ hub, barId, isAuthRoute, isStandby, syncBar }) => {
+    let routeEvents = null, stopTree = null;
+    const stopObserver = () => { stopTree?.(); stopTree = null; };
+    const sync = () => {
+      if (!isStandby()) return;
+      if (isAuthRoute()) {
+        stopObserver();
+        if (document.getElementById(barId)) syncBar();
+        return;
+      }
+      if (!document.body) return;
+      syncBar();
+      const bar = document.getElementById(barId);
+      if (bar?.isConnected && bar.dataset.hhrOpsSlot === 'appbar') stopObserver();
+      else if (!stopTree) {
+        stopTree = hub.watchTree(() => {
+          if (!isStandby()) { stopObserver(); return; }
+          if (hasAccountTrigger()) sync();
+        }, { childList: true, coalesce: 'raf', ignoreNoise: true });
+      }
+    };
+    const start = () => {
+      if (routeEvents) return;
+      routeEvents = new AbortController();
+      for (const ev of ['popstate', 'hashchange', 'hhr:fichamedico-locationchange']) {
+        window.addEventListener(ev, sync, { signal: routeEvents.signal });
+      }
+    };
+    const stop = () => { routeEvents?.abort(); routeEvents = null; stopObserver(); };
+    return { start, stop, sync };
+  };
+
   root.HhrPrescriptionContentRuntime = Object.freeze({
     bindChartPrinter, printMenu, receivePrint, createSendMessage, createTabResolver, createRouteLoader, bindTabPreload,
     bindWorklistInteractions, showHandoffConfirmed, hasAccountTrigger, createSummaryRedrawDetector, isRelevantMutation,
+    createLazySpeedTiming, createStandbyBarController,
   });
 })(typeof self !== 'undefined' ? self : globalThis);

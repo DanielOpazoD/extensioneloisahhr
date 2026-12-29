@@ -95,8 +95,12 @@
     });
   }
 
-  if (typeof HTMLTextAreaElement !== 'undefined') patchValueSetter(HTMLTextAreaElement.prototype);
-  if (typeof HTMLInputElement !== 'undefined') patchValueSetter(HTMLInputElement.prototype);
+  let originalOff = false;
+  try { originalOff = globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { originalOff = false; }
+  if (!originalOff) {
+    if (typeof HTMLTextAreaElement !== 'undefined') patchValueSetter(HTMLTextAreaElement.prototype);
+    if (typeof HTMLInputElement !== 'undefined') patchValueSetter(HTMLInputElement.prototype);
+  }
 
   globalThis.HhrFichaDischargeCaretMain = Object.freeze({ mapCaret });
 })();

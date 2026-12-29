@@ -85,6 +85,7 @@
       isLabAvailable = () => true,
       isHeaderReplacementEnabled = () => true,
       fichaThemes = globalThis.HhrFichaThemes || null,
+      isOriginalMode = () => fichaThemes?.cached?.() === 'off',
       reloadPage = () => windowRef.location?.reload?.(),
       shortName = value => globalThis.HhrConnectionLabels?.shortName?.(value) || cleanLine(value),
       initials = value => globalThis.HhrConnectionLabels?.initials?.(value) || 'HHR',
@@ -730,6 +731,7 @@
           onBeforeOpenAccountMenu: () => {
             const trigger = findNativeAccountTrigger();
             if (trigger) syncNativeAccountUi(bar, trigger);
+            if (isOriginalMode()) void refreshOperationsConnectionBadge(bar);
           },
         });
         // On reinjection keep the last resolved layout until storage answers, without writing it back.
@@ -751,15 +753,18 @@
         setAttribute(labButton, 'aria-disabled', String(labDisabled));
         setAttribute(labButton, 'title', labDisabled ? 'Recarga la extensión para activar laboratorio' : '');
       });
-      refreshReleaseNotice(bar);
+      const standbyOff = isOriginalMode();
+      if (!standbyOff) refreshReleaseNotice(bar);
       updateOperationsBarPosition(bar);
       const latestReport = getLatestHealthPushReport();
-      void refreshOperationsConnectionBadge(bar, Boolean(latestReport), latestReport).finally(() => {
-        const session = barPart(bar, '.hhr-ops-session');
-        bar.dataset.connectionState =
-          ['ready', 'degraded', 'offline'].find(state => session?.classList.contains('is-' + state)) || 'degraded';
-        bar.__hhrUi?.scheduleIdle();
-      });
+      if (!standbyOff || latestReport) {
+        void refreshOperationsConnectionBadge(bar, Boolean(latestReport), latestReport).finally(() => {
+          const session = barPart(bar, '.hhr-ops-session');
+          bar.dataset.connectionState =
+            ['ready', 'degraded', 'offline'].find(state => session?.classList.contains('is-' + state)) || 'degraded';
+          bar.__hhrUi?.scheduleIdle();
+        });
+      }
       return bar;
     };
 

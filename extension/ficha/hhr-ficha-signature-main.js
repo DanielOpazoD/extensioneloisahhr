@@ -100,18 +100,22 @@
     } catch { /* An unreadable or ambiguous result leaves the observation in place. */ }
   }
 
-  window.fetch = function (input, init) {
-    const result = fetchBefore.apply(this, arguments);
-    const root = document.documentElement;
-    const handoff = root?.getAttribute('data-hhr-pending-handoff');
-    if (handoff) void checkHandoff(input?.url || input, String(init?.method || input?.method || 'GET').toUpperCase(), result, handoff);
-    if (!root?.matches('[data-hhr-pending-sign],[data-hhr-pending-discard],[data-hhr-pending-stage]')) return result;
-    const request = pendingWrite(input?.url || input, String(init?.method || input?.method || 'GET').toUpperCase());
-    if (request && request.episode === episodeOf(location)) {
-      const attempt = root.getAttribute(`data-hhr-pending-${request.operation}`);
-      if (attempt) void report(request, attempt, result);
-    }
-    return result;
-  };
+  let originalOff = false;
+  try { originalOff = globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { originalOff = false; }
+  if (!originalOff) {
+    window.fetch = function (input, init) {
+      const result = fetchBefore.apply(this, arguments);
+      const root = document.documentElement;
+      const handoff = root?.getAttribute('data-hhr-pending-handoff');
+      if (handoff) void checkHandoff(input?.url || input, String(init?.method || input?.method || 'GET').toUpperCase(), result, handoff);
+      if (!root?.matches('[data-hhr-pending-sign],[data-hhr-pending-discard],[data-hhr-pending-stage]')) return result;
+      const request = pendingWrite(input?.url || input, String(init?.method || input?.method || 'GET').toUpperCase());
+      if (request && request.episode === episodeOf(location)) {
+        const attempt = root.getAttribute(`data-hhr-pending-${request.operation}`);
+        if (attempt) void report(request, attempt, result);
+      }
+      return result;
+    };
+  }
   globalThis.HhrFichaSignatureMain = true;
 })();

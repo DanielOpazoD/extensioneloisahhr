@@ -41,8 +41,8 @@
     let active = true;
     const events = new AbortController();
     const { signal } = events;
-    const speedTiming = globalThis.HhrEloisaSpeed.watch();
     let fichaTheme = globalThis.HhrFichaThemes?.cached?.() || null;
+    const speedTiming = globalThis.HhrPrescriptionContentRuntime.createLazySpeedTiming(() => globalThis.HhrEloisaSpeed.watch());
     const sendMessage = globalThis.HhrPrescriptionContentRuntime.createSendMessage({
       runtimeMessages, chromeApi: chrome, windowRef: window,
     });
@@ -110,14 +110,7 @@
     document.addEventListener('hhr-clinical-notice', onClinicalNotice, { signal });
 
     document.documentElement.dataset.hhrPrescriptionPrintScript = uiLifecycle.version;
-    const driftListener = globalThis.HhrEloisaDriftSkeleton?.installListener({
-      extensionVersion: uiLifecycle.version,
-      sendReport: report => sendMessage({ type: runtimeMessages.ELOISA_DRIFT_REPORT, report }),
-    });
-
-    globalThis.HhrPrescriptionContentRuntime.bindWorklistInteractions({
-      signal, uiLifecycle, sendMessage, runtimeMessages, sharedUtils, showPageNotice, isActive: () => active,
-    });
+    let driftListener = null;
 
     let clinicalWriteClientRuntime = null;
     const ensureClinicalWriteClient = () => {
@@ -270,12 +263,14 @@
       sendMessage, type:runtimeMessages.LOAD_CENTER_BUNDLE,
       owns:() => active && uiLifecycle.owns(), refresh:() => scheduleEnsureButton(),
     });
-    const ensureFichaView = () => (fichaView || initFichaView()
-      ? Promise.resolve(fichaView)
-      : loadDeferredRoute('ficha-view', initFichaView));
+    const ensureFichaView = () => (fichaTheme === 'off'
+      ? Promise.resolve(null)
+      : fichaView || initFichaView()
+        ? Promise.resolve(fichaView)
+        : loadDeferredRoute('ficha-view', initFichaView));
     const ensureTabBundle = name => {
       const bundle = centerBundleContract.getBundle(name);
-      if (!bundle || !fichaView || (name !== 'ficha-history' && fichaTheme === 'off')) return Promise.resolve(false);
+      if (!bundle || !fichaView || fichaTheme === 'off') return Promise.resolve(false);
       if (bundle.isLoaded(globalThis)) { if (name === 'ficha-history') ensureHistoryNavigation(); return Promise.resolve(true); }
       return loadDeferredRoute(name, () => {
         if (name === 'ficha-history') ensureHistoryNavigation();
@@ -391,7 +386,6 @@
           showPageNotice(error?.message || 'No se pudo cargar Centro HHR.', { title: 'Centro HHR', error: true });
         });
     };
-    globalThis.HhrPrescriptionContentRuntime.bindChartPrinter({ signal, uiLifecycle, openCenterModule });
     const operationsBarRuntime = operationsBarOwner.create({
       documentRef: document,
       windowRef: window,
@@ -409,6 +403,7 @@
       isLabAvailable: () => Boolean(globalThis.HhrLabViewer || runtimeMessages.LOAD_CENTER_BUNDLE),
       isHeaderReplacementEnabled: () => true,
       fichaThemes: globalThis.HhrFichaThemes,
+      isOriginalMode: () => fichaTheme === 'off',
       shortName: globalThis.HhrConnectionLabels.shortName,
       initials: globalThis.HhrConnectionLabels.initials,
       onAccountActionError: message => showPageNotice(message, { title: 'Cuenta Eloísa', error: true }),
@@ -449,18 +444,20 @@
         }
       }
       const encId = helper.resolveEncounterId(window.location.href);
-      if (encId && !fichaView) void ensureFichaView();
+      if (encId && !fichaView && fichaTheme !== 'off') void ensureFichaView();
       if (fichaView || !encId) uiLifecycle.takeFicha();
       if (fichaView) {
-        if (window.location.hash.startsWith('#hhr-ultima-publicacion')) void ensureTabBundle('ficha-history');
-        const activeTab = document.querySelector(globalThis.HhrEloisaMap.select.chartTab + '[aria-selected="true"]') ||
-          [...document.querySelectorAll('[role="tab"][aria-selected="true"]')].find(tabBundleFor);
-        const tabBundle = tabBundleFor(activeTab);
-        if (tabBundle) void ensureTabBundle(tabBundle);
+        if (fichaTheme !== 'off') {
+          if (window.location.hash.startsWith('#hhr-ultima-publicacion')) void ensureTabBundle('ficha-history');
+          const activeTab = document.querySelector(globalThis.HhrEloisaMap.select.chartTab + '[aria-selected="true"]') ||
+            [...document.querySelectorAll('[role="tab"][aria-selected="true"]')].find(tabBundleFor);
+          const tabBundle = tabBundleFor(activeTab);
+          if (tabBundle) void ensureTabBundle(tabBundle);
+        }
         fichaView.evolutions.refresh(encId, fichaTheme, page, prepareColumns => {
           if (fichaTheme !== null) fichaView.nativePresentation.refresh(encId, fichaTheme, prepareColumns);
         });
-        (fichaView.historyNavigation || ensureHistoryNavigation())?.refresh(encId);
+        if (fichaTheme !== 'off') (fichaView.historyNavigation || ensureHistoryNavigation())?.refresh(encId);
         fichaView.patientSwitcher?.refresh(encId, fichaTheme === 'compact' && Boolean(encId));
       }
       if (needsWorklist(window.location.pathname)) void ensureWorklistBundle();
@@ -525,11 +522,18 @@
         }
       }
       if (modal?.isConnected) globalThis.HhrCenterPatientContext?.refreshRoute(modal, encId);
+      if (fichaTheme === 'off') {
+        ensureOperationsBar(encId);
+        existing?.remove();
+        existingIndications?.remove();
+        document.documentElement.setAttribute('data-hhr-prescription-print-state', encId ? 'ready' : 'operations-ready');
+        return;
+      }
       if (stale) present();
       ensureOperationsBar(encId);
       ensureCorrectedDischargePrintItems();
       ensureNursingMedicalEpicrisisPrintItem(nursingContext);
-      ensureNursingIndicationsPrintItem(fichaTheme !== 'off');
+      ensureNursingIndicationsPrintItem(true);
       existing?.remove();
       existingIndications?.remove();
       document.documentElement.setAttribute(
@@ -544,6 +548,7 @@
         if (document.getElementById(OPERATIONS_BAR_ID) || document.getElementById(MODAL_ID)) ensureButton();
         return;
       }
+      if (fichaTheme === 'off') { standbyBar.sync(); return; }
       schedulePresentation();
       if (scheduled) return;
       scheduled = window.setTimeout(() => {
@@ -552,24 +557,6 @@
         ensureButton();
       }, 80);
     };
-
-    const stopTheme = globalThis.HhrFichaThemes.observe(theme => {
-      fichaTheme = theme;
-      globalThis.HhrFichaLoadingStage?.live?.syncDashboard?.(theme);
-      if (theme === 'off') { worklistPresentation?.dispose(); worklistPresentation = null; }
-      else if (globalThis.HhrNativeWorklistPresentation) worklistPresentation ||= createWorklistPresentation();
-      else if (globalThis.HhrEloisaMap.isWorklist(window.location.pathname)) void ensureWorklistBundle();
-      const root = document.getElementById(MODAL_ID);
-      if (root) {
-        root.dataset.fichaTheme = theme;
-        const picker = root.querySelector('#hhr-setting-ficha-theme');
-        const visualsOff = theme === 'off';
-        if (picker) { if (!visualsOff) picker.value = theme; picker.disabled = visualsOff; }
-        const status = root.querySelector('[data-ficha-theme-status]');
-        if (status) status.textContent = visualsOff ? 'Cambios visuales apagados desde el botón ON/OFF de la barra principal.' : '';
-      }
-      scheduleEnsureButton();
-    });
     let barPosFrame = 0;
     let worklistQueued = false;
     let pendingWorklistRecords = [];
@@ -637,16 +624,10 @@
       if (!barPosFrame && !document.hidden) barPosFrame = requestAnimationFrame(flushOperationsBarPosition);
       if (relevant.some(isRelevantMutation)) scheduleEnsureButton();
     };
-    const watchText = uiLifecycle.watchFicha({
-      hub:globalThis.HhrDomObserverHub, signal, refresh:scheduleEnsureButton,
-      resize:() => { resized = true; scheduleEnsureButton(); },
-      observe:records => globalThis.HhrExtensionCost.page.measure(() => onMutations(records)),
-    });
-
-    globalThis.HhrPrescriptionContentRuntime.bindTabPreload({
-      document, signal, selector:'[data-hhr-reading="vital-history"], #hhr-summary-new-evolution, .hhr-evo-entry',
-      bundleFor:() => active && !referenceReady && fichaTheme === 'compact' && fichaView ? 'ficha-reference' : null,
-      load:prepareReference,
+    let watchText = () => {}, fullEvents = null, watchMode = '';
+    const standbyBar = globalThis.HhrPrescriptionContentRuntime.createStandbyBarController({
+      hub: globalThis.HhrDomObserverHub, barId: OPERATIONS_BAR_ID, isAuthRoute,
+      isStandby: () => active && uiLifecycle.owns() && fichaTheme === 'off', syncBar: ensureButton,
     });
     const onWarmupSignal = event => {
       if (!active || !uiLifecycle.owns() || event.source !== window || event.origin !== window.location.origin) return;
@@ -656,11 +637,75 @@
         if (fichaView) fichaView.evolutions?.warm?.(encId); else void ensureFichaView();
       }
     };
-    globalThis.HhrPrescriptionContentRuntime.bindTabPreload({
-      document, signal, load:ensureTabBundle,
-      bundleFor:tab => active && uiLifecycle.owns() && fichaView && tabBundleFor(tab),
+    const syncWatchMode = standby => {
+      const next = standby ? 'standby' : 'full';
+      if (watchMode === next) return;
+      watchMode = next;
+      fullEvents?.abort(); fullEvents = null;
+      standbyBar.stop();
+      driftListener?.dispose?.(); driftListener = null;
+      watchText = () => {};
+      if (standby) {
+        speedTiming.stop();
+        cancelAnimationFrame(presenting); presenting = 0;
+        cancelAnimationFrame(barPosFrame); barPosFrame = 0;
+        window.clearTimeout(scheduled); scheduled = 0;
+        lateFrame?.disconnect(); watched = null;
+        standbyBar.start();
+        return;
+      }
+      speedTiming.ensure();
+      fullEvents = new AbortController();
+      const modeSignal = fullEvents.signal;
+      driftListener = globalThis.HhrEloisaDriftSkeleton?.installListener({
+        extensionVersion: uiLifecycle.version,
+        sendReport: report => sendMessage({ type: runtimeMessages.ELOISA_DRIFT_REPORT, report }),
+      });
+      globalThis.HhrPrescriptionContentRuntime.bindWorklistInteractions({
+        signal: modeSignal, uiLifecycle, sendMessage, runtimeMessages, sharedUtils, showPageNotice, isActive: () => active,
+      });
+      globalThis.HhrPrescriptionContentRuntime.bindChartPrinter({ signal: modeSignal, uiLifecycle, openCenterModule });
+      watchText = uiLifecycle.watchFicha({
+        hub: globalThis.HhrDomObserverHub, signal: modeSignal, refresh: scheduleEnsureButton,
+        resize: () => { resized = true; scheduleEnsureButton(); },
+        observe: records => globalThis.HhrExtensionCost.page.measure(() => onMutations(records)),
+      });
+      globalThis.HhrPrescriptionContentRuntime.bindTabPreload({
+        document, signal: modeSignal, selector: '[data-hhr-reading="vital-history"], #hhr-summary-new-evolution, .hhr-evo-entry',
+        bundleFor: () => active && !referenceReady && fichaTheme === 'compact' && fichaView ? 'ficha-reference' : null,
+        load: prepareReference,
+      });
+      globalThis.HhrPrescriptionContentRuntime.bindTabPreload({
+        document, signal: modeSignal, load: ensureTabBundle,
+        bundleFor: tab => active && uiLifecycle.owns() && fichaView && tabBundleFor(tab),
+      });
+      window.addEventListener('message', onWarmupSignal, { signal: modeSignal });
+    };
+    syncWatchMode(fichaTheme === 'off');
+    const stopTheme = globalThis.HhrFichaThemes.observe(theme => {
+      const previous = fichaTheme;
+      fichaTheme = theme;
+      globalThis.HhrFichaLoadingStage?.live?.syncDashboard?.(theme);
+      if (theme === 'off') {
+        worklistPresentation?.dispose(); worklistPresentation = null;
+        if (previous && previous !== 'off') { if (fichaView) present(); else careExecution.clear(); }
+        syncWatchMode(true);
+      } else {
+        syncWatchMode(false);
+        if (globalThis.HhrNativeWorklistPresentation) worklistPresentation ||= createWorklistPresentation();
+        else if (globalThis.HhrEloisaMap.isWorklist(window.location.pathname)) void ensureWorklistBundle();
+      }
+      const root = document.getElementById(MODAL_ID);
+      if (root) {
+        root.dataset.fichaTheme = theme;
+        const picker = root.querySelector('#hhr-setting-ficha-theme');
+        const visualsOff = theme === 'off';
+        if (picker) { if (!visualsOff) picker.value = theme; picker.disabled = visualsOff; }
+        const status = root.querySelector('[data-ficha-theme-status]');
+        if (status) status.textContent = visualsOff ? 'Cambios visuales apagados desde el botón ON/OFF de la barra principal.' : '';
+      }
+      scheduleEnsureButton();
     });
-    window.addEventListener('message', onWarmupSignal, { signal });
 
     const dispose = ({ superseded = false } = {}) => {
       const modal = superseded ? null : document.getElementById(MODAL_ID);
@@ -675,6 +720,7 @@
         () => { worklistQueued = false; pendingWorklistRecords = []; },
         () => { while (startupTimers.length) window.clearTimeout(startupTimers.pop()); },
         () => lateFrame?.disconnect(),
+        () => fullEvents?.abort(), standbyBar.stop,
         () => events.abort(), () => window.clearTimeout(scheduled),
         () => chrome.runtime.onMessage?.removeListener?.(onRuntimeMessage),
         () => connectionCenterRuntime?.dispose(), () => connectionBadgeRuntime.dispose(), () => driftListener?.dispose(),
@@ -702,26 +748,35 @@
     const stopSupersession = uiLifecycle.watchSupersession(() => dispose({ superseded: true }));
     globalThis.__hhrPrescriptionPrintRuntime = runtime;
     const needsStartupSync = () => {
+      if (fichaTheme === 'off') {
+        const bar = document.getElementById(OPERATIONS_BAR_ID);
+        return !bar?.isConnected || bar.dataset.hhrOpsSlot !== 'appbar';
+      }
       if (stale || !document.getElementById(OPERATIONS_BAR_ID)) return true;
       if (helper.resolveEncounterId(window.location.href) && !fichaView) return true;
       return needsWorklist(window.location.pathname);
     };
     if (!isAuthRoute()) {
-      const onWorklistRoute = globalThis.HhrEloisaMap.isWorklist(window.location.pathname);
-      if (previousBar && document.body) ensureOperationsBar(currentRouteEncounterId(), previousBar);
-      else if (onWorklistRoute && document.body && hasAccountTrigger()) ensureOperationsBar(currentRouteEncounterId());
-      if (helper.resolveEncounterId(window.location.href)) void ensureFichaView();
-      else if (onWorklistRoute) {
-        if (worklistPresentation && document.body) flushWorklist(window.location.pathname);
-        else void ensureWorklistBundle();
-      }
-      scheduleEnsureButton();
-      [400, 1500].forEach(delay => startupTimers.push(window.setTimeout(() => {
-        if (active && uiLifecycle.owns() && !isAuthRoute() && needsStartupSync()) {
-          stale = true;
-          scheduleEnsureButton();
+      if (fichaTheme === 'off') {
+        if (previousBar && document.body) ensureOperationsBar(currentRouteEncounterId(), previousBar);
+        standbyBar.sync();
+      } else {
+        const onWorklistRoute = globalThis.HhrEloisaMap.isWorklist(window.location.pathname);
+        if (previousBar && document.body) ensureOperationsBar(currentRouteEncounterId(), previousBar);
+        else if (onWorklistRoute && document.body && hasAccountTrigger()) ensureOperationsBar(currentRouteEncounterId());
+        if (helper.resolveEncounterId(window.location.href)) void ensureFichaView();
+        else if (onWorklistRoute) {
+          if (worklistPresentation && document.body) flushWorklist(window.location.pathname);
+          else void ensureWorklistBundle();
         }
-      }, delay)));
+        scheduleEnsureButton();
+        [400, 1500].forEach(delay => startupTimers.push(window.setTimeout(() => {
+          if (active && uiLifecycle.owns() && !isAuthRoute() && needsStartupSync()) {
+            stale = true;
+            scheduleEnsureButton();
+          }
+        }, delay)));
+      }
     }
   };
   initialize();

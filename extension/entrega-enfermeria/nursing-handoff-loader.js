@@ -70,5 +70,10 @@
     });
   }
 
-  document.addEventListener('click', onClick, true);
+  const isOriginalOff = () => {
+    if (globalThis.HhrFichaThemes?.cached?.() === 'off') return true;
+    try { return globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { return false; }
+  };
+
+  if (!isOriginalOff()) document.addEventListener('click', onClick, true);
 })();

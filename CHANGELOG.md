@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.941
+
+- Modo **OFF («Eloísa original»)** en reposo real con sobrecarga prácticamente nula frente a la extensión desinstalada (`DEC-178`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible al volver a `ON`):
+  - **Cero wrappers ni listeners en el mundo `MAIN` cuando está en OFF (`hhr-eloisa-net-optimizer-main.js`, `hhr-eloisa-chart-warmup-main.js`, `hhr-plan-page-size-main.js`, `hhr-ficha-signature-main.js`, `hhr-ficha-discharge-caret-main.js`, `inject-fichamedico.js`):** omite los wrappers de `fetch`, `XMLHttpRequest`, `history.pushState`/`replaceState`, `<link rel="preconnect">`, `HTMLTextAreaElement`/`HTMLInputElement.prototype.value`, el mapa de PDFs/temporizadores de `URL.createObjectURL` y los listeners especulativos de hover/foco; `inject-fichamedico.js` conserva solo el puente pasivo con HHR en estado estacionario `O(1)` sin instanciar `URL` por solicitud.
+  - **Cero paquetes diferidos, observadores permanentes ni lecturas de arranque en el mundo `ISOLATED` (`hhr-ficha-loading-stage.js`, `hhr-plan-hours.js`, `hhr-ficha-text-size.js`, `clinical-checklist-loader.js`, `hhr-nurse-templates-entry.js`, `nursing-handoff-loader.js`, `hhr-ficha-reminders.js`, `hhr-operations-bar-runtime.js`, `hhr-prescription-content-runtime.js`, `content-prescription-print.js`):** no inyecta ninguno de los paquetes diferidos (`ficha-view` con 42 JS + 18 CSS, `checklists`, `templates`, `worklist`), no instancia `PerformanceObserver` ni `MutationObserver`/`ResizeObserver` continuos (el controlador en espera desconecta su observador apenas acopla la píldora `OFF` en la barra superior), ni consulta estado de versión/salud en background salvo al abrir el menú; verificado en Chromium MV3 con paridad `0 ms` en navegación SPA, mutaciones DOM, `fetch` y escritura frente a la extensión desinstalada.
+
 ## 0.48.940
 
 - Limpieza de Escalas en Gestión de cuidados y ficha clínica, y corrección + repliegue discreto de **Protocolo operatorio** en Evolución clínica (0-PHI, fail-closed, 100 % reversible en «Eloísa original»):
