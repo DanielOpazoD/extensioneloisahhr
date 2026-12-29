@@ -106,7 +106,10 @@
     assertCaptureActive(signal);
     const contextReady = tick();
     const base = context.base || new URL(context.apiOrigin);
-    const physicianCatalogPromise = (physicianNormalization?.captureFromDocument || (async () => ({ physicians: [], physicianById: {}, physicianByEncounterId: {} })))({ apiGet, apiOrigin: context.apiOrigin, facilityId: context.identity.facilityId, auth: getAuth(), root: documentRoot, domHints }).catch(() => ({ physicians: [], physicianById: {}, physicianByEncounterId: {} }));
+    const emptyPhysicians = () => ({ physicians: [], physicianById: {}, physicianByEncounterId: {} });
+    const physicianCatalogPromise = (physicianNormalization?.captureFromDocument || (async () => emptyPhysicians()))({
+      apiGet, apiOrigin: context.apiOrigin, facilityId: context.identity.facilityId, auth: getAuth(), root: documentRoot, domHints,
+    }).catch(emptyPhysicians);
     const { active, discharged } = await readEncounterLists({ context, base, apiGet, getAuth, signal });
     assertCaptureActive(signal);
     const rows = [

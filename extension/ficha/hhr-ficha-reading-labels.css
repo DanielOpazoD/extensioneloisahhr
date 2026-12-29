@@ -3,15 +3,15 @@
     /* This grid already follows the placeholder for the pinned section rail. */
     [data-hhr-ficha-section-slot] + .MuiGrid-container[data-hhr-summary-grid] {
       padding-block-start:4px !important;
-      margin-block-start:0 !important;
-      > .MuiGrid-item, > .MuiGrid-root:where(:not(.MuiGrid-container)) { padding-block-start:6px !important; }
+      margin-block-start:0;
+      > .MuiGrid-item, > .MuiGrid-root:where(:not(.MuiGrid-container)) { padding-block-start:6px; }
     }
-    [data-hhr-update-label] { font-size:0 !important; line-height:1 !important; letter-spacing:0; }
+    [data-hhr-update-label] { font-size:0; line-height:1; letter-spacing:0; }
     [data-hhr-update-label]::after { content:attr(data-hhr-update-label) / ''; font:normal .75rem/1.35 var(--hhr-ficha-sans); color:var(--hhr-ficha-muted); }
     button[data-hhr-note-disclosure] {
       display:inline-flex; align-items:center; justify-content:center; gap:3px;
-      min-height:var(--hhr-ficha-control-small) !important; min-width:var(--hhr-ficha-control-small) !important; padding:1px 5px !important;
-      color:var(--hhr-disclosure-ink, var(--hhr-ficha-action)) !important; font-size:0 !important; border-radius:var(--hhr-ficha-radius-small);
+      min-height:var(--hhr-ficha-control-small); min-width:var(--hhr-ficha-control-small); padding:1px 5px;
+      color:var(--hhr-disclosure-ink, var(--hhr-ficha-action)) !important; font-size:0; border-radius:var(--hhr-ficha-radius-small);
     }
     button[data-hhr-note-disclosure]::after {
       content:''; width:6px; height:6px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(225deg);
@@ -20,7 +20,7 @@
     button[data-hhr-note-disclosure="more"]::after { transform:rotate(45deg); }
     button[data-hhr-note-disclosure]:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     /* An alert or a handoff opened whole has no way back to its cut. */
-    button[data-hhr-note-disclosure="whole"] { display:none !important; }
+    button[data-hhr-note-disclosure="whole"] { display:none; }
     /* Resumen tables use a subtle icon-only chevron for «Ver más» without text clutter (DEC-077, DEC-078). */
     :is(
       #procedureEntrySection,#diagnosisTestEntrySection,#procedureOrderEntrySection,
@@ -47,7 +47,7 @@
     }
     button[data-hhr-entry-suffix]::after { content:attr(data-hhr-entry-suffix) / ''; }
     :is(#alertEntrySection,#alertEntries,#shiftChangeEntrySection,#shiftChangeObservation) [data-hhr-entry-prompt] {
-      display:grid !important; grid-template-columns:minmax(0,1fr) auto; align-items:center;
+      display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
       gap:4px 6px !important; min-width:0;
       > div, > textarea, > input, > label { min-width:0; }
     }
@@ -102,7 +102,7 @@
         padding-block:5px !important;
         padding-inline:var(--hhr-ficha-inset) var(--hhr-entry-title-end,var(--hhr-ficha-inset)) !important;
       }
-      .MuiCardContent-root:not(:is(dialog,[role=dialog]) *) { min-height:0 !important; }
+      .MuiCardContent-root:not(:is(dialog,[role=dialog]) *) { min-height:0; }
       .MuiCardHeader-title { font-size:.875rem; font-weight:600; line-height:1.35; }
       .MuiCardContent-root p:not(:is(dialog,[role=dialog]) *),
       .MuiCardContent-root .MuiTypography-body1:not(:is(dialog,[role=dialog]) *),
@@ -114,11 +114,11 @@
       /* In an alert row Eloísa places the author and message together,
          and the timestamp and archive action in a separate column. */
       .MuiCardContent-root > .MuiBox-root[data-hhr-alert-list] {
-        row-gap:0 !important; margin-block:0; padding-block:0;
+        row-gap:0; margin-block:0; padding-block:0;
       }
       /* Each row of an alert is drawn by the rule of every entry row, shared with the handoff (data-hhr-entry-row, below). */
       .MuiCardContent-root .MuiStack-root[data-hhr-alert-toggles] {
-        display:flex; flex-flow:row wrap; align-items:center; gap:2px 12px !important;
+        display:flex; flex-flow:row wrap; align-items:center; gap:2px 12px;
         > [data-hhr-reading-toggle="alert"] { flex:0 1 auto; max-inline-size:100%; margin:0; min-height:var(--hhr-ficha-control); }
         > div:not([data-hhr-reading-toggle="alert"],[data-hhr-entry-open]),
         > form:not([data-hhr-reading-toggle="alert"],[data-hhr-entry-open]),
@@ -171,9 +171,9 @@
     }
     [data-hhr-round="frame"][data-hhr-round] {
       /* Eloísa hangs the grid one gutter up. The round keeps its place from its first frame. */
-      padding-block-start:0 !important; margin-block-start:0 !important;
+      padding-block-start:0; margin-block-start:0;
       > :is(.MuiGrid-item,.MuiGrid-root:where(:not(.MuiGrid-container)))[data-hhr-daily-row-item] {
-        padding-block:0 !important; min-height:calc(var(--hhr-ficha-control) + 2px); align-items:center;
+        padding-block:0; min-height:calc(var(--hhr-ficha-control) + 2px); align-items:center;
         > [data-hhr-update-label] { margin-block:2px; }
         input[type="date"]:not(.MuiInputBase-input) {
           box-sizing:border-box; min-height:var(--hhr-ficha-control); padding:2px 6px; font:inherit;
@@ -225,7 +225,7 @@
     > div:first-child > div:last-child,
     > div:first-child > p:last-child,
     > div:first-child > span:last-child {
-      grid-area:message; margin:0 !important; line-height:1.35; overflow-wrap:anywhere;
+      grid-area:message; margin:0; line-height:1.35; overflow-wrap:anywhere;
       font-size:var(--hhr-entry-message-size,var(--hhr-ficha-text-body));
       > .MuiTypography-body2 { color:var(--hhr-ficha-ink); font-weight:400; font-size:inherit; line-height:inherit; }
     }

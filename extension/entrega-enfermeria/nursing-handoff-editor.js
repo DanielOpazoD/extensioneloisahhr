@@ -114,7 +114,11 @@
     note.readOnly = saving || ended;
     syncUiState();
     if (inline) {
-      const state = { dirty: changed, canSave: !save.disabled, editable: ready && available && !edit.hidden && !note.readOnly && !comparing(), conflict: Boolean(remote), slot };
+      const state = {
+        dirty: changed, canSave: !save.disabled,
+        editable: ready && available && !edit.hidden && !note.readOnly && !comparing(),
+        conflict: Boolean(remote), slot,
+      };
       const signature = JSON.stringify(state);
       if (reportedState !== signature) {
         reportedState = signature;

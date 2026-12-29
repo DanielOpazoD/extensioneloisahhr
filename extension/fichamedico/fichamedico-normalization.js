@@ -12,7 +12,8 @@
   const record = value => value && typeof value === 'object' ? value : {};
   const sessionDomHelpers = globalThis.HhrFichaMedicoSessionDomHelpers;
   const isolationNormalization = globalThis.HhrFichaMedicoIsolationNormalization;
-  const treatingPhysicianFields = (item, physicianById, physicianByEncounterId) => globalThis.HhrFichaMedicoTreatingPhysicianNormalization?.toEncounterFields(item, physicianById, physicianByEncounterId) || {};
+  const treatingPhysicianFields = (item, physicianById, physicianByEncounterId) =>
+    globalThis.HhrFichaMedicoTreatingPhysicianNormalization?.toEncounterFields(item, physicianById, physicianByEncounterId) || {};
   const normalizeSessionRole = session => sessionDomHelpers.normalizeSessionRole(session);
   const normalizeSessionExpiry = (session, payload) => sessionDomHelpers.normalizeSessionExpiry(session, payload);
 

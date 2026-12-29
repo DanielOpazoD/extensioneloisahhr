@@ -206,7 +206,9 @@
       const step = Number(event.target.closest('[data-page]')?.dataset.page || 0);
       if (controls.hidden || !pdf || !step) return;
       pageNumber = Math.max(1, Math.min(pdf.numPages, pageNumber + step));
-      renderPage(generation).catch(error => { if (current() && error?.name !== 'RenderingCancelledException') status.textContent = 'No se pudo mostrar esta página.'; });
+      renderPage(generation).catch(error => {
+        if (current() && error?.name !== 'RenderingCancelledException') status.textContent = 'No se pudo mostrar esta página.';
+      });
     });
     print.addEventListener('click', async () => {
       if (current() && retry) { prepare(format); return; }

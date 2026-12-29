@@ -55,7 +55,7 @@
     padding:4px 0; border-bottom:1px solid #d9e6e2; font:0.8rem/1.4 var(--hhr-ficha-sans);
   }
   .hhr-evo-authors { display:flex; flex-wrap:wrap; align-items:center; gap:2px; flex:1 1 auto; }
-  .hhr-evo-author[aria-pressed="true"] { background:#dceee9; color:var(--hhr-ficha-action); }
+  .hhr-evo-author[aria-pressed="true"] { background:var(--hhr-ficha-action-pressed); color:var(--hhr-ficha-action); }
   .hhr-evo-entry:hover,.hhr-evo-author:hover,.hhr-evo-back:hover { background:var(--hhr-ficha-action-hover); }
   .hhr-evo-entry:focus-visible,.hhr-evo-back:focus-visible,.hhr-evo-author:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
 }
@@ -134,23 +134,23 @@
         }
         > .MuiCardContent-root:not([data-hhr-instrument-note]), > .MuiCardContent-root > .MuiStack-root { display:contents; }
         > .MuiCardContent-root > .MuiStack-root {
-          > div:first-child, > p:first-child { grid-column:1 / -1; min-width:0; margin:0 !important; }
+          > div:first-child, > p:first-child { grid-column:1 / -1; min-width:0; margin:0; }
           /* One note with Eloísa's «Leer más / Leer menos»: the text takes the lines under the heading and
              nothing is drawn under it. A note still cut shows «Leer más» with the other actions, after the
              writing tools, in its place of Eloísa's tree and with its handler. */
           > div:first-child[data-hhr-evo-inline-disclosure] {
             display:contents;
             > [data-hhr-evolution-block] {
-              display:contents !important;
-              > [data-hhr-note-text] { grid-column:1 / -1; min-width:0; margin:0; border-block-end:0 !important; }
+              display:contents;
+              > [data-hhr-note-text] { grid-column:1 / -1; min-width:0; margin:0; border-block-end:0; }
               > .MuiBox-root[data-hhr-disclosure-box] {
                 grid-area:auto; grid-row:1; order:3; display:inline-flex; align-self:center; margin:0;
                 > button[data-hhr-note-disclosure] {
-                  inline-size:var(--hhr-ficha-control); min-inline-size:var(--hhr-ficha-control) !important; min-height:var(--hhr-ficha-control) !important;
-                  margin:0; padding:0 !important; border-radius:var(--hhr-ficha-button-radius); background:transparent;
+                  inline-size:var(--hhr-ficha-control); min-inline-size:var(--hhr-ficha-control); min-height:var(--hhr-ficha-control);
+                  margin:0; padding:0; border-radius:var(--hhr-ficha-button-radius); background:transparent;
                 }
                 /* The arrow alone, as on any block that folds. The button keeps Eloísa's words as its name. */
-                > button[data-hhr-note-disclosure]::before { content:none !important; }
+                > button[data-hhr-note-disclosure]::before { content:none; }
                 > button[data-hhr-note-disclosure]::after { width:7px; height:7px; margin-block-start:3px; }
                 > button[data-hhr-note-disclosure="more"]::after { margin-block:0 3px; }
                 > button[data-hhr-note-disclosure]:hover { background:var(--hhr-ficha-action-hover); }
@@ -158,7 +158,7 @@
             }
           }
           > div:last-child {
-            grid-row:1; order:2; align-self:center; margin:0 0 0 2px !important;
+            grid-row:1; order:2; align-self:center; margin:0 0 0 2px;
             > .MuiStack-root { display:flex; flex-flow:row nowrap; align-items:center; gap:2px; }
           }
         }
@@ -174,7 +174,7 @@
         .MuiCardContent-root > .MuiStack-root > :last-child > .MuiStack-root) > button:not(.hhr-evo-entry) {
       display:inline-grid; place-items:center; width:var(--hhr-ficha-control); height:var(--hhr-ficha-control); min-width:var(--hhr-ficha-control);
       box-sizing:border-box; padding:0; margin:0; border-radius:var(--hhr-ficha-button-radius);
-      font-size:16px; line-height:1;
+      font-size:var(--hhr-ficha-icon); line-height:1;
       svg { width:16px; height:16px; }
       &:enabled:not([aria-pressed="true"]) { background:transparent; }
       &:enabled:hover { background:var(--hhr-ficha-action-hover); }

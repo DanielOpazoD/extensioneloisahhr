@@ -136,7 +136,6 @@
       '<rect x="3" y="5" width="18" height="16" rx="3"/>' +
       '<path d="M7 3v5m10-5v5M3 10h18m-12 5h2m3 0h2m-7 3h2"/>'
     ),
-    chevronsRight: strokeIcon('<path d="m7 7 5 5-5 5"/><path d="m13 7 5 5-5 5"/>'),
     chevronDown: strokeIcon('<path d="m6 9 6 6 6-6"/>'),
     settings: strokeIcon(
       '<path d="M4 6h4m4 0h8M4 12h10m4 0h2M4 18h6m4 0h6"/>' +

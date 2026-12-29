@@ -33,7 +33,8 @@
       const main = root.querySelector('.hhr-center-main');
       if (!requestForms) {
         main.innerHTML = '<div class="hhr-center-toolbar"><h2 class="hhr-center-heading">Imágenes</h2></div>' +
-          '<div class="hhr-center-content"><div class="hhr-rx-error">Los formularios de solicitud no quedaron cargados. Recarga la extensión y la pestaña.</div></div>';
+          '<div class="hhr-center-content"><div class="hhr-rx-error">' +
+          'Los formularios de solicitud no quedaron cargados. Recarga la extensión y la pestaña.</div></div>';
         return;
       }
       const documents = requestForms.IMAGING_DOCUMENTS;
@@ -156,7 +157,9 @@
           event.target.matches('.hhr-imaging-text-editor') ? ['marksByDoc', selectedDoc] : null,
         capture: () => ({ ...sheet.capture(), selectedDoc, toolMode, physician: physicianInput.value, marksByDoc,
           episodeDiagnosis: patient.captureDiagnosis(),
-          source: patient.source(), custom: Object.fromEntries(Array.from(main.querySelectorAll('[data-manual]'), input => [input.dataset.manual, input.value])) }),
+          source: patient.source(),
+          custom: Object.fromEntries(Array.from(main.querySelectorAll('[data-manual]'), input => [input.dataset.manual, input.value])),
+        }),
         restore: state => {
           const sources = [...main.querySelectorAll('[name="hhr-labreq-patient-source"]')];
           const restored = sources.find(input => input.value === state.source && !input.disabled);

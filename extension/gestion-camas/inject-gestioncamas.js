@@ -18,10 +18,13 @@
  */
 (() => {
   'use strict';
-  const INJECT_VERSION = '0.48.958';
+  const INJECT_VERSION = '0.48.959';
   if (globalThis.HhrConnectionRelayRecovery.reactivateMain(window, '__gcInjected')) return;
   const BACKEND_HINT = 'hospbackend.rayensalud.cl';
-  const BRIDGE_REQUEST_TYPES = new Set(['RAYEN_GC_BRIDGE_STATUS_REQUEST', 'RAYEN_GC_CONNECTION_ATTEMPT', 'RAYEN_GC_LOOKUP_REQUEST', 'RAYEN_GC_FETCHINFO_REQUEST']);
+  const BRIDGE_REQUEST_TYPES = new Set([
+    'RAYEN_GC_BRIDGE_STATUS_REQUEST', 'RAYEN_GC_CONNECTION_ATTEMPT',
+    'RAYEN_GC_LOOKUP_REQUEST', 'RAYEN_GC_FETCHINFO_REQUEST',
+  ]);
   const bridgeRuntime = globalThis.HhrBridgeGeneration.createMain({ version: INJECT_VERSION });
   const bridgeContextFor = data => BRIDGE_REQUEST_TYPES.has(data && data.type) ? bridgeRuntime.contextFor(data) : null;
   let capturedAuth = null;

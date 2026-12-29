@@ -304,4 +304,14 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
     modalRoot.querySelector<HTMLButtonElement>('.hhr-home-card[data-module="imaging"]')?.click();
     expect(openCenterModule).toHaveBeenLastCalledWith('imaging', '141121', undefined, 'request');
   });
+
+  it('DEC-193 exposes active UI icons without dead chevronsRight glyph in HhrUiStyles', () => {
+    const uiStyles = (globalThis as unknown as {
+      HhrUiStyles?: { icons?: Record<string, string> };
+    }).HhrUiStyles;
+    expect(typeof uiStyles?.icons?.center).toBe('string');
+    expect(typeof uiStyles?.icons?.recipes).toBe('string');
+    expect(typeof uiStyles?.icons?.antecedents).toBe('string');
+    expect(uiStyles?.icons?.chevronsRight).toBeUndefined();
+  });
 });

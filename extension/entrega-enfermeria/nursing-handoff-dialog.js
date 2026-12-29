@@ -257,7 +257,8 @@
         .filter(Boolean).join(' · ');
       const duration = seconds(performance.now() - batch.start);
       saveTiming.textContent = 'Último guardado: ' + duration + ' · ' + batch.saved + '/' + batch.total +
-        (batch.total === 1 ? ' confirmada' : ' confirmadas') + (remaining && batch.saved ? ' · Última confirmación: ' + seconds(batch.lastAck - batch.start) : '');
+        (batch.total === 1 ? ' confirmada' : ' confirmadas') +
+        (remaining && batch.saved ? ' · Última confirmación: ' + seconds(batch.lastAck - batch.start) : '');
       timings.hidden = false;
       batchSave = undefined;
       updatePending();
