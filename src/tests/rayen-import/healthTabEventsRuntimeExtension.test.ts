@@ -284,4 +284,34 @@ describe('health tab events runtime (extension)', () => {
       vi.useRealTimers();
     }
   });
+
+  it('aplica cooldown de 15 s por pestaña en source-tab-activated y lo reinicia tras onUpdated (DEC-192)', async () => {
+    vi.useFakeTimers();
+    try {
+      const fixture = createFixture();
+      fixture.chromeApi.tabs.query.mockResolvedValue([
+        { id: 12, url: 'https://hospitalizado.rayensalud.cl/#/bed' },
+      ]);
+      fixture.runtime.start();
+      await Promise.resolve();
+
+      fixture.activated[0]?.({ tabId: 12 });
+      await vi.advanceTimersByTimeAsync(25);
+      expect(fixture.pushHealth).toHaveBeenCalledTimes(1);
+
+      // Reactivar la misma pestaña 2 s después no re-sondea dentro del cooldown de 15 s.
+      await vi.advanceTimersByTimeAsync(2000);
+      fixture.activated[0]?.({ tabId: 12 });
+      await vi.advanceTimersByTimeAsync(25);
+      expect(fixture.pushHealth).toHaveBeenCalledTimes(1);
+
+      // Pasados 15 s vuelve a permitir push en activación.
+      await vi.advanceTimersByTimeAsync(15_000);
+      fixture.activated[0]?.({ tabId: 12 });
+      await vi.advanceTimersByTimeAsync(25);
+      expect(fixture.pushHealth).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

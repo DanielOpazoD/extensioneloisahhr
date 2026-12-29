@@ -33,7 +33,9 @@
             stop: rejection === 'expired' || rejection === 'changed',
           };
         }
-        const payload = await response.json();
+        const payload = typeof root.HhrExtensionRuntime?.readBodyTimed === 'function'
+          ? await root.HhrExtensionRuntime.readBodyTimed(response, 'json', 30000)
+          : await response.json();
         if (!(await markSessionVerified(record))) return { error: SESSION_CHANGED, stop: true };
         if (target.encounterId) {
           const item = lookup.selectEncounter(payload, target.encounterId, target.dischargeDay);

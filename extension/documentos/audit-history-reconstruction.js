@@ -167,7 +167,9 @@
         });
         if (response.status === 204) return { events: [] };
         if (!response.ok) return { error: 'Ficha Médico respondió HTTP ' + response.status + ' al leer los registros.' };
-        const events = await response.json();
+        const events = typeof root.HhrExtensionRuntime?.readBodyTimed === 'function'
+          ? await root.HhrExtensionRuntime.readBodyTimed(response, 'json', 30000)
+          : await response.json();
         return Array.isArray(events) ? { events } : { error: 'Ficha Médico entregó registros no válidos.' };
       } catch (error) {
         return { error: 'No se pudieron leer los registros de Ficha Médico: ' + String((error && error.message) || error) };

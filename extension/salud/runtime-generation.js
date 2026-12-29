@@ -93,7 +93,9 @@
         .then(async stored => {
           const record = stored && stored[STORAGE_KEY];
           if (isRecord(record)) {
-            await remember(record); // Migrate a running pre-update installation.
+            let localCopy = null;
+            try { localCopy = (await chromeApi.storage.local?.get(STORAGE_KEY))?.[STORAGE_KEY]; } catch { /* ignore */ }
+            if (localCopy?.id !== record.id) await remember(record); // Migrate a running pre-update installation once.
             return record;
           }
           let remembered;

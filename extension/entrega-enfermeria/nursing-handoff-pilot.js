@@ -46,6 +46,7 @@
     const draftWrites = new Map();
     const initialNotes = new Map();
     const saveTickets = new Map();
+    const activeHandoffTabs = new Set();
     const reap = entries => {
       const now = Date.now();
       for (const [id, entry] of entries) if (entry.expires <= now) entries.delete(id);
@@ -90,6 +91,7 @@
     };
 
     function editorContext({ episode, patient, patientId, info, sessionKey, sender, inline }) {
+      activeHandoffTabs.add(sender.tab.id);
       return {
         id: crypto.randomUUID(), tabId: sender.tab.id, sourceDocument: sender.documentId, episode,
         owner: identity(info), sessionKey, accountOwner: connectionOwner(info),
@@ -443,7 +445,11 @@
     if (enabled) chrome.tabs.onRemoved.addListener(async tabId => {
       for (const [id, entry] of initialNotes) if (entry.tabId === tabId) initialNotes.delete(id);
       for (const [id, entry] of saveTickets) if (entry.tabId === tabId) saveTickets.delete(id);
-      const keys = Object.keys(await store.get(null)).filter(key => key.startsWith(prefix(tabId)));
+      const tracked = activeHandoffTabs.delete(tabId);
+      const allKeys = typeof store.getKeys === 'function'
+        ? await store.getKeys()
+        : (tracked ? Object.keys(await store.get(null)) : []);
+      const keys = allKeys.filter(key => key.startsWith(prefix(tabId)));
       if (keys.length) await store.remove(keys);
     });
     // HHR commits to the same census document even when two rows belong to different patients.

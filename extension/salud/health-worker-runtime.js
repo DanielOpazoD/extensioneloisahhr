@@ -248,10 +248,21 @@
         );
         const loadedNonAuth = changeInfo.status === 'complete' && !isAuthRoute(nextParsed);
         if (authOrOriginChanged || loadedNonAuth) {
+          lastActivatedPushAt.delete(tabId);
           schedulePush('source-tab-updated');
         }
       });
+      const lastActivatedPushAt = new Map();
+      const ACTIVATED_COOLDOWN_MS = 15_000;
+      const maybePushActivated = tabId => {
+        const nowMs = Date.now();
+        const prev = lastActivatedPushAt.get(tabId);
+        if (prev !== undefined && nowMs - prev < ACTIVATED_COOLDOWN_MS) return;
+        lastActivatedPushAt.set(tabId, nowMs);
+        schedulePush('source-tab-activated');
+      };
       tabs.onRemoved?.addListener(tabId => {
+        lastActivatedPushAt.delete(tabId);
         const wasKnownUnrelated = knownNonRelevantTabs.delete(tabId);
         const wasRelevant = relevantTabUrls.delete(tabId);
         if (wasRelevant) {
@@ -273,7 +284,7 @@
         const tabId = activeInfo && activeInfo.tabId;
         if (relevantTabUrls.has(tabId)) {
           if (!isAuthRoute(parseUrl(relevantTabUrls.get(tabId)))) {
-            schedulePush('source-tab-activated');
+            maybePushActivated(tabId);
           }
           return;
         }
@@ -284,7 +295,7 @@
           .then(tab => {
             const url = tab && tab.url;
             if (rememberTab(tabId, url) && !isAuthRoute(parseUrl(url))) {
-              schedulePush('source-tab-activated');
+              maybePushActivated(tabId);
             }
           })
           .catch(() => undefined);

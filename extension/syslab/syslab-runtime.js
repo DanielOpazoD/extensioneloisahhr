@@ -363,7 +363,7 @@
         return root.HhrSharedUtils.sendPrint(chromeApi, sender, result.pdfBase64);
       }
       const sessionStore = chromeApi.storage && chromeApi.storage.session;
-      await root.HhrExtensionRuntime?.sweepSessionPrefix?.(sessionStore, 'hhr-pdf-print-', 5 * 60 * 1000);
+      await root.HhrExtensionRuntime?.sweepSessionPrefix?.(sessionStore, 'hhr-pdf-print-', 5 * 60 * 1000, { limit: 2 });
       const jobId = crypto.randomUUID();
       const storageKey = `hhr-pdf-print-${jobId}`;
       await chromeApi.storage.session.set({

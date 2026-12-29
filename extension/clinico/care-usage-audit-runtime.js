@@ -552,7 +552,9 @@
               continue;
             }
             verifiedAny = true;
-            const payload = await response.json();
+            const payload = typeof root.HhrExtensionRuntime?.readBodyTimed === 'function'
+              ? await root.HhrExtensionRuntime.readBodyTimed(response, 'json', EPISODE_TIMEOUT_MS)
+              : await response.json();
             const list = Array.isArray(payload) ? payload : payload ? [payload] : [];
             for (const item of list) {
               const id = encounterIdFromRow(item);

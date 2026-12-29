@@ -250,4 +250,15 @@ describe('runtime generation (extension)', () => {
     });
     expect(windowStub[key]).toBe('generation-original');
   });
+
+  it('evita escrituras storage.local.set redundantes al despertar el SW cuando la generación ya coincide (DEC-192)', async () => {
+    const fixture = createFixture();
+    const first = owner.create({ ...fixture, now: () => 100 });
+    const record = await first.get();
+    expect(fixture.chromeApi.storage.local.set).toHaveBeenCalledTimes(1);
+
+    const restarted = owner.create({ ...fixture, now: () => 200 });
+    await expect(restarted.get()).resolves.toEqual(record);
+    expect(fixture.chromeApi.storage.local.set).toHaveBeenCalledTimes(1);
+  });
 });

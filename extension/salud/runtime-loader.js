@@ -184,7 +184,18 @@
           return !val || !Number.isFinite(ts) || nowMs - ts > maxAgeMs;
         };
     try {
-      var stored = await storage.get(null);
+      var stored;
+      if (typeof storage.getKeys === 'function') {
+        var matchedKeys = (await storage.getKeys()).filter(function (key) { return key.startsWith(prefix); });
+        if (!matchedKeys.length) return 0;
+        if (removeAll) {
+          await storage.remove(matchedKeys);
+          return matchedKeys.length;
+        }
+        stored = await storage.get(matchedKeys);
+      } else {
+        stored = await storage.get(null);
+      }
       var entries = Object.entries(stored || {}).filter(function (entry) { return entry[0].startsWith(prefix); });
       if (!entries.length) return 0;
       var expiredKeys = entries

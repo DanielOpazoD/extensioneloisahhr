@@ -26,7 +26,9 @@
         return { error: 'Eloísa no autorizó la búsqueda de informes para la sesión actual.' };
       if (!response.ok)
         return { error: 'Eloísa respondió HTTP ' + response.status + ' al buscar los informes.' };
-      const payload = await response.json();
+      const payload = typeof root.HhrExtensionRuntime?.readBodyTimed === 'function'
+        ? await root.HhrExtensionRuntime.readBodyTimed(response, 'json', 30000)
+        : await response.json();
       return { rows: Array.isArray(payload) ? payload : [] };
     } catch (error) {
       return {

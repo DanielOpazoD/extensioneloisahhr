@@ -102,4 +102,29 @@ describe('Prepared PDF preview jobs', () => {
     expect((await jobs.handle({ jobId: preview.jobId, operation: 'print' }, afterSpa)).error).toMatch(/episodio/);
     expect(print).not.toHaveBeenCalled();
   });
+
+  it('usa getKeys(), purga vistas de episodios previos de la misma pestaña y acota el máximo a 2 vistas previas (DEC-192)', async () => {
+    const { jobs, stored, storage, sender, buffer } = setup();
+    storage.getKeys = vi.fn(async () => Object.keys(stored));
+    storage.get.mockImplementation(async key => {
+      if (Array.isArray(key)) return Object.fromEntries(key.map(k => [k, stored[k]]));
+      return key === null ? { ...stored } : { [key]: stored[key] };
+    });
+    const tab1A = { ...sender, tab: { id: 10, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/101' } };
+    const tab1B = { ...sender, tab: { id: 10, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/202' } };
+    const tab2 = { ...sender, tab: { id: 11, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/303' } };
+    const tab3 = { ...sender, tab: { id: 12, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/404' } };
+
+    await jobs.prepare({ buffer, filename: 'a.pdf', sender: tab1A });
+    await jobs.prepare({ buffer, filename: 'b.pdf', sender: tab1B });
+    // La vista del episodio previo (101) en la misma pestaña se reemplaza al preparar 202.
+    expect(Object.keys(stored)).toHaveLength(1);
+    await jobs.prepare({ buffer, filename: 'c.pdf', sender: tab2 });
+    expect(Object.keys(stored)).toHaveLength(2);
+    // Una tercera vista previa purga la más antigua para proteger la cuota de 10 MB de storage.session.
+    await jobs.prepare({ buffer, filename: 'd.pdf', sender: tab3 });
+    expect(Object.keys(stored)).toHaveLength(2);
+    expect(storage.getKeys).toHaveBeenCalled();
+    expect(storage.get).not.toHaveBeenCalledWith(null);
+  });
 });

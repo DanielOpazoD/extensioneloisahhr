@@ -191,6 +191,32 @@
     const DischargeCountOnly = React.createContext(false);
     const Novelty = React.createContext(null);
     const ReadNovelty = React.createContext(null);
+    let sharedNoveltyObserver = null;
+    const noveltyCallbacks = new WeakMap();
+    const observeNoveltyNode = (node, onIntersect) => {
+      if (typeof IntersectionObserver !== 'function') return () => {};
+      if (typeof IntersectionObserver.prototype?.unobserve !== 'function') {
+        const local = new IntersectionObserver(entries => {
+          onIntersect(entries.some(entry => entry.isIntersecting));
+        });
+        local.observe(node);
+        return () => local.disconnect();
+      }
+      if (!sharedNoveltyObserver) {
+        sharedNoveltyObserver = new IntersectionObserver(entries => {
+          for (const entry of entries) {
+            const fn = entry.target && noveltyCallbacks.get(entry.target);
+            if (fn) fn(entry.isIntersecting);
+          }
+        });
+      }
+      noveltyCallbacks.set(node, onIntersect);
+      sharedNoveltyObserver.observe(node);
+      return () => {
+        noveltyCallbacks.delete(node);
+        sharedNoveltyObserver?.unobserve(node);
+      };
+    };
     function NoveltyLink({ episode, publication, publisher, ...marker }) {
       const read = React.useContext(ReadNovelty);
       const linkRef = React.useRef(null);
@@ -206,26 +232,37 @@
         const link = linkRef.current;
         if (!read || !link || typeof IntersectionObserver !== 'function') return;
         let active = true;
+        let unobserve = null;
+        let retryTimer = 0;
         const current = () => active && link.isConnected &&
           location.pathname.replace(/\/$/, '') === '/dashboard/encounter-list-nurse';
-        const observer = new IntersectionObserver(entries => {
-          const seen = entries.some(entry => entry.isIntersecting);
-          visibleRef.current = seen;
-          if (!seen || requestedRef.current) return;
+        const attempt = () => {
+          if (!visibleRef.current || requestedRef.current || !current()) return;
           requestedRef.current = true;
           const stillVisible = () => current() && visibleRef.current;
           void read(episode, publication, publisher, stillVisible).then(detail => {
             if (!active) return;
             if (detail !== undefined) {
-              observer.disconnect();
+              unobserve?.(); unobserve = null;
               if (current()) setResolved({ episode, publication, publisher, detail });
-            } else if (!visibleRef.current) {
+            } else {
               requestedRef.current = false;
+              if (visibleRef.current && !retryTimer) {
+                retryTimer = setTimeout(() => { retryTimer = 0; }, 1500);
+              }
             }
           });
+        };
+        unobserve = observeNoveltyNode(link, seen => {
+          visibleRef.current = seen;
+          if (seen && !retryTimer) attempt();
         });
-        observer.observe(link);
-        return () => { active = false; visibleRef.current = false; observer.disconnect(); };
+        return () => {
+          active = false;
+          visibleRef.current = false;
+          if (retryTimer) { clearTimeout(retryTimer); retryTimer = 0; }
+          unobserve?.(); unobserve = null;
+        };
       }, [episode, publication, publisher, read]);
       const ready = resolved?.episode === episode && resolved.publication === publication && resolved.publisher === publisher;
       const detail = ready ? resolved.detail : undefined;

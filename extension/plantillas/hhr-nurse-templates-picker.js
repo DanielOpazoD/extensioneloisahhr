@@ -404,7 +404,15 @@
       if (state?.simple && event.target !== host && !event.target.closest?.('.hhr-writing-templates')) close();
     };
     documentRef.addEventListener('pointerdown', outside, true);
-    const onScroll = () => { if (!owned()) { dispose(); return; } if (state) place(); else showChip(); };
+    let scrollRaf = 0;
+    const onScroll = () => {
+      if (!owned()) { dispose(); return; }
+      if (!state && chip.hidden) return;
+      if (scrollRaf) return;
+      const run = () => { scrollRaf = 0; if (!owned()) { dispose(); return; } if (state) place(); else showChip(); };
+      if (typeof requestAnimationFrame === 'function') scrollRaf = requestAnimationFrame(run);
+      else run();
+    };
     const onRoute = () => {
       if (!owned()) { dispose(); return; }
       if (/^\/auth(?:\/|$)/i.test(String(location.pathname || ''))) {
@@ -436,6 +444,7 @@
     function dispose() {
       if (disposed) return;
       disposed = true;
+      if (scrollRaf && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(scrollRaf); scrollRaf = 0; }
       stopOwnerWatch?.();
       documentRef.removeEventListener('pointerdown', outside, true);
       documentRef.removeEventListener('input', onInput, true);
