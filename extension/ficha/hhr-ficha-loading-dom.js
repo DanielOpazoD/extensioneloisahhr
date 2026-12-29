@@ -420,7 +420,8 @@
 
   const REFERENCE_WARM_SELECTOR =
     '#hhr-summary-new-evolution,button.hhr-evo-entry,[id^="summarybuttonform"],' +
-    '.MuiCardHeader-action button,[data-hhr-round-actions] button';
+    '.MuiCardHeader-action button,[data-hhr-round-actions] button,' +
+    '#medicationEntrySection td button,#freeIndicationEntrySection td button,[role="menuitem"]';
   function linkWarmTarget(node, map) {
     const link = node?.closest?.('a[href]');
     if (!link) return null;

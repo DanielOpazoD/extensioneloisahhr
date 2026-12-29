@@ -595,7 +595,8 @@
       }
     }
     const med = byId(round, 'medicationEntrySection');
-    if (med?.parentElement.matches('[data-hhr-round="peer"]')) setSurfaceAttr(attrs, med.parentElement, 'data-hhr-round-medication', '');
+    const medPeer = med?.closest('[data-hhr-round="peer"]');
+    if (medPeer && round.contains(medPeer)) setSurfaceAttr(attrs, medPeer, 'data-hhr-round-medication', '');
     if (med?.childElementCount === 1 && med.firstElementChild.id === 'dilutionEntrySection' &&
         med.firstElementChild.childElementCount === 1 && med.firstElementChild.firstElementChild.matches('.MuiCard-root')) {
       setSurfaceAttr(attrs, med, 'data-hhr-round-section', 'wrap');

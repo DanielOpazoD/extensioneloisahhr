@@ -80,7 +80,15 @@ const discharge = active => `<div class="MuiStack-root"><div class="MuiBox-root"
   ${active === 1 ? prescriptions : ''}</div>
   ${active ? `<div class="MuiBox-root actions">${button('Volver')}<div class="MuiBox-root"></div>${button('Continuar', 'contained', true)}</div>` : ''}</div></div></div>`;
 
-export const dischargeDialog = (lastTab = 'Indicaciones Libres') => `<div class="MuiDialog-root MuiModal-root fixture-rx">
+export const dischargeDialog = (lastTab = 'Indicaciones Libres', { nested = false } = {}) => {
+  const fields = `
+      <div class="MuiStack-root fixture-rx-row">${select('type', 'Tipo de prescripción', 'Estándar')}${toggle('Todos')}</div>
+      ${text('drug', 'Medicamento *')}
+      <div class="MuiStack-root fixture-rx-row">${text('duration', 'Por *', {helper:'Días · 0/2'})}${toggle('Permanente')}</div>
+      ${toggle('Medicamento externo al hospital')}
+      ${text('comments', 'Indicaciones específicas', {lines:1, helper:'0/4000'})}`;
+  const formBody = nested ? `<div class="MuiStack-root fixture-rx-fields">${fields}</div>` : fields;
+  return `<div class="MuiDialog-root MuiModal-root fixture-rx">
   <div class="MuiDialog-container"><div class="MuiPaper-root MuiDialog-paper MuiDialog-paperScrollPaper MuiDialog-paperWidthMd" role="dialog" aria-labelledby="form-dialog-title">
   <div class="MuiStack-root fixture-rx-head"><h2 class="MuiDialogTitle-root MuiTypography-root" id="form-dialog-title">Indicaciones - Fármacos</h2><div class="MuiStack-root">
     ${['Minimizar','Maximizar','Cerrar'].map((name, index) => `<button type="button" class="MuiIconButton-root" aria-label="${name}"${index === 1 ? ' disabled' : ''}>${['−','□','×'][index]}</button>`).join('')}</div></div>
@@ -91,14 +99,10 @@ export const dischargeDialog = (lastTab = 'Indicaciones Libres') => `<div class=
       <button type="button" class="MuiIconButton-root" aria-label="Editar antropometría"><svg class="MuiSvgIcon-root" data-testid="EditIcon" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75z"/></svg></button></form></div>
     <div class="MuiTabs-root"><div class="MuiTabs-scroller MuiTabs-fixed"><div class="MuiTabs-flexContainer" role="tablist">
     ${['Medicamento','Dilución',lastTab].map((tab, index) => `<button class="MuiTab-root${index ? '' : ' Mui-selected'}" role="tab" aria-selected="${!index}">${tab}</button>`).join('')}</div></div></div>
-    <div class="MuiStack-root"><form class="MuiStack-root fixture-rx-fields">
-      <div class="MuiStack-root fixture-rx-row">${select('type', 'Tipo de prescripción', 'Estándar')}${toggle('Todos')}</div>
-      ${text('drug', 'Medicamento *')}
-      <div class="MuiStack-root fixture-rx-row">${text('duration', 'Por *', {helper:'Días · 0/2'})}${toggle('Permanente')}</div>
-      ${toggle('Medicamento externo al hospital')}
-      ${text('comments', 'Indicaciones específicas', {lines:1, helper:'0/4000'})}
+    <div class="MuiStack-root"><form class="MuiStack-root fixture-rx-fields">${formBody}
       <div class="MuiBox-root actions">${button('Agregar', 'contained', true)}</div></form></div>
   </div></div></div></div></div>`;
+};
 
 export const dischargeSecondaryDialog = () => `<div class="MuiDialog-root MuiModal-root fixture-rx fixture-secondary">
   <div class="MuiBackdrop-root" aria-hidden="true"></div>
