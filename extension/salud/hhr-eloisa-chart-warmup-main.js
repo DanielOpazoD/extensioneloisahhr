@@ -224,9 +224,12 @@
       antecedents: { map: new Map(), limit: MAX_EXTRA_TAB_TEMPLATES, lastEnc: '', lastAt: 0 },
       careExecute: { map: new Map(), limit: MAX_EXTRA_TAB_TEMPLATES, lastEnc: '', lastAt: 0 },
     };
-    const worklistBuckets = { medical: { map: new Map(), lastAt: 0 }, nursing: { map: new Map(), lastAt: 0 } };
+    const worklistBuckets = {
+      medical: { map: new Map(), lastEnc: '', lastAt: 0 },
+      nursing: { map: new Map(), lastEnc: '', lastAt: 0 },
+    };
     let currentScope = '', restoredScope = '', activeEncId = '', syncCompletedForEnc = '', lastRouteKey = '';
-    let lastPreSyncEnc = '', lastPreSyncAt = 0, lastPostSyncEnc = '', lastPostSyncAt = 0;
+    const preStamp = { lastEnc: '', lastAt: 0 }, postStamp = { lastEnc: '', lastAt: 0 };
 
     let persistTimer = 0;
     const cancelPersist = () => { if (persistTimer) { clearTimeout(persistTimer); persistTimer = 0; } };
@@ -310,14 +313,12 @@
 
     const resetSession = () => {
       ctx.facId = ctx.hcpId = ctx.roleId = ctx.tid = '';
-      preSyncTemplates.clear();
-      postSyncByRole.medical.clear();
-      postSyncByRole.nursing.clear();
-      for (const bucket of Object.values(tabBuckets)) { bucket.map.clear(); bucket.lastEnc = ''; bucket.lastAt = 0; }
-      for (const bucket of Object.values(worklistBuckets)) { bucket.map.clear(); bucket.lastAt = 0; }
+      preSyncTemplates.clear(); postSyncByRole.medical.clear(); postSyncByRole.nursing.clear();
+      for (const bucket of [...Object.values(tabBuckets), ...Object.values(worklistBuckets)]) {
+        bucket.map.clear(); bucket.lastEnc = ''; bucket.lastAt = 0;
+      }
       currentScope = restoredScope = activeEncId = syncCompletedForEnc = lastRouteKey = '';
-      lastPreSyncEnc = lastPostSyncEnc = '';
-      lastPreSyncAt = lastPostSyncAt = 0;
+      preStamp.lastEnc = postStamp.lastEnc = ''; preStamp.lastAt = postStamp.lastAt = 0;
       clearStorage();
     };
 
@@ -393,53 +394,45 @@
       return false;
     };
 
-    const warmPreSync = (encId, { includeHeader = true, speculative = false } = {}) => {
-      if (!POSITIVE_ID_RE.test(String(encId || '')) || !optimizer?.stats?.().enabled) return 0;
+    const runDedupeWarm = (stamp, encId, urls, opts) => {
       const ts = now();
+      if (stamp.lastEnc === encId && ts - stamp.lastAt < DEDUPE_TRIGGER_MS) return 0;
+      let launched = 0;
+      for (const url of urls) if (optimizer.warm(url, opts)) launched += 1;
+      if (launched > 0) { stamp.lastEnc = encId; stamp.lastAt = ts; }
+      return launched;
+    };
+    const canWarmEnc = encId => POSITIVE_ID_RE.test(String(encId || '')) && Boolean(optimizer?.stats?.().enabled);
+    const warmPreSync = (encId, { includeHeader = true, speculative = false } = {}) => {
+      if (!canWarmEnc(encId)) return 0;
       if (speculative) {
         // Keep active chart reads intact; clear only unrelated speculative pre-warms.
         optimizer.clearWarm(encId, { speculativeOnly: true });
       } else if (activeEncId !== encId) {
-        activeEncId = encId;
-        syncCompletedForEnc = '';
+        activeEncId = encId; syncCompletedForEnc = '';
         optimizer.clearWarm(encId);
       }
-      if (lastPreSyncEnc === encId && ts - lastPreSyncAt < DEDUPE_TRIGGER_MS) return 0;
       const urls = new Set();
       if (includeHeader) urls.add(`${BACK_ORIGIN}/api/encounter/patientHeaderData/${encId}/false`);
       urls.add(`${BACK_ORIGIN}/api/encounter/dischargeStatus/${encId}`);
       if (ctx.tid) urls.add(`${BACK_ORIGIN}/api/encounter/${encId}/isolationEncounter/${ctx.tid}/getAll`);
       for (const tpl of preSyncTemplates) urls.add(materialize(tpl, encId));
-      let launched = 0;
-      for (const url of urls) { if (optimizer.warm(url, { tag: encId, speculative })) launched += 1; }
-      if (launched > 0) { lastPreSyncEnc = encId; lastPreSyncAt = ts; }
-      return launched;
+      return runDedupeWarm(preStamp, encId, urls, { tag: encId, speculative });
     };
 
     const warmPostSync = encId => {
-      if (!POSITIVE_ID_RE.test(String(encId || '')) || !optimizer?.stats?.().enabled) return 0;
-      const ts = now();
-      if (lastPostSyncEnc === encId && ts - lastPostSyncAt < DEDUPE_TRIGGER_MS) return 0;
+      if (!canWarmEnc(encId)) return 0;
       const isNursing = Boolean(eloisaMap?.isNursingFicha?.(getLocation()));
       const postSet = postSetFor(isNursing);
       const urls = postSet.size > 0 ? [...postSet].map(tpl => materialize(tpl, encId)) : buildPostSyncSeed(encId, ctx, isNursing);
-      let launched = 0;
-      for (const url of urls) { if (optimizer.warm(url, { tag: encId })) launched += 1; }
-      if (launched > 0) { lastPostSyncEnc = encId; lastPostSyncAt = ts; }
-      return launched;
+      return runDedupeWarm(postStamp, encId, urls, { tag: encId });
     };
 
     const warmBucket = (encId, name, fallbackUrls = null) => {
       const bucket = tabBuckets[name];
-      if (!bucket || !POSITIVE_ID_RE.test(String(encId || '')) || !optimizer?.stats?.().enabled) return 0;
+      if (!bucket || !canWarmEnc(encId)) return 0;
       const urls = bucket.map.size ? [...bucket.map.values()].map(tpl => materialize(tpl, encId)) : fallbackUrls;
-      if (!urls?.length) return 0;
-      const ts = now();
-      if (bucket.lastEnc === encId && ts - bucket.lastAt < DEDUPE_TRIGGER_MS) return 0;
-      let launched = 0;
-      for (const url of urls) { if (optimizer.warm(url, { tag: encId })) launched += 1; }
-      if (launched > 0) { bucket.lastEnc = encId; bucket.lastAt = ts; }
-      return launched;
+      return urls?.length ? runDedupeWarm(bucket, encId, urls, { tag: encId }) : 0;
     };
     const warmCarePlan = encId => warmBucket(encId, 'carePlan');
     const warmAntecedents = encId => warmBucket(encId, 'antecedents');
@@ -454,12 +447,7 @@
       if (!bucket || !bucket.map.size || !optimizer?.stats?.().enabled) return 0;
       const tag = 'worklist:' + kind;
       if (speculative) optimizer.clearWarm(tag, { speculativeOnly: true });
-      const ts = now();
-      if (ts - bucket.lastAt < DEDUPE_TRIGGER_MS) return 0;
-      let launched = 0;
-      for (const url of bucket.map.values()) { if (optimizer.warm(url, { tag, speculative })) launched += 1; }
-      if (launched > 0) bucket.lastAt = ts;
-      return launched;
+      return runDedupeWarm(bucket, kind, bucket.map.values(), { tag, speculative });
     };
 
     const publishHeaderHint = (encId, event) => {
@@ -577,18 +565,9 @@
     });
 
     return Object.freeze({
-      warmPreSync,
-      warmPostSync,
-      warmCarePlan,
-      warmHistory,
-      warmAntecedents,
-      warmCareExecute,
-      warmWorklist,
-      onRouteChange,
-      reset: resetSession,
-      flushPersist: () => { if (persistTimer) persistNow(); },
-      stop: () => { cancelPersist(); unsubscribe(); },
-      stats,
+      warmPreSync, warmPostSync, warmCarePlan, warmHistory, warmAntecedents, warmCareExecute, warmWorklist,
+      onRouteChange, reset: resetSession, flushPersist: () => { if (persistTimer) persistNow(); },
+      stop: () => { cancelPersist(); unsubscribe(); }, stats,
     });
   }
 

@@ -167,44 +167,48 @@
     return { kind: 'passthrough', url: parsed };
   }
 
+  const withSharedSignal = (init, sharedSignal) => {
+    const nextInit = init ? { ...init } : {};
+    if (sharedSignal) nextInit.signal = sharedSignal;
+    else delete nextInit.signal;
+    return nextInit;
+  };
   function buildSharedFetchArgs(input, init, sharedSignal, RequestCtor) {
     if (typeof input === 'string' || input instanceof URL) {
-      if (!init && !sharedSignal) return [input];
-      const nextInit = init ? { ...init } : {};
-      if (sharedSignal) nextInit.signal = sharedSignal;
-      else delete nextInit.signal;
-      return [input, nextInit];
+      return !init && !sharedSignal ? [input] : [input, withSharedSignal(init, sharedSignal)];
     }
     if (input && typeof input === 'object' && typeof RequestCtor === 'function' && input instanceof RequestCtor) {
       if (!sharedSignal && !init?.signal && !input.signal) return init ? [input, init] : [input];
-      const nextInit = init ? { ...init } : {};
-      if (sharedSignal) nextInit.signal = sharedSignal;
-      else delete nextInit.signal;
+      const nextInit = withSharedSignal(init, sharedSignal);
       try { return [new RequestCtor(input, nextInit)]; } catch { return [input.url, nextInit]; }
     }
     return init !== undefined ? [input, init] : [input];
   }
+  const buildJsonMeta = (response, savedAt, extra) => {
+    const ct = readHeader(response.headers, 'content-type');
+    return {
+      status: response.status, statusText: response.statusText || 'OK',
+      headers: ct ? { 'content-type': ct } : {}, savedAt, ...extra,
+    };
+  };
+
+  const emptyMetrics = () => ({
+    coalesced: 0, staticHits: 0, sessionHits: 0, warmedLaunched: 0,
+    warmedHits: 0, retries: 0, recovered: 0, bypassed: 0, writesInvalidated: 0,
+  });
+  const addListener = set => fn => (typeof fn !== 'function' ? () => {} : (set.add(fn), () => set.delete(fn)));
 
   /** Creates an isolated optimizer instance bound to the given runtime dependencies. */
   function createOptimizer({
-    nativeFetch,
-    getLocation = () => globalThis.location,
-    localStorageRef = null,
-    sessionStorageRef = null,
-    now = () => Date.now(),
-    ResponseCtor = globalThis.Response,
-    RequestCtor = globalThis.Request,
-    AbortControllerCtor = globalThis.AbortController,
-    isDisabled = null,
+    nativeFetch, getLocation = () => globalThis.location, localStorageRef = null, sessionStorageRef = null,
+    now = () => Date.now(), ResponseCtor = globalThis.Response, RequestCtor = globalThis.Request,
+    AbortControllerCtor = globalThis.AbortController, isDisabled = null,
   }) {
     const inFlight = new Map(), memoryStatic = new Map(), memoryQuota = new Map(), warmBuffer = new Map();
     const writeListeners = new Set(), requestListeners = new Set();
     let sessionCache = null, currentAuthScope = '', lastBackRequest = null;
     let sessionEpoch = 0, cacheEpoch = 0, quotaEpoch = 0;
-    const metrics = {
-      coalesced: 0, staticHits: 0, sessionHits: 0, warmedLaunched: 0,
-      warmedHits: 0, retries: 0, recovered: 0, bypassed: 0, writesInvalidated: 0,
-    };
+    const metrics = emptyMetrics();
 
     const emitRequestEvent = event => {
       for (const listener of requestListeners) {
@@ -267,16 +271,12 @@
       clearWarm();
     };
     const clearAll = () => {
-      sessionEpoch++;
-      cacheEpoch += 1;
-      quotaEpoch += 1;
+      sessionEpoch += 1; cacheEpoch += 1; quotaEpoch += 1;
       clearWarm();
       for (const entry of inFlight.values()) entry.recovery?.abort();
       inFlight.clear();
-      sessionCache = null;
-      lastBackRequest = null;
-      memoryStatic.clear();
-      memoryQuota.clear();
+      sessionCache = lastBackRequest = null;
+      memoryStatic.clear(); memoryQuota.clear();
       clearStorageStatic();
       emitRequestEvent({ phase: 'clear' });
     };
@@ -319,10 +319,10 @@
       } catch { /* QuotaExceededError or disabled storage: memory cache stays active */ }
     };
 
-    const setMemoryStatic = (memKey, entry) => {
-      if (memoryStatic.has(memKey)) memoryStatic.delete(memKey);
-      else if (memoryStatic.size >= MAX_MEMORY_STATIC) memoryStatic.delete(memoryStatic.keys().next().value);
-      memoryStatic.set(memKey, entry);
+    const setBounded = (map, max, key, value) => {
+      if (map.has(key)) map.delete(key);
+      else if (map.size >= max) map.delete(map.keys().next().value);
+      map.set(key, value);
     };
 
     const getStaticHit = (memKey, urlKey, scope) => {
@@ -332,9 +332,14 @@
         memoryStatic.delete(memKey);
       }
       const stored = readStorageStatic(urlKey, scope);
-      if (stored) { setMemoryStatic(memKey, stored); return stored; }
+      if (stored) { setBounded(memoryStatic, MAX_MEMORY_STATIC, memKey, stored); return stored; }
       return null;
     };
+
+    const emitOkReadText = (url, response, fromWarm) => emitRequestEvent({
+      phase: 'ok', kind: 'coalesce', url, fromWarm,
+      readText: () => { const c = safeClone(response); return typeof c?.text === 'function' ? c.text() : Promise.resolve(''); },
+    });
 
     const readJsonForCache = (response, maxBytes, onEntry, onInvalid) => {
       if (!response || !response.ok || response.status !== 200 ||
@@ -342,14 +347,7 @@
         onInvalid?.();
         return;
       }
-      const savedAt = now();
-      const ct = readHeader(response.headers, 'content-type');
-      const meta = {
-        status: response.status,
-        statusText: response.statusText || 'OK',
-        headers: ct ? { 'content-type': ct } : {},
-        savedAt,
-      };
+      const meta = buildJsonMeta(response, now());
       let cloned;
       try { cloned = response.clone(); } catch { return; }
       cloned.text().then(text => {
@@ -403,7 +401,7 @@
       if (epoch !== cacheEpoch) return;
       readJsonForCache(response, MAX_STATIC_BYTES, entry => {
         if (epoch !== cacheEpoch) return;
-        setMemoryStatic(memKey, entry);
+        setBounded(memoryStatic, MAX_MEMORY_STATIC, memKey, entry);
         writeStorageStatic(urlKey, scope, entry);
       });
     };
@@ -411,11 +409,7 @@
     const populateQuotaCache = (qEpoch, memKey, response) => {
       if (qEpoch !== quotaEpoch) return;
       readJsonForCache(response, MAX_SMALL_BYTES, entry => {
-        if (qEpoch !== quotaEpoch) return;
-        if (memoryQuota.size >= 8 && !memoryQuota.has(memKey)) {
-          memoryQuota.delete(memoryQuota.keys().next().value);
-        }
-        memoryQuota.set(memKey, entry);
+        if (qEpoch === quotaEpoch) setBounded(memoryQuota, 8, memKey, entry);
       });
     };
 
@@ -564,20 +558,13 @@
           if (settleWaiters(entry, response) > 0) {
             if (epoch === sessionEpoch && response?.ok) {
               metrics.warmedHits += 1;
-              emitRequestEvent({
-                phase: 'ok', kind: 'coalesce', url: classified.url, fromWarm: true,
-                readText: () => { const c = safeClone(response); return typeof c?.text === 'function' ? c.text() : Promise.resolve(''); },
-              });
+              emitOkReadText(classified.url, response, true);
             }
             return;
           }
           if (!active || !response || !response.ok || response.status !== 200 ||
               !isJsonContentType(response.headers)) return;
-          const savedAt = now(), ct = readHeader(response.headers, 'content-type');
-          const meta = {
-            status: response.status, statusText: response.statusText || 'OK',
-            headers: ct ? { 'content-type': ct } : {}, savedAt, tag, speculative: entry.speculative,
-          };
+          const meta = buildJsonMeta(response, now(), { tag, speculative: entry.speculative });
           const bodyPromise = typeof response.text === 'function' ? response.text() : null;
           if (!bodyPromise) return;
           const slot = { ...meta, pending: bodyPromise, controller: sharedController };
@@ -724,25 +711,16 @@
         }
       }
       const onFreshCoalesce = (res, fromWarm = false) => {
-        if (!res?.ok) return;
-        emitRequestEvent({
-          phase: 'ok', kind: 'coalesce', url: classified.url, fromWarm,
-          readText: () => { const c = safeClone(res); return typeof c?.text === 'function' ? c.text() : Promise.resolve(''); },
-        });
+        if (res?.ok) emitOkReadText(classified.url, res, fromWarm);
       };
       return coalesce(flightKey, input, init, callerSignal, onFreshCoalesce, slot);
     };
 
-    const onWrite = listener => (typeof listener !== 'function'
-      ? () => {} : (writeListeners.add(listener), () => writeListeners.delete(listener)));
-    const onRequestEvent = listener => (typeof listener !== 'function'
-      ? () => {} : (requestListeners.add(listener), () => requestListeners.delete(listener)));
-
+    const onWrite = addListener(writeListeners), onRequestEvent = addListener(requestListeners);
     const stats = () => Object.freeze({
       enabled: !checkDisabled(), ...metrics,
       staticEntries: memoryStatic.size, warmEntries: warmBuffer.size, inFlight: inFlight.size,
     });
-
     return Object.freeze({
       fetch: wrappedFetch, clear: clearAll, clearWarm, warm, stats,
       authScope: () => currentAuthScope, onWrite, onRequestEvent,
@@ -765,10 +743,7 @@
     }
   }
 
-  const EMPTY_STATS = Object.freeze({
-    enabled: false, coalesced: 0, staticHits: 0, sessionHits: 0, warmedLaunched: 0,
-    warmedHits: 0, retries: 0, recovered: 0, bypassed: 0, writesInvalidated: 0, staticEntries: 0, warmEntries: 0, inFlight: 0,
-  });
+  const EMPTY_STATS = Object.freeze({ enabled: false, ...emptyMetrics(), staticEntries: 0, warmEntries: 0, inFlight: 0 });
   globalThis.HhrEloisaNetOptimizer = Object.freeze({
     SESSION_TTL_MS, STATIC_TTL_MS, QUOTA_TTL_MS, WARM_TTL_MS,
     classifyRequest, createOptimizer, ensureBackendPreconnect,
