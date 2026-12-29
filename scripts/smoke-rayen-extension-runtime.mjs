@@ -682,7 +682,7 @@ try {
   phase("ficha nativa");
   await verifyNativeFicha(page, serviceWorker);
   phase("impresora en Fármacos");
-  await verifyChartPrinter(context, new URL(fixtureUrl).origin);
+  await verifyChartPrinter(context, new URL(fixtureUrl).origin, serviceWorker);
   phase("informes y menús");
   await verifyDashboard(context, new URL(fixtureUrl).origin);
   phase("listas nativas");

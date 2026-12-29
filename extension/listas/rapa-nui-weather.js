@@ -28,7 +28,9 @@
   let recent;
   let inFlight;
   function fetchForecast(_message, sender) {
-    if (sender?.frameId !== 0 || !/^https:\/\/fichamedico\.rayensalud\.cl\/dashboard(?:\/|$)/.test(sender.url ?? '')) {
+    const liveUrl = sender?.tab?.url || sender?.url || '';
+    if (sender?.frameId !== 0 || !/^https:\/\/fichamedico\.rayensalud\.cl\/dashboard(?:\/|$)/.test(liveUrl) ||
+        (sender.url && !/^https:\/\/fichamedico\.rayensalud\.cl(?:\/|$)/.test(sender.url))) {
       return { error: 'Pronóstico no disponible.' };
     }
     if (recent && Date.now() - recent.updatedAt < 15 * 60_000) return recent;

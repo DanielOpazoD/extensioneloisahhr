@@ -37,7 +37,9 @@
       return answer(record.published ?? null);
     }
     async function status(_message, sender) {
-      if (sender?.frameId !== 0 || !/^https:\/\/fichamedico\.rayensalud\.cl\/dashboard(?:\/|$)/.test(sender.url ?? '')) return { error: unavailable };
+      const liveUrl = sender?.tab?.url || sender?.url || '';
+      if (sender?.frameId !== 0 || !/^https:\/\/fichamedico\.rayensalud\.cl\/dashboard(?:\/|$)/.test(liveUrl) ||
+          (sender.url && !/^https:\/\/fichamedico\.rayensalud\.cl(?:\/|$)/.test(sender.url))) return { error: unavailable };
       const stored = (await storage.get(storageKey).catch(() => ({})))?.[storageKey];
       const known = parse(stored?.published) ? { published: stored.published, checkedAt: stored.checkedAt } : {};
       // A stamp from the future, after a clock was set back, is not an age.

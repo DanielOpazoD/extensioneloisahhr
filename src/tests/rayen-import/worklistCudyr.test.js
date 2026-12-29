@@ -148,6 +148,8 @@ describe('Último CUDYR de la fila de Gestión de cuidados', () => {
     expect(await origin.read({...sender, frameId:1})).toEqual({status:'unavailable',reason:'ficha'});
     expect(await origin.read({...sender,url:'https://example.invalid/dashboard/encounter-list-nurse'})).toEqual({status:'unavailable',reason:'ficha'});
     expect(origin.getFichaFetchInfo).not.toHaveBeenCalled();
+    // Retorno SPA desde ficha hacia Gestión de cuidados (DEC-185): sender.tab.url es la lista mientras sender.url permanece en el episodio previo.
+    expect(await fixture().read({ ...sender, url: url + '/91' })).toMatchObject({ status: 'found', category: 'B2' });
     for (const changes of [{hasFichaClaim:()=>false}, {verifyEncounterStillHospitalized:async()=>({error:'alta'})},
       {getClinicalReportContext:async()=>({patientId:'502'})},
       {resolveGestionCamasSession:async()=>({record:{facId:'3',fichaScope:'3:11:2'}})}]) {

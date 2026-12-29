@@ -532,7 +532,8 @@
     const worklistContext = async (encId, sender) => {
       const fromList = url => root.HhrEloisaMap.isFichaMedico(url) && root.HhrEloisaMap.isWorklist(url) &&
         root.HhrClinicalFormatters.isNursingRouteUrl(url);
-      if (sender?.frameId !== 0 || !fromList(sender.url) || !fromList(sender.tab?.url) ||
+      if (sender?.frameId !== 0 || !fromList(sender.tab?.url) ||
+          (sender.url && !root.HhrEloisaMap.isFichaMedico(sender.url)) ||
           !/^[1-9]\d{0,15}$/.test(String(encId))) return null;
       const access = await readScoresAccess(sender);
       if (access.error) return null;

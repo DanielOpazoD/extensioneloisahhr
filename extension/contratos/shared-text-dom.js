@@ -130,15 +130,18 @@
   };
 
   // Only the original Eloísa document may receive its PDF. Never target the active tab.
+  // Across history.pushState SPA navigations Chrome keeps sender.url frozen on the initial
+  // committed URL while sender.tab.url tracks the live route at request time (DEC-185).
   const sendPrint = async (api, sender, base64) => {
     const target = sender.tab?.id;
-    if (!Number.isInteger(target) || sender.frameId !== 0 || !root.HhrEloisaMap.isFichaMedico(sender.tab.url)) {
+    if (!Number.isInteger(target) || sender.frameId !== 0 || !root.HhrEloisaMap.isFichaMedico(sender.tab.url) ||
+        (sender.url && !root.HhrEloisaMap.isFichaMedico(sender.url))) {
       return {error:'Abre la impresión desde la ficha original.'};
     }
     const options = sender.documentId ? {documentId:sender.documentId} : {frameId:0};
     try {
       const response = await api.tabs.sendMessage(target, {type:'HHR_PRINT_IN_FICHA', base64,
-        path:new URL(sender.url).pathname}, options);
+        path:new URL(sender.tab.url).pathname}, options);
       if (response?.ok) return {ok:true, printTabId:target, viewerTabId:target};
     } catch { /* Closed or replaced document. */ }
     return {error:'No se pudo mostrar el documento en la ficha original. Vuelve a solicitarlo.'};

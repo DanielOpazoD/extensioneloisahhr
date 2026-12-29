@@ -107,7 +107,7 @@ describe('clinical report runtime direct episodes and history', () => {
   const worklist = 'https://fichamedico.rayensalud.cl/dashboard/encounter-list';
   const sender = { tab: { id: 10, url: worklist }, frameId: 0, url: worklist };
 
-  it('prints in the requesting document only, without spawning a tab or falling back after navigation', async () => {
+  it('prints in the requesting document only, using sender.tab.url across SPA navigation without spawning a tab (DEC-185)', async () => {
     const dependencies = createDependencies();
     const runtime = loadFactory().create(dependencies);
     const request = {sender:{...sender, documentId:'d'},buffer:new ArrayBuffer(8),filename:'test.pdf'};
@@ -115,15 +115,25 @@ describe('clinical report runtime direct episodes and history', () => {
     expect(dependencies.pdfPrint.preparePdfForBrowserPrint).not.toHaveBeenCalled();
     expect(dependencies.chrome.tabs.sendMessage).toHaveBeenCalledWith(10,
       {type:'HHR_PRINT_IN_FICHA',base64:'UERG',path:'/dashboard/encounter-list'}, {documentId:'d'});
+    // SPA navigation (DEC-185): Chrome keeps sender.url on the initial route while sender.tab.url tracks the live chart.
+    const spaSender = { tab: { id: 10, url: worklist + '/222' }, frameId: 0, url: worklist + '/111', documentId: 'd' };
+    expect(await runtime.openPdfPrintDialog({ ...request, sender: spaSender })).toMatchObject({ ok: true, printTabId: 10 });
+    expect(dependencies.chrome.tabs.sendMessage).toHaveBeenLastCalledWith(10,
+      { type: 'HHR_PRINT_IN_FICHA', base64: 'UERG', path: '/dashboard/encounter-list/222' }, { documentId: 'd' });
+    // Rejects mismatched external tab URL even if sender.url is Ficha Médico, without creating a tab.
+    expect((await runtime.openPdfPrintDialog({
+      ...request, sender: { ...spaSender, tab: { id: 10, url: 'https://unrelated.test/' } },
+    })).error).toBeTruthy();
     dependencies.chrome.tabs.sendMessage.mockRejectedValueOnce(new Error('disconnected'));
     expect((await runtime.openPdfPrintDialog(request)).error).toBeTruthy();
     expect(dependencies.chrome.tabs.create).not.toHaveBeenCalled();
   });
 
-  it('requires a top-level worklist sender before reading a session', async () => {
+  it('requires a top-level worklist sender before reading a session and allows SPA return from a chart (DEC-185)', async () => {
     const dependencies = createDependencies();
     const runtime = loadFactory().create(dependencies);
-    for (const other of [{ ...sender, frameId: 1 }, { ...sender, url: worklist + '/140' },
+    for (const other of [{ ...sender, frameId: 1 }, { ...sender, tab: { id: 10, url: worklist + '/140' } },
+      { ...sender, url: 'https://unrelated.test/dashboard/encounter-list' },
       { ...sender, tab: { id: 10, url: 'https://unrelated.test/' } }]) {
       const result = await runtime.printWorklistDocument({
         encId: '140', documentKind: 'indications', sender: other,
@@ -131,6 +141,15 @@ describe('clinical report runtime direct episodes and history', () => {
       expect(result.error).toBeTruthy();
     }
     expect(dependencies.getFichaFetchInfo).not.toHaveBeenCalled();
+    // SPA return from a hard-loaded chart back to the worklist: sender.tab.url is worklist while sender.url stays on the chart.
+    const spaReturnSender = { tab: { id: 10, url: worklist }, frameId: 0, url: worklist + '/140', documentId: 'd' };
+    dependencies.getFichaFetchInfo.mockResolvedValueOnce({ info: { facId: '2' } });
+    const returned = await loadFactory().create({
+      ...dependencies,
+      checkWorklistChartAccess: vi.fn(async () => ({ error: 'Acceso denegado' })),
+    }).printWorklistDocument({ encId: '140', documentKind: 'prescription', sender: spaReturnSender });
+    expect(returned.error).toBe('Acceso denegado');
+    expect(dependencies.getFichaFetchInfo).toHaveBeenCalledWith(spaReturnSender);
   });
 
   it('stops before reading the episode when the source session lacks chart access', async () => {
