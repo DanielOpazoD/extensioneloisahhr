@@ -299,4 +299,185 @@ describe('health heartbeat runtime (extension)', () => {
     storageListeners[0]?.({ 'hhr-ficha-theme-v1': { newValue: 'off' } }, 'local');
     await vi.waitFor(() => expect(clear).toHaveBeenCalledWith('hhr-health-heartbeat'));
   });
+
+  it('ignora una lectura inicial tardía de storage si onChanged ya activó OFF e invalida pushNow en vuelo (DEC-180)', async () => {
+    const storageListeners: Array<(changes: Record<string, { newValue?: unknown }>, area: string) => void> = [];
+    let resolveInitialRead!: (value: Record<string, unknown>) => void;
+    let resolveReadHealth!: (value: unknown) => void;
+    const clear = vi.fn(async () => true);
+    const create = vi.fn();
+    const readHealth = vi.fn(() => new Promise(resolve => { resolveReadHealth = resolve; }));
+    const openTabs = [{ id: 10, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/1' }];
+    const sessionValues: Record<string, unknown> = {};
+    const chromeApi = {
+      alarms: { get: vi.fn(async () => undefined), create, clear, onAlarm: { addListener: vi.fn() } },
+      runtime: { onInstalled: { addListener: vi.fn() } },
+      storage: {
+        local: { get: vi.fn(() => new Promise(resolve => { resolveInitialRead = resolve; })) },
+        session: {
+          get: vi.fn(async (key: string) => ({ [key]: sessionValues[key] })),
+          set: vi.fn(async (values: Record<string, unknown>) => Object.assign(sessionValues, values)),
+        },
+        onChanged: {
+          addListener: vi.fn((fn: (changes: Record<string, { newValue?: unknown }>, area: string) => void) => {
+            storageListeners.push(fn);
+          }),
+        },
+      },
+      tabs: { query: vi.fn(async () => openTabs), sendMessage: vi.fn(async () => undefined) },
+    };
+
+    const runtime = runtimeModule.create({
+      chromeApi,
+      readHealth,
+      targetMatchPatterns: ['https://fichamedico.rayensalud.cl/*', 'https://hhr-hospitalizados.app/*'],
+      isTargetTab: () => true,
+      isStandbyTargetTab: (tab: { url?: string }) => Boolean(tab.url?.startsWith('https://hhr-hospitalizados.app/')),
+      log: vi.fn(),
+    });
+
+    runtime.start();
+    await Promise.resolve();
+    // Antes de que responda storage.local.get(), el usuario cambia a OFF.
+    storageListeners[0]?.({ 'hhr-ficha-theme-v1': { newValue: 'off' } }, 'local');
+    await vi.waitFor(() => expect(clear).toHaveBeenCalledWith('hhr-health-heartbeat'));
+
+    // La respuesta tardía ('compact') NO debe sobrescribir OFF ni recrear la alarma.
+    resolveInitialRead({ 'hhr-ficha-theme-v1': 'compact' });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(create).not.toHaveBeenCalled();
+    await expect(runtime.pushNow('heartbeat')).resolves.toEqual({ pushed: 0 });
+    expect(readHealth).not.toHaveBeenCalled();
+
+    // Si hay un pushNow en vuelo en ON y el usuario pasa a OFF, el push pendiente se invalida.
+    storageListeners[0]?.({ 'hhr-ficha-theme-v1': { newValue: 'compact' } }, 'local');
+    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    const inFlight = runtime.pushNow('heartbeat');
+    await vi.waitFor(() => expect(readHealth).toHaveBeenCalledTimes(1));
+    storageListeners[0]?.({ 'hhr-ficha-theme-v1': { newValue: 'off' } }, 'local');
+    resolveReadHealth(REPORT);
+    await expect(inFlight).resolves.toEqual({ pushed: 0 });
+    expect(chromeApi.tabs.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('rearma la alarma al abrir HHR con eventos reales de pestañas en OFF y evita trabajo en pestañas ajenas o navegación Eloísa', async () => {
+    const updatedListeners: Array<(tabId: number, changeInfo: { url?: string; status?: string }, tab: { id?: number; url?: string }) => void> = [];
+    let openTabs: Array<{ id: number; url: string }> = [
+      { id: 10, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/1' },
+    ];
+    const clear = vi.fn(async () => true);
+    const create = vi.fn();
+    const get = vi.fn(async () => undefined);
+    const query = vi.fn(async () => openTabs);
+    const chromeApi = {
+      alarms: { get, create, clear, onAlarm: { addListener: vi.fn() } },
+      runtime: { onInstalled: { addListener: vi.fn() } },
+      storage: {
+        local: { get: vi.fn(async () => ({ 'hhr-ficha-theme-v1': 'off' })) },
+        session: { get: vi.fn(async () => ({})), set: vi.fn(async () => undefined) },
+        onChanged: { addListener: vi.fn() },
+      },
+      tabs: {
+        query,
+        sendMessage: vi.fn(async () => undefined),
+        onUpdated: {
+          addListener: vi.fn((fn: (tabId: number, changeInfo: { url?: string; status?: string }, tab: { id?: number; url?: string }) => void) => {
+            updatedListeners.push(fn);
+          }),
+        },
+      },
+    };
+
+    const runtime = runtimeModule.create({
+      chromeApi,
+      readHealth: vi.fn(async () => REPORT),
+      targetMatchPatterns: ['https://fichamedico.rayensalud.cl/*', 'https://hhr-hospitalizados.app/*'],
+      isTargetTab: () => true,
+      isStandbyTargetTab: (tab: { url?: string }) => Boolean(tab.url?.startsWith('https://hhr-hospitalizados.app/')),
+      log: vi.fn(),
+    });
+
+    expect(runtime.start()).toBe(true);
+    await vi.waitFor(() => expect(clear).toHaveBeenCalledWith('hhr-health-heartbeat'));
+    query.mockClear();
+    create.mockClear();
+
+    // Cambios de título, pestañas ajenas o navegación dentro de Eloísa en OFF no consultan ni rearman la alarma.
+    updatedListeners[0]?.(10, {}, { id: 10, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/1' });
+    updatedListeners[0]?.(10, { url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/2' }, { id: 10, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/2' });
+    updatedListeners[0]?.(99, { url: 'https://example.com/' }, { id: 99, url: 'https://example.com/' });
+    await Promise.resolve();
+    expect(query).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+
+    // Al abrirse HHR con el worker despierto, el evento real onUpdated rearma la alarma sin invocar pushNow manualmente.
+    openTabs = [
+      { id: 10, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/2' },
+      { id: 22, url: 'https://hhr-hospitalizados.app/' },
+    ];
+    updatedListeners[0]?.(22, { url: 'https://hhr-hospitalizados.app/' }, { id: 22, url: 'https://hhr-hospitalizados.app/' });
+    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+
+    // Con la alarma ya activa, eventos posteriores en HHR no repiten tabs.query ni alarms.get.
+    query.mockClear();
+    get.mockClear();
+    updatedListeners[0]?.(22, { status: 'complete' }, { id: 22, url: 'https://hhr-hospitalizados.app/' });
+    await Promise.resolve();
+    expect(query).not.toHaveBeenCalled();
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it('no borra la alarma ante fallo de tabs.query, evita secuencias sin destinatarios conservando invalidación y no duplica consultas', async () => {
+    const clear = vi.fn(async () => true);
+    const create = vi.fn();
+    const get = vi.fn(async () => undefined);
+    const sessionSet = vi.fn(async () => undefined);
+    const readHealth = vi.fn(async () => REPORT);
+    const invalidateHealth = vi.fn();
+    const query = vi.fn();
+    const chromeApi = {
+      alarms: { get, create, clear, onAlarm: { addListener: vi.fn() } },
+      runtime: { onInstalled: { addListener: vi.fn() } },
+      storage: {
+        local: { get: vi.fn(async () => ({ 'hhr-ficha-theme-v1': 'off' })) },
+        session: { get: vi.fn(async () => ({})), set: sessionSet },
+        onChanged: { addListener: vi.fn() },
+      },
+      tabs: { query, sendMessage: vi.fn(async () => undefined) },
+    };
+
+    const runtime = runtimeModule.create({
+      chromeApi,
+      readHealth,
+      invalidateHealth,
+      targetMatchPatterns: ['https://hhr-hospitalizados.app/*'],
+      isTargetTab: () => true,
+      isStandbyTargetTab: (tab: { url?: string }) => Boolean(tab.url?.startsWith('https://hhr-hospitalizados.app/')),
+      log: vi.fn(),
+    });
+
+    // Fallo transitorio de tabs.query al iniciar: NO borra la alarma.
+    query.mockRejectedValueOnce(new Error('tabs unavailable'));
+    runtime.start();
+    await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+    expect(clear).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+
+    // Sin destinatarios en pushNow('gc-captured'): invalida caché y limpia alarma, pero no reserva secuencia ni llama readHealth.
+    query.mockResolvedValueOnce([]);
+    await expect(runtime.pushNow('gc-captured')).resolves.toEqual({ pushed: 0 });
+    expect(invalidateHealth).toHaveBeenCalledTimes(1);
+    expect(clear).toHaveBeenCalledWith('hhr-health-heartbeat');
+    expect(sessionSet).not.toHaveBeenCalled();
+    expect(readHealth).not.toHaveBeenCalled();
+
+    // Con destinatario HHR en modo OFF, pushNow consulta tabs.query una sola vez (ensureAlarm reutiliza verifiedTargets).
+    query.mockClear();
+    query.mockResolvedValueOnce([{ id: 22, url: 'https://hhr-hospitalizados.app/' }]);
+    await expect(runtime.pushNow('heartbeat')).resolves.toEqual({ pushed: 1 });
+    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect(query).toHaveBeenCalledTimes(1);
+  });
 });

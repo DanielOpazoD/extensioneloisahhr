@@ -279,6 +279,7 @@ describe('HhrRelayReinjectionRuntime direct unit coverage (DEC-102)', () => {
     await expect(p1).resolves.toEqual({ injected: false, healthy: true });
 
     expect(runtime.start()).toBe(true);
+    await runtime.ensureReinjected();
     expect(listeners.onInstalled).toHaveLength(1);
     expect(listeners.onStartup).toHaveLength(1);
     expect(listeners.onActivated).toHaveLength(1);
@@ -295,5 +296,20 @@ describe('HhrRelayReinjectionRuntime direct unit coverage (DEC-102)', () => {
     listeners.onActivated[0]({ tabId: 99 });
     await Promise.resolve();
     expect(chromeApi.tabs.get.mock.calls.length).toBe(beforeGets);
+
+    // Title/favicon-only updates (no url, status !== complete) are ignored completely without unmarking or querying.
+    listeners.onUpdated[0](99, {}, { id: 99, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list' });
+    listeners.onActivated[0]({ tabId: 99 });
+    await Promise.resolve();
+    expect(chromeApi.tabs.get).not.toHaveBeenCalledWith(99);
+
+    // A genuine URL navigation to Eloísa clears the irrelevant cache and lets activation/complete inspect the tab.
+    listeners.onUpdated[0](
+      99,
+      { url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list' } as unknown as { status?: string },
+      { id: 99, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list' }
+    );
+    listeners.onActivated[0]({ tabId: 99 });
+    await vi.waitFor(() => expect(chromeApi.tabs.get).toHaveBeenCalledWith(99));
   });
 });

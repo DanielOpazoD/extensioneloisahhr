@@ -223,6 +223,13 @@
       const tabs = chromeApi.tabs;
       if (!tabs || prefixes.length === 0) return false;
       tabs.onUpdated?.addListener((tabId, changeInfo = {}, tab = {}) => {
+        if (
+          !changeInfo.url &&
+          changeInfo.status !== 'complete' &&
+          (knownNonRelevantTabs.has(tabId) || relevantTabUrls.has(tabId))
+        ) {
+          return;
+        }
         const prevUrl = relevantTabUrls.get(tabId);
         const wasRelevant = prevUrl !== undefined;
         const nextUrl = changeInfo.url || tab.url || '';
@@ -320,7 +327,11 @@
       )
     );
     let pushGeneration = 0;
+    let alarmGeneration = 0;
+    let standbyRevision = 0;
     let standbyState = null;
+    let alarmActive = null;
+    let pendingRecreate = false;
     const nextPublicationSequence = root.HhrHealthPushOrderingRuntime
       .createAllocator(chromeApi.storage && chromeApi.storage.session);
 
@@ -332,71 +343,118 @@
         ).filter(Boolean)
       )
     );
+    const matchesPatternFallback = (url, pattern) => {
+      const escaped = String(pattern || '').replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+      return Boolean(escaped) && new RegExp('^' + escaped + '$').test(url);
+    };
+    const matchesQueryUrl = url => {
+      if (typeof url !== 'string' || !url) return false;
+      const matcher = root.HhrAppOrigins?.matchesPattern || matchesPatternFallback;
+      return queryPatterns.some(pattern => matcher(url, pattern));
+    };
     const readStandbyOff = async () => {
       if (typeof isStandbyTargetTab !== 'function') return false;
       if (standbyState !== null) return standbyState;
       const localStore = chromeApi.storage && chromeApi.storage.local;
       if (!localStore || typeof localStore.get !== 'function') return false;
+      const readRevision = standbyRevision;
+      let resolved = false;
       try {
         const stored = await localStore.get(standbyStorageKey);
-        standbyState = isStandbyValue(stored && stored[standbyStorageKey]);
+        resolved = isStandbyValue(stored && stored[standbyStorageKey]);
       } catch {
-        standbyState = false;
+        resolved = false;
       }
-      return standbyState;
+      if (standbyRevision === readRevision) {
+        standbyState = resolved;
+        return standbyState;
+      }
+      return standbyState ?? resolved;
     };
+    const filterForMode = standbyOff => (
+      standbyOff && typeof isStandbyTargetTab === 'function' ? isStandbyTargetTab : isTargetTab
+    );
     const queryTargetTabs = async standbyOff => {
-      const filterTab = standbyOff && typeof isStandbyTargetTab === 'function'
-        ? isStandbyTargetTab
-        : isTargetTab;
-      const tabs = await chromeApi.tabs.query({ url: queryPatterns });
-      return Array.isArray(tabs) ? tabs.filter(filterTab) : [];
+      const filterTab = filterForMode(standbyOff);
+      try {
+        const tabs = await chromeApi.tabs.query({ url: queryPatterns });
+        return { ok: true, tabs: Array.isArray(tabs) ? tabs.filter(filterTab) : [] };
+      } catch (error) {
+        return { ok: false, error, tabs: [] };
+      }
     };
-    const clearAlarm = async () => {
+    const clearAlarm = async expectedGeneration => {
       if (!chromeApi.alarms?.clear) return;
+      if (expectedGeneration !== undefined && expectedGeneration !== alarmGeneration) return;
       await chromeApi.alarms.clear(alarmName).catch(() => false);
+      if (expectedGeneration === undefined || expectedGeneration === alarmGeneration) {
+        alarmActive = false;
+      }
     };
     // El service worker MV3 re-evalúa TODO su top-level cada vez que despierta,
     // y chrome.alarms.create con el mismo nombre REINICIA el contador. Solo se
     // crea si hay pestañas objetivo y no existe; onInstalled la recrea al actualizar.
-    const ensureAlarm = async ({ recreate = false, requireTabs = false } = {}) => {
+    const ensureAlarm = async ({ recreate = false, requireTabs = false, verifiedTargets = false } = {}) => {
       if (!chromeApi.alarms) return;
+      if (recreate) pendingRecreate = true;
+      const generation = ++alarmGeneration;
       const standbyOff = await readStandbyOff();
-      if (requireTabs || standbyOff) {
-        let targets = [];
-        try { targets = await queryTargetTabs(standbyOff); } catch { targets = []; }
-        if (targets.length === 0) { await clearAlarm(); return; }
+      if (generation !== alarmGeneration) return;
+      if (!verifiedTargets && (requireTabs || standbyOff)) {
+        const result = await queryTargetTabs(standbyOff);
+        if (generation !== alarmGeneration) return;
+        if (!result.ok) {
+          log('[HHR] El latido no pudo comprobar pestañas objetivo para la alarma:', result.error);
+          return;
+        }
+        if (result.tabs.length === 0) {
+          pendingRecreate = false;
+          await clearAlarm(generation);
+          return;
+        }
       }
       const existing = await chromeApi.alarms.get(alarmName).catch(() => null);
-      if (existing && !recreate && (existing.periodInMinutes == null || existing.periodInMinutes === periodMinutes)) return;
+      if (generation !== alarmGeneration) return;
+      const shouldRecreate = pendingRecreate;
+      if (existing && !shouldRecreate && (existing.periodInMinutes == null || existing.periodInMinutes === periodMinutes)) {
+        alarmActive = true;
+        return;
+      }
+      pendingRecreate = false;
       chromeApi.alarms.create(alarmName, { periodInMinutes: periodMinutes });
+      alarmActive = true;
+    };
+    const maybeRearmForTab = async (tab = {}) => {
+      if (!chromeApi.alarms || alarmActive === true) return;
+      const url = tab.url;
+      if (!matchesQueryUrl(url)) return;
+      if (standbyState !== null && !filterForMode(standbyState)(tab)) return;
+      const standbyOff = await readStandbyOff();
+      if (alarmActive === true) return;
+      if (!filterForMode(standbyOff)(tab)) return;
+      await ensureAlarm({ requireTabs: true });
     };
 
     const pushNow = async (reason, report = null) => {
       const generation = ++pushGeneration;
       const standbyOff = await readStandbyOff();
       if (generation !== pushGeneration) return { pushed: 0 };
-      let targetTabs = [];
-      try {
-        targetTabs = await queryTargetTabs(standbyOff);
-      } catch (error) {
-        log('[HHR] El latido no pudo enumerar pestañas HHR/Rayen:', error);
+      const queryResult = await queryTargetTabs(standbyOff);
+      if (!queryResult.ok) {
+        log('[HHR] El latido no pudo enumerar pestañas HHR/Rayen:', queryResult.error);
         return { pushed: 0 };
       }
       if (generation !== pushGeneration) return { pushed: 0 };
+      const targetTabs = queryResult.tabs;
       if (targetTabs.length === 0) {
-        await clearAlarm();
-        if (
-          standbyOff ||
-          reason === 'heartbeat' ||
-          reason === 'source-tab-removed' ||
-          reason === 'source-tab-updated' ||
-          reason === 'source-tab-activated'
-        ) {
-          return { pushed: 0 };
-        }
-      } else {
-        void ensureAlarm();
+        invalidateHealth();
+        const clearGen = ++alarmGeneration;
+        pendingRecreate = false;
+        await clearAlarm(clearGen);
+        return { pushed: 0 };
+      }
+      if (alarmActive !== true) {
+        void ensureAlarm({ verifiedTargets: true });
       }
       invalidateHealth();
       const publicationSequence = await nextPublicationSequence().catch(error => {
@@ -443,8 +501,23 @@
       if (typeof isStandbyTargetTab === 'function' && chromeApi.storage?.onChanged?.addListener) {
         chromeApi.storage.onChanged.addListener((changes, area) => {
           if (area !== 'local' || !changes || !Object.hasOwn(changes, standbyStorageKey)) return;
+          standbyRevision += 1;
+          pushGeneration += 1;
           standbyState = isStandbyValue(changes[standbyStorageKey].newValue);
           void ensureAlarm({ requireTabs: true });
+        });
+      }
+      if (chromeApi.tabs?.onCreated?.addListener) {
+        chromeApi.tabs.onCreated.addListener(tab => {
+          if (tab?.url) void maybeRearmForTab(tab);
+        });
+      }
+      if (chromeApi.tabs?.onUpdated?.addListener) {
+        chromeApi.tabs.onUpdated.addListener((_tabId, changeInfo = {}, tab = {}) => {
+          if (!changeInfo.url && changeInfo.status !== 'complete') return;
+          const url = changeInfo.url || tab.url;
+          if (!url) return;
+          void maybeRearmForTab({ ...tab, url });
         });
       }
       void ensureAlarm({ requireTabs: true });

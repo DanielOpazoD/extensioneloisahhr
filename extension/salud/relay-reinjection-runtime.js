@@ -463,6 +463,9 @@
       });
       chromeApi.tabs?.onRemoved?.addListener(tabId => { knownIrrelevantTabs.delete(tabId); });
       chromeApi.tabs?.onUpdated?.addListener((tabId, changeInfo, tab) => {
+        const hasUrlChange = Boolean(changeInfo?.url);
+        const isComplete = changeInfo?.status === 'complete';
+        if (!hasUrlChange && !isComplete) return;
         const candidateUrl = changeInfo?.url || tab?.url;
         if (candidateUrl) {
           if (allRelayPatterns.some(pattern => matchesPattern(candidateUrl, pattern))) {
@@ -471,8 +474,8 @@
             markIrrelevantTab(tabId);
           }
         }
-        if (changeInfo?.status !== 'complete' ||
-            !restoredPatterns.some(pattern => matchesPattern(tab?.url, pattern))) return;
+        if (!isComplete ||
+            !restoredPatterns.some(pattern => matchesPattern(candidateUrl, pattern))) return;
         void repairActivatedTab(tabId).catch(error =>
           log('[HHR] No se pudo verificar la pestaña restaurada:', error)
         );

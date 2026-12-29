@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import '../../../extension/listas/hhr-nursing-novelty.js';
 
 const { classify, createReader } = globalThis.HhrNursingNovelty;
@@ -8,6 +9,22 @@ const evolution = { publishDatetime: '2026-11-20T14:10:00Z',
   evolutionResume: [{ HCPR_NAME: 'Médico', HCP_LEGAL: author, OBE_NOTES: '<p>Texto sintético &nbsp; para la vista breve.</p>' }] };
 const indication = { publishDatetime: stamp,
   patientFreeIndicationResume: [{ HCP_ROLE: 'Médica cirujana', HCP_NAME: author }] };
+
+it('comparte un único formateador de Rapa Nui entre ingresos y novedades solo al convertir instantes', async () => {
+  const world = {};
+  const DateTimeFormat = vi.fn(function (...args) { return new Intl.DateTimeFormat(...args); });
+  Function('globalThis', 'Intl', readFileSync('extension/listas/hhr-nursing-novelty.js', 'utf8'))(world, { DateTimeFormat });
+  const novelty = world.HhrNursingNovelty;
+  const read = novelty.createReader(async () => [evolution]);
+  expect(novelty.admissionMinute('')).toBe('');
+  expect(novelty.admissionMinute('2026-11-20T00:05:00')).toBe('2026-11-20T00:05');
+  expect(DateTimeFormat).not.toHaveBeenCalled();
+
+  expect(novelty.admissionMinute('2026-06-20T05:05:00Z')).toBe('2026-06-19T23:05');
+  expect(await read('42', stamp, author, () => true)).toMatchObject({ minute: '2026-11-20T09:10' });
+  expect(DateTimeFormat).toHaveBeenCalledTimes(1);
+  expect(DateTimeFormat).toHaveBeenCalledWith('en-CA', expect.objectContaining({ timeZone: 'Pacific/Easter' }));
+});
 
 it('classifies the exact medical publication independently of order and offset syntax', () => {
   expect(classify([{ ...indication, publishDatetime: '2026-11-20T15:00:00Z' }, evolution], stamp)).toBe('evolution');
