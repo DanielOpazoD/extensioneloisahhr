@@ -350,7 +350,8 @@
     };
     const doctor = columns.findIndex(column => ['assignment', 'assignesDoctor'].includes(column.id));
     const nextColumns = columns.map(column => {
-      if (column.id === 'stay') return { ...column, label:'Fecha ingreso' };
+      if (column.id === 'stay') return { ...column, label:'Fecha ingreso', style:{ ...column.style, width:'1%', whiteSpace:'nowrap' } };
+      if (column.id === 'age') return { ...column, style:{ ...column.style, width:'1%', whiteSpace:'nowrap' } };
       if (column.id === 'diagnosisAdmission') return { ...column, width:'auto', style:{ ...column.style, width:'auto' } };
       if (column.id === 'actions' || column.id === 'link') {
         return { ...column, label:column.label === 'Acciones' ? '' : column.label, width:'1%', style:{ ...column.style, width:'1%' } };
@@ -379,6 +380,7 @@
     const placeholderRows = Array.from({ length: rows }, (_, rowIndex) => jsx('tr', {
       'aria-hidden': true,
       children: columns.map(({ id }, colIndex) => jsx('td', {
+        'data-hhr-col': id || String(colIndex),
         children: jsx('span', {
           className: 'hhr-worklist-placeholder hhr-care-placeholder',
           'data-hhr-placeholder-col': id || String(colIndex),

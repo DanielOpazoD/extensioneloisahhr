@@ -78,6 +78,14 @@
     );
   }
 
+  function hasWorklistLayoutShell(scope) {
+    if (!scope) return false;
+    const control = scope.querySelector('#search-encounter-list');
+    const filters = control?.closest('.MuiPaper-root');
+    const rail = filters?.previousElementSibling;
+    return Boolean(rail && (rail.matches('[role="tablist"]') || rail.querySelector('[role="tablist"]')));
+  }
+
   function hasVisibleText(root, excluded) {
     const stack = [root];
     while (stack.length) {
@@ -424,7 +432,7 @@
     STAGE_ID, HOST_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON, TAB_LOADER,
     hasVitalsGrid, replacingVitals, readingRow, summaryRow, sameReadingRow,
     hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
-    hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
+    hasWorklistLayoutShell, hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
     syncDashboardView, isThemeAllowedForRoute, syncSplashMarks, readBarMetric,
     linkWarmTarget, pointerWarmTarget, parsePatientHeaderHint,
   });

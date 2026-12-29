@@ -1,9 +1,43 @@
 /* Eager MAIN-world worklist boot styles (DEC-070, DEC-101): compact loading table, sector dividers,
    and Rongorongo chart link. Deferred drawer, weather, and CUDYR dialog rules live in
    listas/hhr-nursing-worklist.css inside the on-demand worklist bundle. */
+.hhr-hospitalized-panel {
+  box-sizing: border-box;
+  background: var(--hhr-ficha-surface, #fff);
+  border-radius: var(--hhr-ficha-radius, 8px);
+  padding: 10px 12px;
+}
+.hhr-handoff-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 10px;
+  padding-block: 0 7px;
+}
+.hhr-handoff-toolbar button {
+  min-height: var(--hhr-ficha-button, 26px);
+  padding: 3px 9px;
+  border: 1px solid var(--hhr-ficha-button-line, #c4d8d1);
+  border-radius: var(--hhr-ficha-button-radius, 6px);
+  background: var(--hhr-ficha-surface, #fff);
+  color: var(--hhr-ficha-action, #285f59);
+  font: var(--hhr-ficha-weight-strong, 600) var(--hhr-ficha-text-meta, .75rem)/1.2
+    var(--hhr-ficha-sans, Inter, "Inter Fallback", system-ui, sans-serif);
+}
+
 html body .hhr-worklist-loading thead th,
 html body .hhr-care-loading thead th {
   background: #eaf1ee;
+  border-block-end: 1px solid var(--hhr-ficha-line, #dce5e2);
+}
+html body .hhr-worklist-loading thead th:first-child,
+html body .hhr-care-loading thead th:first-child {
+  border-start-start-radius: var(--hhr-ficha-button-radius, 6px);
+}
+html body .hhr-worklist-loading thead th:last-child,
+html body .hhr-care-loading thead th:last-child {
+  border-start-end-radius: var(--hhr-ficha-button-radius, 6px);
 }
 
 /* Keep the native header face. MUI's nested labels otherwise pick up body typography
@@ -44,6 +78,45 @@ html body .hhr-care-loading tbody td {
   height: 34px;
   padding: 4px clamp(7px, .68vw, 11px);
   line-height: 1.15;
+}
+/* Match settled column widths while loading so column headers stay anchored when real rows arrive. */
+@media screen and (min-width: 900px) {
+  html body .hhr-worklist-loading td[data-hhr-col="patient"],
+  html body .hhr-care-loading td[data-hhr-col="patient"] {
+    width: calc(clamp(16.5rem, 22vw, 22rem) + 2 * clamp(7px, .68vw, 11px));
+    min-width: calc(16.5rem + 2 * clamp(7px, .68vw, 11px));
+    max-width: none;
+  }
+}
+@media screen {
+  html body .hhr-worklist-loading td[data-hhr-col="location"],
+  html body .hhr-care-loading td[data-hhr-col="location"] {
+    width: 1%;
+    min-width: 4.5rem;
+    white-space: nowrap;
+  }
+  html body .hhr-worklist-loading td:is([data-hhr-col="age"], [data-hhr-col="stay"], [data-hhr-col="visits"], [data-hhr-col="activity"]),
+  html body .hhr-care-loading td:is([data-hhr-col="age"], [data-hhr-col="stay"], [data-hhr-col="visits"], [data-hhr-col="activity"]) {
+    width: 1%;
+    min-width: calc(4.5rem + 2 * clamp(7px, .68vw, 11px));
+    white-space: nowrap;
+  }
+  html body .hhr-worklist-loading td:is([data-hhr-col="hhrPrint"], [data-hhr-col="actions"], [data-hhr-col="link"]),
+  html body .hhr-care-loading td:is([data-hhr-col="hhrPrint"], [data-hhr-col="actions"], [data-hhr-col="link"]) {
+    width: 1%;
+    padding-inline: 4px;
+    white-space: nowrap;
+  }
+  html body .hhr-worklist-loading td:is([data-hhr-col="assignment"], [data-hhr-col="assignesDoctor"]),
+  html body .hhr-care-loading td:is([data-hhr-col="assignment"], [data-hhr-col="assignesDoctor"]) {
+    width: 136px;
+    max-width: 136px;
+  }
+  html body .hhr-worklist-loading td[data-hhr-col="isolated"],
+  html body .hhr-care-loading td[data-hhr-col="isolated"] {
+    width: 1%;
+    white-space: nowrap;
+  }
 }
 
 html body .hhr-care-results[hidden],

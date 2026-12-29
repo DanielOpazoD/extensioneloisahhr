@@ -7,11 +7,18 @@
     'assignesDoctor', 'isolated', 'activity', 'handoff', 'actions', 'link'];
   const handoffColumns = new Set(['location', 'patient', 'hhrPrint', 'diagnosisAdmission', 'handoff']);
   const loadingColumns = [
-    ['location', 'Ubicación', '8%'], ['patient', 'Paciente', '20%'], ['hhrPrint', 'Imprimir', '1%'],
-    ['diagnosisAdmission', 'Diagnóstico Ingreso', 'auto'], ['crd', 'CRD', '5%'],
-    ['assignesDoctor', 'Médico tratante', '136px'], ['isolated', 'Aislado', '6%'],
-    ['activity', 'Fecha ingreso', '1%'], ['handoff', 'Entrega de turno', '10%'], ['actions', '', '1%'], ['link', '', '1%'],
-  ].map(([id, label, width]) => ({ id, label, style: { width } }));
+    ['location', 'Ubicación', { width: '8%', whiteSpace: 'nowrap' }],
+    ['patient', 'Paciente', {}],
+    ['hhrPrint', 'Imprimir', { width: '1%', whiteSpace: 'nowrap' }],
+    ['diagnosisAdmission', 'Diagnóstico Ingreso', { width: 'auto' }],
+    ['crd', 'CRD', { width: '5%', whiteSpace: 'nowrap' }],
+    ['assignesDoctor', 'Médico tratante', { width: '136px' }],
+    ['isolated', 'Aislado', { width: '6%', whiteSpace: 'nowrap' }],
+    ['activity', 'Fecha ingreso', { width: '1%', whiteSpace: 'nowrap' }],
+    ['handoff', 'Entrega de turno', { width: '10%' }],
+    ['actions', '', { width: '1%' }],
+    ['link', '', { width: '1%' }],
+  ].map(([id, label, style]) => ({ id, label, style }));
   const loadingVisibleColumns = loadingColumns.filter(column => column.id !== 'handoff');
   const emptySource = { columns: [], children: [] };
   const unsupportedTable = Symbol('unsupported nursing table');

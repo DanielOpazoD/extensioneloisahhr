@@ -71,7 +71,8 @@
   // presentation names it when it starts, as it always did.
   const ficha = { test: path => Boolean(globalThis.HhrEloisaMap?.isFicha(path)) };
   const page = globalThis.document;
-  if (page?.readyState === 'loading' && ficha.test(globalThis.location?.pathname || '')) {
+  const currentPath = globalThis.location?.pathname || '';
+  if (page?.readyState === 'loading' && ficha.test(currentPath)) {
     const root = page.documentElement;
     const early = readCachedTheme();
     if (early !== 'off' && !root.hasAttribute('data-hhr-ficha-theme')) {
@@ -82,6 +83,13 @@
       if (theme === 'off') root.removeAttribute('data-hhr-ficha-theme');
       else if (root.getAttribute('data-hhr-ficha-theme') !== theme) root.setAttribute('data-hhr-ficha-theme', theme);
     }, () => true);
+  } else if (page?.readyState === 'loading' && globalThis.HhrEloisaMap?.isWorklist?.(currentPath) &&
+      currentPath.replace(/\/$/, '').endsWith('-nurse') && readCachedTheme() !== 'off') {
+    try {
+      if (globalThis.localStorage?.getItem('hhr-nursing-handoff-enabled-v1') === '1') {
+        page.documentElement.setAttribute('data-hhr-handoff-enabled', '');
+      }
+    } catch { /* Ignore restricted storage contexts. */ }
   }
   const save = async value => {
     const next = normalize(value);

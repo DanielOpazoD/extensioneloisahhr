@@ -305,9 +305,12 @@
       if (fichaTheme === 'off') return Promise.resolve(null);
       if (worklistPresentation) return Promise.resolve(worklistPresentation);
       if (globalThis.HhrNativeWorklistPresentation) return Promise.resolve(worklistPresentation = createWorklistPresentation());
-      return loadDeferredRoute('worklist',
-        () => (fichaTheme !== 'off' && globalThis.HhrNativeWorklistPresentation
-          ? (worklistPresentation ||= createWorklistPresentation()) : null));
+      return loadDeferredRoute('worklist', () => {
+        if (fichaTheme === 'off' || !globalThis.HhrNativeWorklistPresentation) return null;
+        worklistPresentation ||= createWorklistPresentation();
+        if (document.body) flushWorklist(window.location.pathname);
+        return worklistPresentation;
+      });
     };
     initFichaView();
 
@@ -705,9 +708,14 @@
       return needsWorklist(window.location.pathname);
     };
     if (!isAuthRoute()) {
+      const onWorklistRoute = globalThis.HhrEloisaMap.isWorklist(window.location.pathname);
       if (previousBar && document.body) ensureOperationsBar(currentRouteEncounterId(), previousBar);
+      else if (onWorklistRoute && document.body && hasAccountTrigger()) ensureOperationsBar(currentRouteEncounterId());
       if (helper.resolveEncounterId(window.location.href)) void ensureFichaView();
-      else if (globalThis.HhrEloisaMap.isWorklist(window.location.pathname)) void ensureWorklistBundle();
+      else if (onWorklistRoute) {
+        if (worklistPresentation && document.body) flushWorklist(window.location.pathname);
+        else void ensureWorklistBundle();
+      }
       scheduleEnsureButton();
       [400, 1500].forEach(delay => startupTimers.push(window.setTimeout(() => {
         if (active && uiLifecycle.owns() && !isAuthRoute() && needsStartupSync()) {

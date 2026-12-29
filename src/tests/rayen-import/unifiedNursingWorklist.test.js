@@ -614,3 +614,38 @@ it('salta lecturas de novedades en cola cuando la fila sale de pantalla antes de
   await Promise.all([p1, p2, p3, p4]);
   expect(fetched).toEqual(['101', '102']);
 });
+
+it('reserva la barra de Escalas durante la carga en Gestión de cuidados para no desplazar la tabla al llegar filas', () => {
+  history.replaceState(null, '', path);
+  Function(readExtensionAsset('contratos/eloisa-map.js'))();
+  Function(readExtensionAsset('listas/hhr-worklist-scales.js'))();
+  const rects = vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}]);
+  const read = vi.fn(async () => ({ status: 'empty' }));
+  const scales = globalThis.HhrWorklistScales.create(read);
+  try {
+    document.body.innerHTML =
+      '<section class="hhr-hospitalized-panel">' +
+      '<div class="hhr-worklist-loading hhr-care-loading" data-hhr-worklist-loading=""><table><tbody><tr><td></td></tr></tbody></table></div>' +
+      '</section>';
+    scales.refresh();
+    const tools = document.querySelector('.hhr-scale-tools');
+    expect(tools).not.toBeNull();
+    expect(tools.nextElementSibling?.hasAttribute('data-hhr-worklist-loading')).toBe(true);
+    const btn = tools.querySelector('button');
+    expect(btn.disabled).toBe(true);
+    btn.onclick({ isTrusted: true });
+    expect(read).not.toHaveBeenCalled();
+
+    // Al llegar las filas reales, conserva el mismo nodo .hhr-scale-tools y habilita el botón sin desplazar la tabla.
+    document.querySelector('[data-hhr-worklist-loading]').outerHTML =
+      '<div class="hhr-care-results"><table><thead><tr><th>Imprimir</th></tr></thead>' +
+      '<tbody><tr><td class="hhr-worklist-documents" data-hhr-worklist-episode="50"><a data-hhr-rongorongo-link="" href="/dashboard/encounter-list-nurse/50"></a></td></tr></tbody></table></div>';
+    scales.refresh();
+    expect(document.querySelector('.hhr-scale-tools')).toBe(tools);
+    expect(tools.nextElementSibling?.className).toBe('hhr-care-results');
+    expect(btn.disabled).toBe(false);
+  } finally {
+    rects.mockRestore();
+    scales.dispose();
+  }
+});

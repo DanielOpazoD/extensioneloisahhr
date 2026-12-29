@@ -370,7 +370,7 @@
   html[data-hhr-ficha-loading="worklist"] #hhr-ficha-loading-stage,
   #hhr-ficha-loading-stage[data-hhr-loading-fading][data-hhr-stage-mode="worklist"] {
     inset:0; z-index:var(--hhr-layer-veil-full, 10000);
-    padding-block-start:calc(var(--hhr-loading-topbar, 64px) + 16px);
+    padding-block-start:calc(var(--hhr-loading-topbar, 64px) + 14px);
     background-image:
       linear-gradient(to bottom, transparent calc(100% - 1px), rgb(255 255 255 / 14%) 0),
       linear-gradient(105deg, #0f7b6e, #12887b);
@@ -385,7 +385,35 @@
   html[data-hhr-ficha-loading="worklist-body"] #hhr-ficha-loading-stage,
   #hhr-ficha-loading-stage[data-hhr-loading-fading][data-hhr-stage-mode="worklist-body"] {
     inset:var(--hhr-loading-bar, 64px) 0 0 0; z-index:var(--hhr-layer-veil, 950);
-    padding-block-start:16px;
+    padding-block-start:14px;
+  }
+  html #hhr-ficha-loading-stage[data-hhr-stage-kind="worklist"] {
+    padding-inline:32px;
+    @media (max-width:599.95px) { padding-inline:16px; }
+    .hhr-loading-worklist {
+      inline-size:100%; max-inline-size:clamp(86%, calc(60% + 512px), 100%); margin-inline:auto; gap:7px;
+    }
+    .hhr-loading-toolbar {
+      block-size:var(--hhr-ficha-control, 28px); border:0; border-radius:0;
+      background:
+        linear-gradient(var(--hhr-ficha-action-pressed, #dceee9), var(--hhr-ficha-action-pressed, #dceee9))
+          0 0 / min(11rem, 32%) 100% no-repeat,
+        linear-gradient(var(--hhr-ficha-line-soft, #e1e9e6), var(--hhr-ficha-line-soft, #e1e9e6))
+          min(11.5rem, 34%) 0 / min(8rem, 24%) 100% no-repeat,
+        linear-gradient(var(--hhr-ficha-surface, #fff), var(--hhr-ficha-surface, #fff))
+          min(20.5rem, 60%) 0 / min(17.375rem, 38%) 100% no-repeat;
+    }
+    .hhr-loading-table {
+      gap:0; padding:10px 12px;
+      &::before {
+        content:''; display:block; block-size:var(--hhr-ficha-control-small, 24px);
+        border-block-end:1px solid var(--hhr-ficha-line, #dce5e2);
+        border-radius:var(--hhr-ficha-button-radius, 6px) var(--hhr-ficha-button-radius, 6px) 0 0;
+        background:var(--hhr-ficha-table-band, #edf3f0);
+      }
+      .hhr-loading-row { block-size:8px; margin-block:13px; }
+      .hhr-loading-row:last-child { display:none; }
+    }
   }
   /* Keep a signature dialog, menus and errors above a background rebuild, including during its fade. */
   html:is([data-hhr-ficha-loading="full"], [data-hhr-ficha-loading="worklist"]):not([data-hhr-loading-topbar])

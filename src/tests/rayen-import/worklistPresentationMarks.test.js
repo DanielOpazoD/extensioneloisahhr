@@ -516,3 +516,36 @@ it('omite reescanear la tabla ante atributos propios de novedad/entrega y toolti
     styleSpy.mockRestore();
   }
 });
+
+it('mantiene superficie, contenedor y encabezado oculto durante loadingTable y marca Fecha ingreso como duración', () => {
+  document.body.innerHTML = `<main><div class="MuiBox-root" id="box">
+    <div role="tablist"><button role="tab" aria-selected="true">Pacientes sin médico</button></div>
+    <div class="MuiPaper-root" id="filters"><div class="MuiFormControl-root"><input id="search-encounter-list"></div></div>
+    <div role="tabpanel"><section class="MuiPaper-root" id="surface">
+      <div id="heading-wrap"><h6>Resultados de búsqueda no asignados (0)</h6></div>
+      <div class="hhr-worklist-loading" data-hhr-worklist-loading=""><div class="inner-wrap">
+        <div class="MuiTableContainer-root" id="loading-container"><table>
+          <thead><tr><th>Ubicación</th><th>Paciente</th><th>Fecha ingreso</th></tr></thead>
+          <tbody><tr><td data-hhr-col="location"></td><td data-hhr-col="patient"></td><td data-hhr-col="stay"></td></tr></tbody>
+        </table></div>
+      </div></div>
+    </section></div></div></main>`;
+  view = globalThis.HhrNativeWorklistPresentation.create();
+  view.refresh('/dashboard/encounter-list');
+  expect(document.getElementById('box').getAttribute('data-hhr-worklist-layout')).toBe('medical');
+  expect(document.getElementById('surface').hasAttribute('data-hhr-worklist-surface')).toBe(true);
+  expect(document.getElementById('heading-wrap').getAttribute('data-hhr-worklist-before')).toBe('results');
+  expect(document.getElementById('loading-container').hasAttribute('data-hhr-worklist-container')).toBe(true);
+  expect(document.querySelector('table').hasAttribute('data-hhr-compact-worklist')).toBe(false);
+
+  // Al llegar las filas reales, Fecha ingreso recibe data-hhr-worklist-duration para evitar salto de altura en thead.
+  document.querySelector('[data-hhr-worklist-loading]').outerHTML =
+    '<div class="inner-wrap"><div class="MuiTableContainer-root"><table>' +
+    '<thead><tr><th>Ubicación</th><th>Paciente</th><th id="stay-th">Fecha ingreso</th></tr></thead>' +
+    '<tbody><tr><td>H1C1</td><td><div data-hhr-patient-name-row=""><span></span><span>Paciente</span></div></td><td>28-12-2026</td></tr></tbody>' +
+    '</table></div></div>';
+  document.querySelector('#heading-wrap h6').textContent = 'Resultados de búsqueda no asignados (1)';
+  view.refresh('/dashboard/encounter-list');
+  expect(document.querySelector('table').getAttribute('data-hhr-compact-worklist')).toBe('results');
+  expect(document.getElementById('stay-th').hasAttribute('data-hhr-worklist-duration')).toBe(true);
+});

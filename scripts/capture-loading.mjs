@@ -491,6 +491,12 @@ try {
       });
       assert.ok(wlBody.mode === 'worklist-body' && wlBody.topbarLive && wlBody.stageTop === 64 && wlBody.worklistTop === wlSplash.top,
         `Al montar la barra verde en lista (${kind}), la silueta no salta y descubre la barra real (DEC-070): ` + JSON.stringify([wlSplash, wlBody]));
+      const wlVeilTable = await wl.evaluate(() => {
+        const b = document.querySelector('#hhr-ficha-loading-stage .hhr-loading-table')?.getBoundingClientRect();
+        return b ? { x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width) } : null;
+      });
+      assert.deepEqual(wlVeilTable, { x: 32, y: 113, w: 1216 },
+        `La silueta F5 de lista (${kind}) alinea con la geometría real de la tabla en 1280 px: ` + JSON.stringify(wlVeilTable));
 
       await wl.evaluate(() => {
         const jsx = (type, props) => typeof type === 'function' ? type(props) : { type, props };
