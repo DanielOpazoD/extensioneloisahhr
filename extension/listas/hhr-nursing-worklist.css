@@ -475,6 +475,11 @@ html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
   }
   [data-hhr-worklist-rail] [role="tab"]:focus-visible,
   [data-hhr-worklist-filterbar] #long-button:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:2px; }
+  @media (min-width:741px) {
+    /* Reserve count room in care tabs so search and station filters stay anchored when totals arrive. */
+    [data-hhr-worklist-rail] #hhr-care-tab-0 { min-inline-size:13.25rem; justify-content:flex-start; }
+    [data-hhr-worklist-rail] #hhr-care-tab-3 { min-inline-size:6.25rem; justify-content:flex-start; }
+  }
   @media(max-width:740px) {
     [data-hhr-worklist-layout] > [data-hhr-worklist-rail] { flex-basis:100%; }
     [data-hhr-worklist-layout] > [data-hhr-worklist-filterbar] { margin-inline-end:0; }
@@ -568,7 +573,7 @@ html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
   display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px;
   color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
 }
-.hhr-scale-tools { margin-block-end:6px; }
+.hhr-scale-tools { min-block-size:var(--hhr-ficha-button, 26px); margin-block-end:6px; }
 .hhr-scale-tools button, .hhr-scale-pair a {
   font:inherit; color:var(--hhr-ficha-action); cursor:pointer; text-decoration:none; font-weight:600;
 }

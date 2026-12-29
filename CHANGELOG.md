@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.938
+
+- Recarga `F5` sin saltos de posición en Lista de trabajo médico y Gestión de cuidados de enfermería (0 archivos nuevos, 0-PHI, fail-closed, 100% reversible en «Eloísa original»):
+  - **Velo `F5` y cabecera continua calibrados al píxel (`hhr-ficha-loading.css`, `hhr-ficha-loading-dom.js`, `hhr-ficha-loading-stage.js`, `hhr-ficha-tokens.css`, `hhr-ficha-chrome.css`, `content-prescription-print.js`):** calibra la silueta `worklist` al ancho real centrado (`clamp(86%, calc(60% + 512px), 100%)` con margen de `32 px`), fila de controles de `28 px` + brecha de `7 px` y cabecera de tabla de `24 px` (`0 px` de salto frente a la lista asentada), aplica el degradado de la barra verde y `scrollbar-gutter: stable` desde cuadro 0, espera skeletons de cabecera y el marcado de `[data-hhr-worklist-layout]` antes de levantar el velo (con liberación inmediata ante errores visibles o tope de `900 ms`) y ejecuta el primer refresco de listado/barra de operaciones sin demora de `80 ms` al montar `document_end`.
+  - **Transición estable de `loadingTable` a filas reales en ambos listados (`hhr-worklist-print-column.js`, `hhr-worklist-boot.css`, `hhr-worklist-rows.js`, `hhr-native-worklist-presentation.js`, `hhr-nursing-worklist.js`, `hhr-nursing-worklist.css`, `hhr-worklist-scales.js`, `nursing-handoff-preference.js`, `hhr-ficha-themes.js`):** conserva `data-hhr-worklist-surface`, `data-hhr-worklist-container` y el ocultamiento del encabezado nativo durante `loadingTable`, alinea anchos de columnas (`Paciente`, `Ubicación`, `Edad`, `Fecha ingreso`, `Imprimir`, `Asignación`) y evita el salto de altura de `thead` (`Fecha ingreso` en una sola línea), reserva la barra de `Escalas` y el ancho de pestañas con contador en Gestión de cuidados (eliminando los desplazamientos de `+33 px` vertical y `+50 px` horizontal) e hidrata en `document_start` la preferencia booleana de Entrega de turno con sus estilos base para evitar saltos tardíos.
+
 ## 0.48.937
 
 - Panel clínico HHR más rápido al retirar la lectura de cuidados asignados (`extension/clinico/clinical-panel-runtime.js`): deja de consultar `/api/carePlanAssignedCare` al abrir el panel clínico en HHR (manteniendo `carePlanHeaders: []` por compatibilidad hacia atrás y conservando intactas las lecturas de historial, estados de medicamentos y validación diaria del tratamiento).

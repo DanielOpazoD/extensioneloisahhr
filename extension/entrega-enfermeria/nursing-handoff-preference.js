@@ -3,11 +3,19 @@
 (() => {
   'use strict';
   const key = 'hhr-nursing-handoff-enabled';
+  const cacheKey = 'hhr-nursing-handoff-enabled-v1';
   const storage = chrome.storage.local;
   let enabled = false;
   let revision = 0;
+  const mirror = value => {
+    try {
+      if (value) globalThis.localStorage?.setItem(cacheKey, '1');
+      else globalThis.localStorage?.removeItem(cacheKey);
+    } catch { /* Non-storage contexts fall back to chrome.storage.local. */ }
+  };
   const display = value => {
     enabled = value === true;
+    mirror(enabled);
     document.documentElement.toggleAttribute('data-hhr-handoff-enabled', enabled);
   };
   chrome.storage.onChanged.addListener((changes, area) => {

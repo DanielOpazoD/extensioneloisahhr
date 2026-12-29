@@ -18,7 +18,7 @@
       const indicators = new Map();
       if (header) for (const cell of header.cells) {
         const label = cell.textContent.trim();
-        if (/^(edad|estad[ií]a)$/i.test(label)) add(cell, 'data-hhr-worklist-duration');
+        if (/^(edad|estad[ií]a|fecha ingreso)$/i.test(label)) add(cell, 'data-hhr-worklist-duration');
         if (/^imprimir$/i.test(label)) add(cell, 'data-hhr-worklist-print-head');
         const mark = /^visitas?$/i.test(label) ? 'data-hhr-worklist-visit'
           : /^(aislado|aislamiento)$/i.test(label) ? 'data-hhr-worklist-isolation' : null;

@@ -17,7 +17,7 @@
     STAGE_ID, HOST_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON,
     hasVitalsGrid, replacingVitals, readingRow, summaryRow, sameReadingRow,
     hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
-    hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
+    hasWorklistLayoutShell, hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
     syncDashboardView, isThemeAllowedForRoute, syncSplashMarks, readBarMetric,
     linkWarmTarget, pointerWarmTarget, parsePatientHeaderHint,
   } = globalThis.HhrFichaLoadingDom;
@@ -44,7 +44,7 @@
     host.style.display = 'contents';
     let measure;
     let active = false, disposed = false, afterSave = false, routeKind = '', tabStageKind = 'tab', episodeKey = '', completedEpisode = '';
-    let startedAt = 0, roundSeenAt = 0, headerSeenAt = 0, tabsSeenAt = 0;
+    let startedAt = 0, roundSeenAt = 0, headerSeenAt = 0, tabsSeenAt = 0, worklistStyleSeenAt = 0;
     let priorFrame = null, progressGap = false, arrivingFrame = null, sawGrid = false;
     let sawNativeLoader = false, fromRouteChange = false;
     let latestHint = null, graceTimer = 0, capTimer = 0, tabTimer = 0, styleTimer = 0, fadeTimer = 0, syncRaf = 0, syncTimer = 0;
@@ -142,6 +142,17 @@
       return false;
     };
 
+    const isWorklistLayoutReady = scope => {
+      if (!hasWorklistLayoutShell(scope) || scope.querySelector('[data-hhr-worklist-layout]')) {
+        worklistStyleSeenAt = 0;
+        return true;
+      }
+      if (!worklistStyleSeenAt) worklistStyleSeenAt = now();
+      if (now() - worklistStyleSeenAt >= STYLE_CAP_MS) return true;
+      scheduleStyleCap(worklistStyleSeenAt);
+      return false;
+    };
+
     const clearSplashes = () => {
       for (const el of markedSplashes) el.removeAttribute(SPLASH_ATTR);
       markedSplashes.clear();
@@ -178,6 +189,7 @@
       roundSeenAt = 0;
       headerSeenAt = 0;
       tabsSeenAt = 0;
+      worklistStyleSeenAt = 0;
       if (remember && episodeKey && finishedKind !== 'tab') completedEpisode = episodeKey;
       root.removeAttribute(ROOT_ATTR);
       root.removeAttribute(TOPBAR_ATTR);
@@ -270,6 +282,7 @@
       const ficha = route.kind === 'ficha';
       const main = doc.querySelector('main');
       let state = initialState || readReload(main, worklist, loadedViewer);
+      if (state === 'ready' && worklist && !isWorklistLayoutReady(main)) state = 'loading';
       if (state === 'ready' && ficha && desktopRow(main) && replacingVitals(arrivingFrame, sawGrid)) state = 'loading';
       if (state === 'alert') { finish({ remember: false }); return; }
       const header = findTopBar(doc, map);
@@ -380,10 +393,12 @@
       const emptyDoc = doc.readyState === 'loading' || (!main && !hasNonScriptBodyContent(doc));
       if (hasSplash || linearProgress || tableSkeletons || compactLoading) sawNativeLoader = true;
 
-      const topbarReady = isTopBarReady(header, hasSplash, false);
+      const headerLoading = Boolean(header?.querySelector('.MuiSkeleton-root'));
+      const topbarReady = !headerLoading && isTopBarReady(header, hasSplash, false);
       const awaitingTopBar = Boolean(header && !hasSplash && !topbarReady);
-      const compactReady = Boolean(topbarReady && !linearProgress && !tableSkeletons && compactLoading);
-      const loadingNow = emptyDoc || hasSplash || awaitingTopBar || linearProgress || tableSkeletons;
+      const layoutReady = visibleAlert || isWorklistLayoutReady(scope);
+      const compactReady = Boolean(topbarReady && layoutReady && !linearProgress && !tableSkeletons && compactLoading);
+      const loadingNow = emptyDoc || hasSplash || awaitingTopBar || !layoutReady || linearProgress || tableSkeletons;
       if (loadingNow) {
         if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
         applyChrome({ mode: topbarReady ? 'worklist-body' : 'worklist', header, topbarReady, isFicha: false });
@@ -539,6 +554,8 @@
           // The layout has measured this row across frames. Recheck the complete
           // summary now so the cover can leave in the same paint as the row.
           if (rec.attributeName === 'data-hhr-ficha-theme' ||
+              (routeKind === 'worklist' &&
+               (rec.attributeName === 'data-hhr-worklist-layout' || rec.attributeName === 'data-hhr-worklist-page')) ||
               (bodyOnly && rec.target === arrivingFrame && rec.target.isConnected &&
                rec.attributeName === 'data-hhr-round-arriving' && !rec.target.hasAttribute(rec.attributeName))) {
             sync();
@@ -556,6 +573,7 @@
         attributeFilter: [
           'data-hhr-ficha-theme', 'data-hhr-round', 'data-hhr-round-arriving', 'data-hhr-round-columns', 'aria-selected', 'aria-busy', 'hidden',
           'aria-hidden', 'data-hhr-reading', 'data-hhr-patient-header', 'data-hhr-ops-header', 'data-hhr-ficha-primary',
+          'data-hhr-worklist-layout', 'data-hhr-worklist-page', 'data-hhr-compact-worklist',
         ],
       });
     };

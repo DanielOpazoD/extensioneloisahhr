@@ -1528,3 +1528,70 @@ it('precalienta ficha-view y worklist al pasar el puntero o enfocar enlaces, omi
     vi.useRealTimers();
   }
 });
+
+it.each(['/dashboard/encounter-list', '/dashboard/encounter-list-nurse'])(
+  'retiene el velo F5 en %s mientras la cabecera tiene skeleton o falta data-hhr-worklist-layout, y cede ante errores o tope de 900 ms',
+  async routePath => {
+    vi.useFakeTimers();
+    const prevPath = location.pathname;
+    history.replaceState({}, '', routePath);
+    let localStage = null;
+    try {
+      document.body.innerHTML =
+        '<div class="MuiBox-root"><img src="/images/logo-simple.png" alt="Espere un momento por favor..."></div>';
+      localStage = globalThis.HhrFichaLoadingStage.create({ themes: { cached: () => 'compact' } });
+      expect(localStage.start()).toBe(true);
+      expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('worklist');
+
+      // 1. Cabecera con skeleton interno no descubre la barra verde todavía.
+      document.body.innerHTML =
+        '<header class="MuiAppBar-root"><span class="MuiSkeleton-root"></span></header>' +
+        '<main><div class="MuiBox-root" id="wl-box">' +
+        '<div role="tablist"><button role="tab">Pacientes</button></div>' +
+        '<div class="MuiPaper-root"><input id="search-encounter-list"></div>' +
+        '<div role="tabpanel"><div data-hhr-worklist-loading=""><table><tbody><tr><td></td></tr></tbody></table></div></div>' +
+        '</div></main>';
+      localStage.sync();
+      expect(localStage.isActive()).toBe(true);
+      expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('worklist');
+
+      // 2. Cabecera lista, pero el shell de filtros aún no recibe data-hhr-worklist-layout -> mantiene worklist-body.
+      document.querySelector('header .MuiSkeleton-root').remove();
+      localStage.sync();
+      expect(localStage.isActive()).toBe(true);
+      expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('worklist-body');
+
+      // 3. Al marcar data-hhr-worklist-layout, el observador suelta el velo en el mismo ciclo sin esperar un cuadro extra.
+      document.getElementById('wl-box').setAttribute('data-hhr-worklist-layout', routePath.endsWith('-nurse') ? 'care' : 'medical');
+      await Promise.resolve();
+      expect(localStage.isActive()).toBe(false);
+      expect(document.documentElement.hasAttribute('data-hhr-ficha-loading')).toBe(false);
+
+      // 4. Si llega un error visible antes del marcado de layout, el velo cede de inmediato (fail-closed).
+      localStage.dispose();
+      document.getElementById('wl-box').removeAttribute('data-hhr-worklist-layout');
+      localStage = globalThis.HhrFichaLoadingStage.create({ themes: { cached: () => 'compact' } });
+      expect(localStage.start({ force: true })).toBe(true);
+      expect(localStage.isActive()).toBe(true);
+      document.querySelector('[role="tabpanel"]').insertAdjacentHTML('beforeend', '<div role="alert">Error de carga</div>');
+      localStage.sync();
+      expect(localStage.isActive()).toBe(false);
+
+      // 5. Si data-hhr-worklist-layout nunca llega, el tope de seguridad de 900 ms libera el velo.
+      localStage.dispose();
+      document.querySelector('[role="alert"]').remove();
+      localStage = globalThis.HhrFichaLoadingStage.create({ themes: { cached: () => 'compact' } });
+      expect(localStage.start({ force: true })).toBe(true);
+      expect(localStage.isActive()).toBe(true);
+      vi.advanceTimersByTime(950);
+      expect(localStage.isActive()).toBe(false);
+    } finally {
+      localStage?.dispose();
+      document.body.replaceChildren();
+      document.documentElement.removeAttribute('data-hhr-ficha-loading');
+      document.documentElement.removeAttribute('data-hhr-loading-topbar');
+      history.replaceState({}, '', prevPath);
+      vi.useRealTimers();
+    }
+  }
+);

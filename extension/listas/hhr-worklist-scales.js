@@ -48,7 +48,10 @@
       if (!path || !map.isNursingFicha(href) || path[2] !== encId) return;
       return { encId, href, row };
     }
-    const visible = () => [...host.querySelectorAll('td.hhr-worklist-documents')].filter(cell => cell.getClientRects().length);
+    const visible = () => {
+      const scope = host?.querySelector('.hhr-care-results:not([hidden])') || host;
+      return scope ? [...scope.querySelectorAll('td.hhr-worklist-documents')].filter(cell => cell.getClientRects().length) : [];
+    };
     const valid = item => heading?.isConnected && item.cell.nextElementSibling === item.column &&
       item.line.parentElement === item.column && item.cell.getClientRects().length &&
       target(item.cell)?.href === item.href && host?.contains(item.cell);
@@ -151,19 +154,33 @@
       again.disabled = false;
       expiry = setTimeout(reset, 5 * 60 * 1000);
     }
-    start.onclick = event => { if (event.isTrusted) active ? reset() : void scan(); };
-    again.onclick = event => { if (event.isTrusted) void scan(); };
+    start.onclick = event => { if (event.isTrusted && !start.disabled) active ? reset() : void scan(); };
+    again.onclick = event => { if (event.isTrusted && !again.disabled) void scan(); };
     function resume(row) {
-      if (!active && !document.hidden && host?.contains(row) && host.getClientRects().length) void scan(row);
+      if (!active && !document.hidden && !start.disabled && host?.contains(row) && host.getClientRects().length) void scan(row);
     }
     return { dispose, resume, isOpen: row => active?.some(item => item.row === row && valid(item)) === true, refresh() {
-      const next = map.isWorklist(location) && document.querySelector('.hhr-care-results:not([hidden])');
+      const panel = map.isWorklist(location) && document.querySelector('.hhr-hospitalized-panel:not([hidden])');
+      const results = map.isWorklist(location) && (panel || document).querySelector('.hhr-care-results:not([hidden])');
+      const loading = !results && panel?.querySelector('[data-hhr-worklist-loading]:not([hidden])');
+      const next = panel && (results || loading) ? panel : results || null;
       if (!next || next.closest('[hidden]') || !next.getClientRects().length ||
           document.querySelector('[data-hhr-handoff-toggle][aria-expanded="true"]')) return dispose();
-      if (host !== next || !bar.isConnected) {
-        reset();
+      const ready = Boolean(results && results.getClientRects().length);
+      start.disabled = !ready;
+      if (!ready && active) reset();
+      const before = next === panel ? panel.querySelector(':scope > [data-hhr-worklist-loading], :scope > .hhr-care-results') : null;
+      const toolbar = next === panel ? panel.querySelector(':scope > .hhr-handoff-toolbar') : null;
+      const misplaced = next === panel && (
+        (toolbar && toolbar.nextElementSibling !== bar) ||
+        (!toolbar && before && bar.nextElementSibling !== before)
+      );
+      if (host !== next || !bar.isConnected || misplaced) {
+        if (host !== next) reset();
         host = next;
-        host.prepend(bar);
+        if (toolbar) toolbar.after(bar);
+        else if (before) before.before(bar);
+        else host.prepend(bar);
       } else if (active && (visible().length !== active.length || !active.every(valid))) reset();
     } };
   }

@@ -221,7 +221,7 @@
       }
       [data-hhr-worklist-filterbar] .MuiInputBase-root legend { max-width:0 !important; }
       html[data-hhr-worklist-page="layout"] header.MuiAppBar-root {
-        background:#12887b linear-gradient(105deg,#0f7b6e,#12887b); color:white; box-shadow:inset 0 -1px 0 rgb(255 255 255 / 14%);
+        background:var(--hhr-worklist-topbar-bg); color:var(--hhr-ficha-surface, #fff); box-shadow:var(--hhr-worklist-topbar-edge);
       }
     }
     .hhr-hospitalized-panel { box-sizing:border-box; background:var(--hhr-ficha-surface, #fff); border-radius:var(--hhr-ficha-radius, 8px); padding:10px 12px; }
@@ -542,7 +542,7 @@
       }
       return next;
     };
-    const markControls = (on, entries, add, search) => {
+    const markControls = (on, entries, add, search, heading) => {
       if (search) {
         if (!search.hasAttribute('aria-keyshortcuts') || lineMarks.get(search)?.has('aria-keyshortcuts')) add(search, 'aria-keyshortcuts', '/');
         const searchField = search.closest('.MuiFormControl-root');
@@ -569,11 +569,29 @@
           if (box.querySelector(':scope > .hhr-hospitalized-panel')) add(box, 'data-hhr-worklist-search-state', 'hosp');
         }
       }
+      if (on) {
+        for (const loading of document.querySelectorAll('[role="tabpanel"] [data-hhr-worklist-loading]')) {
+          const container = loading.querySelector('.MuiTableContainer-root');
+          if (container) add(container, 'data-hhr-worklist-container');
+          const paper = loading.closest('.MuiPaper-root,.MuiCard-root');
+          if (paper && (!search || !paper.contains(search))) {
+            add(paper, 'data-hhr-worklist-surface');
+            for (let node = loading; node && node !== paper; node = node.parentElement) {
+              const before = node.previousElementSibling;
+              const match = before && heading?.exec(before.textContent.trim());
+              if (match) {
+                add(before, 'data-hhr-worklist-before', /^Mis pacientes de interconsulta/i.test(match[0]) ? 'referrals' : 'results');
+                break;
+              }
+            }
+          }
+        }
+      }
       if (on && layout) markPanelDetails(layout, entries, add, lineMarks);
     };
-    const markLines = (on = true, entries = [], updateRows = true) => {
+    const markLines = (on = true, entries = [], updateRows = true, heading = null) => {
       const search = on ? document.getElementById('search-encounter-list') : null;
-      lineMarks = reconcile(lineMarks, add => markControls(on, entries, add, search));
+      lineMarks = reconcile(lineMarks, add => markControls(on, entries, add, search, heading));
       if (updateRows) rowMarks = reconcile(rowMarks, add => markRows(on, entries, add, search, rowMarks));
     };
     const clear = () => {
@@ -651,7 +669,7 @@
         const container = table.parentElement;
         const title = container?.parentElement?.previousElementSibling;
         const result = container?.matches('.MuiTableContainer-root') && table.tBodies.length &&
-          !table.closest(overlay) && title?.textContent.trim().match(heading);
+          !table.closest(overlay + ',[data-hhr-worklist-loading]') && title?.textContent.trim().match(heading);
         return {
           table, result,
           kind: result ? (/^Mis pacientes de interconsulta/i.test(result[0]) ? 'referrals' : 'results') : null,
@@ -696,7 +714,7 @@
         if (table.hasAttribute(complete) !== isComplete) table.toggleAttribute(complete, isComplete);
       }
       markPage(matched.length > 0);
-      markLines(true, matched, updateRows);
+      markLines(true, matched, updateRows, heading);
     };
     const drawerNeedsActiveSync = pathname => {
       if (!openDrawers.length) return false;

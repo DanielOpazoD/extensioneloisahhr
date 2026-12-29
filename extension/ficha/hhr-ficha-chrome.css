@@ -20,6 +20,12 @@
     }
   }
 
+  /* Keep worklist width stable when rows overflow vertically, and paint the topbar gradient from frame 0. */
+  html:is([data-hhr-dashboard-view="worklist"], [data-hhr-worklist-page]) { scrollbar-gutter:stable; }
+  html[data-hhr-dashboard-view="worklist"] header.MuiAppBar-root {
+    background:var(--hhr-worklist-topbar-bg); color:var(--hhr-ficha-surface); box-shadow:var(--hhr-worklist-topbar-edge);
+  }
+
   /* User account trigger pill and #menu-appbar popover across worklists, ficha and Ejecución de cuidados (DEC-075). */
   html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view], [data-hhr-dashboard-view]) {
     header.MuiAppBar-root button[aria-controls="menu-appbar"]:not([data-hhr-ops-replaced-account]) {
