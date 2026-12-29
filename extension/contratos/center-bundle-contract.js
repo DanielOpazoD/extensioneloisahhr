@@ -131,8 +131,6 @@
     'ficha/hhr-ficha-dialog-parts.js',
     'ficha/hhr-ficha-dialogs.js',
     'ficha/hhr-ficha-drafts.js',
-    'centro/exam-request-dom.js',
-    'contenido/content-exam-request-print.js',
   ]);
 
   // Tools inside a dialog or on-demand Evolución tabs have no role in the initial geometry of the summary.
@@ -287,6 +285,31 @@
       files: fichaDischargeFiles,
       css: fichaDischargeCss,
       isLoaded: (scope = root) => Boolean(scope && scope.HhrFichaDischarge),
+    }),
+    'care-execution': Object.freeze({
+      files: Object.freeze(['ficha/hhr-care-execution.js']),
+      css: emptyCss,
+      isLoaded: (scope = root) => Boolean(scope && typeof scope.HhrCareExecution?.create === 'function'),
+    }),
+    'menu-actions': Object.freeze({
+      files: Object.freeze([
+        'centro/hhr-discharge-actions-runtime.js',
+        'centro/hhr-medication-actions-runtime.js',
+      ]),
+      css: emptyCss,
+      isLoaded: (scope = root) => Boolean(
+        scope &&
+          typeof scope.HhrDischargeActionsRuntime?.create === 'function' &&
+          typeof scope.HhrMedicationActionsRuntime?.create === 'function'
+      ),
+    }),
+    'exam-request-print': Object.freeze({
+      files: Object.freeze([
+        'centro/exam-request-dom.js',
+        'contenido/content-exam-request-print.js',
+      ]),
+      css: emptyCss,
+      isLoaded: (scope = root) => Boolean(scope && scope.HhrExamRequestPrintUi && scope.HhrExamRequestPrint),
     }),
   });
 

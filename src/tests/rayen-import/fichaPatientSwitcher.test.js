@@ -455,3 +455,49 @@ it('cerrar un error con Escape no reintenta la lectura al restaurar el foco', as
     expect(readRoster).toHaveBeenCalledTimes(2);
   } finally { picker.clear(); }
 });
+
+it('restaura la pestaña recordada reactivamente vía HhrDomObserverHub sin polling y envía tab en navigate (DEC-187)', async () => {
+  window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+  document.body.innerHTML = bar +
+    '<div role="tablist"><button role="tab" aria-selected="false">Resumen</button><button role="tab" aria-selected="true">Historial</button></div>';
+  let onMutate = null;
+  const stopWatch = vi.fn();
+  vi.stubGlobal('HhrDomObserverHub', {
+    watchRootAttribute: () => () => {},
+    watchBodyChildren: () => () => {},
+    watchElement: (_target, cb) => { onMutate = cb; return stopWatch; },
+  });
+  const navigate = vi.fn();
+  const picker = globalThis.HhrFichaPatientSwitcher.create({
+    readRoster: async () => ({ ok: true, patients: [{ encounterId: '101', name: 'A' }, { encounterId: '102', name: 'B' }] }),
+    navigate,
+  });
+  try {
+    picker.refresh('101');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, shiftKey: true, bubbles: true }));
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/dashboard/encounter-list/102', { tab: 'historial' }));
+
+    // Al llegar al nuevo paciente aún sin tablist, observa vía hub y hace clic apenas aparece Historial.
+    window.history.replaceState(null, '', '/dashboard/encounter-list/102');
+    document.body.innerHTML = bar;
+    picker.refresh('102');
+    expect(typeof onMutate).toBe('function');
+    const histClick = vi.fn();
+    const list = document.createElement('div');
+    list.setAttribute('role', 'tablist');
+    const histTab = document.createElement('button');
+    histTab.setAttribute('role', 'tab');
+    histTab.setAttribute('aria-selected', 'false');
+    histTab.textContent = 'Historial';
+    histTab.addEventListener('click', histClick);
+    list.append(histTab);
+    document.body.append(list);
+    onMutate();
+    expect(histClick).toHaveBeenCalledOnce();
+    expect(stopWatch).toHaveBeenCalledOnce();
+  } finally {
+    picker.clear();
+    sessionStorage.clear();
+    vi.unstubAllGlobals();
+  }
+});

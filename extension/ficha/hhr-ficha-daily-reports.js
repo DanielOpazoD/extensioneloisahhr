@@ -133,38 +133,46 @@
       popup.style.setProperty('--hhr-reports-edge', (above ? innerHeight - top : bottom) + 'px');
       popup.style.setProperty('--hhr-reports-left', left + 'px');
     }
-    function place() {
-      if (!primary || !trigger.isConnected) return;
+    function measurePlace() {
+      if (!primary || !trigger.isConnected) return null;
       const tabs = primary.querySelectorAll('[role="tab"]');
       let anchor;
       for (let i = tabs.length - 1; i >= 0; i--) {
         if (tabs[i].getClientRects().length) { anchor = tabs[i]; break; }
       }
       const line = primary.getBoundingClientRect();
-      if (!anchor || !line.width) { clear(); return; }
+      if (!anchor || !line.width) return { clear: true };
       const style = getComputedStyle(trigger), size = parseFloat(style.width);
       const bar = document.getElementById('hhr-clinical-operations-bar')?.getBoundingClientRect();
+      const last = anchor.getBoundingClientRect();
       const overlaps = bar?.width && bar.top < line.bottom && bar.bottom > line.top && bar.left > line.left && bar.left < line.right;
       const limit = Math.min(line.right, innerWidth, overlaps ? bar.left - 4 : Infinity);
       const reserve = Math.ceil(line.right - limit + size + 8) + 'px';
-      if (primary.style.getPropertyValue('--hhr-reports-space') !== reserve) primary.style.setProperty('--hhr-reports-space', reserve);
-      const last = anchor.getBoundingClientRect();
-      const left = Math.max(line.left, Math.min(last.right + 6, limit - size - 2));
-      if (trigger.style.left !== left + 'px') trigger.style.left = left + 'px';
+      const left = Math.max(line.left, Math.min(last.right + 6, limit - size - 2)) + 'px';
       const center = last.top + last.height / 2 + 'px';
-      if (trigger.style.getPropertyValue('--hhr-report-center') !== center) trigger.style.setProperty('--hhr-report-center', center);
       const covered = primary.closest('[aria-hidden="true"],[inert]') || document.documentElement.hasAttribute('data-hhr-summary-actions-cover');
       const hidden = Boolean(covered) || line.bottom <= 0 || line.top >= innerHeight;
+      return { clear: false, reserve, left, center, hidden };
+    }
+    function applyPlace(plan) {
+      if (!plan || !primary || !trigger.isConnected) return;
+      if (plan.clear) { clear(); return; }
+      if (primary.style.getPropertyValue('--hhr-reports-space') !== plan.reserve) primary.style.setProperty('--hhr-reports-space', plan.reserve);
+      if (trigger.style.left !== plan.left) trigger.style.left = plan.left;
+      if (trigger.style.getPropertyValue('--hhr-report-center') !== plan.center) trigger.style.setProperty('--hhr-report-center', plan.center);
       // MUI hides body siblings while a portal is open. Reattached controls can miss its cleanup.
-      if (!hidden) {
+      if (!plan.hidden) {
         if (trigger.hasAttribute('aria-hidden')) trigger.removeAttribute('aria-hidden');
         if (popup.hasAttribute('aria-hidden')) popup.removeAttribute('aria-hidden');
       }
-      if (trigger.hidden !== hidden) trigger.hidden = hidden;
+      if (trigger.hidden !== plan.hidden) trigger.hidden = plan.hidden;
       if (menuOpen()) {
         if (trigger.hidden) popup.hidePopover();
         else placeMenu();
       }
+    }
+    function place() {
+      applyPlace(measurePlace());
     }
     function clear({ keepControls = false } = {}) {
       if (popup.isConnected && menuOpen()) popup.hidePopover();
@@ -204,7 +212,7 @@
       }
       paint();
     }
-    return { refresh, place, clear };
+    return { refresh, place, measurePlace, applyPlace, clear };
   }
   globalThis.HhrFichaDailyReports = Object.freeze({ create });
 })();

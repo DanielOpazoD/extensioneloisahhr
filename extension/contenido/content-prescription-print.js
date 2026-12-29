@@ -14,16 +14,14 @@
   const sharedUtils = globalThis.HhrSharedUtils;
   const centerBundleContract = globalThis.HhrCenterBundleContract;
   const ui = globalThis.HhrUI;
-  const dischargeActionsOwner = globalThis.HhrDischargeActionsRuntime;
-  const medicationActionsOwner = globalThis.HhrMedicationActionsRuntime;
   const connectionBadgeOwner = globalThis.HhrConnectionBadgeRuntime;
   const centerPrimitivesOwner = globalThis.HhrCenterPrimitives;
   const operationsBarOwner = globalThis.HhrOperationsBarRuntime;
   const runtimeMessages = globalThis.HhrRayenMessageContract &&
     globalThis.HhrRayenMessageContract.types;
   if (
-    !helper || !sharedUtils || !centerBundleContract || !ui || !dischargeActionsOwner ||
-    !medicationActionsOwner || !connectionBadgeOwner || !centerPrimitivesOwner ||
+    !helper || !sharedUtils || !centerBundleContract || !ui ||
+    !connectionBadgeOwner || !centerPrimitivesOwner ||
     !operationsBarOwner || !runtimeMessages || !globalThis.HhrPrescriptionContentRuntime ||
     !globalThis.HhrPrescriptionUiLifecycle
   ) return;
@@ -48,7 +46,7 @@
     });
     const readEvolutionNotes = (encId, lookbackDays, options) =>
       sendMessage({ type: runtimeMessages.EVOLUTION_NOTES_REQUEST, encId, lookbackDays, ...(options || {}) });
-    const careExecution = globalThis.HhrCareExecution.create();
+    let careExecution = globalThis.HhrCareExecution?.create?.() || null;
     const createWorklistPresentation = () => globalThis.HhrNativeWorklistPresentation?.create({
       returnContext: message => chrome.runtime.sendMessage({ ...message, type: runtimeMessages.WORKLIST_RETURN_CONTEXT }),
       fetchWeather: () => chrome.runtime.sendMessage({ type: runtimeMessages.RAPA_NUI_WEATHER }),
@@ -132,22 +130,17 @@
     const getClinicalGuard = modal =>
       clinicalWriteClientRuntime?.getClinicalGuard(modal) || { pending: new Set(), dirty: new Set() };
 
-    let dischargeActions = null;
-    const ensureDischargeActions = () => (dischargeActions ||= dischargeActionsOwner.create({
+    let dischargeActions = null, initialDischargeRun = '';
+    const ensureDischargeActions = () => (dischargeActions ||= globalThis.HhrDischargeActionsRuntime?.create({
       documentRef: document, windowRef: window, cryptoApi: typeof crypto !== 'undefined' ? crypto : null,
       normalizedText, resolveEncounterId: value => helper.resolveEncounterId(value),
-      showPageNotice, sendMessage, runtimeMessages,
-    }));
+      showPageNotice, sendMessage, runtimeMessages, initialPatientRun: initialDischargeRun,
+    }) || null);
 
     let medicationActions = null;
-    const ensureMedicationActions = () => (medicationActions ||= medicationActionsOwner.create({
-      documentRef: document,
-      normalizedText,
-      currentRouteEncounterId,
-      createFeedbackModal,
-      sendMessage,
-      runtimeMessages,
-    }));
+    const ensureMedicationActions = () => (medicationActions ||= globalThis.HhrMedicationActionsRuntime?.create({
+      documentRef: document, normalizedText, currentRouteEncounterId, createFeedbackModal, sendMessage, runtimeMessages,
+    }) || null);
     const disposeMenuActions = () => {
       medicationActions = null;
       dischargeActions?.dispose?.();
@@ -247,6 +240,12 @@
       sendMessage, type:runtimeMessages.LOAD_CENTER_BUNDLE,
       owns:() => active && uiLifecycle.owns(), refresh:() => scheduleEnsureButton(),
     });
+    const ensureMenuActionsBundle = () => (globalThis.HhrDischargeActionsRuntime && globalThis.HhrMedicationActionsRuntime
+      ? Promise.resolve(true)
+      : loadDeferredRoute('menu-actions', () => Boolean(globalThis.HhrDischargeActionsRuntime && globalThis.HhrMedicationActionsRuntime)));
+    const ensureCareExecutionBundle = () => (careExecution || globalThis.HhrCareExecution
+      ? Promise.resolve(careExecution ||= globalThis.HhrCareExecution?.create?.() || null)
+      : loadDeferredRoute('care-execution', () => (careExecution ||= globalThis.HhrCareExecution?.create?.() || null)));
     const ensureFichaView = () => (fichaTheme === 'off'
       ? Promise.resolve(null)
       : fichaView || initFichaView()
@@ -437,6 +436,10 @@
             [...document.querySelectorAll('[role="tab"][aria-selected="true"]')].find(tabBundleFor);
           const tabBundle = tabBundleFor(activeTab);
           if (tabBundle) void ensureTabBundle(tabBundle);
+          if (encId && !globalThis.HhrExamRequestPrint) {
+            const examSection = document.getElementById('diagnosisTestEntrySection');
+            if (examSection && examSection.querySelectorAll('tbody tr').length >= 2) void ensureTabBundle('exam-request-print');
+          }
         }
         fichaView.evolutions.refresh(encId, fichaTheme, page, prepareColumns => {
           if (fichaTheme !== null) fichaView.nativePresentation.refresh(encId, fichaTheme, prepareColumns);
@@ -450,7 +453,9 @@
       pendingWorklistRecords = [];
       pendingWorklistPath = window.location.pathname;
       worklistPresentation?.refresh(window.location.pathname, resized ? undefined : pendingBatch);
-      careExecution.refresh(page, { pathname: window.location.pathname, compact: fichaTheme === 'compact' });
+      const onCareExecution = globalThis.HhrEloisaMap.dashboardView(window.location.pathname) === 'care-execution';
+      if (onCareExecution && fichaTheme === 'compact' && !careExecution) void ensureCareExecutionBundle();
+      careExecution?.refresh(page, { pathname: window.location.pathname, compact: fichaTheme === 'compact' });
       resized = false;
     };
     const schedulePresentation = () => {
@@ -492,13 +497,19 @@
         return;
       }
       const hasOpenMenu = Boolean(document.querySelector('[role="menu"],.MuiMenu-list,[class*="MuiMenu-paper"],[class*="MuiPopover-paper"]'));
-      const nursingContext = hasOpenMenu && (helper.isNursingRouteUrl(window.location.href) || ensureMedicationActions().hasVisibleNursingRole());
       if (stale) present();
       ensureOperationsBar(encId);
-      const actions = ensureDischargeActions();
-      actions.ensureCorrectedDischargePrintItems();
-      actions.ensureNursingMedicalEpicrisisPrintItem(nursingContext);
-      actions.ensureNursingIndicationsPrintItem(true);
+      if (hasOpenMenu) {
+        if (!globalThis.HhrDischargeActionsRuntime || !globalThis.HhrMedicationActionsRuntime) {
+          void ensureMenuActionsBundle();
+        } else {
+          const nursingContext = helper.isNursingRouteUrl(window.location.href) || ensureMedicationActions().hasVisibleNursingRole();
+          const actions = ensureDischargeActions();
+          actions.ensureCorrectedDischargePrintItems();
+          actions.ensureNursingMedicalEpicrisisPrintItem(nursingContext);
+          actions.ensureNursingIndicationsPrintItem(true);
+        }
+      }
       existing?.remove();
       existingIndications?.remove();
       document.documentElement.setAttribute(
@@ -640,10 +651,17 @@
         return;
       }
       speedTiming.ensure();
-      ensureDischargeActions();
       remindersProxy.armBackground();
       fullEvents = new AbortController();
       const modeSignal = fullEvents.signal;
+      const rememberRowRun = event => {
+        if (dischargeActions) return;
+        const row = event.target?.closest?.('tr,[role="row"]');
+        const match = row && String(row.textContent || '').match(/RUN\s*:?\s*([0-9.\-Kk]+)/i);
+        if (match) initialDischargeRun = match[1].trim();
+      };
+      document.addEventListener('click', rememberRowRun, { capture: true, passive: true, signal: modeSignal });
+      document.addEventListener('focusin', rememberRowRun, { capture: true, passive: true, signal: modeSignal });
       driftWatch.start(modeSignal);
       globalThis.HhrPrescriptionContentRuntime.bindWorklistInteractions({
         signal: modeSignal, uiLifecycle, sendMessage, runtimeMessages, sharedUtils, showPageNotice, isActive: () => active,
@@ -672,7 +690,7 @@
       globalThis.HhrFichaLoadingStage?.live?.syncDashboard?.(theme);
       if (theme === 'off') {
         worklistPresentation?.dispose(); worklistPresentation = null;
-        if (previous && previous !== 'off') { if (fichaView) present(); else careExecution.clear(); }
+        if (previous && previous !== 'off') { if (fichaView) present(); else careExecution?.clear(); }
         syncWatchMode(true);
       } else {
         syncWatchMode(false);
@@ -720,7 +738,7 @@
         disposeMenuActions,
         () => fichaView?.patientSwitcher?.clear(), () => fichaView?.historyNavigation?.dispose(),
         () => fichaView?.nativePresentation.dispose(superseded ? uiLifecycle.onFichaTakeover : null),
-        () => { if (!superseded) careExecution.clear(); }, () => worklistPresentation?.dispose({ keepMarks:superseded }),
+        () => { if (!superseded) careExecution?.clear(); }, () => worklistPresentation?.dispose({ keepMarks:superseded }),
         () => operationsBarRuntime.dispose({ keepMarks: superseded }),
         () => modal?.__hhrDocumentPreview?.dispose(), () => modal?.__hhrPanel?.dispose(),
         () => superseded ? uiLifecycle.removeOwnBars(OPERATIONS_BAR_ID)

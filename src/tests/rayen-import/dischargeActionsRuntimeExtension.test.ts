@@ -93,7 +93,7 @@ describe('HHR discharge actions runtime', () => {
     vi.restoreAllMocks();
   });
 
-  it('owns the discharge flows, fails closed and loads before its consumer', () => {
+  it('owns the discharge flows, fails closed and lives in the deferred menu-actions bundle', () => {
     const contentSource = readExtensionAsset('contenido/content-prescription-print.js');
     const scripts = manifest.content_scripts
       .filter(entry => entry.matches?.includes('https://fichamedico.rayensalud.cl/*'))
@@ -104,9 +104,9 @@ describe('HHR discharge actions runtime', () => {
     expect(() => owner().create({})).toThrow(
       'No se pudo inicializar el runtime de acciones de alta HHR.'
     );
-    expect(scripts.indexOf('centro/hhr-discharge-actions-runtime.js')).toBeGreaterThanOrEqual(0);
-    expect(scripts.indexOf('centro/hhr-discharge-actions-runtime.js')).toBeLessThan(
-      scripts.indexOf('contenido/content-prescription-print.js')
+    expect(scripts).not.toContain('centro/hhr-discharge-actions-runtime.js');
+    expect(readExtensionAsset('contratos/center-bundle-contract.js')).toContain(
+      "'centro/hhr-discharge-actions-runtime.js'"
     );
     expect(typeof runtime.ensureCorrectedDischargePrintItems).toBe('function');
     expect(typeof runtime.ensureNursingMedicalEpicrisisPrintItem).toBe('function');

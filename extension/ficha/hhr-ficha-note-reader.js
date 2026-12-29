@@ -17,18 +17,25 @@
         source.parentElement.removeAttribute('data-hhr-note-scrollable');
       }
     }
-    function measure() {
-      if (!source) return;
-      if (resetScroll) {
-        resetScroll = false;
-        source.scrollTop = 0;
-      }
-      if (!source.clientHeight || source.scrollHeight <= source.clientHeight + 1) { clearScroll(); return; }
+    function measureScroll() {
+      if (!source) return null;
+      const doReset = resetScroll;
+      if (doReset) resetScroll = false;
+      const scrollable = Boolean(source.clientHeight && source.scrollHeight > source.clientHeight + 1);
+      return { doReset, scrollable };
+    }
+    function applyScroll(plan) {
+      if (!plan || !source) return;
+      if (plan.doReset) source.scrollTop = 0;
+      if (!plan.scrollable) { clearScroll(); return; }
       source.toggleAttribute('data-hhr-note-scroll', true);
       source.parentElement?.toggleAttribute('data-hhr-note-scrollable', true);
       for (const [name, value] of Object.entries(attributes)) {
         if (!source.hasAttribute(name)) { source.setAttribute(name, value); owned.add(name); }
       }
+    }
+    function measure() {
+      applyScroll(measureScroll());
     }
     const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
     function refresh(next, encounter, options) {
@@ -48,7 +55,7 @@
       }
       if (!options?.deferMeasure) measure();
     }
-    return {refresh, measure};
+    return {refresh, measure, measureScroll, applyScroll};
   }
   globalThis.HhrFichaNoteReader = Object.freeze({create});
 })();

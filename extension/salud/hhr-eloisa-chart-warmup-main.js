@@ -229,6 +229,7 @@
       nursing: { map: new Map(), lastEnc: '', lastAt: 0 },
     };
     let currentScope = '', restoredScope = '', activeEncId = '', syncCompletedForEnc = '', lastRouteKey = '';
+    let pendingTabEnc = '', pendingTabKind = '';
     const preStamp = { lastEnc: '', lastAt: 0 }, postStamp = { lastEnc: '', lastAt: 0 };
 
     let persistTimer = 0;
@@ -318,6 +319,7 @@
         bucket.map.clear(); bucket.lastEnc = ''; bucket.lastAt = 0;
       }
       currentScope = restoredScope = activeEncId = syncCompletedForEnc = lastRouteKey = '';
+      pendingTabEnc = pendingTabKind = '';
       preStamp.lastEnc = postStamp.lastEnc = ''; preStamp.lastAt = postStamp.lastAt = 0;
       clearStorage();
     };
@@ -442,6 +444,20 @@
       `${BACK_ORIGIN}/api/encounter/categoryEntryListHistory/${encId}/7`,
     ]);
 
+    const setPendingTab = (encId, tabKind) => {
+      if (!POSITIVE_ID_RE.test(String(encId || '')) || !tabKind) { pendingTabEnc = pendingTabKind = ''; return; }
+      pendingTabEnc = String(encId);
+      pendingTabKind = String(tabKind);
+    };
+    const warmPendingTab = encId => {
+      if (!pendingTabEnc || pendingTabEnc !== encId || !pendingTabKind) return 0;
+      const kind = pendingTabKind;
+      pendingTabEnc = pendingTabKind = '';
+      return kind === 'carePlan' ? warmCarePlan(encId)
+        : kind === 'history' ? warmHistory(encId)
+        : kind === 'antecedents' ? warmAntecedents(encId)
+        : kind === 'careExecute' ? warmCareExecute(encId) : 0;
+    };
     const warmWorklist = (kind, { speculative = false } = {}) => {
       const bucket = worklistBuckets[kind];
       if (!bucket || !bucket.map.size || !optimizer?.stats?.().enabled) return 0;
@@ -540,6 +556,7 @@
             activeEncId = encId;
             syncCompletedForEnc = encId;
             warmPostSync(encId);
+            warmPendingTab(encId);
             emitHint({ type: SYNC_OK_TYPE, encId });
           }
           return;
@@ -566,7 +583,7 @@
 
     return Object.freeze({
       warmPreSync, warmPostSync, warmCarePlan, warmHistory, warmAntecedents, warmCareExecute, warmWorklist,
-      onRouteChange, reset: resetSession, flushPersist: () => { if (persistTimer) persistNow(); },
+      setPendingTab, onRouteChange, reset: resetSession, flushPersist: () => { if (persistTimer) persistNow(); },
       stop: () => { cancelPersist(); unsubscribe(); }, stats,
     });
   }
@@ -723,10 +740,16 @@
       }
       if (data.type === SPA_NAVIGATE_TYPE && typeof data.reqId === 'string') {
         const enabled = Boolean(optimizer?.stats?.().enabled);
+        const tabSpec = typeof data.tab === 'string' && data.tab
+          ? TAB_SPECS.find(([, label]) => label === data.tab) : null;
+        const tabKey = tabSpec ? tabSpec[2].replace(/^warm/, '').replace(/^./, c => c.toLowerCase()) : '';
         const result = enabled
           ? attemptSpaNavigate({
               href: data.href, eloisaMap, router: findNextRouter(page), locationObj: page.location,
-              onWarm: encId => activeController.warmPreSync(encId, { includeHeader: true }),
+              onWarm: encId => {
+                if (tabKey) activeController.setPendingTab(encId, tabKey);
+                activeController.warmPreSync(encId, { includeHeader: true });
+              },
             })
           : { handled: false };
         try {

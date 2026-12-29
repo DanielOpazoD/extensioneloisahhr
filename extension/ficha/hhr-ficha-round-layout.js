@@ -560,12 +560,19 @@
       }
       return null;
     }
-    function placeTableHeads(edge) {
-      if (!tableSections.length || !held?.isConnected || !desktop?.matches) return;
+    function measureTableHeads(edge) {
+      if (!tableSections.length || !held?.isConnected || !desktop?.matches) return null;
       const scrollPort = tableScrollPort();
       const top = scrollPort ? edge - scrollPort.getBoundingClientRect().top - scrollPort.clientTop : edge;
-      tableTop = Math.max(0, top) + 'px';
+      return Math.max(0, top) + 'px';
+    }
+    function applyTableHeads(nextTop) {
+      if (nextTop == null) return;
+      tableTop = nextTop;
       for (const section of tableSections) set(section, '--hhr-table-top', tableTop);
+    }
+    function placeTableHeads(edge) {
+      applyTableHeads(measureTableHeads(edge));
     }
     function revealTableControl(control) {
       if (!held?.contains(control) || !desktop?.matches) return;
@@ -583,7 +590,7 @@
       tableTop = seed;
     }
     // For a caller that changes the position of the tabs or which leading rows take a line.
-    return {refresh, stopWatching, clear, repack:pack, placeTableHeads, revealTableControl};
+    return {refresh, stopWatching, clear, repack:pack, placeTableHeads, measureTableHeads, applyTableHeads, revealTableControl};
   }
   globalThis.HhrFichaRoundLayout = Object.freeze({create, planTiles});
 })();

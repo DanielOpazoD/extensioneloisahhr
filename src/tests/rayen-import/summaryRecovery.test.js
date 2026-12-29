@@ -541,3 +541,26 @@ it.each([
   expect((await pending).status).toBe(503);
   expect(fetch).toHaveBeenCalledOnce();
 });
+
+it.each([
+  ['/dashboard/encounter-list', 'encounter/list/filter?facilityId=10&filterType=ASSIGNED'],
+  ['/dashboard/encounter-list-nurse', 'encounter/noveltyNurseList/10'],
+  ['/dashboard/encounter-list-nurse', 'encounter/recoveredNurseList/10'],
+])('recupera una sola vez 503 transitorio en listas de trabajo solo en su ruta activa (DEC-187: %s)', async (route, apiPath) => {
+  const {fetch,opt,loc} = setup();
+  const target = 'https://fichamedicoback.rayensalud.cl/api/' + apiPath;
+  // Fuera de la ruta correspondiente no reintenta.
+  loc.pathname = '/dashboard/encounter-list/7';
+  fetch.mockResolvedValueOnce(fail());
+  expect((await opt.fetch(target, init)).status).toBe(503);
+  expect(fetch).toHaveBeenCalledTimes(1);
+
+  // En su ruta de lista recupera una vez y se detiene al salir de la lista.
+  loc.pathname = route;
+  fetch.mockResolvedValueOnce(fail());
+  const recovered = opt.fetch(target, init);
+  await vi.advanceTimersByTimeAsync(700);
+  expect((await recovered).ok).toBe(true);
+  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(opt.stats()).toMatchObject({ retries: 1, recovered: 1, inFlight: 0 });
+});

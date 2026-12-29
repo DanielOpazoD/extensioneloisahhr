@@ -40,7 +40,7 @@
     const epicrisisCaptureWaiters = new Map();
     let activeEpicrisisPrintReqId = '';
     let activeNursingIndicationsPrint = false;
-    let lastDischargePatientRun = '';
+    let lastDischargePatientRun = String(dependencies?.initialPatientRun || '').trim();
     let disposed = false;
 
     const runFromText = value => {

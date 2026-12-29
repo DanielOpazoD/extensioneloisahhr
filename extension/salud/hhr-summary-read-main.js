@@ -1,4 +1,4 @@
-// One recovery per shared, authenticated chart GET (Resumen, header, Plan de tratamiento, Historial).
+// One recovery per shared, authenticated chart or worklist GET (Resumen, header, Plan de tratamiento, Historial, listas).
 // Never replay sync/commands, writes, or speculative warm-up work.
 (() => {
   'use strict';
@@ -32,8 +32,24 @@
     forms, sections, otherSections, exams, orders, vitals, alternative, handoff, balance,
     header, meta, isolation, problem, carePlan, historyReport, historyAux,
   ];
+  const worklistMed = /^encounter\/list\/filter(?:\?.*)?$/i;
+  const worklistNurse = /^encounter\/(?:novelty|uneventful|income|recovered)NurseList\/\d+(?:\?.*)?$/i;
   const prefix = 'https://fichamedicoback.rayensalud.cl/api/';
   const episodeOf = location => globalThis.HhrEloisaMap?.episodeOf(location);
+  const worklistRouteOf = location => {
+    const clean = String(location?.pathname || '').replace(/\/+$/, '');
+    return clean === '/dashboard/encounter-list' ? 'worklist:medical'
+      : clean === '/dashboard/encounter-list-nurse' ? 'worklist:nursing' : '';
+  };
+  function scopeOf(path, location) {
+    for (const pattern of reads) {
+      const episode = pattern.exec(path)?.[1];
+      if (episode) return episodeOf(location) === episode ? 'chart:' + episode : '';
+    }
+    if (worklistMed.test(path)) return worklistRouteOf(location) === 'worklist:medical' ? 'worklist:medical' : '';
+    if (worklistNurse.test(path)) return worklistRouteOf(location) === 'worklist:nursing' ? 'worklist:nursing' : '';
+    return '';
+  }
   const errors = globalThis.HhrClinicalReadErrors;
 
   // No payload, listener or retained request in MAIN. Diagnostics cannot veto a read.
@@ -77,17 +93,14 @@
     const url = typeof args[0] === 'string' ? args[0] : args[0]?.url || args[0]?.href;
     if (!url?.startsWith(prefix) || !errors || !entry.controller) return fetcher(...args);
     const path = url.slice(prefix.length);
-    let episode;
-    for (const pattern of reads) {
-      episode = pattern.exec(path)?.[1];
-      if (episode) break;
-    }
-    if (!episode || episodeOf(getLocation()) !== episode) return fetcher(...args);
+    const scope = scopeOf(path, getLocation());
+    if (!scope) return fetcher(...args);
     let request;
     try { request = new Request(...args); } catch { return fetcher(...args); }
     if (request.method !== 'GET' || !request.headers.has('Authorization')) return fetcher(...args);
     const signal = entry.controller.signal;
-    const valid = () => !signal.aborted && current() && sameSession() && episodeOf(getLocation()) === episode;
+    const sameScope = () => scopeOf(path, getLocation()) === scope;
+    const valid = () => !signal.aborted && current() && sameSession() && sameScope();
     const attempt = async (timeout = 12_000) => {
       const deadline = new AbortController();
       const timer = setTimeout(() => deadline.abort(new DOMException('Tiempo de espera agotado', 'TimeoutError')), timeout);
@@ -97,7 +110,7 @@
     };
     const nav = globalThis.navigation;
     const onEntry = () => {
-      if (episodeOf(getLocation()) !== episode) entry.controller.abort();
+      if (!sameScope()) entry.controller.abort();
     };
     nav?.addEventListener?.('currententrychange', onEntry);
     return (async () => {
@@ -105,7 +118,7 @@
       try {
         // Leave time for one foreground recovery before the manual reload notice at 12 s.
         response = await attempt(entry.warmOnly || globalThis.document?.hidden ? 12_000 : 9_000);
-        if (signal.aborted || !sameSession() || episodeOf(getLocation()) !== episode) throw new DOMException('Cambió la ficha', 'AbortError');
+        if (signal.aborted || !sameSession() || !sameScope()) throw new DOMException('Cambió la vista', 'AbortError');
         if (!errors.isTransientHttpStatus(response.status) || response.status === 429) return response;
         const hint = response.headers?.get('Retry-After');
         if (hint != null) {

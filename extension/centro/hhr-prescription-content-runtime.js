@@ -66,6 +66,7 @@
       [ids.history, 'historial', 'ficha-history'],
       [ids.plan, 'plan de tratamiento', 'ficha-care-plan'],
       [ids.discharge, 'alta', 'ficha-discharge'],
+      [ids.discharge ? ids.discharge.replace(/-discharge$/, '-nurse-discharge') : '', 'alta', 'ficha-discharge'],
     ];
     const byId = new Map(Object.values(ids).filter(Boolean).map(id => [id, null])), byTitle = new Map();
     for (const [id, title, bundle] of routes) {

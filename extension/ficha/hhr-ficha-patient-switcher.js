@@ -33,9 +33,10 @@
   const clearRememberedTab = () => { try { sessionStorage.removeItem(TAB_KEY); } catch { /* ignore */ } };
   const rememberActiveChartTab = fromEnc => {
     const tab = readActiveChartTab();
-    if (!tab) { clearRememberedTab(); return; }
+    if (!tab) { clearRememberedTab(); return ''; }
     try { sessionStorage.setItem(TAB_KEY, JSON.stringify({ tab, fromEnc: String(fromEnc || ''), at: Date.now() })); }
     catch { /* ignore */ }
+    return tab;
   };
   const peekRememberedTab = encId => {
     try {
@@ -56,6 +57,7 @@
     post = payload => window.postMessage(payload, window.location.origin),
     win = window,
     timeoutMs = SPA_NAV_TIMEOUT_MS,
+    tab = '',
   } = {}) {
     const cleanHref = typeof href === 'string' ? href.trim() : '';
     if (!cleanHref) return false;
@@ -84,7 +86,7 @@
       fallback(cleanHref);
     }, timeoutMs);
     try {
-      post({ type: 'HHR_SPA_NAVIGATE', href: cleanHref, reqId });
+      post({ type: 'HHR_SPA_NAVIGATE', href: cleanHref, reqId, ...(tab ? { tab } : {}) });
       return true;
     } catch {
       settled = true;
@@ -98,15 +100,16 @@
   function create({
     readRoster,
     postWarmup = payload => window.postMessage(payload, window.location.origin),
-    navigate = href => spaNavigate(href),
+    navigate = (href, opts) => spaNavigate(href, opts),
   } = {}) {
     let name = null, nameRow = null, pendingPill = null;
     let popover = null, guard = null, roster = null, readAt = 0, reading = null, current = '', opener = null;
     let step = 0;
     let lastWarmedEnc = '', lastWarmedAt = 0, stopPending = null;
-    let bypassUnload = false, bypassTimer = 0, tabRestoreTimer = 0, tabManualStop = null;
+    let bypassUnload = false, bypassTimer = 0, tabRestoreTimer = 0, tabManualStop = null, tabWatchStop = null;
     const cancelTabRestore = () => {
       if (tabRestoreTimer) { clearTimeout(tabRestoreTimer); tabRestoreTimer = 0; }
+      if (tabWatchStop) { tabWatchStop(); tabWatchStop = null; }
       if (tabManualStop) { tabManualStop(); tabManualStop = null; }
     };
     const restoreRememberedTab = encounterId => {
@@ -121,21 +124,30 @@
       };
       document.addEventListener('click', onUserTab, true);
       tabManualStop = () => document.removeEventListener('click', onUserTab, true);
-      let attempts = 0;
       const trySelect = () => {
-        tabRestoreTimer = 0;
-        if (current !== String(encounterId || '')) { cancelTabRestore(); return; }
+        if (current !== String(encounterId || '')) { cancelTabRestore(); return true; }
         const target = mainChartTabs().find(tab => plain(tab.textContent) === pending.tab);
-        if (target) {
-          clearRememberedTab();
-          cancelTabRestore();
-          if (target.getAttribute('aria-selected') !== 'true') target.click();
-          return;
-        }
-        if (++attempts >= 25) { clearRememberedTab(); cancelTabRestore(); return; }
-        tabRestoreTimer = setTimeout(trySelect, 100);
+        if (!target) return false;
+        clearRememberedTab();
+        cancelTabRestore();
+        if (target.getAttribute('aria-selected') !== 'true') target.click();
+        return true;
       };
-      trySelect();
+      if (trySelect()) return;
+      const scope = document.body || document.documentElement;
+      const hub = globalThis.HhrDomObserverHub;
+      if (scope && hub?.watchElement) {
+        tabWatchStop = hub.watchElement(scope, trySelect, { childList: true, subtree: true, coalesce: 'microtask' });
+      } else if (scope && typeof MutationObserver === 'function') {
+        const obs = new MutationObserver(() => { trySelect(); });
+        obs.observe(scope, { childList: true, subtree: true });
+        tabWatchStop = () => obs.disconnect();
+      }
+      tabRestoreTimer = setTimeout(() => {
+        tabRestoreTimer = 0;
+        clearRememberedTab();
+        cancelTabRestore();
+      }, 2500);
     };
 
     const findPendingBar = () => {
@@ -224,8 +236,9 @@
         bypassUnload = true;
         clearTimeout(bypassTimer);
         bypassTimer = setTimeout(() => { bypassUnload = false; bypassTimer = 0; }, 500);
-        rememberActiveChartTab(current);
-        navigate(href);
+        const tab = rememberActiveChartTab(current);
+        if (tab) navigate(href, { tab });
+        else navigate(href);
       });
       actions.append(leave, review);
       guard.append(title, body, actions);
@@ -245,8 +258,9 @@
         openPendingGuard(href, targetLabel, trigger);
         return false;
       }
-      rememberActiveChartTab(current);
-      navigate(href);
+      const tab = rememberActiveChartTab(current);
+      if (tab) navigate(href, { tab });
+      else navigate(href);
       return true;
     };
 

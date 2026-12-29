@@ -433,26 +433,30 @@
     '#hhr-summary-new-evolution,button.hhr-evo-entry,[id^="summarybuttonform"],' +
     '.MuiCardHeader-action button,[data-hhr-round-actions] button,' +
     '#medicationEntrySection td button,#freeIndicationEntrySection td button,[role="menuitem"]';
+  function tabWarmTarget(node, map) {
+    const tab = node?.closest?.('[role="tab"]');
+    if (!tab || tab.getAttribute('aria-selected') === 'true' || tab.disabled || tab.getAttribute('aria-disabled') === 'true') return null;
+    if (tab.id === map?.tabIds?.plan) return ['ficha-care-plan', 'HhrFichaCarePlan', tab];
+    if (tab.id === map?.tabIds?.history) return ['ficha-history', 'HhrHistoryDateNavigation', tab];
+    if (tab.id === map?.tabIds?.discharge || tab.id === (map?.tabPrefix || '') + 'nurse-discharge') {
+      return ['ficha-discharge', 'HhrFichaDischarge', tab];
+    }
+    return null;
+  }
   function linkWarmTarget(node, map) {
     const link = node?.closest?.('a[href]');
-    if (!link) return null;
-    const href = link.getAttribute('href') || '';
-    if (map?.chartDestination?.(href)) return ['ficha-view', 'HhrNativeFichaPresentation', link];
-    if (map?.isWorklist?.(href)) return ['worklist', 'HhrNativeWorklistPresentation', link];
-    return null;
+    if (link) {
+      const href = link.getAttribute('href') || '';
+      if (map?.chartDestination?.(href)) return ['ficha-view', 'HhrNativeFichaPresentation', link];
+      if (map?.isWorklist?.(href)) return ['worklist', 'HhrNativeWorklistPresentation', link];
+    }
+    return tabWarmTarget(node, map);
   }
   function pointerWarmTarget(event, map, pathname) {
     if (event?.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
-    const linkHit = linkWarmTarget(event.target, map);
-    if (linkHit) return [linkHit[0], linkHit[1]];
-    const tab = event.target?.closest?.('[role="tab"]');
-    if (tab && tab.getAttribute('aria-selected') !== 'true') {
-      if (tab.id === map?.tabIds?.plan) return ['ficha-care-plan', 'HhrFichaCarePlan'];
-      if (tab.id === map?.tabIds?.history) return ['ficha-history', 'HhrHistoryDateNavigation'];
-      if (tab.id === map?.tabIds?.discharge) return ['ficha-discharge', 'HhrFichaDischarge'];
-      return null;
-    }
-    if (!tab && map?.isFicha?.(pathname) && event.target?.closest?.(REFERENCE_WARM_SELECTOR)) {
+    const hit = linkWarmTarget(event.target, map);
+    if (hit) return [hit[0], hit[1]];
+    if (!event.target?.closest?.('[role="tab"]') && map?.isFicha?.(pathname) && event.target?.closest?.(REFERENCE_WARM_SELECTOR)) {
       return ['ficha-reference', 'HhrFichaEvolutionWorkspace'];
     }
     return null;

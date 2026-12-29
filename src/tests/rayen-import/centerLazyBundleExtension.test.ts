@@ -108,8 +108,9 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
       'ficha/hhr-ficha-notices.css',
     ]);
     expect(Object.keys(api.bundles).sort()).toEqual([
-      'center', 'checklists', 'eloisa-drift', 'ficha-care-plan', 'ficha-discharge', 'ficha-history',
-      'ficha-reference', 'ficha-view', 'nursing-handoff', 'reminders', 'templates', 'worklist',
+      'care-execution', 'center', 'checklists', 'eloisa-drift', 'exam-request-print', 'ficha-care-plan',
+      'ficha-discharge', 'ficha-history', 'ficha-reference', 'ficha-view', 'menu-actions', 'nursing-handoff',
+      'reminders', 'templates', 'worklist',
     ]);
     expect(api.getBundle()).toBe(api.bundles.center);
     expect(api.getBundle('eloisa-drift')).toBe(api.bundles['eloisa-drift']);
@@ -188,6 +189,19 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
     expect(api.bundles['ficha-care-plan'].isLoaded({ HhrFichaCarePlan: {}, HhrFichaFreePlan: {}, HhrFichaCarePicker: {} })).toBe(true);
     expect(api.bundles['ficha-discharge'].isLoaded({})).toBe(false);
     expect(api.bundles['ficha-discharge'].isLoaded({ HhrFichaDischarge: {} })).toBe(true);
+    // DEC-187: menu-actions y care-execution salen de document_end; exam-request-print sale de ficha-view.
+    expect(api.bundles['care-execution'].isLoaded({})).toBe(false);
+    expect(api.bundles['care-execution'].isLoaded({ HhrCareExecution: { create: vi.fn() } })).toBe(true);
+    expect(api.bundles['menu-actions'].isLoaded({})).toBe(false);
+    expect(api.bundles['menu-actions'].isLoaded({ HhrDischargeActionsRuntime: { create: vi.fn() } })).toBe(false);
+    expect(api.bundles['menu-actions'].isLoaded({
+      HhrDischargeActionsRuntime: { create: vi.fn() },
+      HhrMedicationActionsRuntime: { create: vi.fn() },
+    })).toBe(true);
+    expect(api.bundles['exam-request-print'].isLoaded({})).toBe(false);
+    expect(api.bundles['exam-request-print'].isLoaded({ HhrExamRequestPrintUi: {}, HhrExamRequestPrint: {} })).toBe(true);
+    expect(api.bundles['ficha-view'].files).not.toContain('centro/exam-request-dom.js');
+    expect(api.bundles['ficha-view'].files).not.toContain('contenido/content-exam-request-print.js');
   });
 
   it('renders notices, confirmations, patient filters, and async-styled feedback modals without eager center CSS', async () => {

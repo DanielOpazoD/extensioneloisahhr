@@ -183,28 +183,40 @@
       return bottom;
     }
 
-    function placeNewEvolution(top = 0) {
+    function measureNewEvolution(top = 0) {
       tabsBottom = top;
-      if (!shortcut || document.documentElement.hasAttribute('data-hhr-summary-actions-cover')) return;
+      if (!shortcut || document.documentElement.hasAttribute('data-hhr-summary-actions-cover')) return null;
       const rect = card?.isConnected && (!round?.hasAttribute('data-hhr-round-arriving') ||
         getComputedStyle(card).visibility === 'visible') && card.getBoundingClientRect();
       const edge = rect && card.clientLeft + card.clientWidth - 6;
       const bottom = rect && unobstructedBottom(rect.left + edge, rect.bottom - 6);
       // scrollIntoView can leave a fractional pixel past the viewport. The button sits 6px inside the card.
-      const visible = rect?.width && Math.round(rect.bottom) <= innerHeight && bottom - 48 >= Math.max(top, rect.top) &&
-        rect.right >= 50 && Math.round(rect.right) <= innerWidth && !card.closest('[aria-hidden="true"],[hidden],[inert]');
-      if (visible) {
-        const lift = rect.bottom - 6 - bottom + 'px';
-        const inset = anchored && card.offsetWidth - edge + 'px';
-        if (shortcut.style.getPropertyValue('--hhr-note-lift') !== lift) shortcut.style.setProperty('--hhr-note-lift', lift);
+      const visible = Boolean(rect?.width && Math.round(rect.bottom) <= innerHeight && bottom - 48 >= Math.max(top, rect.top) &&
+        rect.right >= 50 && Math.round(rect.right) <= innerWidth && !card.closest('[aria-hidden="true"],[hidden],[inert]'));
+      if (!visible) return { visible: false };
+      return {
+        visible: true,
+        lift: rect.bottom - 6 - bottom + 'px',
+        inset: anchored ? card.offsetWidth - edge + 'px' : '',
+        left: anchored ? '' : rect.left + edge + 'px',
+        top: anchored ? '' : rect.bottom - 6 + 'px',
+      };
+    }
+    function applyNewEvolution(plan) {
+      if (!plan || !shortcut) return;
+      if (plan.visible) {
+        if (shortcut.style.getPropertyValue('--hhr-note-lift') !== plan.lift) shortcut.style.setProperty('--hhr-note-lift', plan.lift);
         if (anchored) {
-          if (shortcut.style.getPropertyValue('--hhr-note-end') !== inset) shortcut.style.setProperty('--hhr-note-end', inset);
+          if (shortcut.style.getPropertyValue('--hhr-note-end') !== plan.inset) shortcut.style.setProperty('--hhr-note-end', plan.inset);
         } else {
-          shortcut.style.left = rect.left + edge + 'px';
-          shortcut.style.top = rect.bottom - 6 + 'px';
+          shortcut.style.left = plan.left;
+          shortcut.style.top = plan.top;
         }
       }
-      if (shortcut.hidden === Boolean(visible)) shortcut.hidden = !visible;
+      if (shortcut.hidden === plan.visible) shortcut.hidden = !plan.visible;
+    }
+    function placeNewEvolution(top = 0) {
+      applyNewEvolution(measureNewEvolution(top));
     }
 
     const observeNode = (node, cb, opts) => {
@@ -333,7 +345,7 @@
       return card;
     }
 
-    return { refresh, setNewEvolution, placeNewEvolution, setIndex };
+    return { refresh, setNewEvolution, placeNewEvolution, measureNewEvolution, applyNewEvolution, setIndex };
   }
 
   globalThis.HhrFichaSummaryActions = Object.freeze({ create });
