@@ -278,6 +278,7 @@
     const requests = ui.collectExamRequests(table);
     let control = existingControl;
     if (!control) {
+      ensureStyles();
       control = document.createElement('div');
       control.id = CONTROL_ID;
       const button = document.createElement('button');
@@ -357,7 +358,6 @@
 
   const start = () => {
     if (!owned()) return;
-    ensureStyles();
     scheduleControl();
     window.__hhrExamRequestPrintObserver?.disconnect();
     stopObserver = globalThis.HhrDomObserverHub.watchTree(scheduleControl, { ignoreNoise: true });

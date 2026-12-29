@@ -110,8 +110,6 @@
     document.addEventListener('hhr-clinical-notice', onClinicalNotice, { signal });
 
     document.documentElement.dataset.hhrPrescriptionPrintScript = uiLifecycle.version;
-    let driftListener = null;
-
     let clinicalWriteClientRuntime = null;
     const ensureClinicalWriteClient = () => {
       if (clinicalWriteClientRuntime) return clinicalWriteClientRuntime;
@@ -134,16 +132,12 @@
     const getClinicalGuard = modal =>
       clinicalWriteClientRuntime?.getClinicalGuard(modal) || { pending: new Set(), dirty: new Set() };
 
-    const {
-      ensureCorrectedDischargePrintItems,
-      ensureNursingMedicalEpicrisisPrintItem,
-      ensureNursingIndicationsPrintItem,
-      dispose: disposeDischargeActions,
-    } = dischargeActionsOwner.create({
+    let dischargeActions = null;
+    const ensureDischargeActions = () => (dischargeActions ||= dischargeActionsOwner.create({
       documentRef: document, windowRef: window, cryptoApi: typeof crypto !== 'undefined' ? crypto : null,
       normalizedText, resolveEncounterId: value => helper.resolveEncounterId(value),
       showPageNotice, sendMessage, runtimeMessages,
-    });
+    }));
 
     const { hasVisibleNursingRole } = medicationActionsOwner.create({
       documentRef: document,
@@ -531,9 +525,10 @@
       }
       if (stale) present();
       ensureOperationsBar(encId);
-      ensureCorrectedDischargePrintItems();
-      ensureNursingMedicalEpicrisisPrintItem(nursingContext);
-      ensureNursingIndicationsPrintItem(true);
+      const actions = ensureDischargeActions();
+      actions.ensureCorrectedDischargePrintItems();
+      actions.ensureNursingMedicalEpicrisisPrintItem(nursingContext);
+      actions.ensureNursingIndicationsPrintItem(true);
       existing?.remove();
       existingIndications?.remove();
       document.documentElement.setAttribute(
@@ -637,16 +632,27 @@
         if (fichaView) fichaView.evolutions?.warm?.(encId); else void ensureFichaView();
       }
     };
+    const driftWatch = globalThis.HhrPrescriptionContentRuntime.createLazyDriftWatch({
+      windowRef: window, extensionVersion: uiLifecycle.version, isOwned: () => active && uiLifecycle.owns(),
+      loadBundle: () => sendMessage({ type: runtimeMessages.LOAD_CENTER_BUNDLE, bundle: 'eloisa-drift' }),
+      sendReport: report => sendMessage({ type: runtimeMessages.ELOISA_DRIFT_REPORT, report }),
+    });
+    const remindersProxy = globalThis.HhrPrescriptionContentRuntime.createLazyRemindersProxy({
+      chromeApi: chrome, isOwned: () => active && uiLifecycle.owns(),
+      loadBundle: () => sendMessage({ type: runtimeMessages.LOAD_CENTER_BUNDLE, bundle: 'reminders' }),
+    });
     const syncWatchMode = standby => {
       const next = standby ? 'standby' : 'full';
       if (watchMode === next) return;
       watchMode = next;
       fullEvents?.abort(); fullEvents = null;
       standbyBar.stop();
-      driftListener?.dispose?.(); driftListener = null;
+      driftWatch.stop();
       watchText = () => {};
       if (standby) {
         speedTiming.stop();
+        remindersProxy.stopBackground();
+        dischargeActions?.dispose?.(); dischargeActions = null;
         cancelAnimationFrame(presenting); presenting = 0;
         cancelAnimationFrame(barPosFrame); barPosFrame = 0;
         window.clearTimeout(scheduled); scheduled = 0;
@@ -655,12 +661,11 @@
         return;
       }
       speedTiming.ensure();
+      ensureDischargeActions();
+      remindersProxy.armBackground();
       fullEvents = new AbortController();
       const modeSignal = fullEvents.signal;
-      driftListener = globalThis.HhrEloisaDriftSkeleton?.installListener({
-        extensionVersion: uiLifecycle.version,
-        sendReport: report => sendMessage({ type: runtimeMessages.ELOISA_DRIFT_REPORT, report }),
-      });
+      driftWatch.start(modeSignal);
       globalThis.HhrPrescriptionContentRuntime.bindWorklistInteractions({
         signal: modeSignal, uiLifecycle, sendMessage, runtimeMessages, sharedUtils, showPageNotice, isActive: () => active,
       });
@@ -723,14 +728,15 @@
         () => fullEvents?.abort(), standbyBar.stop,
         () => events.abort(), () => window.clearTimeout(scheduled),
         () => chrome.runtime.onMessage?.removeListener?.(onRuntimeMessage),
-        () => connectionCenterRuntime?.dispose(), () => connectionBadgeRuntime.dispose(), () => driftListener?.dispose(),
+        () => connectionCenterRuntime?.dispose(), () => connectionBadgeRuntime.dispose(), driftWatch.stop,
         stopTheme,
         () => fichaView?.evolutions.dispose(superseded),
+        () => remindersProxy.dispose(superseded),
         () => [globalThis.HhrFichaDrafts, globalThis.HhrFichaPatientBar, globalThis.HhrFichaNews,
-          globalThis.HhrFichaFolds, globalThis.HhrFichaReminders, globalThis.HhrFichaDischarge,
+          globalThis.HhrFichaFolds, globalThis.HhrFichaDischarge,
           globalThis.HhrFichaDialogs, globalThis.HhrFichaPrescriptionDialog, globalThis.HhrExamRequestPrint]
           .forEach(mod => mod?.dispose?.(superseded)),
-        () => disposeDischargeActions?.(),
+        () => { dischargeActions?.dispose?.(); dischargeActions = null; },
         () => fichaView?.patientSwitcher?.clear(), () => fichaView?.historyNavigation?.dispose(),
         () => fichaView?.nativePresentation.dispose(superseded ? uiLifecycle.onFichaTakeover : null),
         () => { if (!superseded) careExecution.clear(); }, () => worklistPresentation?.dispose({ keepMarks:superseded }),

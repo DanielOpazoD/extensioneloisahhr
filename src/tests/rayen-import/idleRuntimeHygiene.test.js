@@ -282,4 +282,86 @@ describe('higiene de runtime ocioso (DEC-112)', () => {
       delete globalThis.HhrFichaReminders;
     }
   });
+
+  it('diferencia drift y recordatorios bajo demanda y evita despertar al worker sin recordatorios guardados (DEC-179)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const path = await import('node:path');
+    const readExt = rel => readFileSync(path.resolve('extension', rel), 'utf8');
+
+    vi.useFakeTimers();
+    delete globalThis.HhrEloisaDriftSkeleton;
+    delete globalThis.HhrFichaReminders;
+    delete globalThis.__hhrPendingDriftEvents;
+    delete globalThis.HhrPrescriptionContentRuntime;
+    Function(readExt('centro/hhr-prescription-content-runtime.js'))();
+
+    const runtime = globalThis.HhrPrescriptionContentRuntime;
+    const loadDrift = vi.fn(async () => {
+      globalThis.HhrEloisaDriftSkeleton = { installListener: vi.fn(() => ({ dispose: vi.fn() })) };
+    });
+    const ac = new AbortController();
+    const driftWatch = runtime.createLazyDriftWatch({
+      windowRef: window, extensionVersion: '0.48.942', isOwned: () => true,
+      loadBundle: loadDrift, sendReport: vi.fn(),
+    });
+    driftWatch.start(ac.signal);
+    expect(loadDrift).not.toHaveBeenCalled();
+    window.dispatchEvent(new CustomEvent('hhr-eloisa-drift', { detail: { code: 'view_unrecognized' } }));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(loadDrift).toHaveBeenCalledTimes(1);
+    expect(globalThis.HhrEloisaDriftSkeleton.installListener).toHaveBeenCalledTimes(1);
+    driftWatch.stop();
+    ac.abort();
+
+    // Reminders proxy: zero bundle load when storage has no reminders; loads on demand when opened.
+    const onChangedListeners = new Set();
+    const stored = { people: { p1: { visits: { '1': { at: 1 } }, reminders: {} } } };
+    const loadReminders = vi.fn(async () => {
+      globalThis.HhrFichaReminders = {
+        open: vi.fn(() => 'opened'),
+        check: vi.fn(),
+        dispose: vi.fn(),
+      };
+    });
+    const proxyCtl = runtime.createLazyRemindersProxy({
+      chromeApi: {
+        storage: {
+          local: { get: vi.fn(async () => ({ 'hhr-ficha-memory-v1': stored })) },
+          onChanged: {
+            addListener: fn => onChangedListeners.add(fn),
+            removeListener: fn => onChangedListeners.delete(fn),
+          },
+        },
+      },
+      loadBundle: loadReminders,
+      isOwned: () => true,
+    });
+    expect(globalThis.HhrFichaReminders.__lazy).toBe(true);
+    proxyCtl.armBackground();
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(loadReminders).not.toHaveBeenCalled();
+
+    // Opening explicitly loads the deferred bundle and forwards to real open().
+    const opened = await globalThis.HhrFichaReminders.open(window.location);
+    expect(loadReminders).toHaveBeenCalledTimes(1);
+    expect(opened).toBe('opened');
+    proxyCtl.dispose(false);
+
+    // Worklist print-column skips storage listener in OFF mode.
+    const offStore = new Map([['hhr-eloisa-original', '1']]);
+    vi.stubGlobal('localStorage', {
+      getItem: k => (offStore.has(k) ? offStore.get(k) : null),
+      setItem: (k, v) => { offStore.set(String(k), String(v)); },
+    });
+    delete globalThis.HhrWorklistPrintColumn;
+    const addWinSpy = vi.spyOn(window, 'addEventListener');
+    Function(readExt('listas/hhr-worklist-print-column.js'))();
+    expect(addWinSpy.mock.calls.some(call => call[0] === 'storage')).toBe(false);
+    delete globalThis.HhrWorklistPrintColumn;
+
+    delete globalThis.HhrEloisaDriftSkeleton;
+    delete globalThis.HhrFichaReminders;
+    delete globalThis.HhrPrescriptionContentRuntime;
+  });
 });

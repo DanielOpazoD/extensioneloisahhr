@@ -159,7 +159,11 @@
     const read = () => { try { return globalThis.localStorage?.getItem(ORDER_KEY) === 'stay' ? 'stay' : 'bed'; } catch { return 'bed'; } };
     let value = read();
     const tell = () => listeners.forEach(listener => listener());
-    globalThis.addEventListener?.('storage', event => { if (event.key === ORDER_KEY) { value = read(); tell(); } });
+    let originalOff = false;
+    try { originalOff = globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { /* ignore */ }
+    if (!originalOff) {
+      globalThis.addEventListener?.('storage', event => { if (event.key === ORDER_KEY) { value = read(); tell(); } });
+    }
     return Object.freeze({
       get: () => value,
       subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener); },

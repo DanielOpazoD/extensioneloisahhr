@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.942
+
+- Adelgazamiento de carga inicial en `document_end` (`-41,0 KB`) y en `ficha-view` (`-42,7 KB`) junto con cierre de listeners residuales en modo OFF (`DEC-179`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):
+  - **Protocolo operatorio bajo demanda en `ficha-reference` (`center-bundle-contract.js`, `hhr-ficha-instruments.js`):** traslada `hhr-ficha-surgical-protocol.js` (`31,1 KB`) y `hhr-ficha-surgical-protocol.css` (`11,6 KB`) fuera de `ficha-view` (`42 → 41 JS`, `18 → 17 CSS`) hacia `ficha-reference` mediante un proxy perezoso que solo carga el módulo al abrir la pestaña «Otros» o el editor de Evolución.
+  - **Deriva estructural y Recordatorios personales diferidos fuera de `manifest.json` (`manifest.json`, `center-bundle-contract.js`, `hhr-prescription-content-runtime.js`, `content-prescription-print.js`, `hhr-ficha-reminders.js`):** extrae `estado/eloisa-drift-skeleton.js` (`14,3 KB`) al paquete diferido `eloisa-drift` (se inyecta solo si ocurre un evento `hhr-eloisa-drift`) y `hhr-ficha-reminders.js` + `.css` (`26,7 KB`) al paquete `reminders` (inspecciona `hhr-ficha-memory-v1` sin despertar el service worker cuando no hay recordatorios guardados y carga a demanda al abrir el diálogo o al registrarse un recordatorio).
+  - **Cero listeners residuales en OFF y `<style>` perezoso en órdenes de exámenes (`content-prescription-print.js`, `hhr-worklist-print-column.js`, `content-exam-request-print.js`):** instancia `HhrDischargeActionsRuntime` únicamente en modo ON (desmontándolo al pasar a OFF), omite el listener `storage` de `hhr-worklist-print-column.js` en OFF e inyecta la hoja `<style>` de impresión combinada de exámenes solo cuando la ficha contiene una tabla real de solicitudes.
+
 ## 0.48.941
 
 - Modo **OFF («Eloísa original»)** en reposo real con sobrecarga prácticamente nula frente a la extensión desinstalada (`DEC-178`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible al volver a `ON`):

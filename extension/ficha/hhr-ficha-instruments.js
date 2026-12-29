@@ -594,7 +594,40 @@
       }
     };
     const authors = isolate(null, () => globalThis.HhrFichaEvolutionAuthors.create({ readNotes: shared }));
-    const surgical = isolate(null, () => globalThis.HhrFichaSurgicalProtocol?.create());
+    const createSurgicalProxy = () => {
+      let real = null, countCb = null, lastArgs = null, loading = false, disposed = false;
+      const materialize = () => {
+        if (disposed || real || typeof globalThis.HhrFichaSurgicalProtocol?.create !== 'function') return real;
+        real = globalThis.HhrFichaSurgicalProtocol?.create();
+        if (countCb) real?.onCurrentCount?.(countCb);
+        return real;
+      };
+      materialize();
+      return {
+        onCurrentCount(cb) { countCb = cb; real?.onCurrentCount?.(cb); },
+        refresh(compact, main, host) {
+          lastArgs = compact ? [compact, main, host] : null;
+          materialize()?.refresh?.(compact, main, host);
+        },
+        ensureLoaded() {
+          const inst = materialize();
+          if (inst) { if (lastArgs) inst.refresh?.(...lastArgs); inst.ensureLoaded?.(); return; }
+          if (loading || typeof prepare !== 'function') return;
+          loading = true;
+          Promise.resolve(prepare()).finally(() => {
+            loading = false;
+            const ready = materialize();
+            if (!ready || !lastArgs) return;
+            ready.refresh?.(...lastArgs);
+            ready.ensureLoaded?.();
+          });
+        },
+        mountInline(options) { return materialize()?.mountInline?.(options) || null; },
+        clear() { disposed = false; lastArgs = null; real?.clear?.(); },
+        dispose() { disposed = true; lastArgs = null; real?.clear?.(); },
+      };
+    };
+    const surgical = isolate(null, createSurgicalProxy);
     const labs = isolate(null, () => globalThis.HhrFichaLabs?.create(undefined, shared, surgical));
     const stack = isolate(null, () => globalThis.HhrFichaEvolutionStack.create({
       readNotes: shared,
@@ -682,7 +715,8 @@
         window.removeEventListener('message', onSignature);
         document.removeEventListener('visibilitychange', onVisible);
         shared.invalidate();
-        for (const view of [instruments, vitalsRescue, historyAccess, labs, surgical, stack]) isolate(null, () => view?.clear());
+        for (const view of [instruments, vitalsRescue, historyAccess, labs, stack]) isolate(null, () => view?.clear());
+        isolate(null, () => surgical?.dispose?.());
         isolate(null, () => authors?.dispose(superseded));
       },
     };

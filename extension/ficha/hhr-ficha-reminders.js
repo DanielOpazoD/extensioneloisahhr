@@ -11,7 +11,7 @@
  */
 (() => {
   'use strict';
-  if (globalThis.HhrFichaReminders) return;
+  if (globalThis.HhrFichaReminders && !globalThis.HhrFichaReminders.__lazy) return;
   const TYPE = globalThis.HhrRayenMessageContract?.types?.FICHA_MEMORY || 'RAYEN_FICHA_MEMORY';
   const STORE_KEY = 'hhr-ficha-memory-v1';
   const OWNER = 'hhrRemindersOwner';
