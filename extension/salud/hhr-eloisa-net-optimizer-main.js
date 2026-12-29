@@ -8,219 +8,25 @@
   'use strict';
   if (globalThis.HhrEloisaNetOptimizer) return;
 
-  const RAYEN_HOST_RE = /(^|\.)rayensalud\.cl$/i;
-  const FRONT_HOST = 'fichamedico.rayensalud.cl';
-  const BACK_HOST = 'fichamedicoback.rayensalud.cl';
+  const {
+    RAYEN_HOST_RE, FRONT_HOST, BACK_HOST, AUTH_ROUTE_RE, SYNC_ENC_PATH_RE, SYNC_WAIT_CAP_MS, STATIC_TTL_MS,
+    postSyncEncOf, isEmptySummaryWarm, waitSync, hashScope, readHeader, clonePlainHeaders, pickOption,
+    isJsonAccept, normalizeAcceptKey, normalizeCredsKey, isJsonContentType, ensureBackendPreconnect,
+    safeClone, buildCachedResponse, abortError, classifyRequest, buildSharedFetchArgs, buildJsonMeta,
+    emptyMetrics, addListener, createStaticStorage,
+  } = globalThis.HhrSummaryRead.net;
   const ORIGINAL_FLAG = 'hhr-eloisa-original';
-  const AUTH_ROUTE_RE = /^\/auth(?:\/|$)/i;
-
   const SESSION_TTL_MS = 4_000;
-  const STATIC_TTL_MS = 10 * 60 * 1000;
   const QUOTA_TTL_MS = 2 * 60 * 1000;
   const WARM_TTL_MS = 6_000;
   const MAX_STATIC_BYTES = 256 * 1024;
   const MAX_WARM_BYTES = 512 * 1024;
   const MAX_SMALL_BYTES = 64 * 1024;
   const MAX_MEMORY_STATIC = 32;
-  const MAX_STORAGE_STATIC = 24;
   const MAX_WARM_ENTRIES = 48;
-  const STORAGE_PREFIX = 'hhr-eloisa-static-v1:';
-
-  // Endpoints with verb-like side-effect names are never coalesced or cached, even over GET.
-  const SIDE_EFFECT_PATH_RE =
-    /\/(?:sync|discard\w*|save\w*|confirm\w*|update\w*|delete\w*|create\w*|logout|signout)(?:\/|$)/i;
-  const SETTER_PATH_RE = /\/set[A-Z]\w*(?:\/|$)/; // Case-sensitive: skips /setPhysicalFormsCache, keeps /setting.
-  const BINARY_PATH_RE = /(?:\/(?:pdf|download|report|ReportServer)\b|\.pdf$)/i;
-  const SYNC_ENC_PATH_RE = /^\/api\/encounter\/sync\/([1-9]\d{0,15})$/i;
-  const CARE_PLAN_ENC_RE = /^\/api\/carePlan(?:Medication|Procedure|AssignedCare|FreeIndication)\/([1-9]\d{0,15})(?:\/|$)/i;
-  const POST_SYNC_PATH_RES = [
-    /^\/api\/encounter\/entrySummary\/[a-zA-Z]+\/([1-9]\d{0,15})(?:\/|$)/i,
-    CARE_PLAN_ENC_RE,
-    /^\/api\/encounter\/([1-9]\d{0,15})\/(?:encounterEvent\/(?:unsigned|\d+\/getFinishRegister)|getPatientEncounterHistoryReportServer\/)/i,
-    /^\/api\/encounter\/(?:lastEncounterEvent|validateTreatment|hospitalAdmissionOrder\/getEstimatedDischarge)\/([1-9]\d{0,15})(?:\/|$)/i,
-  ];
-  const MED_PROBLEM_RE = /^\/api\/facility\/\d+\/patient\/getPatientMedicalProblem$/i;
-  const postSyncEncOf = url => {
-    if (!url || url.hostname !== BACK_HOST) return '';
-    const path = url.pathname || '';
-    for (const re of POST_SYNC_PATH_RES) { const m = re.exec(path); if (m) return m[1]; }
-    if (MED_PROBLEM_RE.test(path)) {
-      const id = url.searchParams?.get('encId') || '';
-      return /^[1-9]\d{0,15}$/.test(id) ? id : '';
-    }
-    return '';
-  };
-  const SYNC_ARM_CAP_MS = 1_200, SYNC_WAIT_CAP_MS = 6_000;
-  const EMPTY_SUMMARY_WRAP_RE = /^\{\s*"(?:data|result|items|entries|medications|procedures|assignedCares|freeIndications)"\s*:\s*(?:\[\]|null)\s*\}$/i;
-  const isEmptySummaryWarm = (pathname, text) => {
-    if (!POST_SYNC_PATH_RES[0].test(pathname || '') && !CARE_PLAN_ENC_RE.test(pathname || '')) return false;
-    const trimmed = String(text || '').trim();
-    return !trimmed || trimmed === '[]' || trimmed === '{}' || trimmed === 'null' ||
-      (trimmed.length <= 80 && EMPTY_SUMMARY_WRAP_RE.test(trimmed));
-  };
-  const waitSync = (pending, signal) => new Promise((resolve, reject) => {
-    let done = false;
-    const end = fn => { if (done) return; done = true; clearTimeout(t); signal?.removeEventListener?.('abort', onAbort); fn(); };
-    const onAbort = () => end(() => reject(abortError(signal)));
-    const t = setTimeout(() => end(resolve), SYNC_WAIT_CAP_MS);
-    signal?.addEventListener?.('abort', onAbort, { once: true });
-    pending.then(() => end(resolve), () => end(resolve));
-  });
-
-  // Strict allowlist of non-PHI facility/role catalogs verified against live Eloísa traffic.
-  const STATIC_METADATA_PATHS = Object.freeze([
-    /^\/api\/core\/setting$/i,
-    /^\/api\/login\/claim\/getAllInApp$/i,
-    /^\/api\/core\/hospitalDepartment\/facility$/i,
-    /^\/api\/core\/healthCarePractitioner\/healthCarePractitionerRole$/i,
-    /^\/api\/core\/periodicitySchemaFacility$/i,
-    /^\/api\/core\/(?:allergies|cgal_allergies|sgal_allergies|adverseReaction|severity|adverseEvent|virtualMedicalProduct)(?:\/|$)/i,
-    /^\/api\/bedManagement\/nurseStation(?:\/|$)/i,
-    /^\/api\/encounter\/informedConsent\/\d+$/i,
-  ]);
-  const QUOTA_PATH_RE = /^\/api\/evolutionaryfileblob\/getTotalUsed$/i;
-
-  /** Non-secret 32-bit FNV-1a hash used only to separate in-memory auth scopes. */
-  function hashScope(value) {
-    const str = String(value || '');
-    if (!str) return 'anon';
-    let hash = 0x811c9dc5;
-    for (let i = 0; i < str.length; i += 1) {
-      hash ^= str.charCodeAt(i);
-      hash = Math.imul(hash, 0x01000193);
-    }
-    return 's' + (hash >>> 0).toString(36);
-  }
-
-  function readHeader(headers, name) {
-    if (!headers) return '';
-    const target = name.toLowerCase();
-    try {
-      if (typeof headers.get === 'function') return headers.get(target) || '';
-      if (Array.isArray(headers)) {
-        const hit = headers.find(p => Array.isArray(p) && String(p[0] || '').toLowerCase() === target);
-        return hit ? String(hit[1] || '') : '';
-      }
-      const key = typeof headers === 'object' ? Object.keys(headers).find(k => k.toLowerCase() === target) : '';
-      return key ? String(headers[key] || '') : '';
-    } catch { return ''; }
-  }
-
-  function clonePlainHeaders(headers) {
-    const out = {};
-    if (!headers) return out;
-    try {
-      if (typeof headers.forEach === 'function') headers.forEach((v, k) => { out[String(k)] = String(v); });
-      else if (Array.isArray(headers)) {
-        for (const p of headers) if (Array.isArray(p) && p[0]) out[String(p[0])] = String(p[1] ?? '');
-      } else if (typeof headers === 'object') {
-        for (const k of Object.keys(headers)) out[k] = String(headers[k] ?? '');
-      }
-    } catch { /* ignore unreadable header bags */ }
-    return out;
-  }
-
-  const pickOption = (input, init, key, fallback = '') => {
-    if (init && key in init && init[key] !== undefined) return init[key];
-    if (input && typeof input === 'object' && key in input && input[key] !== undefined) return input[key];
-    return fallback;
-  };
-  const resolveRawUrl = input =>
-    typeof input === 'string' ? input : (input instanceof URL ? input.href : String(input?.url || ''));
-  const isJsonAccept = accept => !accept || accept.includes('json') || accept.includes('*/*');
-  const normalizeAcceptKey = accept => (isJsonAccept(accept) ? 'json' : accept);
-  const normalizeCredsKey = creds => creds || 'same-origin';
-  const AUTH_TOKEN_RE = /^(?:HSP|Bearer)\s+\S+/i, DIGIT_ID_RE = /^\d{1,12}$/;
-  const isJsonContentType = headers => {
-    const ct = readHeader(headers, 'content-type').toLowerCase();
-    return ct.includes('application/json') || ct.includes('+json');
-  };
-  function ensureBackendPreconnect(doc) {
-    const host = doc?.head || doc?.documentElement;
-    if (!host || doc.querySelector?.('link[data-hhr-preconnect="back"]')) return false;
-    for (const [rel, cross] of [['preconnect', 'anonymous'], ['dns-prefetch', '']]) {
-      const link = doc.createElement('link');
-      link.rel = rel; link.href = 'https://' + BACK_HOST;
-      if (cross) link.crossOrigin = cross;
-      link.setAttribute('data-hhr-preconnect', 'back');
-      host.appendChild(link);
-    }
-    return true;
-  }
-  const safeClone = res => (res && typeof res.clone === 'function' ? (() => { try { return res.clone(); } catch { return res; } })() : res);
-  const buildCachedResponse = (entry, ResponseCtor) => new ResponseCtor(entry.body, {
-    status: entry.status, statusText: entry.statusText || 'OK', headers: entry.headers || { 'content-type': 'application/json' },
-  });
-  function abortError(signal) {
-    if (signal && signal.reason !== undefined) return signal.reason;
-    try { return new DOMException('The operation was aborted.', 'AbortError'); }
-    catch { return Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' }); }
-  }
-
-  /** Classifies a fetch request for the optimizer. Pure helper used by runtime and tests. */
-  function classifyRequest(input, init, baseOrigin = 'https://' + FRONT_HOST) {
-    const rawUrl = resolveRawUrl(input);
-    if (!rawUrl) return { kind: 'passthrough' };
-    let parsed;
-    try { parsed = new URL(rawUrl, baseOrigin); } catch { return { kind: 'passthrough' }; }
-    if (!RAYEN_HOST_RE.test(parsed.hostname)) return { kind: 'passthrough' };
-
-    const method = String(pickOption(input, init, 'method', 'GET')).toUpperCase();
-    if (method !== 'GET') return { kind: 'mutation', url: parsed, method };
-
-    const cacheMode = String(pickOption(input, init, 'cache', '')).toLowerCase();
-    if (cacheMode === 'no-store' || cacheMode === 'reload') {
-      return { kind: 'bypass', url: parsed, reason: cacheMode };
-    }
-    if (SIDE_EFFECT_PATH_RE.test(parsed.pathname) || SETTER_PATH_RE.test(parsed.pathname) ||
-        BINARY_PATH_RE.test(parsed.pathname)) {
-      return { kind: 'bypass', url: parsed, reason: 'unsafe_path' };
-    }
-
-    const key = parsed.origin + parsed.pathname + parsed.search;
-    if (parsed.hostname === FRONT_HOST && parsed.pathname === '/api/auth/session') {
-      return { kind: 'session', url: parsed, key };
-    }
-    if (parsed.hostname === BACK_HOST && STATIC_METADATA_PATHS.some(re => re.test(parsed.pathname))) {
-      return { kind: 'static', url: parsed, key };
-    }
-    if (parsed.hostname === BACK_HOST && QUOTA_PATH_RE.test(parsed.pathname)) {
-      return { kind: 'quota', url: parsed, key };
-    }
-    if (/^\/api\//i.test(parsed.pathname)) return { kind: 'coalesce', url: parsed, key };
-    return { kind: 'passthrough', url: parsed };
-  }
-
-  const withSharedSignal = (init, sharedSignal) => {
-    const nextInit = init ? { ...init } : {};
-    if (sharedSignal) nextInit.signal = sharedSignal;
-    else delete nextInit.signal;
-    return nextInit;
-  };
-  function buildSharedFetchArgs(input, init, sharedSignal, RequestCtor) {
-    if (typeof input === 'string' || input instanceof URL) {
-      return !init && !sharedSignal ? [input] : [input, withSharedSignal(init, sharedSignal)];
-    }
-    if (input && typeof input === 'object' && typeof RequestCtor === 'function' && input instanceof RequestCtor) {
-      if (!sharedSignal && !init?.signal && !input.signal) return init ? [input, init] : [input];
-      const nextInit = withSharedSignal(init, sharedSignal);
-      try { return [new RequestCtor(input, nextInit)]; } catch { return [input.url, nextInit]; }
-    }
-    return init !== undefined ? [input, init] : [input];
-  }
-  const buildJsonMeta = (response, savedAt, extra) => {
-    const ct = readHeader(response.headers, 'content-type');
-    return {
-      status: response.status, statusText: response.statusText || 'OK',
-      headers: ct ? { 'content-type': ct } : {}, savedAt, ...extra,
-    };
-  };
-
-  const emptyMetrics = () => ({
-    coalesced: 0, staticHits: 0, sessionHits: 0, warmedLaunched: 0,
-    warmedHits: 0, retries: 0, recovered: 0, bypassed: 0, writesInvalidated: 0,
-  });
-  const addListener = set => fn => (typeof fn !== 'function' ? () => {} : (set.add(fn), () => set.delete(fn)));
+  const SYNC_ARM_CAP_MS = 1_200;
+  const AUTH_TOKEN_RE = /^(?:HSP|Bearer)\s+\S+/i;
+  const DIGIT_ID_RE = /^\d{1,12}$/;
 
   /** Creates an isolated optimizer instance bound to the given runtime dependencies. */
   function createOptimizer({
@@ -238,18 +44,10 @@
     const checkDisabled = () => (typeof isDisabled === 'function' ? Boolean(isDisabled()) : (() => {
       try { return localStorageRef?.getItem(ORIGINAL_FLAG) === '1'; } catch { return false; }
     })());
-    const storageKeys = () => {
-      const keys = [];
-      if (!sessionStorageRef) return keys;
-      try {
-        for (let i = 0; i < sessionStorageRef.length; i += 1) {
-          const key = sessionStorageRef.key(i);
-          if (key?.startsWith(STORAGE_PREFIX)) keys.push(key);
-        }
-      } catch { /* ignore */ }
-      return keys;
-    };
-    const clearStorageStatic = () => { for (const k of storageKeys()) { try { sessionStorageRef.removeItem(k); } catch { /* ignore */ } } };
+    const staticStore = createStaticStorage(sessionStorageRef, now);
+    const clearStorageStatic = staticStore.clear;
+    const readStorageStatic = staticStore.read;
+    const writeStorageStatic = staticStore.write;
     const deleteWarmSlot = (flightKey, abort = false) => {
       const item = warmBuffer.get(flightKey);
       if (!item) return null;
@@ -318,44 +116,6 @@
       inFlight.clear(); sessionCache = lastBackRequest = null;
       memoryStatic.clear(); memoryQuota.clear(); clearStorageStatic();
       emitRequestEvent({ phase: 'clear' });
-    };
-
-    const readStorageStatic = (urlKey, scope) => {
-      if (!sessionStorageRef || !scope) return null;
-      const fullKey = STORAGE_PREFIX + urlKey;
-      try {
-        const raw = sessionStorageRef.getItem(fullKey);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        if (!parsed || parsed.v !== 2 || parsed.scope !== scope || typeof parsed.body !== 'string' ||
-            !Number.isFinite(parsed.savedAt) || now() - parsed.savedAt >= STATIC_TTL_MS) {
-          sessionStorageRef.removeItem(fullKey);
-          return null;
-        }
-        return parsed;
-      } catch {
-        try { sessionStorageRef.removeItem(fullKey); } catch { /* ignore */ }
-        return null;
-      }
-    };
-
-    const writeStorageStatic = (urlKey, scope, entry) => {
-      if (!sessionStorageRef || !scope) return;
-      const fullKey = STORAGE_PREFIX + urlKey;
-      try {
-        const existing = storageKeys();
-        if (existing.length >= MAX_STORAGE_STATIC && !existing.includes(fullKey)) {
-          let oldestKey = existing[0], oldestAt = Infinity;
-          for (const key of existing) {
-            try {
-              const ts = Number(JSON.parse(sessionStorageRef.getItem(key) || '{}').savedAt) || 0;
-              if (ts < oldestAt) { oldestAt = ts; oldestKey = key; }
-            } catch { oldestKey = key; break; }
-          }
-          if (oldestKey) sessionStorageRef.removeItem(oldestKey);
-        }
-        sessionStorageRef.setItem(fullKey, JSON.stringify({ v: 2, scope, ...entry }));
-      } catch { /* QuotaExceededError or disabled storage: memory cache stays active */ }
     };
 
     const setBounded = (map, max, key, value) => {

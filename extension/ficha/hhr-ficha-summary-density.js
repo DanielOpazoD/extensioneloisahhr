@@ -291,7 +291,177 @@
     };
   }
 
+  function setPixels(el, name, pixels) {
+    const value = pixels + 'px';
+    if (el.style.getPropertyValue(name) === value) return false;
+    el.style.setProperty(name, value);
+    return true;
+  }
+
+  function positionSectionRail(slot, primary, row) {
+    const bounds = slot.getBoundingClientRect();
+    const header = primary.closest('.MuiAppBar-root') || primary;
+    const top = Math.max(0, header.getBoundingClientRect().bottom);
+    const left = Math.max(0, bounds.left);
+    const rowHeight = row.getBoundingClientRect().height;
+    const widthChanged = setPixels(row, '--hhr-section-width', Math.max(0, Math.min(bounds.width, innerWidth - left)));
+    const height = widthChanged ? row.getBoundingClientRect().height : rowHeight;
+    setPixels(row, '--hhr-section-top', top);
+    setPixels(row, '--hhr-section-left', left);
+    setPixels(slot, '--hhr-section-height', height + 4);
+    return top;
+  }
+
+  function measureSectionRail(slot, row, links, lastTarget, tabsBottom) {
+    const bounds = slot.getBoundingClientRect();
+    const left = Math.max(0, bounds.left);
+    const width = Math.max(0, Math.min(bounds.width, innerWidth - left));
+    const rowRect = row.getBoundingClientRect();
+    const scroll = lastTarget?.scroller;
+    const atEnd = scroll && scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop <= 2;
+    const visibleBottom = scroll && scroll !== document.scrollingElement
+      ? Math.min(innerHeight, scroll.getBoundingClientRect().bottom) : innerHeight;
+    const widthChanged = row.style.getPropertyValue('--hhr-section-width') !== width + 'px';
+    const heightChanged = slot.style.getPropertyValue('--hhr-section-height') !== (rowRect.height + 4) + 'px';
+    const railMoved = widthChanged || heightChanged || row.style.getPropertyValue('--hhr-section-top') !== tabsBottom + 'px';
+    const targets = [];
+    if (!railMoved) {
+      for (const [element, item] of links) {
+        const target = document.getElementById(item.id);
+        if (target) targets.push([element, target, target.getBoundingClientRect()]);
+      }
+    }
+    return { left, width, widthChanged, railMoved, rowHeight: rowRect.height, rowBottom: rowRect.bottom, atEnd, visibleBottom, targets };
+  }
+
+  function applySectionRail(slot, row, tabsBottom, railPlan) {
+    setPixels(row, '--hhr-section-width', railPlan.width);
+    const height = railPlan.widthChanged ? row.getBoundingClientRect().height : railPlan.rowHeight;
+    setPixels(row, '--hhr-section-top', tabsBottom);
+    setPixels(row, '--hhr-section-left', railPlan.left);
+    setPixels(slot, '--hhr-section-height', height + 4);
+  }
+
+  function syncActiveRailLink(row, links, lastTarget, railPlan) {
+    const boundary = (railPlan.railMoved ? row.getBoundingClientRect().bottom : railPlan.rowBottom) + 14;
+    const targets = railPlan.railMoved
+      ? [...links].map(([element, item]) => {
+        const target = document.getElementById(item.id);
+        return target ? [element, target, target.getBoundingClientRect()] : null;
+      }).filter(Boolean)
+      : railPlan.targets;
+    let pinned, crossing, upcoming;
+    for (const [element, target, rect] of targets) {
+      if ((!rect.height && !rect.width) || rect.bottom <= boundary) continue;
+      if (target === lastTarget?.target &&
+          (rect.top <= boundary + 2 || (railPlan.atEnd && rect.top < railPlan.visibleBottom))) {
+        pinned = element;
+        break;
+      }
+      if (rect.top <= boundary && (!crossing || rect.top > crossing.top)) crossing = { element, top: rect.top };
+      if (!upcoming || rect.top < upcoming.top) upcoming = { element, top: rect.top };
+    }
+    const active = pinned || crossing?.element || upcoming?.element;
+    for (const element of links.keys()) {
+      if (element !== active) element.removeAttribute('aria-current');
+      else if (element.getAttribute('aria-current') !== 'location') element.setAttribute('aria-current', 'location');
+    }
+  }
+
+  function findVerticalScroller(target) {
+    for (let parent = target.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+      if (/(auto|scroll)/.test(getComputedStyle(parent).overflowY) && parent.scrollHeight > parent.clientHeight) {
+        return parent;
+      }
+    }
+    return window;
+  }
+
+  function enhanceEvolutionMarks({ summary, visibleBodies, mark, unmark, marked, foldLower }) {
+    const next = new Set();
+    const add = (element, attribute, value = '') => { mark(element, attribute, value); next.add(element); };
+    // The ficha opened from Gestión de cuidados titles the same card «Valoración» (read 26-11-2026).
+    if (summary && globalThis.HhrEloisaMap.evolutionHeadingOf(summary)) {
+      summary.querySelectorAll(globalThis.HhrEloisaMap.select.evolutionBlocks).forEach(block => {
+        if (block.querySelector(':scope > .MuiTypography-caption') && block.querySelector(':scope > .MuiBox-root') &&
+            !block.querySelector('input,textarea,[contenteditable="true"],[role="textbox"]')) {
+          add(block, 'data-hhr-evolution-block');
+          if (block.parentElement?.matches('.MuiStack-root')) add(block.parentElement, 'data-hhr-evolution-stack');
+        }
+      });
+    }
+    const obsSection = document.getElementById('observationEntrySection');
+    if (obsSection) {
+      const obsCards = [...obsSection.querySelectorAll('.MuiCard-root')].filter(card =>
+        card.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-subheader')
+      );
+      const obsCardSet = new Set(obsCards);
+      for (const card of obsCards) {
+        add(card, 'data-hhr-obs-card');
+        const header = card.querySelector(':scope > .MuiCardHeader-root');
+        if (header && !header.querySelector('button,a,input')) add(header, 'data-hhr-obs-header', 'plain');
+        if (obsCardSet.has(card.nextElementSibling)) add(card, 'data-hhr-obs-card-prev');
+      }
+    }
+    const bodies = visibleBodies || new Set();
+    if (!visibleBodies) {
+      for (const title of document.querySelectorAll('.MuiCard-root > .MuiCardContent-root > p.MuiTypography-root')) {
+        if (foldLower(title.textContent) === 'evolucion') bodies.add(title.parentElement);
+      }
+    }
+    bodies.forEach(body => {
+      if (body.closest('#hhr-prescription-print-modal') ||
+          (!visibleBodies && !body.parentElement.getClientRects().length)) return;
+      body.querySelectorAll(':scope > .MuiStack-root > .MuiStack-root').forEach(stack => {
+        const text = stack.firstElementChild;
+        if (text?.matches('p.MuiTypography-root') &&
+            !stack.querySelector('input,textarea,[contenteditable="true"],[role="textbox"]')) {
+          add(stack, 'data-hhr-evolution-row');
+          add(text, 'data-hhr-evolution-text');
+        }
+      });
+    });
+    for (const [element, attrs] of [...marked.entries()]) {
+      if ([...attrs].some(attr => attr.startsWith('data-hhr-evolution-') || attr.startsWith('data-hhr-obs-')) &&
+          !next.has(element)) {
+        unmark(element);
+      }
+    }
+  }
+
+  function applyFichaViewAttr(viewMain, main, name) {
+    const next = main && name ? main : null;
+    if (viewMain && viewMain !== next) {
+      viewMain.removeAttribute('data-hhr-ficha-view');
+      viewMain.querySelectorAll('[data-hhr-care-form]').forEach(el => el.removeAttribute('data-hhr-care-form'));
+    }
+    // A name this copy did not give (an older copy of the extension left it on the page) is not
+    // the view on screen: the Resumen read as Alta until the page was reloaded (28-11-2026).
+    document.querySelectorAll('main[data-hhr-ficha-view]').forEach(element => {
+      if (element !== next) element.removeAttribute('data-hhr-ficha-view');
+    });
+    if (next && next.getAttribute('data-hhr-ficha-view') !== name) next.setAttribute('data-hhr-ficha-view', name);
+    if (next) {
+      for (const form of next.querySelectorAll('form.MuiStack-root')) {
+        form.toggleAttribute('data-hhr-care-form', name === 'care-execution' && Boolean(form.querySelector(':scope > h6')));
+      }
+    }
+    globalThis.HhrFichaDischarge?.refresh(name === 'discharge' ? next : null);
+    return next;
+  }
+
+  function syncBarDiagnosisMark(barDiagnosis, on) {
+    const next = on ? globalThis.HhrEloisaMap.barDiagnosisLabel(document)?.parentElement || null : null;
+    if (barDiagnosis && barDiagnosis !== next) barDiagnosis.removeAttribute('data-hhr-bar-diagnosis');
+    if (next && !next.hasAttribute('data-hhr-bar-diagnosis')) next.setAttribute('data-hhr-bar-diagnosis', '');
+    // The rest of the bar reads the name first and the patient's data under it (ficha/hhr-ficha-patient-bar.js).
+    globalThis.HhrFichaPatientBar?.refresh(on);
+    return next;
+  }
+
   globalThis.HhrFichaSummaryDensity = Object.freeze({
     create, selectedChartTab, measureLabels, sectionRail, createRecognition,
+    positionSectionRail, measureSectionRail, applySectionRail, syncActiveRailLink,
+    findVerticalScroller, enhanceEvolutionMarks, applyFichaViewAttr, syncBarDiagnosisMark,
   });
 })();

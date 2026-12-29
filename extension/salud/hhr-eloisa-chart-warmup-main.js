@@ -20,56 +20,19 @@
   'use strict';
   if (globalThis.HhrEloisaChartWarmup) return;
 
-  const BACK_ORIGIN = 'https://fichamedicoback.rayensalud.cl';
-  const BACK_HOST = 'fichamedicoback.rayensalud.cl';
-  const FRONT_HOST = 'fichamedico.rayensalud.cl';
+  const {
+    BACK_ORIGIN, BACK_HOST, FRONT_HOST, POSITIVE_ID_RE, DIGIT_PARAM_RE, AUTH_ROUTE_RE,
+    extractTemplate, materialize, buildPostSyncSeed, validateStoredTemplate,
+    extractWorklistTemplate, validateStoredWorklistUrl, worklistKindOf, extractHeaderHint,
+    findNextRouter, attemptSpaNavigate,
+  } = globalThis.HhrSummaryRead.warmup;
   const MAX_POST_SYNC_TEMPLATES = 32;
   const MAX_PRE_SYNC_TEMPLATES = 8;
   const MAX_CARE_PLAN_TEMPLATES = 8;
   const DEDUPE_TRIGGER_MS = 4_000;
 
-  const POSITIVE_ID_RE = /^[1-9]\d{0,15}$/;
-  const DIGIT_PARAM_RE = /^\d{1,12}$/;
   const HEADER_PATH_RE = /^\/api\/encounter\/patientHeaderData\/([1-9]\d{0,15})\/false$/i;
   const SYNC_PATH_RE = /^\/api\/encounter\/sync\/([1-9]\d{0,15})$/i;
-
-  const TEMPLATE_BUCKETS = Object.freeze([
-    ['pre', false, [
-      /^\/api\/encounter\/dischargeStatus\/\{encId\}$/i,
-      /^\/api\/encounter\/\{encId\}\/isolationEncounter\/\d+\/getAll$/i,
-    ]],
-    ['post', false, [
-      /^\/api\/encounter\/entrySummary\/[a-zA-Z]+\/\{encId\}(?:\/[a-zA-Z0-9_]+)*$/i,
-      /^\/api\/encounter\/\{encId\}\/encounterEvent\/(?:unsigned\/\d+\/\d+|\d+\/getFinishRegister)$/i,
-      /^\/api\/encounter\/lastEncounterEvent\/\{encId\}$/i,
-      /^\/api\/encounter\/hospitalAdmissionOrder\/getEstimatedDischarge\/\{encId\}$/i,
-      /^\/api\/facility\/\d+\/patient\/getPatientMedicalProblem$/i,
-    ]],
-    ['carePlan', true, [
-      /^\/api\/carePlan(?:Medication|Procedure|AssignedCare|FreeIndication)\/\{encId\}(?:\/\d+)*$/i,
-    ]],
-    ['history', true, [
-      /^\/api\/encounter\/\{encId\}\/getPatientEncounterHistoryReportServer\/[^/?#]+(?:\/[^/?#]+)*$/i,
-      /^\/api\/encounter\/(?:RolesHistoryEntry|categoryEntryListHistory)\/\{encId\}(?:\/\d+)*$/i,
-    ]],
-    ['antecedents', true, [
-      /^\/api\/encounter\/(?:antecedent|patientAntecedent|allergy|medicalHistory|personalHistory)[a-zA-Z]*\/\{encId\}(?:\/\d+)*$/i,
-      /^\/api\/facility\/\d+\/patient\/(?:getPatientAntecedent|getPatientMedicalHistory|getAntecedent)[a-zA-Z]*$/i,
-    ]],
-    ['careExecute', true, [
-      /^\/api\/carePlan(?:Execute|Execution|AssignedCareExecute|MedicationExecute)[a-zA-Z]*\/\{encId\}(?:\/\d+)*$/i,
-    ]],
-  ]);
-  const WORKLIST_GET_PATTERNS = Object.freeze([
-    /^\/api\/encounter\/list\/filter$/i,
-    /^\/api\/encounter\/(?:novelty|uneventful|income|recovered)NurseList\/\d+$/i,
-  ]);
-  const SAFE_WORKLIST_QUERY_KEYS = new Set([
-    'facilityId', 'facId', 'hcpId', 'healthCarePractitionerId', 'roleId',
-    'healthCarePractitionerRoleId', 'healthCarePractitionerTid', 'tid',
-    'filterType', 'nurseStationId', 'page', 'pageSize', 'limit', 'size', 'status', 'type', 'active',
-  ]);
-  const SAFE_WORKLIST_VAL_RE = /^[A-Za-z0-9_-]{0,32}$/;
   const MAX_WORKLIST_TEMPLATES = 6;
   const LINK_HOVER_DEBOUNCE_MS = 90;
   const LINK_FOCUS_DEBOUNCE_MS = 120;
@@ -78,136 +41,16 @@
   const CARE_PLAN_TAB_SELECTOR = '[data-testid="encounter-event-tab-care-plan"], #encounter-event-tab-care-plan, [role="tab"][id*="care-plan"]';
   const HISTORY_TAB_SELECTOR = '[data-testid="encounter-event-tab-history"], #encounter-event-tab-history';
   const ANTECEDENTS_TAB_SELECTOR = '[data-testid="encounter-event-tab-antecedents"], #encounter-event-tab-antecedents';
-  const SAFE_TEMPLATE_QUERY_KEYS = new Set([
-    'encId', 'facId', 'facilityId', 'hcpId', 'healthCarePractitionerId',
-    'roleId', 'healthCarePractitionerRoleId', 'healthCarePractitionerTid',
-    'isSuspended', 'days', 'limit', 'page', 'pageSize', 'size', 'status', 'type', 'active',
-  ]);
   const TAB_HOVER_DEBOUNCE_MS = 80;
   const MAX_HISTORY_TEMPLATES = 6;
   const MAX_EXTRA_TAB_TEMPLATES = 8;
   const STORAGE_KEY = 'hhr-eloisa-warmup-v1';
   const STORAGE_TTL_MS = 4 * 60 * 60 * 1000;
-  const AUTH_ROUTE_RE = /^\/auth(?:\/|$)/i;
   const HEADER_HINT_TYPE = 'HHR_PATIENT_HEADER_HINT';
   const SYNC_OK_TYPE = 'HHR_ENCOUNTER_SYNC_OK';
   const WARMUP_ENCOUNTER_TYPE = 'HHR_WARMUP_ENCOUNTER';
   const SPA_NAVIGATE_TYPE = 'HHR_SPA_NAVIGATE';
   const SPA_NAVIGATE_ACK_TYPE = 'HHR_SPA_NAVIGATE_ACK';
-
-  /** Converts a concrete episode URL into an `{encId}` template if it matches an allowlisted read-only route. */
-  function extractTemplate(url, encId) {
-    if (!url || url.hostname !== BACK_HOST || !POSITIVE_ID_RE.test(String(encId || ''))) return null;
-    const sp = url.searchParams;
-    if (sp.has('dateTimeFrom') || sp.has('dateTimeTo')) return null;
-
-    let replaced = false;
-    const segments = url.pathname.split('/').map(seg => {
-      if (seg === encId) { replaced = true; return '{encId}'; }
-      return seg;
-    });
-    const pathTemplate = segments.join('/');
-    const queryParts = [];
-    for (const [key, val] of sp.entries()) {
-      if (!SAFE_TEMPLATE_QUERY_KEYS.has(key)) return null;
-      if (key === 'encId' && val === encId) { replaced = true; queryParts.push(`${key}={encId}`); }
-      else queryParts.push(`${encodeURIComponent(key)}=${encodeURIComponent(val)}`);
-    }
-    if (!replaced) return null;
-    const fullTemplate = BACK_ORIGIN + pathTemplate + (queryParts.length ? '?' + queryParts.join('&') : '');
-
-    for (const [bucket, withKey, patterns] of TEMPLATE_BUCKETS) {
-      if (patterns.some(re => re.test(pathTemplate))) {
-        return withKey ? { bucket, pathKey: pathTemplate, template: fullTemplate } : { bucket, template: fullTemplate };
-      }
-    }
-    return null;
-  }
-
-  const materialize = (template, encId) => template.replace(/\{encId\}/g, encId);
-
-  /** High-impact post-sync seed list used only on the very first chart before live templates are learned. */
-  function buildPostSyncSeed(encId, ctx, isNursing) {
-    const base = `${BACK_ORIGIN}/api/encounter`, es = `${base}/entrySummary`;
-    const urls = [`${base}/lastEncounterEvent/${encId}`, `${base}/hospitalAdmissionOrder/getEstimatedDischarge/${encId}`];
-    if (ctx.facId) urls.push(`${BACK_ORIGIN}/api/facility/${ctx.facId}/patient/getPatientMedicalProblem?encId=${encId}`);
-    if (ctx.tid) urls.push(`${base}/${encId}/encounterEvent/${ctx.tid}/getFinishRegister`);
-    if (ctx.roleId && ctx.hcpId) {
-      const r = ctx.roleId, h = ctx.hcpId;
-      for (const form of ['DOC_GENERAL', 'VITAL_SIGNS', 'DOC_SEGMENTARY']) urls.push(`${es}/encounterFormEntry/${encId}/${r}/${form}/${h}`);
-      urls.push(`${es}/diagnosisEntry/${encId}/${r}/${r}/${h}`, `${base}/${encId}/encounterEvent/unsigned/${r}/${h}`);
-      for (const ep of ['/alertEntry/', '/medicationRequestEntry/', '/procedureOrderEntry/', '/diagnosisTestEntry/']) {
-        urls.push(`${es}${ep}${encId}/${r}/${h}`);
-      }
-      for (const ep of ['/nutritionOrderEntry/', '/restEntry/', '/shiftChangeObservationEntry/']) {
-        urls.push(`${es}${ep}${encId}/${h}`);
-      }
-      if (!isNursing) {
-        urls.push(`${es}/observationEntry/${encId}/${r}/${h}`);
-        if (ctx.tid) urls.push(`${es}/encounterFormEntry/${encId}/${r}/${ctx.tid}/${h}`, `${es}/diagnosisEntry/${encId}/${ctx.tid}/${r}/${h}`);
-      }
-    }
-    return urls;
-  }
-
-  function validateStoredTemplate(expectedBucket, rawTemplate) {
-    if (typeof rawTemplate !== 'string' || !rawTemplate.startsWith(BACK_ORIGIN + '/api/') || !rawTemplate.includes('{encId}')) return null;
-    let parsed;
-    try { parsed = new URL(rawTemplate.replace(/\{encId\}/g, '1')); } catch { return null; }
-    const learned = extractTemplate(parsed, '1');
-    return learned && learned.bucket === expectedBucket && learned.template === rawTemplate ? learned : null;
-  }
-
-  function extractWorklistTemplate(url, routePath) {
-    if (!url || url.hostname !== BACK_HOST) return null;
-    if (!WORKLIST_GET_PATTERNS.some(re => re.test(url.pathname))) return null;
-    const sp = url.searchParams;
-    if (sp.has('dateTimeFrom') || sp.has('dateTimeTo')) return null;
-    const queryParts = [];
-    for (const [key, val] of sp.entries()) {
-      if (!SAFE_WORKLIST_QUERY_KEYS.has(key) || !SAFE_WORKLIST_VAL_RE.test(val)) return null;
-      queryParts.push(`${encodeURIComponent(key)}=${encodeURIComponent(val)}`);
-    }
-    const cleanRoute = String(routePath || '').replace(/\/+$/, '');
-    const isNurseApi = /NurseList\/\d+$/i.test(url.pathname);
-    const kind = isNurseApi || cleanRoute === '/dashboard/encounter-list-nurse' ? 'nursing'
-      : cleanRoute === '/dashboard/encounter-list' ? 'medical' : '';
-    if (!kind) return null;
-    const pathKey = url.pathname + '|' + (sp.get('filterType') || '');
-    const fullUrl = BACK_ORIGIN + url.pathname + (queryParts.length ? '?' + queryParts.join('&') : '');
-    return { kind, pathKey, url: fullUrl };
-  }
-
-  function validateStoredWorklistUrl(kind, rawUrl) {
-    if (typeof rawUrl !== 'string' || !rawUrl.startsWith(BACK_ORIGIN + '/api/')) return null;
-    let parsed;
-    try { parsed = new URL(rawUrl); } catch { return null; }
-    const routePath = kind === 'nursing' ? '/dashboard/encounter-list-nurse' : '/dashboard/encounter-list';
-    const hit = extractWorklistTemplate(parsed, routePath);
-    return hit && hit.kind === kind && hit.url === rawUrl ? hit : null;
-  }
-
-  function worklistKindOf(place, eloisaMap) {
-    if (!place || !eloisaMap?.isWorklist?.(place)) return '';
-    const pathname = typeof place === 'string'
-      ? (() => { try { return new URL(place, 'https://' + FRONT_HOST).pathname; } catch { return ''; } })() : String(place.pathname || '');
-    const clean = pathname.replace(/\/+$/, '');
-    return clean === '/dashboard/encounter-list-nurse' ? 'nursing' : clean === '/dashboard/encounter-list' ? 'medical' : '';
-  }
-
-  function extractHeaderHint(encId, rawText) {
-    if (!POSITIVE_ID_RE.test(String(encId || '')) || typeof rawText !== 'string' || !rawText) return null;
-    try {
-      const parsed = JSON.parse(rawText);
-      const header = parsed && typeof parsed === 'object' ? (parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed) : null;
-      if (!header) return null;
-      const bed = String(header.bedShortName || header.bedName || '').trim().slice(0, 24);
-      const birthDate = String(header.birthDate || '').trim().slice(0, 32);
-      const est = Number(header.estimatedAge), estimatedAge = Number.isFinite(est) && est > 0 ? est : 0;
-      const ageUnit = String(header.ageUnit || '').replace(/\s+/g, ' ').trim().slice(0, 24);
-      return bed || birthDate || estimatedAge ? { encId: String(encId), bed, birthDate, estimatedAge, ageUnit } : null;
-    } catch { return null; }
-  }
 
   /** Creates an isolated chart warm-up controller attached to an optimizer instance. */
   function createWarmup({
@@ -595,46 +438,6 @@
       onRouteChange, reset: resetSession, flushPersist: () => { if (persistTimer) persistNow(); },
       stop: () => { cancelPersist(); unsubscribe(); }, stats,
     });
-  }
-
-  /** Resolves Next.js Pages Router (`window.next.router`) or App Router (`AppRouterContext` fiber value, DEC-154). */
-  function findNextRouter(win) {
-    if (typeof win?.next?.router?.push === 'function') return win.next.router;
-    const doc = win?.document;
-    if (!doc) return null;
-    const seeds = [doc.querySelector('main'), doc.querySelector('header'), doc.body?.firstElementChild, doc.body].filter(Boolean);
-    for (const seed of seeds) {
-      const key = Object.keys(seed).find(k => k.startsWith('__reactFiber$') || k.startsWith('__reactInternalInstance$'));
-      for (let f = key ? seed[key] : null, d = 0; f && d < 120; d += 1, f = f.return) {
-        const v = f.memoizedProps?.value;
-        if (v && typeof v.push === 'function' && typeof v.replace === 'function' &&
-            typeof v.refresh === 'function' && typeof v.back === 'function') return v;
-      }
-    }
-    return null;
-  }
-
-  /** Routes an allowlisted chart path through Eloísa's Next.js SPA router so in-memory warm-ups survive (DEC-096). */
-  function attemptSpaNavigate({ href, eloisaMap: mapRef, router, locationObj, onWarm } = {}) {
-    const cleanHref = typeof href === 'string' ? href.trim() : '';
-    const dest = mapRef?.chartDestination?.(cleanHref);
-    if (!dest?.[2]) return { handled: false, encId: '' };
-    const encId = String(dest[2]);
-    if (typeof onWarm === 'function') {
-      try { onWarm(encId); } catch { /* ignore */ }
-    }
-    if (typeof router?.push !== 'function') return { handled: false, encId };
-    try {
-      const pushed = router.push(cleanHref);
-      if (pushed && typeof pushed.then === 'function') {
-        pushed
-          .then(ok => { if (ok === false) locationObj?.assign?.(cleanHref); })
-          .catch(() => { locationObj?.assign?.(cleanHref); });
-      }
-      return { handled: true, encId };
-    } catch {
-      return { handled: false, encId };
-    }
   }
 
   let activeController = null;

@@ -151,7 +151,7 @@ describe('deferred Ficha Médico bundles in service worker', () => {
 
     const reference = () => worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-reference' }, sender);
     const [first, second] = await Promise.all([reference(), reference()]);
-    expect(first).toEqual({ ok: true, bundle:'ficha-reference', count:9 });
+    expect(first).toEqual({ ok: true, bundle:'ficha-reference', count:10 });
     expect(second).toEqual(first);
     expect(cssCalls.slice(7)).toEqual([{target:{tabId:42,frameIds:[0]},files:[
       'ficha/hhr-ficha-surgical-protocol.css', 'ficha/hhr-ficha-evolution-workspace.css', 'ficha/hhr-ficha-vital-history.css',
@@ -160,7 +160,7 @@ describe('deferred Ficha Médico bundles in service worker', () => {
     expect(scriptCalls[9].files).toEqual([
       'ficha/hhr-ficha-vital-analysis.js', 'ficha/hhr-ficha-radiology.js', 'ficha/hhr-ficha-surgical-protocol.js',
       'ficha/hhr-ficha-evolution-references.js',
-      'ficha/hhr-ficha-evolution-workspace.js', 'ficha/hhr-ficha-prescription-dialog.js',
+      'ficha/hhr-ficha-evolution-workspace.js', 'ficha/hhr-ficha-prescription-layout.js', 'ficha/hhr-ficha-prescription-dialog.js',
       'ficha/hhr-ficha-vital-series.js', 'ficha/hhr-ficha-vital-plot.js', 'ficha/hhr-ficha-vital-history.js',
     ]);
 

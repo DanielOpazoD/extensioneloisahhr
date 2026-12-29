@@ -16,11 +16,12 @@
     STAGE_ID, HOST_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON,
     hasVitalsGrid, vitalSurface, replacingVitals, readingRow, summaryRow, sameReadingRow,
     hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
-    hasWorklistLayoutShell, isWorklistShellUnmounted, hasEmptyWorklistBody, isWorklistTabPending,
-    hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
+    hasWorklistLayoutShell, hasEmptyWorklistBody, isWorklistTabPending,
+    createStageElement, mayReload, readReload, tabPending,
     syncDashboardView, isThemeAllowedForRoute, syncSplashMarks, readBarMetric,
-    linkWarmTarget, pointerWarmTarget, parsePatientHeaderHint,
-    requestWarmBundle, applyChromeState, checkCappedReady,
+    parsePatientHeaderHint, requestWarmBundle, applyChromeState, checkCappedReady,
+    STAGE_OBSERVER_ATTRS, inspectStageAttrRecords, setStageSizeProp,
+    readWorklistLoadSnapshot, readFichaLoadSnapshot, createHoverWarmController,
   } = globalThis.HhrFichaLoadingDom;
   const MAX_TOTAL_MS = 3500;
   const MAX_ROUND_MS = 2500;
@@ -208,8 +209,8 @@
         if (!host.isConnected) doc.body.append(host);
       }
       // Only the cover needs these measurements. Keep them through replacement and fade.
-      setStageSize('--hhr-loading-topbar', appliedChrome.topbarSize);
-      setStageSize('--hhr-loading-bar', appliedChrome.barSize);
+      setStageSizeProp(stageNode, '--hhr-loading-topbar', appliedChrome.topbarSize);
+      setStageSizeProp(stageNode, '--hhr-loading-bar', appliedChrome.barSize);
     };
 
     const syncSplashes = () => {
@@ -218,12 +219,6 @@
     };
 
     const measureBar = (el, cache, min, max, fallback) => readBarMetric(win, el, cache, min, max, fallback);
-    const setStageSize = (name, value) => {
-      const style = stageNode.style;
-      if (style.getPropertyValue(name) === value) return;
-      if (value) style.setProperty(name, value);
-      else style.removeProperty(name);
-    };
 
     const applyChrome = opts => applyChromeState({
       root, win, appliedChrome, cachedTopBar, cachedTabsBar, rootAttr: ROOT_ATTR, topbarAttr: TOPBAR_ATTR, ...opts,
@@ -364,16 +359,10 @@
         return;
       }
       const hasSplash = syncSplashes();
-      const main = doc.querySelector('main');
-      const scope = main || doc.body;
-      const header = findTopBar(doc, map);
-      const linearProgress = hasVisibleProgress(scope);
-      const tableSkeletons = hasVisibleLoader(scope, WORKLIST_SKELETON, COMPACT_WORKLIST_LOADING);
-      const compactLoading = hasCompactWorklistLoader(scope);
-      const realRows = hasRealWorklistRow(scope);
-      const visibleAlert = hasVisibleAlert(scope);
-      const emptyDoc = doc.readyState === 'loading' || (!main && !hasNonScriptBodyContent(doc));
-      const unmountedShell = isWorklistShellUnmounted(scope, header);
+      const {
+        scope, header, linearProgress, tableSkeletons, compactLoading,
+        realRows, visibleAlert, emptyDoc, unmountedShell,
+      } = readWorklistLoadSnapshot(doc, map);
       const awaitingMissingHeader = !checkCappedReady(
         Boolean(!header && !hasSplash && !visibleAlert && !realRows && !compactLoading && hasWorklistLayoutShell(scope)),
         missingHeaderSeenAt, v => { missingHeaderSeenAt = v; }, now, STYLE_CAP_MS, scheduleStyleCap
@@ -448,28 +437,12 @@
       }
 
       const hasSplash = syncSplashes();
-      const main = doc.querySelector('main');
-      const header = findTopBar(doc, map);
-      const realTab = findRealTab(doc);
-      const tabsBar = realTab?.closest?.('.MuiAppBar-root') ||
-        main?.querySelector('header.MuiAppBar-root') || null;
-      const tabSkeletons = Boolean(main?.querySelector('header.MuiAppBar-root .MuiSkeleton-root'));
-      const linearProgress = hasVisibleProgress(main);
-      const frame = main?.querySelector('[data-hhr-round="frame"]') || null;
+      const {
+        main, header, realTab, tabsBar, tabSkeletons, linearProgress, frame,
+        roundArriving, cardSkeletons, summarySelected, emptySummaryBody, emptyDoc, awaitingFichaShell,
+      } = readFichaLoadSnapshot(doc, map);
       const replacesProgress = progressGap && frame;
       progressGap = fromRouteChange && !frame && linearProgress;
-      const roundArriving = Boolean(frame?.hasAttribute('data-hhr-round-arriving'));
-      const cardSkeletons = Boolean(main?.querySelector(CARD_SKELETON));
-      const summaryTab = findSummaryTab(doc);
-      const summarySelected = summaryTab?.getAttribute('aria-selected') === 'true';
-      const emptySummaryBody = Boolean(
-        summarySelected && main && !main.querySelector(SUMMARY_CONTENT)
-      );
-      const emptyDoc = doc.readyState === 'loading' || (!main && !hasNonScriptBodyContent(doc));
-      const awaitingFichaShell = Boolean(
-        header && !realTab && !frame && !main?.querySelector(SUMMARY_CONTENT) &&
-        !hasVisibleAlert(main) && (!main || !hasVisibleText(main))
-      );
 
       if (frame && !roundSeenAt) roundSeenAt = now();
       if (hasSplash || awaitingFichaShell || tabSkeletons || linearProgress || emptySummaryBody ||
@@ -548,33 +521,16 @@
           ensureStageMounted(bodyOnly ? tabStageKind : routeKind);
           if (routeKind === 'reload') stageNode?.toggleAttribute('data-hhr-reload', true);
         }
-        for (const rec of records) {
-          if (rec.type !== 'attributes') continue;
-          // The layout has measured this row across frames. Recheck the complete
-          // summary now so the cover can leave in the same paint as the row.
-          if (rec.attributeName === 'data-hhr-ficha-theme' ||
-              (routeKind === 'worklist' && (rec.attributeName === 'data-hhr-worklist-layout' ||
-                rec.attributeName === 'data-hhr-worklist-page' || rec.attributeName === 'data-hhr-ops-header')) ||
-              ((bodyOnly || routeKind === 'ficha') && rec.target === arrivingFrame && rec.target.isConnected &&
-               rec.attributeName === 'data-hhr-round-arriving' && !rec.target.hasAttribute(rec.attributeName))) {
-            sync();
-            return;
-          }
-          if (rec.attributeName === 'data-hhr-ficha-primary') cachedTabsBar = { el: null, width: 0, bottom: 0 };
+        if (inspectStageAttrRecords(records, routeKind, arrivingFrame, () => {
+          cachedTabsBar = { el: null, width: 0, bottom: 0 };
+        })) {
+          sync();
+          return;
         }
         if (syncRaf || syncTimer || isOnlyStageMutation(records)) return;
         scheduleSync();
       });
-      observer.observe(root, {
-        childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: [
-          'data-hhr-ficha-theme', 'data-hhr-round', 'data-hhr-round-arriving', 'data-hhr-round-columns', 'aria-selected', 'aria-busy', 'hidden',
-          'aria-hidden', 'data-hhr-reading', 'data-hhr-patient-header', 'data-hhr-ops-header', 'data-hhr-ficha-primary',
-          'data-hhr-worklist-layout', 'data-hhr-worklist-page', 'data-hhr-compact-worklist',
-        ],
-      });
+      observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: STAGE_OBSERVER_ATTRS });
     };
 
     const start = ({ force = false, routeChange = false } = {}) => {
@@ -657,38 +613,11 @@
       }
     };
 
-    let hoverWarmTimer = 0, hoverWarmNode = null;
-    const cancelHoverWarm = () => {
-      if (hoverWarmTimer) { win.clearTimeout(hoverWarmTimer); hoverWarmTimer = 0; }
-      hoverWarmNode = null;
-    };
-    const scheduleLinkWarm = (event, delayMs) => {
-      if (disposed || doc.hidden) return;
-      if (event?.type === 'pointerover' && event.pointerType === 'touch') return;
-      const hit = linkWarmTarget(event?.target, map);
-      if (!hit) { if (event?.type === 'pointerover') cancelHoverWarm(); return; }
-      const [bundle, loadedGlobal, link] = hit;
-      if (requestedBundles.has(bundle) || win[loadedGlobal]) { cancelHoverWarm(); return; }
-      if (hoverWarmNode === link) return;
-      cancelHoverWarm();
-      hoverWarmNode = link;
-      hoverWarmTimer = win.setTimeout(() => {
-        hoverWarmTimer = 0;
-        if (!disposed && hoverWarmNode === link && link.isConnected) warmBundle(bundle, loadedGlobal);
-        hoverWarmNode = null;
-      }, delayMs);
-    };
-    const onPointerOver = event => scheduleLinkWarm(event, 80);
-    const onPointerOut = event => {
-      if (hoverWarmNode && !hoverWarmNode.contains(event?.relatedTarget)) cancelHoverWarm();
-    };
-    const onFocusIn = event => scheduleLinkWarm(event, 120);
-    const onPointerDown = event => {
-      if (disposed) return;
-      cancelHoverWarm();
-      const target = pointerWarmTarget(event, map, win.location?.pathname);
-      if (target) warmBundle(target[0], target[1]);
-    };
+    const hoverWarm = createHoverWarmController({
+      doc, win, map, requestedBundles, warmBundle, isDisposed: () => disposed,
+    });
+    const { onPointerOver, onPointerOut, onFocusIn, onPointerDown } = hoverWarm;
+    const cancelHoverWarm = hoverWarm.cancel;
     const queueBody = (key, isSummary, saved = false, worklist = false) => {
       if (tabTimer) win.clearTimeout(tabTimer);
       clearFade();

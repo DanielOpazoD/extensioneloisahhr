@@ -1,6 +1,7 @@
 // Behavioral tests for extension/salud/hhr-eloisa-net-optimizer-main.js (Ola A:
 // in-flight GET coalescing, static non-PHI metadata cache, and /api/auth/session micro-cache).
 import { describe, expect, it, vi } from 'vitest';
+import '../../../extension/salud/hhr-summary-read-main.js';
 import '../../../extension/salud/hhr-eloisa-net-optimizer-main.js';
 
 const optimizerApi = globalThis.HhrEloisaNetOptimizer;

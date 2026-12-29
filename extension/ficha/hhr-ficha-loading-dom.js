@@ -540,6 +540,111 @@
     return false;
   }
 
+  const STAGE_OBSERVER_ATTRS = Object.freeze([
+    'data-hhr-ficha-theme', 'data-hhr-round', 'data-hhr-round-arriving', 'data-hhr-round-columns',
+    'aria-selected', 'aria-busy', 'hidden', 'aria-hidden', 'data-hhr-reading',
+    'data-hhr-patient-header', 'data-hhr-ops-header', 'data-hhr-ficha-primary',
+    'data-hhr-worklist-layout', 'data-hhr-worklist-page', 'data-hhr-compact-worklist',
+  ]);
+
+  function inspectStageAttrRecords(records, routeKind, arrivingFrame, onPrimaryChanged) {
+    const bodyOnly = routeKind === 'tab' || routeKind === 'reload';
+    for (const rec of records) {
+      if (rec.type !== 'attributes') continue;
+      if (rec.attributeName === 'data-hhr-ficha-theme' ||
+          (routeKind === 'worklist' && (rec.attributeName === 'data-hhr-worklist-layout' ||
+            rec.attributeName === 'data-hhr-worklist-page' || rec.attributeName === 'data-hhr-ops-header')) ||
+          ((bodyOnly || routeKind === 'ficha') && rec.target === arrivingFrame && rec.target.isConnected &&
+            rec.attributeName === 'data-hhr-round-arriving' && !rec.target.hasAttribute(rec.attributeName))) {
+        return true;
+      }
+      if (rec.attributeName === 'data-hhr-ficha-primary') onPrimaryChanged();
+    }
+    return false;
+  }
+
+  function setStageSizeProp(stageNode, name, value) {
+    const style = stageNode.style;
+    if (style.getPropertyValue(name) === value) return;
+    if (value) style.setProperty(name, value);
+    else style.removeProperty(name);
+  }
+
+  function readWorklistLoadSnapshot(doc, map) {
+    const main = doc.querySelector('main');
+    const scope = main || doc.body;
+    const header = findTopBar(doc, map);
+    const linearProgress = hasVisibleProgress(scope);
+    const tableSkeletons = hasVisibleLoader(scope, WORKLIST_SKELETON, COMPACT_WORKLIST_LOADING);
+    const compactLoading = hasCompactWorklistLoader(scope);
+    const realRows = hasRealWorklistRow(scope);
+    const visibleAlert = hasVisibleAlert(scope);
+    const emptyDoc = doc.readyState === 'loading' || (!main && !hasNonScriptBodyContent(doc));
+    const unmountedShell = isWorklistShellUnmounted(scope, header);
+    return { main, scope, header, linearProgress, tableSkeletons, compactLoading, realRows, visibleAlert, emptyDoc, unmountedShell };
+  }
+
+  function readFichaLoadSnapshot(doc, map) {
+    const main = doc.querySelector('main');
+    const header = findTopBar(doc, map);
+    const realTab = findRealTab(doc);
+    const tabsBar = realTab?.closest?.('.MuiAppBar-root') || main?.querySelector('header.MuiAppBar-root') || null;
+    const tabSkeletons = Boolean(main?.querySelector('header.MuiAppBar-root .MuiSkeleton-root'));
+    const linearProgress = hasVisibleProgress(main);
+    const frame = main?.querySelector('[data-hhr-round="frame"]') || null;
+    const roundArriving = Boolean(frame?.hasAttribute('data-hhr-round-arriving'));
+    const cardSkeletons = Boolean(main?.querySelector(CARD_SKELETON));
+    const summaryTab = findSummaryTab(doc);
+    const summarySelected = summaryTab?.getAttribute('aria-selected') === 'true';
+    const emptySummaryBody = Boolean(summarySelected && main && !main.querySelector(SUMMARY_CONTENT));
+    const emptyDoc = doc.readyState === 'loading' || (!main && !hasNonScriptBodyContent(doc));
+    const awaitingFichaShell = Boolean(
+      header && !realTab && !frame && !main?.querySelector(SUMMARY_CONTENT) &&
+      !hasVisibleAlert(main) && (!main || !hasVisibleText(main))
+    );
+    return {
+      main, header, realTab, tabsBar, tabSkeletons, linearProgress, frame,
+      roundArriving, cardSkeletons, summarySelected, emptySummaryBody, emptyDoc, awaitingFichaShell,
+    };
+  }
+
+  function createHoverWarmController({ doc, win, map, requestedBundles, warmBundle, isDisposed }) {
+    let hoverWarmTimer = 0;
+    let hoverWarmNode = null;
+    const cancel = () => {
+      if (hoverWarmTimer) { win.clearTimeout(hoverWarmTimer); hoverWarmTimer = 0; }
+      hoverWarmNode = null;
+    };
+    const schedule = (event, delayMs) => {
+      if (isDisposed() || doc.hidden) return;
+      if (event?.type === 'pointerover' && event.pointerType === 'touch') return;
+      const hit = linkWarmTarget(event?.target, map);
+      if (!hit) { if (event?.type === 'pointerover') cancel(); return; }
+      const [bundle, loadedGlobal, link] = hit;
+      if (requestedBundles.has(bundle) || win[loadedGlobal]) { cancel(); return; }
+      if (hoverWarmNode === link) return;
+      cancel();
+      hoverWarmNode = link;
+      hoverWarmTimer = win.setTimeout(() => {
+        hoverWarmTimer = 0;
+        if (!isDisposed() && hoverWarmNode === link && link.isConnected) warmBundle(bundle, loadedGlobal);
+        hoverWarmNode = null;
+      }, delayMs);
+    };
+    return {
+      cancel,
+      onPointerOver: event => schedule(event, 80),
+      onPointerOut: event => { if (hoverWarmNode && !hoverWarmNode.contains(event?.relatedTarget)) cancel(); },
+      onFocusIn: event => schedule(event, 120),
+      onPointerDown: event => {
+        if (isDisposed()) return;
+        cancel();
+        const target = pointerWarmTarget(event, map, win.location?.pathname);
+        if (target) warmBundle(target[0], target[1]);
+      },
+    };
+  }
+
   globalThis.HhrFichaLoadingDom = Object.freeze({
     SPLASH_SELECTOR, ACCOUNT_TRIGGER, SUMMARY_CONTENT, findRealTab, findSummaryTab, isSummaryTabNode, isKnownChartTab, isWorklistTabNode,
     hasNativeAccountBtn, hasPatientHeaderStack, findTopBar, findSplashContainer, isOnlyStageMutation,
@@ -551,5 +656,7 @@
     syncDashboardView, isThemeAllowedForRoute, syncSplashMarks, readBarMetric,
     linkWarmTarget, pointerWarmTarget, parsePatientHeaderHint,
     requestWarmBundle, applyChromeState, checkCappedReady,
+    STAGE_OBSERVER_ATTRS, inspectStageAttrRecords, setStageSizeProp,
+    readWorklistLoadSnapshot, readFichaLoadSnapshot, createHoverWarmController,
   });
 })();

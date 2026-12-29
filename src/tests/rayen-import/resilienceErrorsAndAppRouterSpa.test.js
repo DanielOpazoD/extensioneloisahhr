@@ -12,6 +12,7 @@ import '../../../extension/centro/hhr-prescription-content-runtime.js';
 import '../../../extension/salud/relay-reinjection-runtime.js';
 import '../../../extension/ficha/hhr-ficha-instruments.js';
 import '../../../extension/ficha/hhr-ficha-reminders.js';
+import '../../../extension/salud/hhr-summary-read-main.js';
 import '../../../extension/salud/hhr-eloisa-chart-warmup-main.js';
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));

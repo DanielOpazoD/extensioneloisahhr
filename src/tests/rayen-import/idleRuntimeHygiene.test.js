@@ -187,6 +187,7 @@ describe('higiene de runtime ocioso (DEC-112)', () => {
       window.history.replaceState(null, '', '/dashboard/encounter-list/141121');
       // 1. MAIN-world scripts must leave fetch, XHR, history, and input/textarea setters 100% untouched.
       for (const file of [
+        'salud/hhr-summary-read-main.js',
         'salud/hhr-eloisa-net-optimizer-main.js',
         'salud/hhr-eloisa-chart-warmup-main.js',
         'ficha/hhr-plan-page-size-main.js',
