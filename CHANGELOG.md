@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.955
+
+- **Cero duplicación intermitente del botón «Escalas HHR» en el modal de Evolución (`DEC-189`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):**
+  - En `clinico/clinical-checklist-dialog.js` y `clinico/clinical-checklist-loader.js`, cada instancia reclama un token de propiedad único (`data-hhr-checklist-owner`), comprueba vigencia de token y de `chrome.runtime.id` (`owned()` / `runtimeAlive()`) y se retira de inmediato al detectar relevo por una nueva instancia tras recargar o actualizar la extensión sin F5 (desconectando `watchTree`, `popstate`, `hhr:fichamedico-locationchange` y `chrome.storage.onChanged`, y retirando cualquier `.hhr-checklist-launcher` huérfano dentro de `.hhr-writing-actions`).
+
 ## 0.48.954
 
 - **Continuidad al guardar/suspender/validar indicaciones, modal de Fármacos sin alertas rojas prematuras, Antecedentes en Centro HHR y solución del falso vacío de fármacos en el selector de pacientes (`DEC-188`; 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):**

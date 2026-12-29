@@ -11,6 +11,8 @@
   const KEY = 'hhr-clinical-checklists-enabled';
   const ROUTE_EVENTS = ['popstate', 'hashchange', 'hhr:fichamedico-locationchange'];
   const route = () => globalThis.HhrClinicalFormatters.resolveEncounterId(location.href);
+  const hadRuntimeId = Boolean(globalThis.chrome?.runtime?.id);
+  const runtimeAlive = () => !hadRuntimeId || Boolean(globalThis.chrome?.runtime?.id);
   let enabled = false;
   let persistedRevision = 0;
   let loading = null;
@@ -61,7 +63,8 @@
   };
 
   function checkRoute() {
-    if (retired || !enabled) return;
+    if (retired || !runtimeAlive()) { retire(); return; }
+    if (!enabled) return;
     if (globalThis.hhrClinicalChecklistDialogInstalled) {
       retire();
       return;
@@ -110,6 +113,7 @@
   };
 
   function onStorageChanged(changes, area) {
+    if (!runtimeAlive()) { retire(); return; }
     if (area === 'local' && Object.hasOwn(changes, KEY)) {
       persistedRevision += 1;
       updateEnabled(changes[KEY].newValue);

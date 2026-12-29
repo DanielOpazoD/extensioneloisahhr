@@ -2,7 +2,13 @@
   'use strict';
   if (globalThis.hhrClinicalChecklistDialogInstalled || !globalThis.HhrChecklistActions || !globalThis.HhrChecklistBraden) return;
   globalThis.hhrClinicalChecklistDialogInstalled = true;
-  document.querySelectorAll('[data-hhr-checklist="' + chrome.runtime.id + '"]').forEach(el => el.remove());
+  const OWNER = 'hhrChecklistOwner';
+  const token = Math.random().toString(36).slice(2);
+  const hadRuntimeId = Boolean(globalThis.chrome?.runtime?.id);
+  const owned = () => document.documentElement?.dataset?.[OWNER] === token &&
+    (!hadRuntimeId || Boolean(globalThis.chrome?.runtime?.id));
+  document.documentElement.dataset[OWNER] = token;
+  document.querySelectorAll('[data-hhr-checklist], .hhr-checklist-launcher').forEach(el => el.remove());
 
   const key = 'hhr-clinical-checklists-enabled';
   const route = () => globalThis.HhrClinicalFormatters.resolveEncounterId(location.href);
@@ -20,6 +26,8 @@
     session,
     insertedReceipt,
     stopWatch = null,
+    stopOwnerWatch = null,
+    retired = false,
     persistedRevision = 0;
 
   const make = (tag, text) => {
@@ -34,7 +42,7 @@
     el.addEventListener('click', click);
     return el;
   };
-  const current = state => enabled && state === session && route() === state.episode;
+  const current = state => !retired && owned() && enabled && state === session && route() === state.episode;
   const nextFrame = () =>
     typeof requestAnimationFrame === 'function'
       ? new Promise(resolve => requestAnimationFrame(() => resolve()))
@@ -211,7 +219,27 @@
     }
   }
 
+  function retire() {
+    if (retired) return;
+    retired = true;
+    enabled = false;
+    stopWatch?.();
+    stopWatch = null;
+    stopOwnerWatch?.();
+    stopOwnerWatch = null;
+    window.removeEventListener('popstate', refresh);
+    window.removeEventListener('hhr:fichamedico-locationchange', refresh);
+    try { chrome.storage?.onChanged?.removeListener?.(onStorageChanged); } catch { /* Invalidated context. */ }
+    drafts.clear();
+    session = null;
+    insertedReceipt = null;
+    close(false);
+    launcher?.root.remove();
+    launcher = null;
+  }
+
   function openInstrument(templateId, encounter) {
+    if (!owned()) { retire(); return 'Recarga la pestaña de Eloísa para continuar.'; }
     if (route() !== encounter) return 'Cambió el episodio en Eloísa.';
     if (!enabled) return 'Activa Escalas en Centro HHR para aplicar el instrumento.';
     if (!['braden', 'falls'].includes(templateId) && !falls?.templateFor(templateId) && !braden?.isBundledBraden(templateId)) {
@@ -223,6 +251,7 @@
   }
 
   async function open(preferredMode = null) {
+    if (!owned()) { retire(); return; }
     const episode = route();
     if (!enabled || !episode || session?.busy) return;
     const nativeDialogs = evo.dialogs();
@@ -296,6 +325,7 @@
   }
 
   function refresh() {
+    if (retired || !owned()) { retire(); return; }
     const episode = route();
     if (launcher && launcherEpisode !== episode) {
       launcher.root.remove();
@@ -330,6 +360,9 @@
         },
       });
     }
+    for (const stray of host.querySelectorAll('.hhr-checklist-launcher')) {
+      if (stray !== launcher.root) stray.remove();
+    }
     if (launcher.root.parentElement !== host) {
       if (host.classList.contains('hhr-writing-actions')) host.prepend(launcher.root);
       else host.append(launcher.root);
@@ -341,11 +374,15 @@
   }
 
   function display(on) {
+    if (retired || !owned()) { retire(); return; }
     enabled = on === true;
     stopWatch?.();
     stopWatch = null;
     if (enabled) {
-      stopWatch = globalThis.HhrDomObserverHub.watchTree(() => { if (enabled) refresh(); }, {
+      stopWatch = globalThis.HhrDomObserverHub.watchTree(() => {
+        if (!owned()) { retire(); return; }
+        if (enabled) refresh();
+      }, {
         attributes: ['open', 'hidden', 'aria-hidden', 'inert'],
         coalesce: 'raf',
         ignoreNoise: true,
@@ -354,20 +391,25 @@
     refresh();
   }
 
-  chrome.storage.onChanged.addListener((changes, area) => {
+  function onStorageChanged(changes, area) {
+    if (!owned()) { retire(); return; }
     if (area === 'local' && Object.hasOwn(changes, key)) {
       persistedRevision++;
       display(changes[key].newValue);
     }
-  });
+  }
+  stopOwnerWatch = globalThis.HhrDomObserverHub?.watchRootAttribute?.('data-hhr-checklist-owner', () => {
+    if (!owned()) retire();
+  }) || null;
+  chrome.storage.onChanged.addListener(onStorageChanged);
   const revision = persistedRevision;
   void chrome.storage.local
     .get(key)
     .then(data => {
-      if (revision === persistedRevision) display(data[key]);
+      if (owned() && revision === persistedRevision) display(data[key]);
     })
     .catch(() => {});
   window.addEventListener('popstate', refresh);
   window.addEventListener('hhr:fichamedico-locationchange', refresh);
-  globalThis.HhrChecklistDialog = Object.freeze({ openInstrument, get enabled() { return enabled; } });
+  globalThis.HhrChecklistDialog = Object.freeze({ openInstrument, get enabled() { return !retired && owned() && enabled; } });
 })();
