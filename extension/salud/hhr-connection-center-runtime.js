@@ -208,6 +208,22 @@
       return request;
     };
 
+    const renderSource = (card, source, fallbackName) => {
+      const ready = source && source.status === 'ready';
+      const stale = source && source.status === 'stale';
+      card.className = card.className.replace(/\s+is-(?:ready|stale|missing)/g, '') +
+        (ready ? ' is-ready' : stale ? ' is-stale' : ' is-missing');
+      card.querySelector('.hhr-connection-status').textContent = actionModel.sourceLabel(source);
+      const identity = source && source.identity || {};
+      const name = identity.fullName || identity.username || fallbackName;
+      const user = card.querySelector('.hhr-connection-user');
+      user.childNodes[0].nodeValue = name || 'Cuenta no identificada';
+      const role = identity.role || '';
+      user.querySelector('.hhr-connection-detail').textContent = ready
+        ? [role, connectionTimeLabel(source)].filter(Boolean).join(' · ')
+        : String(source && source.message || 'Inicia sesión para continuar.');
+    };
+
     const renderConnectionCenter = (root, _encId) => {
       if (runtimeDisposed || !root) return;
       disposePanel(root, { invalidateBadgeCache: false });
@@ -298,14 +314,26 @@
         feedback.className = 'hhr-connection-feedback' + (error ? ' is-error' : '');
         setLiveRegion(feedback, message, error ? 'error' : '');
       };
-      const renderSource = (card, source, fallbackName) =>
-        presentation.renderSource(card, source, fallbackName, actionModel, connectionTimeLabel);
       const readReport = provided => provided ? Promise.resolve(provided) : sendMessage({ type: runtimeMessages.EXTENSION_HEALTH_REQUEST });
       const reportOption = options => options && options.report;
-      const renderUnavailable = transportFailed => {
-        presentation.renderPanelUnavailable({
-          extensionCard, fichaCard, camasCard, hhrCard, connect, repair, forget, transportFailed,
+      const renderPanelUnavailable = transportFailed => {
+        [extensionCard, fichaCard, camasCard, hhrCard].forEach((card, index) => {
+          card.classList.remove('is-ready', 'is-stale');
+          card.classList.add('is-missing');
+          card.querySelector('.hhr-connection-status').textContent = index === 0 && transportFailed
+            ? 'Sin respuesta' : 'No comprobado';
         });
+        [[fichaCard, 'Sesión clínica'], [camasCard, 'Cuenta Rayen'], [hhrCard, 'Enlace con el censo']]
+          .forEach(([card, label]) => {
+            const user = card.querySelector('.hhr-connection-user');
+            user.childNodes[0].nodeValue = label;
+            user.querySelector('.hhr-connection-detail').textContent = 'Pendiente de comprobación.';
+          });
+        extensionCard.querySelector('.hhr-connection-detail').textContent = transportFailed
+          ? 'Comprueba la extensión en Chrome y reintenta.' : 'Reintenta la comprobación.';
+        connect.hidden = true;
+        repair.hidden = true;
+        forget.hidden = true;
         [openFicha, openCamas, openHhr].forEach(link => { if (link) link.hidden = true; });
         latestReport = null;
         renderDriftNotice(driftNotice, null);
@@ -325,7 +353,7 @@
         refresh.disabled = false;
         if (presentation.isUnavailable(report)) {
           const connectionFailed = presentation.isTransportFailure(report, transportFailed);
-          renderUnavailable(connectionFailed);
+          renderPanelUnavailable(connectionFailed);
           setFeedback(connectionFailed
             ? 'La extensión no responde. Comprueba su estado en Chrome y pulsa Actualizar estado.'
             : (report && report.error) || 'No se pudo comprobar la conexión.', true);

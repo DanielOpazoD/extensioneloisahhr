@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.946
+
+- Adelgazamiento selectivo de CSS (`document_start`, `-6,0 KiB`) y JS (`document_end`, `-2,0 KiB`), junto con descompresión interna de los últimos 4 módulos cercanos al techo de 800 líneas (0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):
+  - **CSS diferido a `ficha-view` sin destellos (`-6.113 B` fuera de `document_start`):** traslada las reglas de marcadores de ronda (`[data-hhr-round-placeholder]`, `-2.551 B`) de `ficha/hhr-ficha-loading.css` a `ficha/hhr-ficha-round-layout.css` y las de la pestaña Antecedentes (`main[data-hhr-ficha-view="antecedents"]`, `-3.562 B`) de `ficha/hhr-ficha-views.css` a `ficha/hhr-ficha-themes.css`, conservando cascada y `@media screen`.
+  - **JS del centro de conexiones diferido (`-2.079 B` fuera de `document_end`):** traslada `renderSource` y `renderPanelUnavailable` desde `salud/hhr-connection-presentation.js` hacia el paquete diferido existente `salud/hhr-connection-center-runtime.js`, manteniendo intactos el badge de la barra superior y el indicador de Gestión de Camas.
+  - **Descompresión interna segura de 4 módulos (`-77` líneas netas sin divisiones artificiales):** `ficha/hhr-ficha-prescription-dialog.js` (`785 → 768 L`), `salud/hhr-eloisa-net-optimizer-main.js` (`783 → 758 L`), `clinico/clinical-score-runtime.js` (`782 → 768 L`, opciones GET por petición sin cachear credenciales) y `salud/hhr-eloisa-chart-warmup-main.js` (`778 → 757 L`).
+
 ## 0.48.945
 
 - Endurecimiento del Service Worker en modo **OFF («Eloísa original»)** y cierre de higiene residual al arrancar o navegar (`DEC-180`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):

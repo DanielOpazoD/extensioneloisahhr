@@ -51,6 +51,8 @@ const loadClinicalScoreRuntime = () => {
     context as unknown as {
       HhrClinicalScoreRuntime: {
         create: (dependencies: Record<string, unknown>) => {
+          fetchCudyrDefinitions: (info: Record<string, string>) => Promise<Record<string, unknown>>;
+          getScaleDefinition: (instrument: string, info: Record<string, string>) => Promise<Record<string, unknown>>;
           handleCudyrCategoriesRequest: (
             request?: Record<string, unknown>
           ) => Promise<Record<string, unknown>>;
@@ -767,6 +769,35 @@ describe('Gestión de Camas CUDYR normalizer', () => {
       '901',
       '999',
     ]);
+  });
+
+  it('builds fresh GET options for each worklist, CUDYR form, catalog and validated schema request', async () => {
+    const info = { apiOrigin: 'https://example.invalid', facId: '3', practitionerRoleId: '2', token: 'sesion-a' };
+    const fetchWithTimeout = vi.fn(async (url: string, _options: RequestInit) => {
+      if (url.endsWith('/Form/9')) return { ok: false, status: 403 };
+      const rows = url.includes('/api/Form?') ? [{ id: 'x', name: 'Braden' }, { id: 9, name: 'Braden' }] : [];
+      return { ok: true, status: 200, json: async () => rows };
+    });
+    const runtime = loadClinicalScoreRuntime().create(
+      createRuntimeDependencies({ fetchWithTimeout, getFichaFetchInfo: async () => ({ info }) })
+    );
+    expect(await runtime.handleCudyrCategoriesRequest()).toMatchObject({ ok: true, source: 'ficha_medico' });
+    info.token = 'sesion-b';
+    expect(await runtime.fetchCudyrDefinitions(info)).toEqual({ rows: [] });
+    expect(await runtime.getScaleDefinition('BRADEN', info)).toEqual({ error: expect.any(String) });
+
+    const requests = fetchWithTimeout.mock.calls;
+    expect(requests).toHaveLength(6);
+    expect(requests[5][0].endsWith('/Form/9')).toBe(true);
+    expect(new Set(requests.map(([, options]) => options.headers)).size).toBe(requests.length);
+    requests.forEach(([, options], index) => {
+      expect(options.method ?? 'GET').toBe('GET');
+      expect(options).toMatchObject({
+        headers: { Authorization: index < 3 ? 'sesion-a' : 'sesion-b', Accept: 'application/json' },
+        credentials: 'omit',
+        cache: 'no-store',
+      });
+    });
   });
 
   it('shares a single-use recent /beds handoff slot strictly for the same verified session within TTL', async () => {

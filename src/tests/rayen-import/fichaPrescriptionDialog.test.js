@@ -157,6 +157,32 @@ describe('rediseño compacto y modo continuo de «Indicaciones - Fármacos» (DE
     expect(openCount).toBe(2);
   });
 
+  it('conserva el contador y enfoca el siguiente campo editable si el medicamento está deshabilitado (DEC-175)', async () => {
+    const mount = () => {
+      document.body.insertAdjacentHTML('beforeend', buildRxModal());
+      const drug = document.getElementById('rx-drug-input');
+      drug.disabled = true;
+      drug.insertAdjacentHTML('beforebegin', '<input class="MuiSelect-nativeInput" value="interno">');
+      globalThis.HhrFichaDialogs.scan();
+    };
+    const submitAndClose = async () => {
+      document.getElementById('rx-drug-input').form.dispatchEvent(new Event('submit', { bubbles: true }));
+      document.querySelector('.MuiDialog-root').remove();
+      globalThis.HhrFichaDialogs.scan();
+      await vi.advanceTimersByTimeAsync(120);
+    };
+    buildSpeedDial(mount);
+    mount();
+    document.getElementById('rx-drug-input').value = 'Fármaco A';
+    await submitAndClose();
+    expect(document.querySelector('.hhr-rx-status').textContent).toBe('Agregado: Fármaco A');
+    expect(document.activeElement).toBe(document.querySelector('textarea'));
+
+    document.querySelector('textarea').value = '  Segunda   indicación  ';
+    await submitAndClose();
+    expect(document.querySelector('.hhr-rx-status').textContent).toBe('2 agregados · último: Segunda indicación');
+  });
+
   it('no reabre si «Seguir agregando» está desactivado, si aparece un error o si cambia el episodio (DEC-175)', async () => {
     const reopenSpy = vi.fn();
     buildSpeedDial(reopenSpy);

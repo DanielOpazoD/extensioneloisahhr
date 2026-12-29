@@ -8,6 +8,11 @@
   'use strict';
 
   const CLINICAL_FORMS_ORIGIN = 'https://formulariosclinicosback.rayensalud.cl';
+  const fichaGetOptions = info => ({
+    headers: { Authorization: info.token, Accept: 'application/json' },
+    credentials: 'omit',
+    cache: 'no-store',
+  });
   const readJsonTimed = res => (typeof root.HhrExtensionRuntime?.readBodyTimed === 'function'
     ? root.HhrExtensionRuntime.readBodyTimed(res, 'json', 45000) : res.json());
   const CUDYR_MENTAL_DEPARTMENT_IDS = new Set(['45', '46', '47', '49', '50', '51']);
@@ -114,14 +119,8 @@
       // All three reads are independent. Keep their declared precedence when merging,
       // without multiplying the per-request timeout by the number of lists.
       const results = await Promise.allSettled(nursingWorklists.map(async list => {
-        const response = await fetchWithTimeout(
-          `${info.apiOrigin}/api/encounter/${list}/${encodeURIComponent(info.facId)}`,
-          {
-            headers: { Authorization: info.token, Accept: 'application/json' },
-            credentials: 'omit',
-            cache: 'no-store',
-          }
-        );
+        const url = `${info.apiOrigin}/api/encounter/${list}/${encodeURIComponent(info.facId)}`;
+        const response = await fetchWithTimeout(url, fichaGetOptions(info));
         if (!response.ok) throw new Error('CUDYR worklist unavailable');
         const rows = await readJsonTimed(response);
         if (!Array.isArray(rows)) throw new Error('Invalid CUDYR worklist');
@@ -351,14 +350,8 @@
 
     const fetchCudyrDefinitions = async info => {
       try {
-        const response = await fetchWithTimeout(
-          `${info.apiOrigin}/api/categorizationForm/getAllCategorizationForm`,
-          {
-            headers: { Authorization: info.token, Accept: 'application/json' },
-            credentials: 'omit',
-            cache: 'no-store',
-          }
-        );
+        const url = `${info.apiOrigin}/api/categorizationForm/getAllCategorizationForm`;
+        const response = await fetchWithTimeout(url, fichaGetOptions(info));
         if (!response.ok) return { error: 'Eloísa respondió HTTP ' + response.status + ' al leer CUDYR.' };
         const rows = await readJsonTimed(response);
         return { rows: Array.isArray(rows) ? rows : [] };
@@ -379,11 +372,7 @@
         const url = new URL('/api/Form', CLINICAL_FORMS_ORIGIN);
         url.searchParams.set('hcpr_id', info.practitionerRoleId);
         url.searchParams.set('fac_id', info.facId);
-        const response = await fetchWithTimeout(url.toString(), {
-          headers: { Authorization: info.token, Accept: 'application/json' },
-          credentials: 'omit',
-          cache: 'no-store',
-        });
+        const response = await fetchWithTimeout(url.toString(), fichaGetOptions(info));
         if (!response.ok) return { error: 'Formularios Clínicos respondió HTTP ' + response.status + '.' };
         return { forms: normalizeApiArray(await readJsonTimed(response)) };
       } catch (error) {
@@ -394,11 +383,8 @@
     const fetchClinicalFormSchema = async (formId, info) => {
       if (!/^\d+$/.test(String(formId || ''))) return { error: 'El instrumento seleccionado no es válido.' };
       try {
-        const response = await fetchWithTimeout(`${CLINICAL_FORMS_ORIGIN}/api/Form/${encodeURIComponent(formId)}`, {
-          headers: { Authorization: info.token, Accept: 'application/json' },
-          credentials: 'omit',
-          cache: 'no-store',
-        });
+        const url = `${CLINICAL_FORMS_ORIGIN}/api/Form/${encodeURIComponent(formId)}`;
+        const response = await fetchWithTimeout(url, fichaGetOptions(info));
         if (!response.ok) return { error: 'Formularios Clínicos respondió HTTP ' + response.status + '.' };
         const payload = await readJsonTimed(response);
         return { schema: payload && payload.data ? payload.data : payload };

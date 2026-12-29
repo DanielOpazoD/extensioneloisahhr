@@ -42,41 +42,6 @@
       ],
     };
   };
-  const renderSource = (card, source, fallbackName, actionModel, connectionTimeLabel) => {
-    const ready = source && source.status === 'ready';
-    const stale = source && source.status === 'stale';
-    card.className = card.className.replace(/\s+is-(?:ready|stale|missing)/g, '') +
-      (ready ? ' is-ready' : stale ? ' is-stale' : ' is-missing');
-    card.querySelector('.hhr-connection-status').textContent = actionModel.sourceLabel(source);
-    const identity = source && source.identity || {};
-    const name = identity.fullName || identity.username || fallbackName;
-    const user = card.querySelector('.hhr-connection-user');
-    user.childNodes[0].nodeValue = name || 'Cuenta no identificada';
-    const role = identity.role || '';
-    user.querySelector('.hhr-connection-detail').textContent = ready
-      ? [role, connectionTimeLabel(source)].filter(Boolean).join(' · ')
-      : String(source && source.message || 'Inicia sesión para continuar.');
-  };
-  const renderPanelUnavailable = ({ extensionCard, fichaCard, camasCard, hhrCard,
-    connect, repair, forget, transportFailed }) => {
-    [extensionCard, fichaCard, camasCard, hhrCard].forEach((card, index) => {
-      card.classList.remove('is-ready', 'is-stale');
-      card.classList.add('is-missing');
-      card.querySelector('.hhr-connection-status').textContent = index === 0 && transportFailed
-        ? 'Sin respuesta' : 'No comprobado';
-    });
-    [[fichaCard, 'Sesión clínica'], [camasCard, 'Cuenta Rayen'], [hhrCard, 'Enlace con el censo']]
-      .forEach(([card, label]) => {
-        const user = card.querySelector('.hhr-connection-user');
-        user.childNodes[0].nodeValue = label;
-        user.querySelector('.hhr-connection-detail').textContent = 'Pendiente de comprobación.';
-      });
-    extensionCard.querySelector('.hhr-connection-detail').textContent = transportFailed
-      ? 'Comprueba la extensión en Chrome y reintenta.' : 'Reintenta la comprobación.';
-    connect.hidden = true;
-    repair.hidden = true;
-    forget.hidden = true;
-  };
   const renderBadgeReport = (bar, report, { connectionInitials, connectionTimeLabel }) => {
     const part = selector => bar.__hhrRoot?.querySelector(selector);
     const button = part('.hhr-ops-session');
@@ -171,7 +136,7 @@
       'Esta pestaña perdió el enlace con la extensión. Ábrela nuevamente desde una conexión vigente.';
   };
   root.HhrConnectionPresentation = Object.freeze({
-    readHealth, isTransportFailure, isUnavailable, capabilities, renderSource, renderPanelUnavailable,
+    readHealth, isTransportFailure, isUnavailable, capabilities,
     renderBadgeReport, renderBadgeUnavailable, renderIndicatorUnavailable,
   });
 })(typeof self !== 'undefined' ? self : globalThis);

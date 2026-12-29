@@ -86,6 +86,13 @@ describe('Centro HHR directed repair report', () => {
     ).toBe('Sesión reparada');
     expect(root.querySelectorAll('.hhr-connection-icon svg')).toHaveLength(4);
     expect((root.querySelector('[data-connection-drift]') as HTMLElement)?.hidden).toBe(true);
+
+    sendMessage.mockRejectedValueOnce(new Error('Sin enlace'));
+    root.querySelector<HTMLButtonElement>('.hhr-connection-refresh')?.click();
+    await vi.waitFor(() => expect(root.querySelectorAll('.hhr-connection-card.is-missing')).toHaveLength(4));
+    expect(root.querySelector('.hhr-connection-extension .hhr-connection-status')?.textContent).toBe('Sin respuesta');
+    expect(root.querySelector('.hhr-connection-ficha .hhr-connection-user')?.firstChild?.nodeValue).toBe('Sesión clínica');
+    expect(root.querySelector('.hhr-connection-forget:not([hidden])')).toBeNull();
     runtime.dispose();
   });
 

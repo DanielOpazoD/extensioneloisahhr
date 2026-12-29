@@ -27,6 +27,9 @@
   const SELECT_LISTBOX_SEL = '.MuiPopover-root [role="listbox"], .MuiMenu-paper [role="listbox"],' +
     ' .MuiPopover-root [role="menu"], .MuiMenu-paper [role="menu"]';
   const { select, words, episodeOf } = globalThis.HhrEloisaMap;
+  const ANTHRO_SEL = '[data-hhr-dialog-part="anthropometry"], [data-hhr-discharge-part="anthropometry"]';
+  const INPUT_SEL = 'input:not([type="hidden"]):not(.MuiSelect-nativeInput)';
+  const VALUE_FIELD_SEL = `${INPUT_SEL}:not([type="checkbox"]):not([type="radio"]), ${select.dialogText}`;
   const marks = globalThis.HhrFichaMarks.owner('prescription-dialog');
   const plain = globalThis.HhrSharedUtils.plain;
   const compact = () => document.documentElement.dataset.hhrFichaTheme === 'compact';
@@ -104,52 +107,35 @@
     return { index: safeIndex, label: plain(tabs[safeIndex]?.textContent) };
   }
 
+  const firstLabelOf = el => plain(el?.querySelector?.('label, .MuiInputLabel-root')?.textContent);
+  const isMedication = el => /^medicamento\b/.test(firstLabelOf(el));
+  const isPrescriptionType = el => /^tipo de prescripcion\b/.test(firstLabelOf(el));
+
+  function itemFields(paper, preferMedication = true) {
+    const form = [...paper.querySelectorAll('.MuiDialogContent-root form')].find(f => !f.closest(ANTHRO_SEL))
+      || paper.querySelector('.MuiDialogContent-root');
+    const controls = form ? [...form.querySelectorAll('.MuiFormControl-root')] : [];
+    return { form, controls, medication: preferMedication ? controls.find(isMedication) : null };
+  }
+
+  const itemValue = ctrl => ctrl.querySelector(VALUE_FIELD_SEL)?.value.trim() ||
+    words(ctrl.querySelector('[role="combobox"]')).replace(/\u200b/g, '').trim();
+
   function readItemLabel(paper, tabIndex) {
-    const forms = [...paper.querySelectorAll('.MuiDialogContent-root form')]
-      .filter(f => !f.closest('[data-hhr-dialog-part="anthropometry"],[data-hhr-discharge-part="anthropometry"]'));
-    const form = forms[0] || paper.querySelector('.MuiDialogContent-root');
-    if (!form) return '';
-    const controls = [...form.querySelectorAll('.MuiFormControl-root')];
-    const valueOf = ctrl => {
-      const sel = 'input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not(.MuiSelect-nativeInput),' +
-        'textarea:not([aria-hidden="true"])';
-      const input = ctrl.querySelector(sel);
-      if (input && input.value.trim()) return input.value.trim();
-      const combo = ctrl.querySelector('[role="combobox"]');
-      const comboText = words(combo).replace(/\u200b/g, '').trim();
-      return comboText;
-    };
-    const clip = text => {
-      const clean = String(text || '').replace(/\s+/g, ' ').trim();
-      return clean.length > 44 ? clean.slice(0, 41).trimEnd() + '…' : clean;
-    };
-    if (tabIndex === 0) {
-      const medCtrl = controls.find(c => /^medicamento\b/.test(plain(c.querySelector('label,.MuiInputLabel-root')?.textContent)));
-      if (medCtrl) {
-        const v = valueOf(medCtrl);
-        if (v) return clip(v);
-      }
-    }
+    const { controls, medication } = itemFields(paper, tabIndex === 0);
+    let value = medication ? itemValue(medication) : '';
     for (const ctrl of controls) {
-      const lbl = plain(ctrl.querySelector('label,.MuiInputLabel-root')?.textContent);
-      if (/^tipo de prescripcion\b/.test(lbl)) continue;
-      const v = valueOf(ctrl);
-      if (v) return clip(v);
+      if (value) break;
+      if (ctrl !== medication && !isPrescriptionType(ctrl)) value = itemValue(ctrl);
     }
-    return '';
+    const clean = value.replace(/\s+/g, ' ').trim();
+    return clean.length > 44 ? clean.slice(0, 41).trimEnd() + '…' : clean;
   }
 
   function focusPrimaryField(paper) {
-    const forms = [...paper.querySelectorAll('.MuiDialogContent-root form')]
-      .filter(f => !f.closest('[data-hhr-dialog-part="anthropometry"],[data-hhr-discharge-part="anthropometry"]'));
-    const form = forms[0] || paper.querySelector('.MuiDialogContent-root');
-    if (!form) return false;
-    const medCtrl = [...form.querySelectorAll('.MuiFormControl-root')]
-      .find(c => /^medicamento\b/.test(plain(c.querySelector('label,.MuiInputLabel-root')?.textContent)));
-    const medSel = 'input:not([type="hidden"]):not(:disabled):not(.MuiSelect-nativeInput), [role="combobox"]';
-    const anySel = 'input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not(:disabled):not(.MuiSelect-nativeInput),' +
-      'textarea:not([aria-hidden="true"]):not(:disabled)';
-    const candidate = (medCtrl && medCtrl.querySelector(medSel)) || form.querySelector(anySel);
+    const { form, medication } = itemFields(paper);
+    const candidate = medication?.querySelector(`${INPUT_SEL}:not(:disabled), [role="combobox"]`) ||
+      form?.querySelector(`:is(${VALUE_FIELD_SEL}):not(:disabled)`);
     if (!candidate) return false;
     candidate.focus({ preventScroll: true });
     return true;
@@ -389,8 +375,6 @@
     }
   }
 
-  const firstLabelOf = el => plain(el?.querySelector?.('label, .MuiInputLabel-root')?.textContent);
-
   const countControls = el => (el?.matches?.('.MuiFormControl-root') ? 1 : 0) + (el?.querySelectorAll?.('.MuiFormControl-root').length || 0);
 
   const isStandaloneSwitch = el => {
@@ -497,8 +481,7 @@
       if (isStandaloneSwitch(child)) marks.set(child, 'data-hhr-rx-standalone-switch', '1');
       const next = hostKids[i + 1];
       if (!next) continue;
-      if (countControls(child) === 1 && countControls(next) === 1 &&
-          /^tipo de prescripcion\b/.test(firstLabelOf(child)) && /^medicamento\b/.test(firstLabelOf(next))) {
+      if (countControls(child) === 1 && countControls(next) === 1 && isPrescriptionType(child) && isMedication(next)) {
         marks.set(child, 'data-hhr-rx-slot', 'type');
         marks.set(next, 'data-hhr-rx-slot', 'drug');
         marks.set(next, 'data-hhr-rx-item', '1');
@@ -556,7 +539,7 @@
     marks.set(paper, 'data-hhr-rx-dialog', onDischarge ? 'discharge' : 'summary');
     const content = paper.querySelector(':scope > .MuiDialogContent-root, :scope > form > .MuiDialogContent-root');
     if (!content) return;
-    const anthro = content.querySelector('[data-hhr-dialog-part="anthropometry"], [data-hhr-discharge-part="anthropometry"]');
+    const anthro = content.querySelector(ANTHRO_SEL);
     if (anthro) markAnthropometry(paper, anthro);
     for (const form of [...content.querySelectorAll('form')].filter(f => !anthro || !anthro.contains(f))) markFormStructure(form);
   }
@@ -700,7 +683,7 @@
     const target = event.target;
     const paper = target?.closest?.(select.dialogPaper);
     if (paper && isPrescriptionDialog(paper)) {
-      const anthro = target?.closest?.('[data-hhr-dialog-part="anthropometry"], [data-hhr-discharge-part="anthropometry"]');
+      const anthro = target?.closest?.(ANTHRO_SEL);
       if (anthro && !anthro.hasAttribute('data-hhr-rx-anthro-editing')) {
         const hitAction = target?.closest?.('[data-hhr-dialog-part="anthro-action"], [data-hhr-discharge-part="anthro-action"], button');
         const hitImc = target?.closest?.('[data-hhr-dialog-part="anthro-imc"], [data-hhr-discharge-part="anthro-imc"]');
