@@ -117,7 +117,6 @@
     'ficha/hhr-ficha-lab-model.js',
     'ficha/hhr-ficha-lab-trend.js',
     'ficha/hhr-ficha-labs.js',
-    'ficha/hhr-ficha-surgical-protocol.js',
     'ficha/hhr-ficha-instruments.js',
     'ficha/hhr-ficha-note-reader.js',
     'ficha/hhr-ficha-patient-switcher.js',
@@ -136,8 +135,9 @@
     'contenido/content-exam-request-print.js',
   ]);
 
-  // Tools inside a dialog have no role in the initial geometry of the summary.
+  // Tools inside a dialog or on-demand Evolución tabs have no role in the initial geometry of the summary.
   const fichaReferenceCss = Object.freeze([
+    'ficha/hhr-ficha-surgical-protocol.css',
     'ficha/hhr-ficha-evolution-workspace.css',
     'ficha/hhr-ficha-vital-history.css',
   ]);
@@ -158,7 +158,6 @@
     'ficha/hhr-ficha-evolution-stack.css',
     'ficha/hhr-ficha-reading-flow.css',
     'ficha/hhr-ficha-instruments.css',
-    'ficha/hhr-ficha-surgical-protocol.css',
     'ficha/hhr-ficha-folds.css',
     'ficha/hhr-ficha-transitions.css',
   ]);
@@ -247,6 +246,7 @@
       files: Object.freeze([
         'ficha/hhr-ficha-vital-analysis.js',
         'ficha/hhr-ficha-radiology.js',
+        'ficha/hhr-ficha-surgical-protocol.js',
         'ficha/hhr-ficha-evolution-references.js',
         'ficha/hhr-ficha-evolution-workspace.js',
         'ficha/hhr-ficha-prescription-dialog.js',
@@ -262,6 +262,16 @@
         scope.document?.documentElement &&
         scope.getComputedStyle(scope.document.documentElement).getPropertyValue('--hhr-reference-ready').trim() === '1'
       ),
+    }),
+    'eloisa-drift': Object.freeze({
+      files: Object.freeze(['estado/eloisa-drift-skeleton.js']),
+      css: emptyCss,
+      isLoaded: (scope = root) => Boolean(scope && scope.HhrEloisaDriftSkeleton),
+    }),
+    reminders: Object.freeze({
+      files: Object.freeze(['ficha/hhr-ficha-reminders.js']),
+      css: Object.freeze(['ficha/hhr-ficha-reminders.css']),
+      isLoaded: (scope = root) => Boolean(scope && scope.HhrFichaReminders && !scope.HhrFichaReminders.__lazy),
     }),
     'ficha-history': Object.freeze({
       files: fichaHistoryFiles,

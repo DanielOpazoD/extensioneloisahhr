@@ -406,9 +406,102 @@
     return { start, stop, sync };
   };
 
+  /** Loads estado/eloisa-drift-skeleton.js on demand only when an actual drift event arrives (DEC-179). */
+  const createLazyDriftWatch = ({ windowRef = window, loadBundle, extensionVersion, sendReport, isOwned }) => {
+    let listener = null, loading = false;
+    const stop = () => { listener?.dispose?.(); listener = null; loading = false; };
+    const start = signal => {
+      stop();
+      const mount = () => {
+        if (!isOwned() || signal?.aborted || listener) return;
+        listener = globalThis.HhrEloisaDriftSkeleton?.installListener?.({ extensionVersion, sendReport }) || null;
+      };
+      if (globalThis.HhrEloisaDriftSkeleton?.installListener) { mount(); return; }
+      const activate = () => {
+        if (loading || listener || !isOwned() || signal?.aborted) return;
+        loading = true;
+        Promise.resolve(loadBundle()).finally(() => { loading = false; mount(); });
+      };
+      if (Array.isArray(globalThis.__hhrPendingDriftEvents) && globalThis.__hhrPendingDriftEvents.length) {
+        activate();
+        return;
+      }
+      windowRef.addEventListener('hhr-eloisa-drift', activate, { once: true, signal });
+    };
+    return { start, stop };
+  };
+
+  /** Loads ficha/hhr-ficha-reminders.js + CSS only when reminders exist in local storage or user opens them (DEC-179). */
+  const createLazyRemindersProxy = ({ chromeApi, loadBundle, isOwned }) => {
+    const STORE_KEY = 'hhr-ficha-memory-v1';
+    let pending = null, timer = 0, listening = false;
+    const hasReminders = store => {
+      const people = store && typeof store === 'object' ? store.people : null;
+      return Boolean(people && typeof people === 'object' &&
+        Object.values(people).some(entry => entry && entry.reminders && Object.keys(entry.reminders).length > 0));
+    };
+    const isReal = () => Boolean(globalThis.HhrFichaReminders && !globalThis.HhrFichaReminders.__lazy);
+    const stopBackground = () => {
+      window.clearTimeout(timer); timer = 0;
+      if (listening) {
+        listening = false;
+        try { chromeApi?.storage?.onChanged?.removeListener?.(onStorageChanged); } catch { /* ignore */ }
+      }
+    };
+    const ensureReal = () => {
+      if (isReal()) return Promise.resolve(globalThis.HhrFichaReminders);
+      if (!pending) {
+        pending = Promise.resolve(loadBundle())
+          .then(() => (isReal() ? globalThis.HhrFichaReminders : null))
+          .finally(() => { pending = null; });
+      }
+      return pending;
+    };
+    const onStorageChanged = (changes, areaName) => {
+      if (!isOwned()) { stopBackground(); return; }
+      if (areaName !== 'local' || !changes?.[STORE_KEY] || !hasReminders(changes[STORE_KEY].newValue)) return;
+      stopBackground();
+      void ensureReal().then(real => real?.check?.());
+    };
+    let proxy = null;
+    if (!globalThis.HhrFichaReminders) {
+      proxy = Object.freeze({
+        __lazy: true,
+        open: place => ensureReal().then(real => real?.open?.(place)),
+        check: () => ensureReal().then(real => real?.check?.()),
+        dispose: () => { stopBackground(); if (globalThis.HhrFichaReminders === proxy) delete globalThis.HhrFichaReminders; },
+      });
+      globalThis.HhrFichaReminders = proxy;
+    }
+    const armBackground = () => {
+      if (isReal() || !isOwned()) return;
+      stopBackground();
+      if (!listening && chromeApi?.storage?.onChanged?.addListener) {
+        try { chromeApi.storage.onChanged.addListener(onStorageChanged); listening = true; } catch { /* ignore */ }
+      }
+      timer = window.setTimeout(async () => {
+        timer = 0;
+        if (!isOwned() || isReal()) return;
+        try {
+          const bag = await chromeApi?.storage?.local?.get?.(STORE_KEY);
+          if (!isOwned() || isReal() || !hasReminders(bag?.[STORE_KEY])) return;
+          stopBackground();
+          const real = await ensureReal();
+          real?.check?.();
+        } catch { /* ignore */ }
+      }, 2000);
+    };
+    const dispose = superseded => {
+      stopBackground();
+      if (proxy && globalThis.HhrFichaReminders === proxy) delete globalThis.HhrFichaReminders;
+      else if (isReal()) globalThis.HhrFichaReminders.dispose?.(superseded);
+    };
+    return { armBackground, stopBackground, dispose };
+  };
+
   root.HhrPrescriptionContentRuntime = Object.freeze({
     bindChartPrinter, printMenu, receivePrint, createSendMessage, createTabResolver, createRouteLoader, bindTabPreload,
     bindWorklistInteractions, showHandoffConfirmed, hasAccountTrigger, createSummaryRedrawDetector, isRelevantMutation,
-    createLazySpeedTiming, createStandbyBarController,
+    createLazySpeedTiming, createStandbyBarController, createLazyDriftWatch, createLazyRemindersProxy,
   });
 })(typeof self !== 'undefined' ? self : globalThis);

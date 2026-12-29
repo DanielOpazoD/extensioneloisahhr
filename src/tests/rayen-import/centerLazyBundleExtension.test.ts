@@ -106,13 +106,14 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
       'ficha/hhr-ficha-chrome.css',
       'ficha/hhr-ficha-views.css',
       'ficha/hhr-ficha-notices.css',
-      'ficha/hhr-ficha-reminders.css',
     ]);
     expect(Object.keys(api.bundles).sort()).toEqual([
-      'center', 'checklists', 'ficha-care-plan', 'ficha-discharge', 'ficha-history',
-      'ficha-reference', 'ficha-view', 'nursing-handoff', 'templates', 'worklist',
+      'center', 'checklists', 'eloisa-drift', 'ficha-care-plan', 'ficha-discharge', 'ficha-history',
+      'ficha-reference', 'ficha-view', 'nursing-handoff', 'reminders', 'templates', 'worklist',
     ]);
     expect(api.getBundle()).toBe(api.bundles.center);
+    expect(api.getBundle('eloisa-drift')).toBe(api.bundles['eloisa-drift']);
+    expect(api.getBundle('reminders')).toBe(api.bundles.reminders);
     expect(api.getBundle('templates')).toBe(api.bundles.templates);
     expect(api.getBundle('checklists')).toBe(api.bundles.checklists);
     expect(api.getBundle('nursing-handoff')).toBe(api.bundles['nursing-handoff']);
@@ -170,6 +171,16 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
     expect(api.bundles['ficha-view'].files).not.toContain('ficha/hhr-ficha-evolution-workspace.js');
     expect(api.bundles['ficha-view'].files).not.toContain('ficha/hhr-ficha-prescription-dialog.js');
     expect(api.bundles['ficha-view'].files).not.toContain('ficha/hhr-ficha-care-picker.js');
+    // DEC-179: drift y recordatorios salen de document_end hacia paquetes diferidos dedicados.
+    expect(api.bundles['eloisa-drift'].isLoaded({})).toBe(false);
+    expect(api.bundles['eloisa-drift'].isLoaded({ HhrEloisaDriftSkeleton: {} })).toBe(true);
+    expect(api.bundles.reminders.isLoaded({})).toBe(false);
+    expect(api.bundles.reminders.isLoaded({ HhrFichaReminders: { __lazy: true } })).toBe(false);
+    expect(api.bundles.reminders.isLoaded({ HhrFichaReminders: { open: vi.fn() } })).toBe(true);
+    expect(api.bundles['ficha-view'].files).not.toContain('ficha/hhr-ficha-surgical-protocol.js');
+    expect(api.bundles['ficha-view'].css).not.toContain('ficha/hhr-ficha-surgical-protocol.css');
+    expect(api.bundles['ficha-reference'].files.includes('ficha/hhr-ficha-surgical-protocol.js')).toBe(true);
+    expect(api.bundles['ficha-reference'].css.includes('ficha/hhr-ficha-surgical-protocol.css')).toBe(true);
     expect(api.bundles['ficha-history'].isLoaded({})).toBe(false);
     expect(api.bundles['ficha-history'].isLoaded({ HhrHistoryDateNavigation: {} })).toBe(true);
     expect(api.bundles['ficha-care-plan'].isLoaded({})).toBe(false);
