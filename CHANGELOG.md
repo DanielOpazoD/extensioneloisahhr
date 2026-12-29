@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.944
+
+- Pausa de sondeos del Service Worker en modo **OFF («Eloísa original»)** cuando no hay pestañas de HHR abiertas (`salud/health-worker-runtime.js`, `background.js`):
+  - Limpia la alarma periódica `hhr-health-heartbeat` y omite lecturas `readHealth()` ante eventos de pestañas Eloísa mientras `hhr-ficha-theme-v1 === 'off'` y no existe ninguna pestaña HHR abierta.
+  - Mantiene intactos los avisos de salud hacia pestañas de HHR abiertas (sin empujar a Eloísa) y reactiva la alarma al instante al volver a modo `ON`.
+
 ## 0.48.943
 
 - Higiene operativa de instalación y descompresión estructural de los archivos centrales pegados al techo de 800 líneas (0 archivos nuevos en `extension/`, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):

@@ -262,6 +262,7 @@ const connectionRepairRuntime = self.HhrConnectionRepairRuntime.create({
 const healthHeartbeat = self.HhrHealthHeartbeatRuntime.create({
   chromeApi: chrome, readHealth: () => healthReportCache.read({ force: true }), invalidateHealth: healthReportCache.invalidate,
   isTargetTab: tab => self.HhrAppOrigins.matchesRelayUrl(tab.url),
+  isStandbyTargetTab: tab => self.HhrAppOrigins.matchesUrl(tab.url),
   periodMinutes: 3,
 });
 healthHeartbeat.start();

@@ -305,6 +305,9 @@
     invalidateHealth = () => undefined,
     targetMatchPatterns,
     isTargetTab = () => true,
+    isStandbyTargetTab = null,
+    standbyStorageKey = 'hhr-ficha-theme-v1',
+    isStandbyValue = value => value === 'off',
     alarmName = 'hhr-health-heartbeat',
     periodMinutes = 1,
     log = (...args) => console.warn(...args),
@@ -317,6 +320,7 @@
       )
     );
     let pushGeneration = 0;
+    let standbyState = null;
     const nextPublicationSequence = root.HhrHealthPushOrderingRuntime
       .createAllocator(chromeApi.storage && chromeApi.storage.session);
 
@@ -328,9 +332,25 @@
         ).filter(Boolean)
       )
     );
-    const queryTargetTabs = async () => {
+    const readStandbyOff = async () => {
+      if (typeof isStandbyTargetTab !== 'function') return false;
+      if (standbyState !== null) return standbyState;
+      const localStore = chromeApi.storage && chromeApi.storage.local;
+      if (!localStore || typeof localStore.get !== 'function') return false;
+      try {
+        const stored = await localStore.get(standbyStorageKey);
+        standbyState = isStandbyValue(stored && stored[standbyStorageKey]);
+      } catch {
+        standbyState = false;
+      }
+      return standbyState;
+    };
+    const queryTargetTabs = async standbyOff => {
+      const filterTab = standbyOff && typeof isStandbyTargetTab === 'function'
+        ? isStandbyTargetTab
+        : isTargetTab;
       const tabs = await chromeApi.tabs.query({ url: queryPatterns });
-      return Array.isArray(tabs) ? tabs.filter(isTargetTab) : [];
+      return Array.isArray(tabs) ? tabs.filter(filterTab) : [];
     };
     const clearAlarm = async () => {
       if (!chromeApi.alarms?.clear) return;
@@ -341,9 +361,10 @@
     // crea si hay pestañas objetivo y no existe; onInstalled la recrea al actualizar.
     const ensureAlarm = async ({ recreate = false, requireTabs = false } = {}) => {
       if (!chromeApi.alarms) return;
-      if (requireTabs) {
+      const standbyOff = await readStandbyOff();
+      if (requireTabs || standbyOff) {
         let targets = [];
-        try { targets = await queryTargetTabs(); } catch { targets = []; }
+        try { targets = await queryTargetTabs(standbyOff); } catch { targets = []; }
         if (targets.length === 0) { await clearAlarm(); return; }
       }
       const existing = await chromeApi.alarms.get(alarmName).catch(() => null);
@@ -353,9 +374,11 @@
 
     const pushNow = async (reason, report = null) => {
       const generation = ++pushGeneration;
+      const standbyOff = await readStandbyOff();
+      if (generation !== pushGeneration) return { pushed: 0 };
       let targetTabs = [];
       try {
-        targetTabs = await queryTargetTabs();
+        targetTabs = await queryTargetTabs(standbyOff);
       } catch (error) {
         log('[HHR] El latido no pudo enumerar pestañas HHR/Rayen:', error);
         return { pushed: 0 };
@@ -363,7 +386,15 @@
       if (generation !== pushGeneration) return { pushed: 0 };
       if (targetTabs.length === 0) {
         await clearAlarm();
-        if (reason === 'heartbeat' || reason === 'source-tab-removed') return { pushed: 0 };
+        if (
+          standbyOff ||
+          reason === 'heartbeat' ||
+          reason === 'source-tab-removed' ||
+          reason === 'source-tab-updated' ||
+          reason === 'source-tab-activated'
+        ) {
+          return { pushed: 0 };
+        }
       } else {
         void ensureAlarm();
       }
@@ -408,6 +439,13 @@
       });
       if (chromeApi.runtime && chromeApi.runtime.onInstalled) {
         chromeApi.runtime.onInstalled.addListener(() => void ensureAlarm({ recreate: true, requireTabs: true }));
+      }
+      if (typeof isStandbyTargetTab === 'function' && chromeApi.storage?.onChanged?.addListener) {
+        chromeApi.storage.onChanged.addListener((changes, area) => {
+          if (area !== 'local' || !changes || !Object.hasOwn(changes, standbyStorageKey)) return;
+          standbyState = isStandbyValue(changes[standbyStorageKey].newValue);
+          void ensureAlarm({ requireTabs: true });
+        });
       }
       void ensureAlarm({ requireTabs: true });
       return true;
