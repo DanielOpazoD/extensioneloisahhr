@@ -151,7 +151,10 @@ async function captureDischarge(browser, assets, directory, verifyWorktree) {
           window.HhrEloisaMap = Object.freeze({...window.HhrEloisaMap, episodeOf:() => '1'});
           const sender = () => ({tab:{id:1, url:tabUrl}});
           window.chrome ||= {};
-          window.chrome.runtime = {id:'fixture', sendMessage:async (message, reply) => reply({ok:true, ...await handle(message, sender())})};
+          window.chrome.runtime = {id:'fixture', sendMessage:async (message, reply) => {
+          if (message?.type && message.type !== 'RAYEN_FICHA_MEMORY') return reply({ok:false});
+          return reply({ok:true, ...await handle(message, sender())});
+        }};
           window.fixtureReadDischargeDraft = () => handle({action:'dischargeDraft', encId:'1'}, sender());
         });
         // Caret preservation on pre-filled Alta textareas after pause / programmatic value resync (DEC-074).
@@ -405,7 +408,10 @@ async function captureConfirmations(browser, assets, directory, verifyWorktree) 
           resolveSession:async () => ({info:{practitionerId:'Profesional ficticio'}})});
         const sender = () => ({tab:{id:1,url:location.href}});
         window.chrome ||= {};
-        window.chrome.runtime = {id:'fixture', sendMessage:async (message, reply) => reply({ok:true, ...await handle(message, sender())})};
+        window.chrome.runtime = {id:'fixture', sendMessage:async (message, reply) => {
+          if (message?.type && message.type !== 'RAYEN_FICHA_MEMORY') return reply({ok:false});
+          return reply({ok:true, ...await handle(message, sender())});
+        }};
         window.fixtureReadDraft = () => handle({action:'draft',encId:'1'}, sender());
       });
     }

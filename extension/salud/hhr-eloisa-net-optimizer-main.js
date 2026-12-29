@@ -32,15 +32,31 @@
   const SETTER_PATH_RE = /\/set[A-Z]\w*(?:\/|$)/; // Case-sensitive: skips /setPhysicalFormsCache, keeps /setting.
   const BINARY_PATH_RE = /(?:\/(?:pdf|download|report|ReportServer)\b|\.pdf$)/i;
   const SYNC_ENC_PATH_RE = /^\/api\/encounter\/sync\/([1-9]\d{0,15})$/i;
-  const ENTRY_SUMMARY_ENC_RE = /^\/api\/encounter\/entrySummary\/[a-zA-Z]+\/([1-9]\d{0,15})(?:\/|$)/i;
-  const SYNC_ARM_CAP_MS = 350;
-  const SYNC_WAIT_CAP_MS = 6_000;
-  const EMPTY_SUMMARY_WRAP_RE = /^\{\s*"(?:data|result|items|entries)"\s*:\s*(?:\[\]|null)\s*\}$/;
+  const CARE_PLAN_ENC_RE = /^\/api\/carePlan(?:Medication|Procedure|AssignedCare|FreeIndication)\/([1-9]\d{0,15})(?:\/|$)/i;
+  const POST_SYNC_PATH_RES = [
+    /^\/api\/encounter\/entrySummary\/[a-zA-Z]+\/([1-9]\d{0,15})(?:\/|$)/i,
+    CARE_PLAN_ENC_RE,
+    /^\/api\/encounter\/([1-9]\d{0,15})\/(?:encounterEvent\/(?:unsigned|\d+\/getFinishRegister)|getPatientEncounterHistoryReportServer\/)/i,
+    /^\/api\/encounter\/(?:lastEncounterEvent|validateTreatment|hospitalAdmissionOrder\/getEstimatedDischarge)\/([1-9]\d{0,15})(?:\/|$)/i,
+  ];
+  const MED_PROBLEM_RE = /^\/api\/facility\/\d+\/patient\/getPatientMedicalProblem$/i;
+  const postSyncEncOf = url => {
+    if (!url || url.hostname !== BACK_HOST) return '';
+    const path = url.pathname || '';
+    for (const re of POST_SYNC_PATH_RES) { const m = re.exec(path); if (m) return m[1]; }
+    if (MED_PROBLEM_RE.test(path)) {
+      const id = url.searchParams?.get('encId') || '';
+      return /^[1-9]\d{0,15}$/.test(id) ? id : '';
+    }
+    return '';
+  };
+  const SYNC_ARM_CAP_MS = 1_200, SYNC_WAIT_CAP_MS = 6_000;
+  const EMPTY_SUMMARY_WRAP_RE = /^\{\s*"(?:data|result|items|entries|medications|procedures|assignedCares|freeIndications)"\s*:\s*(?:\[\]|null)\s*\}$/i;
   const isEmptySummaryWarm = (pathname, text) => {
-    if (!ENTRY_SUMMARY_ENC_RE.test(pathname || '')) return false;
+    if (!POST_SYNC_PATH_RES[0].test(pathname || '') && !CARE_PLAN_ENC_RE.test(pathname || '')) return false;
     const trimmed = String(text || '').trim();
     return !trimmed || trimmed === '[]' || trimmed === '{}' || trimmed === 'null' ||
-      (trimmed.length <= 64 && EMPTY_SUMMARY_WRAP_RE.test(trimmed));
+      (trimmed.length <= 80 && EMPTY_SUMMARY_WRAP_RE.test(trimmed));
   };
   const waitSync = (pending, signal) => new Promise((resolve, reject) => {
     let done = false;
@@ -218,32 +234,22 @@
     let sessionEpoch = 0, cacheEpoch = 0, quotaEpoch = 0;
     const metrics = emptyMetrics();
 
-    const emitRequestEvent = event => {
-      for (const listener of requestListeners) {
-        try { listener(event); } catch { /* never break fetch */ }
-      }
-    };
-
-    const checkDisabled = () => {
-      if (typeof isDisabled === 'function') return Boolean(isDisabled());
+    const emitRequestEvent = event => { for (const fn of requestListeners) { try { fn(event); } catch { /* ignore */ } } };
+    const checkDisabled = () => (typeof isDisabled === 'function' ? Boolean(isDisabled()) : (() => {
       try { return localStorageRef?.getItem(ORIGINAL_FLAG) === '1'; } catch { return false; }
-    };
-
+    })());
     const storageKeys = () => {
       const keys = [];
       if (!sessionStorageRef) return keys;
       try {
         for (let i = 0; i < sessionStorageRef.length; i += 1) {
           const key = sessionStorageRef.key(i);
-          if (key && key.startsWith(STORAGE_PREFIX)) keys.push(key);
+          if (key?.startsWith(STORAGE_PREFIX)) keys.push(key);
         }
-      } catch { /* ignore inaccessible storage */ }
+      } catch { /* ignore */ }
       return keys;
     };
-
-    const clearStorageStatic = () => {
-      for (const key of storageKeys()) { try { sessionStorageRef.removeItem(key); } catch { /* ignore */ } }
-    };
+    const clearStorageStatic = () => { for (const k of storageKeys()) { try { sessionStorageRef.removeItem(k); } catch { /* ignore */ } } };
     const deleteWarmSlot = (flightKey, abort = false) => {
       const item = warmBuffer.get(flightKey);
       if (!item) return null;
@@ -266,7 +272,6 @@
         try { entry.controller?.abort(); } catch { /* ignore */ }
       }
     };
-
     const clearStaticCaches = () => { cacheEpoch += 1; memoryStatic.clear(); clearStorageStatic(); };
     const invalidateReads = () => {
       for (const [key, entry] of inFlight) {
@@ -274,27 +279,29 @@
         entry.recovery?.abort();
         inFlight.delete(key);
       }
-      quotaEpoch += 1;
-      memoryQuota.clear();
-      clearWarm();
+      quotaEpoch += 1; memoryQuota.clear(); clearWarm();
     };
     const releaseSyncGates = () => { for (const gate of inFlightSync.values()) gate.release(); inFlightSync.clear(); };
+    const abortWarmForEnc = encId => {
+      for (const [key, item] of [...warmBuffer.entries()]) if (item.postSyncEnc === encId) deleteWarmSlot(key, true);
+      for (const [key, entry] of inFlight.entries()) {
+        if (entry.warmOnly && entry.postSyncEnc === encId) { inFlight.delete(key); try { entry.controller?.abort(); } catch { /* ignore */ } }
+      }
+    };
     const openSyncGate = (encId, started) => {
+      abortWarmForEnc(encId);
       const existing = inFlightSync.get(encId);
       if (existing) {
-        if (started && !existing.started) {
-          existing.started = true; clearTimeout(existing.timer);
-          existing.timer = setTimeout(existing.release, SYNC_WAIT_CAP_MS);
+        if (!existing.started) {
+          if (started) existing.started = true;
+          clearTimeout(existing.timer);
+          existing.timer = setTimeout(existing.release, started ? SYNC_WAIT_CAP_MS : SYNC_ARM_CAP_MS);
         }
         return existing;
       }
       let resolveGate;
       const gate = { promise: new Promise(r => { resolveGate = r; }), started, timer: 0, release: () => {} };
-      gate.release = () => {
-        clearTimeout(gate.timer);
-        if (inFlightSync.get(encId) === gate) inFlightSync.delete(encId);
-        resolveGate();
-      };
+      gate.release = () => { clearTimeout(gate.timer); if (inFlightSync.get(encId) === gate) inFlightSync.delete(encId); resolveGate(); };
       gate.timer = setTimeout(gate.release, started ? SYNC_WAIT_CAP_MS : SYNC_ARM_CAP_MS);
       inFlightSync.set(encId, gate);
       return gate;
@@ -428,35 +435,23 @@
       if (epoch !== cacheEpoch) return;
       readJsonForCache(response, MAX_STATIC_BYTES, entry => {
         if (epoch !== cacheEpoch) return;
-        setBounded(memoryStatic, MAX_MEMORY_STATIC, memKey, entry);
-        writeStorageStatic(urlKey, scope, entry);
+        setBounded(memoryStatic, MAX_MEMORY_STATIC, memKey, entry); writeStorageStatic(urlKey, scope, entry);
       });
     };
-
     const populateQuotaCache = (qEpoch, memKey, response) => {
       if (qEpoch !== quotaEpoch) return;
-      readJsonForCache(response, MAX_SMALL_BYTES, entry => {
-        if (qEpoch === quotaEpoch) setBounded(memoryQuota, 8, memKey, entry);
-      });
+      readJsonForCache(response, MAX_SMALL_BYTES, entry => { if (qEpoch === quotaEpoch) setBounded(memoryQuota, 8, memKey, entry); });
     };
-
     const settleWaiters = (entry, response) => {
       const active = entry.waiters.filter(w => !w.settled);
       for (let i = 0; i < active.length; i += 1) {
-        const waiter = active[i];
-        waiter.settled = true;
-        waiter.cleanup();
-        waiter.resolve(i < active.length - 1 ? safeClone(response) : response);
+        const w = active[i]; w.settled = true; w.cleanup();
+        w.resolve(i < active.length - 1 ? safeClone(response) : response);
       }
       return active.length;
     };
-
     const rejectWaiters = (entry, error) => {
-      for (const waiter of entry.waiters.filter(w => !w.settled)) {
-        waiter.settled = true;
-        waiter.cleanup();
-        waiter.reject(error);
-      }
+      for (const w of entry.waiters.filter(item => !item.settled)) { w.settled = true; w.cleanup(); w.reject(error); }
     };
     const runFetch = (key, args, entry, slot) => {
       const reader = globalThis.HhrSummaryRead;
@@ -553,6 +548,8 @@
       const baseOrigin = loc?.origin && loc.origin !== 'null' ? loc.origin : 'https://' + FRONT_HOST;
       const classified = classifyRequest(rawUrl, { method: 'GET' }, baseOrigin);
       if (classified.kind !== 'coalesce' || classified.url.hostname !== BACK_HOST) return false;
+      const postSyncEnc = postSyncEncOf(classified.url);
+      if (postSyncEnc && inFlightSync.has(postSyncEnc)) return false;
 
       const template = lastBackRequest;
       const flightKey = `get|${template.scope}|${classified.key}|${template.accept}|${template.creds}`;
@@ -567,7 +564,7 @@
       if (sharedController) init.signal = sharedController.signal;
 
       const epoch = sessionEpoch;
-      const entry = { waiters: [], controller: sharedController, warmOnly: true, tag, speculative: Boolean(speculative) };
+      const entry = { waiters: [], controller: sharedController, warmOnly: true, tag, postSyncEnc, speculative: Boolean(speculative) };
       inFlight.set(flightKey, entry);
       metrics.warmedLaunched += 1;
 
@@ -591,7 +588,7 @@
           }
           if (!active || !response || !response.ok || response.status !== 200 ||
               !isJsonContentType(response.headers)) return;
-          const meta = buildJsonMeta(response, now(), { tag, speculative: entry.speculative, pathname: classified.url.pathname });
+          const meta = buildJsonMeta(response, now(), { tag, postSyncEnc, speculative: entry.speculative, pathname: classified.url.pathname });
           const bodyPromise = typeof response.text === 'function' ? response.text() : null;
           if (!bodyPromise) return;
           const slot = { ...meta, pending: bodyPromise, controller: sharedController };
@@ -657,18 +654,13 @@
       if (classified.kind === 'mutation') {
         metrics.writesInvalidated += 1;
         invalidateReads();
-        const scope = currentAuthScope, path = loc?.pathname;
+        const scope = currentAuthScope, epoch = sessionEpoch;
         if (/^\/api\/auth\//i.test(classified.url.pathname)) clearAll();
         else if (/^\/api\/(?:core|login)\//i.test(classified.url.pathname)) clearStaticCaches();
-        const epoch = sessionEpoch;
-        for (const listener of writeListeners) {
-          try { listener(classified.url, classified.method); } catch { /* ignore */ }
-        }
+        for (const listener of writeListeners) { try { listener(classified.url, classified.method); } catch { /* ignore */ } }
         const pending = watchAuthError(nativeFetch.apply(this, arguments));
-        // A GET started while saving may still reflect the previous state, even after a lost acknowledgement.
-        const settle = () => {
-          if (epoch === sessionEpoch && scope === currentAuthScope && path === getLocation()?.pathname) invalidateReads();
-        };
+        // A GET started while saving may still reflect the previous state, even after fast return to worklist.
+        const settle = () => { if (epoch === sessionEpoch && scope === currentAuthScope) invalidateReads(); };
         Promise.resolve(pending).then(settle, settle);
         return pending;
       }
@@ -733,7 +725,7 @@
       const flightKey = `get|${scope}|${classified.key}|${acceptKey}|${credsKey}`;
       emitRequestEvent({ phase: 'start', kind: 'coalesce', url: classified.url });
       if (callerSignal?.aborted) return Promise.reject(abortError(callerSignal));
-      const summaryEnc = classified.url.hostname === BACK_HOST ? ENTRY_SUMMARY_ENC_RE.exec(classified.url.pathname)?.[1] : '';
+      const summaryEnc = postSyncEncOf(classified.url);
       const activeSync = summaryEnc ? inFlightSync.get(summaryEnc) : null;
       const onFreshCoalesce = (res, fromWarm = false) => { if (res?.ok) emitOkReadText(classified.url, res, fromWarm); };
       if (activeSync) {

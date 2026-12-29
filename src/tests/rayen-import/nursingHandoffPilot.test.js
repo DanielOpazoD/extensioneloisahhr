@@ -245,3 +245,16 @@ it('comparte solo la comprobación simultánea de apertura del mismo documento y
   await expect(open(contexts[0])).resolves.toMatchObject({ code:'SOURCE_SESSION_CHANGED' });
   expect(getInfo).toHaveBeenCalledTimes(2);
 });
+
+it('acepta navegación SPA a Gestión de cuidados cuando sender.url quedó en otra ruta de Eloísa y rechaza orígenes ajenos (DEC-190)', async () => {
+  const authorized = vi.fn().mockResolvedValue({ proof: 'synthetic', deviceId: 'test-device' });
+  const { runtime } = await setup({ create: () => ({ authorized, open: vi.fn() }) });
+  const spaSender = {
+    frameId: 0,
+    documentId: 'source-0',
+    url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/901001',
+    tab: { id: 1, url: source },
+  };
+  await expect(runtime.table({ action: 'status' }, spaSender)).resolves.toEqual({ ok: true });
+  await expect(runtime.table({ action: 'status' }, { ...spaSender, url: 'https://externo.invalid/x' })).resolves.toHaveProperty('error');
+});

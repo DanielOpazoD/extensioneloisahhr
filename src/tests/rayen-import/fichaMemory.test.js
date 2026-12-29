@@ -749,3 +749,19 @@ it('no permite recuperar ni guardar en otra sesión desde un editor anterior (DE
   }
   expect((await memory.handle({action:'draft',encId:'101'},tab('101'))).draft).toBeNull();
 });
+
+it('HhrFichaNews no lee ni registra novedades del paciente anterior mientras data-hhr-ficha-loading está activo (DEC-190)', () => {
+  const send = vi.fn((_m, reply) => reply({ ok: true, previous: { prints: [] } }));
+  vi.stubGlobal('chrome', { runtime: { lastError: null, sendMessage: send } });
+  document.body.innerHTML = '<main><section id="diagnosisEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root">' +
+    '<div data-hhr-evo-stack-note="">Nota del paciente A</div></div></div></section></main>';
+  const main = document.querySelector('main');
+  try {
+    document.documentElement.setAttribute('data-hhr-ficha-loading', '');
+    const marked = globalThis.HhrFichaNews.read(main, { pathname: '/dashboard/encounter-list/888' });
+    expect(marked).toEqual([]);
+    expect(send).not.toHaveBeenCalled();
+  } finally {
+    document.documentElement.removeAttribute('data-hhr-ficha-loading');
+  }
+});

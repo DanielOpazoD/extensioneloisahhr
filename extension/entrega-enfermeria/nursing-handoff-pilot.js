@@ -3,6 +3,7 @@
   'use strict';
   const name = 'Eloísa HHR · Entrega de turno (pruebas)';
   const source = /^https:\/\/fichamedico\.rayensalud\.cl\/dashboard\/encounter-list-nurse\/?(?:[?#].*)?$/;
+  const fichaOrigin = /^https:\/\/fichamedico\.rayensalud\.cl(?:\/|$)/;
   const editor = 'nursing-handoff-editor.html';
   const prefix = tabId => 'hhr-nursing-handoff-' + tabId + ':';
   const editorKey = (tabId, id) => prefix(tabId) + 'editor:' + id;
@@ -69,14 +70,14 @@
     }
     const getPatient = (episode, info, sender) => {
       const testCase = localPilot?.testCase;
-      if (testCase?.episode === episode && new URL(sender.url).searchParams.get('hhrHandoffTest') === '1') {
+      if (testCase?.episode === episode && new URL(sender.tab?.url || sender.url).searchParams.get('hhrHandoffTest') === '1') {
         return { info, patientId: testCase.episode, patient: testCase.patient };
       }
       return getContext(episode, info, null, sender);
     };
     async function sourceSession(sender) {
-      if (!enabled || sender.frameId !== 0 || !source.test(sender.url) ||
-          !source.test(sender.tab?.url)) return error('Abre la lista de Gestión de cuidados.');
+      if (!enabled || sender.frameId !== 0 || !source.test(sender.tab?.url) ||
+          (sender.url && !fichaOrigin.test(sender.url))) return error('Abre la lista de Gestión de cuidados.');
       const session = await getInfo(sender);
       if (session.error) return error(session.error);
       if (!session.info?.token || !identity(session.info) || !connectionOwner(session.info)) return error('Inicia sesión en Hospitalizados de Eloísa.');

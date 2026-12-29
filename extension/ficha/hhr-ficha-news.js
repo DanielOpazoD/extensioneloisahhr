@@ -138,7 +138,7 @@
     const encId = globalThis.HhrEloisaMap.episodeOf(place);
     if (visit && visit.encId !== encId) { remember(); visit = null; }
     lastMain = main;
-    if (!encId || !main) { draw([]); return []; }
+    if (!encId || !main || document.documentElement?.hasAttribute('data-hhr-ficha-loading')) { draw([]); return []; }
     if (!visit) {
       visit = { encId, previous: undefined, shown: new Set(), viewed: new Set(), marks: [], timer: 0 };
       const current = visit;

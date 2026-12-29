@@ -576,4 +576,50 @@ describe('serialización sync -> entrySummary y guarda anti-vacío en warm-up (D
     expect(await liveRes.json()).toEqual([{ id: 88, drug: 'Ceftriaxona' }]);
     expect(opt.stats().warmedHits).toBe(0);
   });
+
+  it('extiende sync-gate a carePlan/validateTreatment/getPatientMedicalProblem, bloquea warm pre-sync e invalida mutaciones al salir (DEC-190)', async () => {
+    const syncGate = deferred();
+    const order = [];
+    let pathname = '/dashboard/encounter-list/404';
+    const nativeFetch = vi.fn((url, init) => {
+      const s = String(url);
+      if (init?.method === 'POST') return Promise.resolve(jsonResponse({ ok: true }));
+      order.push(s.includes('/sync/') ? 'sync' : s.includes('/carePlanMedication/') ? 'carePlan' : 'other');
+      if (s.includes('/sync/')) return syncGate.promise;
+      return Promise.resolve(jsonResponse(s.includes('/carePlanMedication/') ? { medications: [] } : [{ id: 1 }]));
+    });
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname }),
+    });
+    const headers = { Authorization: 'HSP tok-sync-2', Accept: 'application/json' };
+    await opt.fetch(`${BACK}/api/encounter/patientHeaderData/404/false`, { headers });
+    order.length = 0;
+
+    // 1. Con sync-gate armado, warm() post-sync se bloquea y GET de carePlan espera a sync/404.
+    opt.armSyncGate('404');
+    expect(opt.warm(`${BACK}/api/carePlanMedication/404?limit=10`, { tag: '404' })).toBe(false);
+    const cpPromise = opt.fetch(`${BACK}/api/carePlanMedication/404?limit=10`, { headers });
+    await Promise.resolve();
+    expect(order).toEqual([]);
+    const syncPromise = opt.fetch(`${BACK}/api/encounter/sync/404`, { headers });
+    await Promise.resolve();
+    expect(order).toEqual(['sync']);
+    syncGate.resolve(jsonResponse({ ok: true }));
+    await Promise.all([syncPromise, cpPromise]);
+    expect(order).toEqual(['sync', 'carePlan']);
+
+    // 2. Mutación cuya respuesta llega tras volver rápido al listado igualmente invalida warmBuffer.
+    const postGate = deferred();
+    nativeFetch.mockImplementationOnce(() => postGate.promise);
+    const writePromise = opt.fetch(`${BACK}/api/encounter/save`, { method: 'POST', headers });
+    expect(opt.warm(`${BACK}/api/encounter/dischargeStatus/404`, { tag: '404' })).toBe(true);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(opt.stats().warmEntries).toBeGreaterThan(0);
+    pathname = '/dashboard/encounter-list';
+    postGate.resolve(jsonResponse({ ok: true }));
+    await writePromise;
+    expect(opt.stats().warmEntries).toBe(0);
+  });
 });

@@ -159,7 +159,12 @@
     function dataFor(encId) {
       if (!encId) return Promise.resolve({});
       if (patient?.encId !== encId || Date.now() - patient.at > DATA_MS) {
-        patient = { encId, at: Date.now(), promise: ask('fields', { encId }).catch(() => ({})) };
+        const entry = { encId, at: Date.now(), promise: null };
+        entry.promise = ask('fields', { encId }).catch(() => {
+          if (patient === entry) patient = null;
+          return {};
+        });
+        patient = entry;
       }
       return Promise.race([patient.promise, new Promise(resolve => setTimeout(() => resolve({}), DATA_WAIT_MS))]);
     }
@@ -393,6 +398,15 @@
     };
     documentRef.addEventListener('pointerdown', outside, true);
     const onScroll = () => { if (state) place(); else showChip(); };
+    const onRoute = () => {
+      if (/^\/auth(?:\/|$)/i.test(String(location.pathname || ''))) {
+        view = null; loadedAt = 0; loading = null; patient = null; close();
+        return;
+      }
+      if (patient && patient.encId !== episode()) patient = null;
+    };
+    const onSignature = event => { if (event?.detail?.accepted === true) patient = null; };
+    const sigEvent = globalThis.HhrEloisaMap?.SIGNATURE_RESULT || 'hhr:fichamedico-signature-result';
 
     documentRef.documentElement.dataset[OWNER] = token;
     documentRef.addEventListener('input', onInput, true);
@@ -402,6 +416,9 @@
     documentRef.addEventListener('pointerover', onPointer, true);
     addEventListener('scroll', onScroll, true);
     addEventListener('resize', onScroll);
+    addEventListener('popstate', onRoute);
+    addEventListener('hhr:fichamedico-locationchange', onRoute);
+    addEventListener(sigEvent, onSignature);
     function dispose() {
       documentRef.removeEventListener('pointerdown', outside, true);
       documentRef.removeEventListener('input', onInput, true);
@@ -411,6 +428,9 @@
       documentRef.removeEventListener('pointerover', onPointer, true);
       removeEventListener('scroll', onScroll, true);
       removeEventListener('resize', onScroll);
+      removeEventListener('popstate', onRoute);
+      removeEventListener('hhr:fichamedico-locationchange', onRoute);
+      removeEventListener(sigEvent, onSignature);
       chipObserver?.disconnect();
       host.remove();
     }

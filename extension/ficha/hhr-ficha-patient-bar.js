@@ -290,24 +290,30 @@
     return hosts;
   }
 
-  function syncAllergyState(on, encounter, nativeDnr = false) {
+  function syncAllergyState(on, encounter, nativeDnr = false, barSig = '') {
     if (!on) {
       allergyCache = null;
       return null;
     }
     const key = encounter || location.pathname || '__page__';
-    if (!allergyCache || allergyCache.key !== key) {
-      allergyCache = { key, allergies: { count: 0, items: [] }, rams: { count: 0, items: [] }, dnr: false, unvalidated: false };
-    }
+    const fresh = sig => ({
+      key, barSig: sig, allergies: { count: 0, items: [] }, rams: { count: 0, items: [] },
+      dnr: false, dnrFromNativeOnly: false, unvalidated: false,
+    });
+    if (!allergyCache || allergyCache.key !== key) allergyCache = fresh('');
+    else if (barSig && allergyCache.barSig && allergyCache.barSig !== barSig) allergyCache = fresh(barSig);
+    if (document.documentElement?.hasAttribute('data-hhr-ficha-loading')) return allergyCache;
+    if (barSig && !allergyCache.barSig) allergyCache.barSig = barSig;
     const nextAllergies = readAllergySection('allergyEntrySection');
     const nextRams = readAllergySection('ramEntrySection');
     const nextDnr = readResuscitationStatus();
     const nextUnvalidated = readUnvalidatedTreatment();
     if (nextAllergies) allergyCache.allergies = nextAllergies;
     if (nextRams) allergyCache.rams = nextRams;
-    if (nextDnr?.fromCheckbox) allergyCache.dnr = nextDnr.active;
-    else if (nextDnr?.active || nativeDnr) allergyCache.dnr = true;
-    else if (nextDnr) allergyCache.dnr = false;
+    if (nextDnr?.fromCheckbox) { allergyCache.dnr = nextDnr.active; allergyCache.dnrFromNativeOnly = false; }
+    else if (nextDnr?.active) { allergyCache.dnr = true; allergyCache.dnrFromNativeOnly = false; }
+    else if (nativeDnr) { allergyCache.dnr = true; allergyCache.dnrFromNativeOnly = !nextDnr; }
+    else if (nextDnr || allergyCache.dnrFromNativeOnly) { allergyCache.dnr = false; allergyCache.dnrFromNativeOnly = false; }
     if (nextUnvalidated) allergyCache.unvalidated = nextUnvalidated.active;
     return allergyCache;
   }
@@ -344,7 +350,7 @@
   function navigateToSection(ids, options) {
     if (scrollToSection(ids, options)) return;
     const summaryTab = document.getElementById(globalThis.HhrEloisaMap.tabIds.summary) ||
-      [...document.querySelectorAll('[role="tab"]')].find(tab => /^resumen$/i.test(cleanText(tab.textContent)));
+      [...document.querySelectorAll('[role="tab"]')].find(tab => /^resumen$/i.test(plain(tab.textContent)));
     if (!summaryTab) return;
     const expectedKey = allergyCache?.key || '';
     summaryTab.click();
@@ -564,7 +570,9 @@
         const admission = patient.querySelector('[data-hhr-bar-field="admission"] > span:last-child');
         if (admission && valueOf(admission) === since.textContent.trim()) set(since, 'data-hhr-bar-same', '');
       }
-      const allergyState = syncAllergyState(on, ageFor, nativeDnrHosts.length > 0);
+      const idSpan = patient.querySelector('[data-hhr-bar-field="run"] > span:last-child, [data-hhr-bar-field="id"] > span:last-child');
+      const barSig = [plain(name?.textContent || ''), valueOf(idSpan)].filter(Boolean).join('|');
+      const allergyState = syncAllergyState(on, ageFor, nativeDnrHosts.length > 0, barSig);
       if (allergyState?.dnr && !nativeDnrHosts.length && firstVisibleTool) {
         for (const host of findFallbackToolZoneDnrHosts(patient, firstVisibleTool, nativeDnrSet)) {
           nativeDnrSet.add(host);

@@ -361,7 +361,7 @@
       void ensureCenterBundle()
         .then(bundle => {
           if (!active || !uiLifecycle.owns() || seq !== pendingOpenSeq) return;
-          if (module === 'recipes' && encId && encId !== currentRouteEncounterId()) return;
+          if (/^\/auth(?:\/|$)/i.test(window.location.pathname) || (encId && encId !== currentRouteEncounterId())) return;
           bundle.centerShellRuntime.openCenterModule(module, encId, trigger, flow);
         })
         .catch(error => {
