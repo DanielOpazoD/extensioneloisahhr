@@ -39,11 +39,18 @@
     return true;
   } };
 
+  const isOriginalOff = () => {
+    if (globalThis.HhrFichaThemes?.cached?.() === 'off') return true;
+    try { return globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { return false; }
+  };
+
   if (globalThis.HhrNurseTemplatesPicker) {
+    if (isOriginalOff()) return;
     if (document.body) mountNow(null, false);
     else addEventListener('DOMContentLoaded', () => mountNow(null, false), { once: true });
     return;
   }
+  if (isOriginalOff()) return;
 
   const detach = () => {
     document.removeEventListener('focusin', onFieldEvent, true);

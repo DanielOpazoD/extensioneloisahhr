@@ -91,10 +91,22 @@
     const warmFichaBundle = () => warmBundle('ficha-view', 'HhrNativeFichaPresentation');
     const warmWorklistBundle = () => warmBundle('worklist', 'HhrNativeWorklistPresentation');
 
+    const cachedTheme = () => {
+      const cached = themes?.cached?.();
+      if (cached) return cached;
+      try { return win.localStorage?.getItem('hhr-eloisa-original') === '1' ? 'off' : undefined; } catch { return undefined; }
+    };
     // React can replace main before the next presentation pass. Name standalone routes on html
     // synchronously, including back/forward and cold entry, without enabling patient features.
-    const syncDashboard = (theme = themes?.cached?.()) => syncDashboardView(root, win, map, theme, DASHBOARD);
-    syncDashboard();
+    const syncDashboard = (theme = cachedTheme()) => {
+      syncDashboardView(root, win, map, theme, DASHBOARD);
+      if (theme === 'off') {
+        if (active) finish({ remember: false });
+        releaseListeners();
+      } else if (!disposed) {
+        ensureListeners();
+      }
+    };
 
     const currentRoute = () => {
       const path = win.location?.pathname || '';
@@ -747,13 +759,24 @@
       ['hhr:fichamedico-locationchange', onRouteChange], ['popstate', onRouteChange], ['hashchange', onRouteChange],
       ['resize', () => { invalidateBarMetrics(); scheduleSync(); }, { passive: true }],
     ];
-    for (const [ev, fn, opts] of docListeners) doc.addEventListener(ev, fn, opts);
-    for (const [ev, fn, opts] of winListeners) win.addEventListener(ev, fn, opts);
-    const dispose = () => {
-      disposed = true; cancelHoverWarm(); root.removeAttribute(DASHBOARD); latestHint = null; finish({ remember: false }); host.remove();
+    let listenersBound = false;
+    const ensureListeners = () => {
+      if (listenersBound || disposed) return;
+      listenersBound = true;
+      for (const [ev, fn, opts] of docListeners) doc.addEventListener(ev, fn, opts);
+      for (const [ev, fn, opts] of winListeners) win.addEventListener(ev, fn, opts);
+    };
+    const releaseListeners = () => {
+      if (!listenersBound) return;
+      listenersBound = false;
+      cancelHoverWarm();
       for (const [ev, fn, opts] of docListeners) doc.removeEventListener(ev, fn, Boolean(opts?.capture));
       for (const [ev, fn] of winListeners) win.removeEventListener(ev, fn);
     };
+    const dispose = () => {
+      disposed = true; releaseListeners(); root.removeAttribute(DASHBOARD); latestHint = null; finish({ remember: false }); host.remove();
+    };
+    syncDashboard();
 
     return Object.freeze({
       start, sync, syncDashboard, afterWrite, onMutations, warmFichaBundle, warmWorklistBundle,

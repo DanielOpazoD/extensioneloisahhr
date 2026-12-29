@@ -158,10 +158,12 @@
     return automatic ? observed : result;
   }
 
-  if (page?.addEventListener) {
+  let originalOff = false;
+  try { originalOff = page?.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { originalOff = false; }
+  if (!originalOff && page?.addEventListener) {
     page.addEventListener(OTHER_CARE_REQUEST, () => emitOtherCares());
   }
-  if (page?.fetch && page.XMLHttpRequest) {
+  if (!originalOff && page?.fetch && page.XMLHttpRequest) {
     const fetchBefore = page.fetch;
     page.fetch = function (input, init) {
       const method = init?.method || (input instanceof page.Request ? input.method : 'GET');

@@ -11,7 +11,7 @@
  */
 (() => {
   'use strict';
-  const INJECT_VERSION = '0.48.940';
+  const INJECT_VERSION = '0.48.941';
   // Install the bridge probe separately so an older, compatible MAIN reader can keep its
   // captured session when this script is re-injected after an extension update.
   const bridgeRuntime = globalThis.HhrBridgeGeneration.createMain({ version: INJECT_VERSION });
@@ -188,36 +188,44 @@
       return url;
     }
     const url = originalCreateObjectURL(value);
-    if (value instanceof Blob && /^application\/pdf(?:;|$)/i.test(value.type) && globalThis.HhrSharedUtils?.openDocument) {
+    if (document.documentElement?.dataset?.hhrFichaTheme === 'compact' &&
+        value instanceof Blob && /^application\/pdf(?:;|$)/i.test(value.type) && globalThis.HhrSharedUtils?.openDocument) {
       nativePdfs.set(url, {blob:value, path:location.pathname});
       window.setTimeout(() => nativePdfs.delete(url), 30000);
     }
     return url;
   };
   window.open = function (url) {
-    if (consumeEpicrisisCandidate(url) || showNativePdf(url)) return null;
+    if ((epicrisisPdfCandidates.size && consumeEpicrisisCandidate(url)) || (nativePdfs.size && showNativePdf(url))) return null;
     return originalWindowOpen ? originalWindowOpen.apply(window, arguments) : null;
   };
   if (anchorPrototype) {
     anchorPrototype.click = function () {
-      if (consumeEpicrisisCandidate(this.href) || (!this.hasAttribute('download') && this.target === '_blank' && showNativePdf(this.href))) return;
+      if ((epicrisisPdfCandidates.size && consumeEpicrisisCandidate(this.href)) ||
+          (nativePdfs.size && !this.hasAttribute('download') && this.target === '_blank' && showNativePdf(this.href))) return;
       if (originalAnchorClick) return originalAnchorClick.apply(this, arguments);
     };
   }
 
   const rememberFromRequest = (url, authHeader) => {
     try {
-      if (authHeader && String(url).includes(BACKEND_HINT)) {
+      if (!url) return;
+      const raw = String(url);
+      if (authHeader && raw.includes(BACKEND_HINT)) {
         const nextAuth = String(authHeader);
-        if (capturedAuth && capturedAuth !== nextAuth) {
-          capturedListUrl = null;
-          clearClinicalReadCache();
+        if (nextAuth !== capturedAuth) {
+          if (capturedAuth) {
+            capturedListUrl = null;
+            clearClinicalReadCache();
+          }
+          capturedAuth = nextAuth;
         }
-        capturedAuth = nextAuth;
-        const parsed = new URL(String(url), window.location.origin);
-        if (parsed.hostname === 'fichamedicoback.rayensalud.cl') capturedApiOrigin = parsed.origin;
+        if (!capturedApiOrigin && raw.includes('fichamedicoback.rayensalud.cl')) {
+          const parsed = new URL(raw, window.location.origin);
+          if (parsed.hostname === 'fichamedicoback.rayensalud.cl') capturedApiOrigin = parsed.origin;
+        }
       }
-      if (url && String(url).includes(LIST_PATH)) capturedListUrl = String(url);
+      if (raw.includes(LIST_PATH) && raw !== capturedListUrl) capturedListUrl = raw;
     } catch (_) {}
   };
 

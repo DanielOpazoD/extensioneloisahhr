@@ -73,7 +73,7 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
   });
 
   it('ignora pistas tardías de otro episodio y limpia la pista al navegar', () => {
-    stage = globalThis.HhrFichaLoadingStage.create({ themes:{cached:()=> 'off'} });
+    stage = globalThis.HhrFichaLoadingStage.create({ themes:{cached:()=> 'compact'} });
     const hint = encId => window.dispatchEvent(new MessageEvent('message', {
       source:window, origin:location.origin, data:{type:'HHR_PATIENT_HEADER_HINT', encId, bed:'R1'},
     }));

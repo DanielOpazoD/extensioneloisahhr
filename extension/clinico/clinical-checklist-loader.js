@@ -104,18 +104,25 @@
   });
   globalThis.HhrChecklistDialog = proxy;
 
+  const isOriginalOff = () => {
+    if (globalThis.HhrFichaThemes?.cached?.() === 'off') return true;
+    try { return globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { return false; }
+  };
+
   function onStorageChanged(changes, area) {
     if (area === 'local' && Object.hasOwn(changes, KEY)) {
       persistedRevision += 1;
       updateEnabled(changes[KEY].newValue);
     }
   }
-  chrome.storage.onChanged.addListener(onStorageChanged);
-  const revision = persistedRevision;
-  void chrome.storage.local
-    .get(KEY)
-    .then(data => {
-      if (revision === persistedRevision) updateEnabled(data[KEY]);
-    })
-    .catch(() => {});
+  if (!isOriginalOff()) {
+    chrome.storage.onChanged.addListener(onStorageChanged);
+    const revision = persistedRevision;
+    void chrome.storage.local
+      .get(KEY)
+      .then(data => {
+        if (revision === persistedRevision) updateEnabled(data[KEY]);
+      })
+      .catch(() => {});
+  }
 })();
