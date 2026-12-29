@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.939
+
+- Consulta progresiva y caché de sesión en **Antecedentes clínicos (HCC)** para HHR (`clinical-antecedents-runtime.js`, `clinical-antecedents-model.js`, `content-hhr.js`, `message-contract.js`):
+  - **Fuentes `Primaria` y `Secundaria` desacopladas (`source?: 'Primaria' | 'Secundaria'`):** permite a HHR recibir y pintar en ~2–3 s los antecedentes de atención primaria y urgencia (UEA/APS) y sus detalles completos sin quedar bloqueado hasta 45 s esperando `Secundaria` (conservando compatibilidad total cuando `source` se omite).
+  - **Sesión HCC compartida y caché efímera en memoria de 3 min (acotada por `authorizationKey`):** coalesca `getContext` + `visorHCC` + `ObtenerToken` en una sola negociación por paciente/sesión, renueva automáticamente el `VHCC-TICKET` ante HTTP 401/403, evita reconsultar `Secundaria` al abrir detalles/adjuntos/DAU de `Primaria` y aísla los cupos de concurrencia de detalle entre `Primaria` (3) y `Secundaria` (2).
+
 ## 0.48.938
 
 - Recarga `F5` sin saltos de posición en Lista de trabajo médico y Gestión de cuidados de enfermería (0 archivos nuevos, 0-PHI, fail-closed, 100% reversible en «Eloísa original»):

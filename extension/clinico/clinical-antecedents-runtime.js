@@ -218,9 +218,7 @@
         throw new Error('No se pudo verificar la identidad del paciente en Antecedentes.');
       return { context, patient };
     };
-    const historyFor = async (encId, sender, beforeDate) => {
-      const end = now();
-      const window = root.HhrClinicalAntecedentsWindow.create(end, beforeDate);
+    const sessionFor = async (encId, sender) => {
       const { context, patient } = await contextFor(encId, sender);
       const universal = list(patient.patientIdentifier).find(
         row => Number(row.peridentId) === 7 && !row.deleted
@@ -251,6 +249,35 @@
       )
         throw new Error('El visor de antecedentes no corresponde al paciente seleccionado.');
       const readHistoryJson = await authorize(parts[4]);
+      return { patientRun, universalId: id, readHistoryJson };
+    };
+    const VALID_SOURCES = new Set(['Primaria', 'Secundaria']);
+    const stripInternalEntry = ({ facilityCode: _f, attentionId: _a, ...entry }) => entry;
+    const readSourceSummary = async (session, source, params, windowEnd) => {
+      const data = await session.readHistoryJson(
+        `/api/ObtenerResumenHistorialClinico${source}`,
+        'ParametroFUC',
+        params,
+        source === 'Secundaria' ? 45000 : 15000
+      );
+      const result = data?.ObtenerResumenHistorialClinicoResult;
+      if (!result || Number(result.RespuestaBase?.Estatus ?? result.RespuestaBase?.Status) !== 0)
+        throw new Error('El visor no pudo consultar esta fuente.');
+      if (
+        !result.Paciente?.IdentificacionPaciente?.Run ||
+        run(result.Paciente.IdentificacionPaciente.Run) !== run(session.patientRun)
+      )
+        throw new Error('La respuesta corresponde a otro paciente.');
+      return sourceSupport.summaryRows(result, source, windowEnd);
+    };
+    const sourceHistoryFor = async (encId, sender, beforeDate, source) => {
+      const end = now();
+      const window = root.HhrClinicalAntecedentsWindow.create(end, beforeDate);
+      let { session, fromCache, invalidate } = await detailSupport.cachedSessionFor(
+        sessionFor,
+        encId,
+        sender
+      );
       // The viewer accepts bounded windows, including older ones requested on demand.
       const time = hospitalTimeFmt.format(end);
       const base = {
@@ -261,48 +288,65 @@
         TipoMensaje: '1',
         VersionSoftwareInforma: '1',
       };
-      const params = {
+      const paramsFor = activeSession => ({
         FechaInicio: window.startDate,
         FechaTermino: window.endDate,
-        IdRyF: id,
+        IdRyF: activeSession.universalId,
         IdentificacionPaciente: {
           OtraIdentificacion: '1',
-          Run: patientRun,
+          Run: activeSession.patientRun,
           TipoIdentificacion: '1',
         },
         ParametroBase: base,
-      };
-      const sources = await Promise.allSettled(
-        ['Primaria', 'Secundaria'].map(async source => {
-          const data = await readHistoryJson(`/api/ObtenerResumenHistorialClinico${source}`,
-            'ParametroFUC', params, source === 'Secundaria' ? 45000 : 15000);
-          const result = data?.ObtenerResumenHistorialClinicoResult;
-          if (
-            !result ||
-            Number(result.RespuestaBase?.Estatus ?? result.RespuestaBase?.Status) !== 0
-          )
-            throw new Error('El visor no pudo consultar esta fuente.');
-          if (
-            !result.Paciente?.IdentificacionPaciente?.Run ||
-            run(result.Paciente.IdentificacionPaciente.Run) !== run(patientRun)
-          )
-            throw new Error('La respuesta corresponde a otro paciente.');
-          return sourceSupport.summaryRows(result, source, window.endDate);
-        })
-      );
-      return {
-        base,
-        patientRun,
-        readHistoryJson,
-        ...window,
-        rows: sources.flatMap(source => (source.status === 'fulfilled' ? source.value : [])),
-        warnings: sources.flatMap((source, i) =>
-          source.status === 'rejected' ? [detailSupport.sourceWarning(source, i)] : []
-        ),
-        unavailableSources: sources.flatMap((source, i) =>
-          source.status === 'rejected' ? [i === 0 ? 'Primaria' : 'Secundaria'] : []
-        ),
-      };
+      });
+      const sourceIndex = source === 'Secundaria' ? 1 : 0;
+      try {
+        const rows = await readSourceSummary(session, source, paramsFor(session), window.endDate);
+        return {
+          base,
+          patientRun: session.patientRun,
+          readHistoryJson: session.readHistoryJson,
+          ...window,
+          rows,
+          warnings: [],
+          unavailableSources: [],
+        };
+      } catch (error) {
+        const code = Number(error && error.status);
+        if ((code === 401 || code === 403) && fromCache) {
+          invalidate();
+          const refreshed = await detailSupport.cachedSessionFor(sessionFor, encId, sender, true);
+          session = refreshed.session;
+          try {
+            const rows = await readSourceSummary(
+              session,
+              source,
+              paramsFor(session),
+              window.endDate
+            );
+            return {
+              base,
+              patientRun: session.patientRun,
+              readHistoryJson: session.readHistoryJson,
+              ...window,
+              rows,
+              warnings: [],
+              unavailableSources: [],
+            };
+          } catch (retryError) {
+            error = retryError;
+          }
+        }
+        return {
+          base,
+          patientRun: session.patientRun,
+          readHistoryJson: session.readHistoryJson,
+          ...window,
+          rows: [],
+          warnings: [detailSupport.sourceWarning({ reason: error }, sourceIndex)],
+          unavailableSources: [source],
+        };
+      }
     };
     const officialDauFor = async (history, selected, detail, sender) => {
       if (selected.source !== 'Primaria' || detailSupport.slim(detail).careType !== 'emergency' || !downloadDau)
@@ -321,7 +365,7 @@
       // Credentials UI contains no clinical data; selection is still verified before download.
       return await prepareDauLogin?.(sender);
     };
-    const handleRequest = async ({ encId, operation, entryId, beforeDate, sender }) => {
+    const handleRequest = async ({ encId, operation, entryId, beforeDate, source, sender }) => {
       try {
         if (operation === 'urgency') {
           const { context, patient } = await contextFor(encId, sender);
@@ -339,23 +383,65 @@
         }
         if (!['list', 'detail', 'attachment', 'dau'].includes(operation))
           throw new Error('La consulta de antecedentes no es válida.');
+        if (source !== undefined && !VALID_SOURCES.has(source))
+          throw new Error('La fuente de antecedentes solicitada no es válida.');
         const access = await prepareDauAccess({ operation, entryId, sender });
         if (access) return access;
-        const history = await detailSupport.cachedHistoryFor(historyFor, encId, sender, beforeDate, operation === 'list');
-        if (operation === 'list')
+        // Validate cursor before accessing Ficha Médico or HCC.
+        root.HhrClinicalAntecedentsWindow.create(now(), beforeDate);
+        if (operation === 'list') {
+          if (source) {
+            const part = await detailSupport.cachedHistoryFor(
+              sourceHistoryFor,
+              encId,
+              sender,
+              beforeDate,
+              true,
+              source
+            );
+            return {
+              ok: true,
+              source,
+              entries: part.rows.map(stripInternalEntry),
+              warnings: part.warnings,
+              unavailableSources: part.unavailableSources,
+              windowStart: part.startDate,
+              windowEnd: part.endDate,
+              nextBeforeDate: part.nextBeforeDate,
+            };
+          }
+          const [primary, secondary] = await Promise.all([
+            detailSupport.cachedHistoryFor(sourceHistoryFor, encId, sender, beforeDate, true, 'Primaria'),
+            detailSupport.cachedHistoryFor(sourceHistoryFor, encId, sender, beforeDate, true, 'Secundaria'),
+          ]);
           return {
             ok: true,
-            entries: history.rows.map(({ facilityCode: _facilityCode, attentionId: _attentionId, ...entry }) => entry),
-            warnings: history.warnings,
-            unavailableSources: history.unavailableSources,
-            windowStart: history.startDate,
-            windowEnd: history.endDate,
-            nextBeforeDate: history.nextBeforeDate,
+            entries: [...primary.rows, ...secondary.rows].map(stripInternalEntry),
+            warnings: [...primary.warnings, ...secondary.warnings],
+            unavailableSources: [...primary.unavailableSources, ...secondary.unavailableSources],
+            windowStart: primary.startDate,
+            windowEnd: primary.endDate,
+            nextBeforeDate: primary.nextBeforeDate,
           };
-        const [source, id, attachmentId] = String(entryId || '').split(':');
-        const selected = history.rows.find(row => row.source === source && row.id === id);
+        }
+        const [entrySource, id, attachmentId] = String(entryId || '').split(':');
+        if (!VALID_SOURCES.has(entrySource))
+          throw new Error('La atención ya no está disponible para este paciente.');
+        const history = await detailSupport.cachedHistoryFor(
+          sourceHistoryFor,
+          encId,
+          sender,
+          beforeDate,
+          false,
+          entrySource
+        );
+        const selected = history.rows.find(row => row.source === entrySource && row.id === id);
         if (!selected) throw new Error('La atención ya no está disponible para este paciente.');
-        const detail = await detailSupport.detailFor(history, selected, sender);
+        const refreshReader = async () => {
+          const refreshed = await detailSupport.cachedSessionFor(sessionFor, encId, sender, true);
+          return refreshed.session.readHistoryJson;
+        };
+        const detail = await detailSupport.detailFor(history, selected, sender, refreshReader);
         if (operation === 'dau') return await officialDauFor(history, selected, detail, sender);
         if (operation === 'attachment') {
           if (await getAuthorizationKey(sender) !== history.authorizationKey)

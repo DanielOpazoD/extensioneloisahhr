@@ -93,22 +93,32 @@
   root.HhrClinicalAntecedentsFields = { project };
 })(typeof self !== 'undefined' ? self : globalThis);
 
-/** Ephemeral HCC reads: coalesce synchronously and expire 30s after settlement. */
+/** Ephemeral HCC reads: coalesce synchronously and expire 3m after settlement. */
 (function (root) {
   'use strict';
-  const remember = (cache, key, value, fallback) => {
-    const entry = { value, result: undefined, expiresAt: Infinity, fallback };
+  const DEFAULT_TTL_MS = 180000;
+  const remember = (cache, key, value, fallback, ttlMs = DEFAULT_TTL_MS) => {
+    const entry = { value, result: undefined, expiresAt: Infinity, fallback, timer: null };
     cache.set(key, entry);
     void Promise.resolve(value).then(result => {
+      if (cache.get(key) !== entry) return;
+      if (fallback?.timer) clearTimeout(fallback.timer);
       entry.result = result;
       entry.fallback = undefined;
-      entry.expiresAt = Date.now() + 30000;
-      setTimeout(() => { if (cache.get(key) === entry) cache.delete(key); }, 30000);
+      entry.expiresAt = Date.now() + ttlMs;
+      entry.timer = setTimeout(() => {
+        if (cache.get(key) === entry) cache.delete(key);
+      }, ttlMs);
     }, () => {
       if (cache.get(key) !== entry) return;
       if (fallback?.expiresAt > Date.now()) cache.set(key, fallback);
       else cache.delete(key);
     });
+  };
+  const evict = (cache, key) => {
+    const entry = cache.get(key);
+    if (entry?.timer) clearTimeout(entry.timer);
+    cache.delete(key);
   };
   const readHistory = (cache, key, retryPartial) => {
     const entry = cache.get(key);
@@ -117,32 +127,77 @@
     if (entry.expiresAt === Infinity || !retryPartial || !entry.result?.warnings?.length)
       return entry.value;
   };
-  root.HhrClinicalAntecedentsCache = { remember, readHistory };
+  root.HhrClinicalAntecedentsCache = { DEFAULT_TTL_MS, remember, evict, readHistory };
 })(typeof self !== 'undefined' ? self : globalThis);
 
 (function (root) {
   'use strict';
-  const create = ({ openTab, getAuthorizationKey, sources, list, text }) => {
-    const attachmentSupport = root.HhrClinicalAntecedentsAttachment.create({ list, text, openTab });
-    const { remember, readHistory } = root.HhrClinicalAntecedentsCache;
-    const recentHistory = new Map(), recentDetails = new Map(), detailWaiters = [];
-    let activeDetails = 0;
-    const withDetailSlot = async work => {
-      if (activeDetails >= 3) await new Promise(resolve => detailWaiters.push(resolve));
-      activeDetails += 1;
+  const createPool = limit => {
+    const waiters = [];
+    let active = 0;
+    return async work => {
+      if (active >= limit) await new Promise(resolve => waiters.push(resolve));
+      active += 1;
       try { return await work(); }
       finally {
-        activeDetails -= 1;
-        detailWaiters.shift()?.();
+        active -= 1;
+        waiters.shift()?.();
       }
     };
-    const cachedHistoryFor = async (historyFor, encId, sender, beforeDate, retryPartial = false) => {
+  };
+  const create = ({ openTab, getAuthorizationKey, sources, list, text }) => {
+    const attachmentSupport = root.HhrClinicalAntecedentsAttachment.create({ list, text, openTab });
+    const { remember, evict, readHistory } = root.HhrClinicalAntecedentsCache;
+    const recentSessions = new Map(), recentHistory = new Map(), recentDetails = new Map();
+    const detailPools = {
+      Primaria: createPool(3),
+      Secundaria: createPool(2),
+    };
+    const withDetailSlot = (source, work) => (detailPools[source] || detailPools.Primaria)(work);
+    const cachedSessionFor = async (sessionFor, encId, sender, forceFresh = false) => {
       const authorizationKey = await getAuthorizationKey(sender);
-      const key = `${authorizationKey}:${encId}:${beforeDate || 'latest'}`;
+      const key = `${authorizationKey}:${encId}`;
+      if (forceFresh) evict(recentSessions, key);
+      const cached = recentSessions.get(key);
+      if (cached && cached.expiresAt > Date.now()) {
+        const wasSettled = cached.expiresAt !== Infinity;
+        const session = await cached.value;
+        if (await getAuthorizationKey(sender) !== authorizationKey)
+          throw new Error('La sesión clínica cambió durante la consulta de antecedentes.');
+        return {
+          session,
+          fromCache: wasSettled,
+          invalidate: () => evict(recentSessions, key),
+        };
+      }
+      const pending = sessionFor(encId, sender).then(async value => {
+        if (await getAuthorizationKey(sender) !== authorizationKey)
+          throw new Error('La sesión clínica cambió durante la consulta de antecedentes.');
+        return { ...value, authorizationKey };
+      });
+      remember(recentSessions, key, pending);
+      const session = await pending;
+      return { session, fromCache: false, invalidate: () => evict(recentSessions, key) };
+    };
+    const cachedHistoryFor = async (
+      historyFor,
+      encId,
+      sender,
+      beforeDate,
+      retryPartial = false,
+      source = 'all'
+    ) => {
+      const authorizationKey = await getAuthorizationKey(sender);
+      const key = `${authorizationKey}:${encId}:${beforeDate || 'latest'}:${source}`;
       const cached = readHistory(recentHistory, key, retryPartial);
-      if (cached) return await cached;
+      if (cached) {
+        const value = await cached;
+        if (await getAuthorizationKey(sender) !== authorizationKey)
+          throw new Error('La sesión clínica cambió durante la consulta de antecedentes.');
+        return value;
+      }
       const previous = recentHistory.get(key)?.result;
-      const pending = historyFor(encId, sender, beforeDate).then(async value => {
+      const pending = historyFor(encId, sender, beforeDate, source).then(async value => {
         const currentAuthorizationKey = await getAuthorizationKey(sender);
         if (currentAuthorizationKey !== authorizationKey)
           throw new Error('La sesión clínica cambió durante la consulta de antecedentes.');
@@ -153,26 +208,46 @@
       remember(recentHistory, key, pending, recentHistory.get(key));
       return await pending;
     };
-    const detailFor = async (history, selected, sender) => {
+    const detailFor = async (history, selected, sender, refreshReader) => {
       const assertCurrentAuthorization = async () => {
         if (await getAuthorizationKey(sender) !== history.authorizationKey)
           throw new Error('La sesión clínica cambió durante la consulta de antecedentes.');
       };
-      const key = `${history.authorizationKey}:${history.patientRun}:${selected.source}:${selected.facilityCode || ''}:${selected.id}`;
+      const key = [
+        history.authorizationKey,
+        history.patientRun,
+        selected.source,
+        selected.facilityCode || '',
+        selected.id,
+      ].join(':');
       const cached = recentDetails.get(key);
       if (cached?.expiresAt > Date.now()) {
         const detail = await cached.value;
         await assertCurrentAuthorization();
         return detail;
       }
-      const pending = withDetailSlot(() => sources.detailFor(history, selected));
+      const pending = withDetailSlot(selected.source, async () => {
+        try {
+          return await sources.detailFor(history, selected);
+        } catch (error) {
+          const code = Number(error && error.status);
+          if ((code === 401 || code === 403) && typeof refreshReader === 'function') {
+            const freshReader = await refreshReader();
+            if (freshReader) {
+              history.readHistoryJson = freshReader;
+              return await sources.detailFor(history, selected);
+            }
+          }
+          throw error;
+        }
+      });
       remember(recentDetails, key, pending);
       try {
         const detail = await pending;
         await assertCurrentAuthorization();
         return detail;
       } catch (error) {
-        recentDetails.delete(key);
+        evict(recentDetails, key);
         throw error;
       }
     };
@@ -197,6 +272,7 @@
             : 'No se pudo establecer la conexión con el visor.'
       }`;
     return {
+      cachedSessionFor,
       cachedHistoryFor,
       detailFor,
       slim,

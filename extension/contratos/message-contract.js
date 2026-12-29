@@ -147,7 +147,11 @@
       lookbackDays: 'number?',
       acceptEntries: 'boolean?',
     },
-    [types.CLINICAL_PANEL_REQUEST]: { encId: 'id', section: 'string?' }, [types.CLINICAL_ANTECEDENTS_REQUEST]: { encId: 'id', operation: 'string', entryId: 'string?', beforeDate: 'string?' }, [types.URGENCY_DAU_AUTH_REQUEST]: { flowId: 'string', operation: 'string' },
+    [types.CLINICAL_PANEL_REQUEST]: { encId: 'id', section: 'string?' },
+    [types.CLINICAL_ANTECEDENTS_REQUEST]: {
+      encId: 'id', operation: 'string', entryId: 'string?', beforeDate: 'string?', source: 'string?',
+    },
+    [types.URGENCY_DAU_AUTH_REQUEST]: { flowId: 'string', operation: 'string' },
     [types.SURGICAL_PROTOCOL_REQUEST]: { encId: 'id', action: 'string', opreId: 'id?', refresh: 'boolean?' },
     [types.PABELLON_AUTH_REQUEST]: { flowId: 'string', operation: 'string' },
     [types.EPISODE_LABS_REQUEST]: { encId: 'id', action: 'string', selected: 'array?', batchId: 'string?', examId: 'id?' },

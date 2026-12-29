@@ -1,10 +1,4 @@
 {
- "censo/capture-read-recovery.js": {
-  "wide": 1
- },
- "censo/hospitalized-roster-runtime.js": {
-  "wide": 1
- },
  "centro/hhr-center-settings.js": {
   "wide": 1
  },
@@ -42,18 +36,12 @@
  "centro/hhr-request-forms.js": {
   "wide": 5
  },
- "clinico/clinical-antecedents-detail.js": {
-  "wide": 1
- },
  "clinico/clinical-checklist.css": {
   "wide": 0,
   "important": 1
  },
  "clinico/clinical-day-runtime.js": {
   "wide": 4
- },
- "contenido/content-hhr-patient-documents.js": {
-  "wide": 5
  },
  "contenido/content-worklist-editor-destination.js": {
   "wide": 1
@@ -62,7 +50,7 @@
   "wide": 4
  },
  "contratos/message-contract.js": {
-  "wide": 6
+  "wide": 5
  },
  "documentos/audit-documents-runtime.js": {
   "wide": 1
