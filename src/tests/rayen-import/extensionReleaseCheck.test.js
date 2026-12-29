@@ -31,6 +31,13 @@ it('answers only the top frame of the ficha and asks GitHub without credentials 
   }
   expect(request).not.toHaveBeenCalled();
   expect(await check.status({}, ficha)).toEqual({ installed: '0.48.187', published: '0.48.194', available: true, ahead: false });
+  // SPA post-login (DEC-185): sender.tab.url ya está en /dashboard aunque sender.url siga en /auth/login.
+  const spaAfterLogin = setup();
+  expect(await spaAfterLogin.check.status({}, {
+    frameId: 0,
+    url: 'https://fichamedico.rayensalud.cl/auth/login',
+    tab: { url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list' },
+  })).toEqual({ installed: '0.48.187', published: '0.48.194', available: true, ahead: false });
   expect(request).toHaveBeenCalledTimes(1);
   const [url, options] = request.mock.calls[0];
   expect(url).toBe('https://api.github.com/repos/DanielOpazoD/extensioneloisahhr/releases/latest');

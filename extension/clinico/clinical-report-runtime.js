@@ -225,7 +225,7 @@
     const printWorklistDocument = async ({ encId, documentKind, expectedPatientId, sender }) => {
       const isWorklistUrl = url => Boolean(url && root.HhrEloisaMap.isFichaMedico(url) && root.HhrEloisaMap.isWorklist(url));
       if (!Number.isInteger(sender?.tab?.id) || sender.frameId !== 0 ||
-          !isWorklistUrl(sender.tab.url) || !isWorklistUrl(sender.url) ||
+          !isWorklistUrl(sender.tab.url) || (sender.url && !root.HhrEloisaMap.isFichaMedico(sender.url)) ||
           !/^[1-9]\d*$/.test(encId) || !['indications', 'prescription'].includes(documentKind)) {
         return { error: 'Elige un documento desde la fila del episodio en la lista de Eloísa.' };
       }

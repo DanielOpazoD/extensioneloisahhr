@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.951
+
+- **Corrección de impresión de recetas y rutas SPA en Chrome MV3 (`DEC-185`; 0 archivos nuevos, 0-PHI, fail-closed):**
+  - **Impresión estable entre pacientes sin F5 (`contratos/shared-text-dom.js`):** en Chrome MV3, `sender.url` queda congelado en la última carga completa tras `history.pushState` mientras `sender.tab.url` sigue la ruta real del paciente abierto; `sendPrint()` ahora envía `new URL(sender.tab.url).pathname` (validando también el origen de `sender.url` y conservando el bloqueo si el usuario cambia de ficha durante la generación), corrigiendo el fallo intermitente *«No se pudo mostrar el documento en la ficha original. Vuelve a solicitarlo.»* en recetas, exámenes, imagenología y listas.
+  - **Coherencia SPA en vista previa y acciones de listas (`documentos/document-preview-jobs.js`, `clinico/clinical-report-runtime.js`, `clinico/clinical-score-runtime.js`, `gestion-camas/worklist-patient-editor.js`, `listas/rapa-nui-weather.js`, `estado/extension-release-check.js`):** evalúa la ruta activa sobre `sender.tab.url` y exige origen Ficha Médico en `sender.url`, evitando bloqueos falsos al volver desde una ficha a las listas o tras iniciar sesión y detectando cambios SPA de episodio en vistas previas preparadas.
+
 ## 0.48.950
 
 - **Balance hídrico sin segundos en el Resumen compacto (`DEC-184`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):**

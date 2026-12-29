@@ -74,8 +74,8 @@ const screenshot = async (page, name) => {
   await page.screenshot({ path:path.join(process.env.HHR_VISUAL_ARTIFACT_DIR,name+'.png') });
 };
 
-// DEC-059. Use the installed extension with an intercepted medical chart and native React-style actions.
-export async function verifyChartPrinter(context, origin) {
+// DEC-059, DEC-185. Use the installed extension with an intercepted medical chart and native React-style actions.
+export async function verifyChartPrinter(context, origin, worker) {
   const page = await context.newPage();
   try {
     await page.goto(origin + '/dashboard/encounter-list/141121');
@@ -103,6 +103,49 @@ export async function verifyChartPrinter(context, origin) {
     await modal.waitFor({ state:'detached', timeout:3000 });
     await printer.press('Enter');
     await modal.locator('#hhr-rx-tab-current[aria-selected="true"]').waitFor({ timeout:3000 });
+    await modal.locator('.hhr-rx-cancel').click();
+    await modal.waitFor({ state:'detached', timeout:3000 });
+    if (worker) {
+      // DEC-185: after SPA navigation to another episode, Chrome keeps sender.url frozen on /141121
+      // while sender.tab.url tracks /289999; sendPrint must still open the viewer in /289999 and
+      // refuse delivery once the tab moves away to /390000.
+      await page.evaluate(() => history.pushState(null, '', '/dashboard/encounter-list/289999'));
+      const spaSender = await worker.evaluate(async expectedPath => {
+        const tabs = await chrome.tabs.query({ url: 'https://fichamedico.rayensalud.cl/*' });
+        const tab = tabs.find(t => new URL(t.url).pathname === expectedPath);
+        if (!tab) return null;
+        let captured = null;
+        const onProbe = (msg, sender, sendResponse) => {
+          if (msg?.type !== '__HHR_SPA_PRINT_PROBE__') return;
+          captured = { tab: sender.tab, frameId: sender.frameId, url: sender.url, documentId: sender.documentId };
+          sendResponse({ ok: true });
+          return false;
+        };
+        chrome.runtime.onMessage.addListener(onProbe);
+        try {
+          await chrome.scripting.executeScript({
+            target: { tabId: tab.id },
+            world: 'ISOLATED',
+            func: () => new Promise(res => chrome.runtime.sendMessage({ type: '__HHR_SPA_PRINT_PROBE__' }, res)),
+          });
+        } finally {
+          chrome.runtime.onMessage.removeListener(onProbe);
+        }
+        return captured;
+      }, '/dashboard/encounter-list/289999');
+      assert.ok(spaSender && new URL(spaSender.tab.url).pathname === '/dashboard/encounter-list/289999',
+        'DEC-185 · El sender MV3 refleja la ruta SPA en sender.tab.url: ' + JSON.stringify(spaSender));
+      const delivered = await worker.evaluate(sender =>
+        globalThis.HhrSharedUtils.sendPrint(chrome, sender, btoa('%PDF-1.4\n%%EOF')), spaSender);
+      assert.equal(delivered?.ok, true, 'DEC-185 · sendPrint abre la receta tras navegar por SPA sin F5: ' + JSON.stringify(delivered));
+      await page.locator('dialog[open][aria-label="Documento para imprimir"]').waitFor({ timeout: 3000 });
+      await page.evaluate(() => history.pushState(null, '', '/dashboard/encounter-list/390000'));
+      await page.locator('dialog[open][aria-label="Documento para imprimir"]').waitFor({ state: 'detached', timeout: 3000 });
+      const blocked = await worker.evaluate(sender =>
+        globalThis.HhrSharedUtils.sendPrint(chrome, sender, btoa('%PDF-1.4\n%%EOF')), spaSender);
+      assert.ok(blocked?.error, 'DEC-185 · Un PDF cuya ficha ya cambió a otro episodio sigue bloqueado: ' + JSON.stringify(blocked));
+      assert.equal(await page.locator('dialog[open][aria-label="Documento para imprimir"]').count(), 0);
+    }
   } finally {
     await page.close();
   }

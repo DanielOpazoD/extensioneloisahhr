@@ -92,4 +92,14 @@ describe('Prepared PDF preview jobs', () => {
     expect(results.filter(result => result.ok)).toHaveLength(1);
     expect(print).toHaveBeenCalledTimes(1);
   });
+
+  it('detects SPA episode navigation via sender.tab.url even while Chrome keeps sender.url frozen (DEC-185)', async () => {
+    const { jobs, sender, buffer, print } = setup();
+    const initial = { ...sender, tab: { id: 10, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/111' } };
+    const preview = await jobs.prepare({ buffer, filename: 'synthetic.pdf', sender: initial });
+    expect(preview.ok).toBe(true);
+    const afterSpa = { ...initial, tab: { id: 10, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/222' } };
+    expect((await jobs.handle({ jobId: preview.jobId, operation: 'print' }, afterSpa)).error).toMatch(/episodio/);
+    expect(print).not.toHaveBeenCalled();
+  });
 });

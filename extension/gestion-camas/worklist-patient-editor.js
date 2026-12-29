@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const origin = 'https://hospitalizado.rayensalud.cl';
+  const fichaOrigin = /^https:\/\/fichamedico\.rayensalud\.cl(?:\/|$)/;
   const nurse = /^https:\/\/fichamedico\.rayensalud\.cl\/dashboard\/encounter-list-nurse\/?(?:[?#].*)?$/;
   const key = id => 'hhr-worklist-editor-' + id;
   const numeric = value => /^[1-9]\d*$/.test(String(value || ''));
@@ -111,7 +112,8 @@
       return operation;
     }
     async function start({ encId }, sender) {
-      if (sender?.frameId !== 0 || !Number.isInteger(sender.tab?.id) || !nurse.test(sender.url) || !nurse.test(sender.tab.url) || !numeric(encId)) {
+      if (sender?.frameId !== 0 || !Number.isInteger(sender.tab?.id) || !nurse.test(sender.tab.url) ||
+          (sender.url && !fichaOrigin.test(sender.url)) || !numeric(encId)) {
         return { error: 'Selecciona una fila de Gestión de cuidados.' };
       }
       const session = await getInfo(sender);

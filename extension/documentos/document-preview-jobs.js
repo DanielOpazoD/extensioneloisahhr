@@ -7,7 +7,8 @@
     const busy = new Set();
     const owner = sender => {
       try {
-        const url = new URL(sender?.url || sender?.tab?.url || '');
+        if (sender?.url && new URL(sender.url).origin !== 'https://fichamedico.rayensalud.cl') return null;
+        const url = new URL(sender?.tab?.url || sender?.url || '');
         return url.origin === 'https://fichamedico.rayensalud.cl' && Number.isInteger(sender?.tab?.id)
           ? { tabId: sender.tab.id, url: url.href } : null;
       } catch (_error) { return null; }
