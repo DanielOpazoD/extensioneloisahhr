@@ -11,11 +11,12 @@
  */
 (() => {
   'use strict';
-  const INJECT_VERSION = '0.48.951';
+  const INJECT_VERSION = '0.48.952';
   // Install the bridge probe separately so an older, compatible MAIN reader can keep its
   // captured session when this script is re-injected after an extension update.
   const bridgeRuntime = globalThis.HhrBridgeGeneration.createMain({ version: INJECT_VERSION });
   const pingKey = '__hhrFichaMainPingListenerV1';
+  let ownReader = null;
   let legacyVerification = null;
   const verifyRetainedReader = (reader, generation) => {
     if (!generation) return Promise.resolve('unverified');
@@ -58,11 +59,14 @@
     let reason = mainReady ? 'connected' : 'missing_reader';
     if (mainReady) {
       reader.reactivate();
-      const result = await verifyRetainedReader(reader,
-        String(window.__hhrExtensionRuntimeGenerationV1__ || ''));
-      mainReady = result === 'compatible';
-      reason = mainReady ? 'connected' : result === 'incompatible'
-        ? 'incompatible_reader' : 'unverified_reader';
+      // Fresh instance installed by this script already owns the active protocol; only retained readers need a probe (DEC-186).
+      if (!ownReader || reader !== ownReader) {
+        const result = await verifyRetainedReader(reader,
+          String(window.__hhrExtensionRuntimeGenerationV1__ || ''));
+        mainReady = result === 'compatible';
+        reason = mainReady ? 'connected' : result === 'incompatible'
+          ? 'incompatible_reader' : 'unverified_reader';
+      }
     }
     window.postMessage({
       type: 'RAYEN_FM_BRIDGE_PONG', reqId: data.reqId, mainReady, reason,
@@ -498,12 +502,16 @@
   };
 
   // Prime and revalidate the in-memory binding whenever the SPA changes route or the tab becomes
-  // active again; skip /auth/* and coalesce passive probes with Eloísa's own /api/auth/session (DEC-083).
+  // active again; skip /auth/*, skip passive probes in OFF mode, and coalesce with Eloísa's own /api/auth/session (DEC-083, DEC-186).
+  const isOriginalModeOff = () => {
+    try { return window.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch (_) { return false; }
+  };
   const refreshSessionBinding = () => {
     if (AUTH_ROUTE_RE.test(String(window.location?.pathname || ''))) {
       if (capturedAuth || capturedListUrl || capturedApiOrigin) clearClinicalBinding();
       return;
     }
+    if (isOriginalModeOff()) return;
     const ts = Date.now();
     if (capturedAuth && ts - lastPassiveRefreshAt < PASSIVE_REFRESH_COOLDOWN_MS) return;
     lastPassiveRefreshAt = ts;
@@ -717,4 +725,5 @@
   };
 
   globalThis.HhrConnectionRelayRecovery.installMain(window, '__rayenBridgeInjected', onBridgeMessage);
+  ownReader = window.__rayenBridgeInjected;
 })();

@@ -23,11 +23,20 @@
   const hasVitalsGrid = frame => !!frame?.querySelector(GRID)?.firstElementChild;
   // During remount the native grid may survive its tiles. An empty rescue instead
   // has a visible warning and retry action: measure that panel, not its zero-height grid.
+  // A patient genuinely without vitals has no vital-grid and carries a settled status card.
   function vitalSurface(frame) {
     const grid = frame.querySelector(GRID);
-    if (grid?.firstElementChild) return grid;
-    const panel = grid?.closest('[data-hhr-vitals-rescued]');
-    return panel?.querySelector('[data-hhr-vitals-rescue-meta]') ? panel : null;
+    if (grid) {
+      if (grid.firstElementChild) return grid;
+      const panel = grid.closest('[data-hhr-vitals-rescued]');
+      return panel?.querySelector('[data-hhr-vitals-rescue-meta]') ? panel : null;
+    }
+    const vitals = frame.querySelector('[data-hhr-round="vitals"]') ||
+      frame.querySelector('#vitalSignsEntry, #vitalSignEntryForm');
+    if (!vitals || vitals.querySelector('.MuiSkeleton-root')) return null;
+    return vitals.matches('[data-hhr-reading="status-card"]') ||
+      vitals.querySelector('[data-hhr-reading="status-card"], [data-hhr-reading="status-message"], [data-hhr-vitals-idle], [data-hhr-vitals-empty]')
+      ? vitals : null;
   }
   // A native card can lose its content between renders without showing a loader.
   function replacingVitals(frame, sawGrid) {
@@ -36,9 +45,11 @@
     return !grid || !!grid.closest('[hidden],[aria-hidden="true"],[aria-busy="true"]');
   }
 
-  // Only the packed desktop layout fixes the reading row independently of the rows below.
-  function readingRow(frame, scope = frame, checkPanel = false) {
-    if (!frame?.matches('[data-hhr-round-columns][data-hhr-round-clinical]') ||
+  // On desktop the packed columns fix the reading row independently of the rows below.
+  // On narrow viewports initial arrival may settle on the same upper reading cards once ready.
+  function readingRow(frame, scope = frame, checkPanel = false, narrow = false) {
+    const frameMatch = narrow ? '[data-hhr-round="frame"]' : '[data-hhr-round-columns][data-hhr-round-clinical]';
+    if (!frame?.matches(frameMatch) ||
         scope.matches('[aria-busy="true"]') || hasVisible(scope, '[aria-busy="true"]', EXCLUDE)) return null;
     const diagnosis = frame.querySelector('[data-hhr-round="diagnosis"]');
     if (!diagnosis || diagnosis.closest('[hidden],[aria-hidden="true"]')) return null;
@@ -515,7 +526,7 @@
     SPLASH_SELECTOR, ACCOUNT_TRIGGER, SUMMARY_CONTENT, findRealTab, findSummaryTab, isSummaryTabNode, isKnownChartTab, isWorklistTabNode,
     hasNativeAccountBtn, hasPatientHeaderStack, findTopBar, findSplashContainer, isOnlyStageMutation,
     STAGE_ID, HOST_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON, TAB_LOADER,
-    hasVitalsGrid, replacingVitals, readingRow, summaryRow, sameReadingRow,
+    hasVitalsGrid, vitalSurface, replacingVitals, readingRow, summaryRow, sameReadingRow,
     hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
     hasWorklistLayoutShell, isWorklistShellUnmounted, hasEmptyWorklistBody, isWorklistTabPending,
     hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,

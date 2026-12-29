@@ -15,7 +15,7 @@
     SUMMARY_CONTENT, findRealTab, findSummaryTab, isSummaryTabNode, isKnownChartTab, isWorklistTabNode,
     hasNativeAccountBtn, hasPatientHeaderStack, findTopBar, isOnlyStageMutation,
     STAGE_ID, HOST_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON,
-    hasVitalsGrid, replacingVitals, readingRow, summaryRow, sameReadingRow,
+    hasVitalsGrid, vitalSurface, replacingVitals, readingRow, summaryRow, sameReadingRow,
     hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
     hasWorklistLayoutShell, isWorklistShellUnmounted, hasEmptyWorklistBody, isWorklistTabPending,
     hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
@@ -491,9 +491,10 @@
       if (pendingFrame) sawNativeLoader = true;
       // A first load can also have a fully packed row. Never use this shortcut for a
       // retained SPA frame, a second frame still on screen, or a pending patient change.
+      const wide = win.matchMedia?.('(min-width:1100px)');
       const packed = (!fromRouteChange || cardSkeletons) && !roundArriving && chromeReady && summarySelected &&
         (!fromRouteChange || (frame !== priorFrame && !priorFrame?.isConnected)) &&
-        win.matchMedia?.('(min-width:1100px)').matches && readingRow(frame, main);
+        wide && readingRow(frame, main, false, !wide.matches);
       const loadingNow = pendingFrame || emptyDoc || hasSplash || awaitingFichaShell || awaitingChromeStyle ||
         tabSkeletons || linearProgress || emptySummaryBody || (cardSkeletons && !packed) || roundArriving;
 
@@ -511,7 +512,7 @@
       const newRound = fromRouteChange && chromeReady && summarySelected && frame && frame !== priorFrame &&
         frame.hasAttribute('data-hhr-round-columns') && !busy &&
         frame.querySelector('[data-hhr-round="note"] [data-hhr-ficha-summary-card]') &&
-        frame.querySelector('[data-hhr-reading="vital-grid"]');
+        (frame.querySelector('[data-hhr-reading="vital-grid"]') || vitalSurface(frame));
       if (packed || newRound || (!sawNativeLoader && !fromRouteChange) || (arrivingFrame && !busy)) {
         // A progress-only gap can end in one complete swap. If even one partial
         // frame intervened, keep the regular exit animation.
@@ -563,7 +564,7 @@
           if (rec.attributeName === 'data-hhr-ficha-theme' ||
               (routeKind === 'worklist' && (rec.attributeName === 'data-hhr-worklist-layout' ||
                 rec.attributeName === 'data-hhr-worklist-page' || rec.attributeName === 'data-hhr-ops-header')) ||
-              (bodyOnly && rec.target === arrivingFrame && rec.target.isConnected &&
+              ((bodyOnly || routeKind === 'ficha') && rec.target === arrivingFrame && rec.target.isConnected &&
                rec.attributeName === 'data-hhr-round-arriving' && !rec.target.hasAttribute(rec.attributeName))) {
             sync();
             return;

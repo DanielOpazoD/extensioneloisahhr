@@ -84,6 +84,9 @@
 @media screen and (min-width:1100px) {
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"][data-hhr-round-arriving] {
     > div, > section, > button, &::before, &::after { visibility:hidden; }
+  }
+  /* Avoid double animated surfaces and CLS behind the full loading stage (DEC-186). */
+  html[data-hhr-ficha-theme="compact"]:not([data-hhr-ficha-loading]) [data-hhr-round="frame"][data-hhr-round-arriving] {
     [data-hhr-round="diagnosis"], [data-hhr-round="note"], [data-hhr-round="handoff"],
     [data-hhr-round="alerts"], [data-hhr-round="vitals"], [data-hhr-round="care"], [data-hhr-round="care-card"] {
       position:relative;

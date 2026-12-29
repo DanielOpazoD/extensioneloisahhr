@@ -1745,4 +1745,48 @@ describe('armonía de transiciones en listas de trabajo: F5 sin destello gris, w
       history.replaceState({}, '', prevPath);
     }
   });
+
+  it('libera la llegada inicial en viewport estrecho y en fichas sin signos vitales con status-card asentada, manteniendo fail-closed ante vital-grid vacía (DEC-186)', async () => {
+    vi.useFakeTimers();
+    const prevPath = location.pathname;
+    let localStage;
+    try {
+      // 1. Viewport estrecho (<1100 px): readingRow(..., narrow=true) libera mientras peers inferiores aún muestran skeletons.
+      vi.stubGlobal('matchMedia', () => ({ matches: false }));
+      history.replaceState({}, '', '/dashboard/encounter-list/860');
+      document.documentElement.dataset.hhrFichaTheme = 'compact';
+      document.body.innerHTML =
+        '<header id="menu-app-bar-element" data-hhr-patient-header="" data-hhr-ops-header="">' +
+        '<div class="MuiToolbar-root"><div class="MuiStack-root"><p>Paciente Sintético</p></div></div></header>' +
+        '<main><header class="MuiAppBar-root"><div class="MuiTabs-root" data-hhr-ficha-primary="">' +
+        '<button role="tab" id="encounter-event-tab-summary" aria-selected="true">Resumen</button></div></header>' +
+        '<div data-hhr-round="frame" data-hhr-round-arriving="">' +
+        '<div data-hhr-round="diagnosis"><section id="diagnosisEntrySection"><p>Diagnóstico</p></section></div>' +
+        '<div data-hhr-round="note"><section id="observationEntrySection" data-hhr-ficha-summary-card="wide"><p>Evolución</p></section></div>' +
+        '<div data-hhr-round="peer"><section id="vitalSignsEntry" data-hhr-reading="status-card"><p data-hhr-reading="status-message">Sin registros</p></section></div>' +
+        '<div data-hhr-round="peer"><div class="MuiCard-root"><div class="MuiCardContent-root"><span class="MuiSkeleton-root"></span></div></div></div>' +
+        '</div></main>';
+      localStage = globalThis.HhrFichaLoadingStage.create({ themes: { cached: () => 'compact' } });
+      expect(localStage.start()).toBe(true);
+      expect(localStage.isActive()).toBe(true);
+
+      // Al retirar data-hhr-round-arriving, el observador en routeKind === 'ficha' ejecuta sync() de inmediato.
+      const frame = document.querySelector('[data-hhr-round="frame"]');
+      frame.removeAttribute('data-hhr-round-arriving');
+      await Promise.resolve();
+      expect(localStage.isActive()).toBe(false);
+
+      // 2. Fail-closed: vital-grid vacío (re-montaje) nunca cuenta como settled empty.
+      frame.innerHTML =
+        '<div data-hhr-round="diagnosis"><section id="diagnosisEntrySection"><p>Diagnóstico</p></section></div>' +
+        '<div data-hhr-round="note"><section id="observationEntrySection" data-hhr-ficha-summary-card="wide"><p>Evolución</p></section></div>' +
+        '<div data-hhr-round="vitals"><div data-hhr-reading="vital-grid"></div></div>';
+      expect(globalThis.HhrFichaLoadingDom.readingRow(frame, document.querySelector('main'), false, true)).toBeNull();
+      expect(globalThis.HhrFichaLoadingDom.vitalSurface(frame)).toBeNull();
+    } finally {
+      localStage?.dispose();
+      vi.unstubAllGlobals();
+      history.replaceState({}, '', prevPath);
+    }
+  });
 });

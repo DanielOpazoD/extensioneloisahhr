@@ -35,9 +35,12 @@
     const modal = () => root.document?.getElementById(MODAL_ID);
     // Opening and removing a layer still change the host. Its internal renders belong to that layer.
     const OWN_LAYERS = '#' + MODAL_ID + ', #hhr-clinical-page-notices, #hhr-evolution-reference, ' +
-      '.hhr-episode-labs, #hhr-daily-reports, #hhr-daily-reports-menu, #hhr-summary-new-evolution';
+      '.hhr-episode-labs, #hhr-daily-reports, #hhr-daily-reports-menu, #hhr-summary-new-evolution, ' +
+      '#hhr-ficha-loading-host, #hhr-ficha-loading-stage';
     const OWN_INSERT = '[data-hhr-evo-native-head],[data-hhr-balance-filter],' +
-      '[data-hhr-entry-open],[data-hhr-round-proxy],.hhr-round-overview';
+      '[data-hhr-entry-open],[data-hhr-round-proxy],.hhr-round-overview,' +
+      '.hhr-evo-entry,.hhr-evo-print,[data-hhr-instrument-scores],[data-hhr-vitals-history],' +
+      '[data-hhr-bar-allergy],[data-hhr-bar-dnr],[data-hhr-bar-unvalidated]';
     const isOwnInsert = node => node.nodeType === 1 && node.matches(OWN_INSERT);
     const isLayerUpdate = record => {
       const node = record.target;

@@ -219,13 +219,14 @@
       return header && typeof header === 'object' ? { ...header } : header;
     };
 
-    const getClinicalReportContext = async (encId, knownInfo, referenceDateTime, sender) => {
+    const getClinicalReportContext = async (encId, knownInfo, referenceDateTime, sender, options = null) => {
       if (!/^\d+$/.test(String(encId || ''))) {
         return { error: 'El episodio clínico no es válido.' };
       }
       const infoResult = await resolveSession({
         info: knownInfo,
         sender,
+        ...(options?.sessionMaxAgeMs ? { maxAgeMs: options.sessionMaxAgeMs } : {}),
         required: ['practitionerId'],
         invalidMessage: 'La sesión de Ficha Médico no contiene los datos necesarios para imprimir.',
       });
@@ -233,9 +234,12 @@
       const info = infoResult.info;
       try {
         // Identity verification before scales, documents or reports must always read live.
+        // Passive display-only callers (e.g. badge count) may opt into the 15 s session-scoped header cache (DEC-186).
         const gen = cacheGeneration;
-        const header = await fetchPatientHeader(encId, info);
-        if (header && typeof header === 'object') {
+        const header = options?.allowCachedHeader === true
+          ? await readCachedPatientHeader(encId, info, sender)
+          : await fetchPatientHeader(encId, info);
+        if (options?.allowCachedHeader !== true && header && typeof header === 'object') {
           const sessionKey = await fichaSessionCacheKey(info, sender);
           storeRawHeader(`${sessionKey}:${encId}`, gen, header);
         }
@@ -339,14 +343,14 @@
 
     const formatIdentifier = patient => (patient && patient.documentType === 'Pasaporte' ? '' : formatRun(patient && patient.run)) || String((patient && patient.run) || '');
     const handlePatientHeaderRequest = async ({ encId, sender }) => {
-      const infoResult = await resolveSession({ sender });
+      const infoResult = await resolveSession({ sender, maxAgeMs: 4_000 });
       if (infoResult.error) return infoResult;
       const encounterId = String(encId || '');
       const sessionKey = await fichaSessionCacheKey(infoResult.info, sender);
       const cacheKey = `${sessionKey}:${encounterId}`;
       const cached = patientHeaderCache.get(cacheKey);
       if (cached && now() - cached.at < PATIENT_HEADER_CACHE_TTL_MS) return cached.payload;
-      const context = await getClinicalReportContext(encounterId, infoResult.info, null, sender);
+      const context = await getClinicalReportContext(encounterId, infoResult.info, null, sender, { allowCachedHeader: true });
       if (context.error) return context;
       const patient = context.patient || {};
       const payload = {

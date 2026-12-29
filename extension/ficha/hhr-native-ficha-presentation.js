@@ -562,19 +562,22 @@
     const refresh = (encounterId, theme = 'compact', prepareColumns) => {
       if (disposed) return;
       const page = encounterId ? document.querySelector('main') : null;
-      actions?.refresh(page, theme === 'compact');
-      transitions?.refresh(Boolean(encounterId) && theme === 'compact', encounterId);
       if (!encounterId || theme === 'off') {
+        actions?.refresh(page, false);
+        transitions?.refresh(false, encounterId);
         actions?.setIndex?.(null);
         actions?.setNewEvolution(null);
         setNoteDisclosure(null, encounterId);
         delete document.documentElement.dataset.hhrFichaTheme;
         reset(); return;
       }
-      const root = document.documentElement;
+      // Phase 1 (pure reads): read active tab, visibility, section rail and medication counts
+      // before actions/transitions/surfaces/labels write attributes and dirty layout (DEC-186).
       const tab = selectedChartTab();
       if (!tab) {
-        if (root.dataset.hhrFichaTheme !== theme) root.dataset.hhrFichaTheme = theme;
+        actions?.refresh(page, theme === 'compact');
+        transitions?.refresh(theme === 'compact', encounterId);
+        if (document.documentElement.dataset.hhrFichaTheme !== theme) document.documentElement.dataset.hhrFichaTheme = theme;
         setBarDiagnosis(theme === 'compact');
         actions?.setIndex?.(null);
         actions?.setNewEvolution(null);
@@ -582,6 +585,7 @@
         reset({ keepBar: true });
         return;
       }
+      const root = document.documentElement;
       // Read visibility alongside the selected tab, before changing the page styles.
       const noteCard = page && globalThis.HhrEloisaMap.evolutionCardOf(page);
       const visibleNote = noteCard?.getClientRects().length ? noteCard : null;
@@ -589,22 +593,27 @@
       const visibleToggles = theme === 'compact' && visibleNote &&
         [...visibleNote.querySelectorAll('.MuiBox-root > button:only-child')].filter(button => button.getClientRects().length);
       const nextPrimary = tab.closest('.MuiTabs-root');
-      // The stylesheet is independent of the episode. Drop only the old DOM bindings.
-      if (primary && primary !== nextPrimary) reset({ keepBar: true, keepStyle: true });
-      primary = nextPrimary;
-      const resizeTargets = new Set();
-      if (primary) resizeTargets.add(primary);
       const isSummary = tab.id === tabIds.summary || normalize(tab.textContent) === 'resumen';
       const main = isSummary ? page : null;
       const compact = theme === 'compact' ? main : null;
       const labelVisibility = compact ? measureLabels(compact, noteCard) : null;
       const roundVisibility = compact ? globalThis.HhrFichaRoundMap.measureVisibility?.(compact) : null;
+      const preMeasuredRow = main ? sectionRail(main, row) : null;
+      const preMeasuredMeds = compact ? summaryDensity.measureMedication?.(encounterId, compact) : undefined;
       const visibleEvolutionBodies = new Set();
       for (const title of (page || document).querySelectorAll('.MuiCard-root > .MuiCardContent-root > p.MuiTypography-root')) {
         if (normalize(title.textContent) === 'evolucion' && title.parentElement.parentElement?.getClientRects().length) {
           visibleEvolutionBodies.add(title.parentElement);
         }
       }
+      // Phase 2 (writes): apply chrome, actions, surfaces, labels and round marks without interleaved reads.
+      actions?.refresh(page, theme === 'compact');
+      transitions?.refresh(theme === 'compact', encounterId);
+      // The stylesheet is independent of the episode. Drop only the old DOM bindings.
+      if (primary && primary !== nextPrimary) reset({ keepBar: true, keepStyle: true });
+      primary = nextPrimary;
+      const resizeTargets = new Set();
+      if (primary) resizeTargets.add(primary);
       // Resolve native button visibility before decorating the page invalidates its layout.
       const noteWithShortcut = actions?.setNewEvolution(compact && visibleNote, encounterId);
       if (noteWithShortcut) resizeTargets.add(noteWithShortcut);
@@ -652,7 +661,7 @@
       // Apply the rail and density marks before pack() reads column geometry.
       round.refresh(compact, () => {
         prepareColumns?.();
-        const nextRow = sectionRail(main, row);
+        const nextRow = preMeasuredRow?.isConnected ? preMeasuredRow : sectionRail(main, row);
         if (row && row !== nextRow) {
           links.forEach((item, element) => removeLink(element, item));
           unmark(row); unmark(slot);
@@ -663,7 +672,7 @@
         if (!row || !slot) {
           syncResizeTargets(resizeTargets);
           setSummaryGrid(null);
-          summaryDensity.refresh(encounterId, null, isSummary);
+          summaryDensity.refresh(encounterId, null, isSummary, preMeasuredMeds);
           return;
         }
         resizeTargets.add(slot);
@@ -686,7 +695,7 @@
           mark(element, 'data-hhr-ficha-link', id); element.setAttribute('role', 'link'); element.tabIndex = 0;
           element.addEventListener('click', item.click); element.addEventListener('keydown', item.keydown); links.set(element, item);
         });
-        summaryDensity.refresh(encounterId, row);
+        summaryDensity.refresh(encounterId, row, true, preMeasuredMeds);
       }, roundVisibility);
       const planMain = theme === 'compact' && tab.id === tabIds.plan ? page : null;
       if (planMain && !carePlan) carePlan = globalThis.HhrFichaCarePlan?.create() || null;
@@ -707,9 +716,12 @@
         (tab.id !== tabIds.history || Boolean(globalThis.HhrHistoryDateNavigation));
       if (tabReady) transitions?.presented(tab.id);
       // Placed now, in the frame that draws what Eloísa has just rendered: a frame later the date
-      // would be seen on its own line first.
+      // would be seen on its own line first. Skip forcing layout on skeleton waves still veiled by stage (DEC-186).
+      const arrivingFrame = compact?.querySelector('[data-hhr-round="frame"][data-hhr-round-arriving]');
+      const veiledArriving = Boolean(arrivingFrame && root.hasAttribute('data-hhr-ficha-loading') &&
+        !globalThis.HhrFichaLoadingDom?.readingRow(arrivingFrame, compact, false, !desktop?.matches));
       cancelAnimationFrame(frame);
-      update();
+      if (!veiledArriving) update();
     };
     const revealFocus = event => round.revealTableControl(event.target);
     const events = new AbortController();

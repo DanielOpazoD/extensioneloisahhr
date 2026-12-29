@@ -550,3 +550,86 @@ it('salta lecturas de novedades en cola cuando la fila sale de pantalla antes de
   await Promise.all([p1, p2, p3, p4]);
   expect(fetched).toEqual(['101', '102']);
 });
+
+it('difiere el contador oculto de Egresos hasta asentar hospitalizados y aborta lecturas de novedad al desmontar (DEC-186)', async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  history.replaceState(null, '', path + '?tab=0');
+  for (const file of ['listas/hhr-worklist-print-column.js', 'listas/hhr-nursing-novelty.js', 'listas/hhr-nursing-worklist.js']) {
+    Function(readExtensionAsset(file))();
+  }
+  const jsx = runtime.jsx;
+  const Table = ({ columns, children }) => jsx('table', { children: [
+    jsx('thead', { children: jsx('tr', { children: columns.map(({ id, label }) => jsx('th', { children: label }, id)) }) }, 'head'),
+    jsx('tbody', { children }, 'body'),
+  ] });
+  const Tab = ({ label, value, select }) => jsx('button', { onClick: () => select(null, value), children: label });
+  const Tabs = ({ children, onChange }) => jsx('nav', { children: children.map(c => React.cloneElement(c, { select: onChange })) });
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(cb) { this.cb = cb; }
+    observe() { queueMicrotask(() => this.cb([{ isIntersecting: true }])); }
+    disconnect() {}
+  });
+  let dischargeMounted = 0;
+  const signals = [];
+  const historyRead = vi.fn((_url, opts) => {
+    signals.push(opts?.signal);
+    return new Promise(() => {});
+  });
+  const mocks = {
+    12115: React, 95155: runtime, 65672: { A: Table }, 26466: { A: Tab }, 68175: { A: Tabs }, 575: { A: () => () => {} },
+    40767: { A: historyRead },
+    20063: { useSearchParams: () => new URLSearchParams(location.search), useRouter: () => ({ replace: () => {} }) },
+  };
+  const req = id => mocks[id];
+  const session = { facilityId: 1, healthCarePractitionerId: 10, healthCarePractitionerRoleId: 2 };
+  let setSettled;
+  const cols = ['location', 'patient', 'ges', 'diagnosisAdmission', 'lastNovelty', 'assignesDoctor', 'isolated', 'actions', 'link'].map(id => ({ id, label: id }));
+  const row = id => jsx('tr', { children: cols.map(({ id: c }) => jsx('td', {
+    children: c === 'location' ? ['AMQI', jsx('br', {}, 'a'), 'H1', jsx('br', {}, 'b'), 'R1']
+      : c === 'patient' ? jsx('a', { href: path + '/' + id, children: jsx('strong', { children: 'Paciente ' + id }) })
+      : c === 'lastNovelty' ? ['Hace 0 horas ', ' por Profesional']
+      : c === 'link' ? jsx('a', { LinkComponent: 'a', href: path + '/' + id, children: '>' }) : c,
+  }, c)) }, String(id));
+
+  let Page;
+  const worklist = globalThis.HhrNursingWorklist.create(req, () => Page);
+  const CaptureTable = worklist.table.A;
+  function Loader({ index, settled }) {
+    if (index === 3) {
+      dischargeMounted += 1;
+      return jsx(CaptureTable, { columns: cols, listLenght: 7, children: [row(90)] });
+    }
+    if (!settled) return null;
+    const node = jsx(CaptureTable, { columns: cols, listLenght: 1, children: [row(40 + index)] });
+    return index === 1
+      ? jsx(worklist.novelty.Provider, { value: [{ id: 41, lastPhysicianPublishDatetime: '2026-12-29T09:00:00-06:00', legalHcpName: 'Dr. Prueba' }], children: node })
+      : node;
+  }
+  const Panel = ({ children }) => children;
+  let globalSettled = false;
+  Page = function NursingPage() {
+    const index = Number(worklist.navigation.useSearchParams().get('tab')) || 0;
+    const panels = [0, 1, 2, 3].map(i => jsx(Panel, { index: i, children: index === i && jsx(Loader, { session: i === 3 ? undefined : session, index: i, settled: globalSettled }) }, i));
+    return worklist.layout(runtime.jsxs, 'main', { children: [jsx('nav', {}), jsx('input', {}), ...panels] });
+  };
+  function App() {
+    const [settled, _setSettled] = useState(false);
+    setSettled = next => { globalSettled = next; _setSettled(next); };
+    return createElement(Page);
+  }
+  root = createRoot(document.body.appendChild(document.createElement('div')));
+  await act(() => root.render(createElement(App)));
+  // Mientras hospitalizados cargan, Egresos aún no se monta.
+  expect(dischargeMounted).toBe(0);
+
+  await act(async () => { setSettled(true); });
+  expect(dischargeMounted).toBeGreaterThan(0);
+  expect([...document.querySelectorAll('nav button')].map(b => b.textContent)).toEqual(['Pacientes hospitalizados (3)', 'Egresos (7)']);
+  expect(signals.length).toBeGreaterThan(0);
+  expect(signals[0]?.aborted).toBe(false);
+
+  // Al salir/desmontar Gestión de cuidados, las consultas de novedad en vuelo reciben abort().
+  await act(() => root.unmount());
+  root = null;
+  expect(signals[0]?.aborted).toBe(true);
+});

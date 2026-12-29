@@ -121,7 +121,16 @@
       }
     }
 
-    function updateGrids() {
+    // Pure read-phase helper so presentation avoids a mid-write RecalcStyle on medication rows (DEC-186).
+    function measureMedication(encounter, main) {
+      if (!main || episode !== encounter) return undefined;
+      const meds = document.getElementById('medicationEntrySection');
+      if (!meds || meds.closest('main') !== main) return null;
+      if (observedMeds !== meds) return undefined;
+      return !countObserver || nearby ? medicationTotal(meds) : null;
+    }
+
+    function updateGrids(preMeasuredMeds) {
       const GRID_ITEM = '.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)';
       const meta = new Map();
       const sections = new Set();
@@ -134,7 +143,9 @@
         if (id === 'alertEntrySection') nextAlert = el;
         if (id === 'observationEntrySection') evolution = el;
       }
-      const total = countWhenNear(meds);
+      const total = preMeasuredMeds !== undefined && (!meds || observedMeds === meds)
+        ? (meds ? preMeasuredMeds : countWhenNear(null))
+        : countWhenNear(meds);
       for (const el of activeSections) if (!sections.has(el)) el.removeAttribute('data-hhr-ficha-summary-card');
       for (const el of sections) {
         const size = el.id === 'observationEntrySection' || el.querySelector('table') ? 'wide' :
@@ -209,7 +220,7 @@
       activeSections.clear();
       episode = null;
     }
-    function refresh(encounter, row, isSummary = Boolean(row)) {
+    function refresh(encounter, row, isSummary = Boolean(row), preMeasuredMeds) {
       if (!isSummary) { clear(); return; }
       // Keep only layout bookkeeping. Never carry measurements or counts across encounters.
       if (episode !== encounter) {
@@ -217,9 +228,9 @@
         updateCount(countWhenNear(null));
       }
       episode = encounter;
-      updateGrids();
+      updateGrids(preMeasuredMeds);
     }
-    return { refresh, clear };
+    return { refresh, clear, measureMedication };
   }
 
   function selectedChartTab(normalize) {

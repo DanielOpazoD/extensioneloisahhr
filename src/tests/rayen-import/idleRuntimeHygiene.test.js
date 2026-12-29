@@ -503,4 +503,62 @@ describe('higiene de runtime ocioso (DEC-112)', () => {
     delete globalThis.HhrFichaReminders;
     delete globalThis.HhrPrescriptionContentRuntime;
   });
+
+  it('en OFF (Eloísa original) inject-fichamedico omite refrescos pasivos de /api/auth/session y responde BRIDGE_PING local sin consultar red (DEC-186)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const offStore = new Map([['hhr-eloisa-original', '1']]);
+    const fetchSpy = vi.fn(async () => ({
+      ok: true, status: 200,
+      json: async () => ({ ok: true, session: { token: 'HSP tok', facilityId: '1', healthCarePractitionerId: '10', healthCarePractitionerRoleId: '1' } }),
+    }));
+    const listeners = new Map();
+    const posted = [];
+    const fakeWin = {
+      location: { origin: 'https://fichamedico.rayensalud.cl', pathname: '/dashboard/encounter-list/42', href: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/42' },
+      localStorage: { getItem: k => (offStore.has(k) ? offStore.get(k) : null) },
+      sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+      fetch: fetchSpy,
+      history: { pushState() {}, replaceState() {} },
+      addEventListener: (type, fn) => { (listeners.get(type) || listeners.set(type, new Set()).get(type)).add(fn); },
+      removeEventListener: (type, fn) => { listeners.get(type)?.delete(fn); },
+      dispatchEvent: () => {},
+      postMessage: msg => { posted.push(msg); },
+      setTimeout, clearTimeout,
+      __hhrExtensionRuntimeGenerationV1__: 'gen-186',
+    };
+    const fakeDoc = {
+      hidden: false, documentElement: { dataset: {} },
+      addEventListener: (type, fn) => { (listeners.get('doc:' + type) || listeners.set('doc:' + type, new Set()).get('doc:' + type)).add(fn); },
+    };
+    const fakeRoot = {
+      ...fakeWin,
+      HhrBridgeGeneration: { createMain: () => ({ metadata: () => ({ bridgeProtocolVersion: 1, bridgeGeneration: 'gen-186' }), accept: () => null, post: () => {} }) },
+      HhrConnectionRelayRecovery: {
+        reactivateMain: () => false,
+        installMain: (win, key, handler) => {
+          win[key] = { reactivate: () => {}, handler };
+        },
+      },
+      HhrFichaMedicoSessionDomHelpers: { normalizeSessionExpiry: () => Date.now() + 60_000, normalizeSessionRole: () => 'Médico' },
+      HhrFichaMedicoReadResilience: { readSession: fn => fn(new AbortController().signal), isNetworkFailure: () => false, describeSessionStatus: () => ({ ready: true, message: '' }) },
+    };
+    const src = readFileSync('extension/fichamedico/inject-fichamedico.js', 'utf8');
+    Function('window', 'document', 'globalThis', 'history', 'URL', 'XMLHttpRequest', 'HTMLAnchorElement', 'CustomEvent', src)(
+      fakeWin, fakeDoc, fakeRoot, fakeWin.history, URL, { prototype: { open() {}, setRequestHeader() {} } }, undefined, CustomEvent
+    );
+
+    // 1. Al cargar, pageshow, focus y visibilitychange en OFF: 0 llamadas a /api/auth/session.
+    for (const ev of ['pageshow', 'focus', 'hhr:fichamedico-locationchange']) {
+      for (const fn of listeners.get(ev) || []) fn();
+    }
+    for (const fn of listeners.get('doc:visibilitychange') || []) fn();
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    // 2. RAYEN_FM_BRIDGE_PING sobre el lector fresco (ownReader) confirma conexión sin consultar /api/auth/session.
+    for (const fn of listeners.get('message') || []) {
+      await fn({ source: fakeWin, origin: fakeWin.location.origin, data: { type: 'RAYEN_FM_BRIDGE_PING', reqId: 'ping-1' } });
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(posted).toContainEqual(expect.objectContaining({ type: 'RAYEN_FM_BRIDGE_PONG', reqId: 'ping-1', mainReady: true, reason: 'connected' }));
+  });
 });

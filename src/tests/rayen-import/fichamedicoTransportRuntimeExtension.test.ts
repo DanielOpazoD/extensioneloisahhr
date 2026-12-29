@@ -633,6 +633,73 @@ describe('Ficha Médico transport runtime', () => {
     }
   });
 
+  it('coalesces in-flight direct tab getFetchInfo and enforces opt-in maxAgeMs isolation per tab (DEC-186)', async () => {
+    let now = 200_000;
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      const chrome = makeChrome();
+      let seq = 0;
+      const releases: Array<() => void> = [];
+      chrome.tabs.sendMessage.mockImplementation((tabId, message) => {
+        if (message.type !== 'RAYEN_FM_GET_FETCH_INFO') return Promise.resolve({ ready: true });
+        seq += 1;
+        const n = seq;
+        return new Promise(resolve => {
+          releases.push(() => resolve({
+            info: {
+              token: `tab-${tabId}-tok-${n}`,
+              apiOrigin: 'https://fichamedicoback.rayensalud.cl',
+              expiresAt: now + 60_000,
+            },
+          }));
+        });
+      });
+      const { runtime } = createRuntime(chrome);
+      const tab99 = { tab: { id: 99, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/1' } };
+      const tab100 = { tab: { id: 100, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/2' } };
+
+      // 1. Concurrent reads from the same ficha tab coalesce into 1 tab message; another tab stays isolated.
+      const p1 = runtime.getFetchInfo({ sender: tab99, maxAgeMs: 4_000 });
+      const p2 = runtime.getFetchInfo({ sender: tab99, maxAgeMs: 4_000 });
+      const p3 = runtime.getFetchInfo({ sender: tab100, maxAgeMs: 4_000 });
+      expect(chrome.tabs.sendMessage).toHaveBeenCalledTimes(2);
+      releases.splice(0).forEach(fn => fn());
+      const [r1, r2, r3] = await Promise.all([p1, p2, p3]);
+      expect(r1.info?.token).toBe('tab-99-tok-1');
+      expect(r2.info?.token).toBe('tab-99-tok-1');
+      expect(r2.info).not.toBe(r1.info);
+      expect(Object.isFrozen(r2.info)).toBe(true);
+      expect(r3.info?.token).toBe('tab-100-tok-2');
+
+      // 2. Within 4 s lease, opt-in passive read reuses cached frozen copy; default (maxAgeMs=0) reads fresh.
+      now += 2_000;
+      const cached = await runtime.getFetchInfo({ sender: tab99, maxAgeMs: 4_000 });
+      expect(cached.info?.token).toBe('tab-99-tok-1');
+      expect(chrome.tabs.sendMessage).toHaveBeenCalledTimes(2);
+
+      const freshP = runtime.getFetchInfo(tab99);
+      expect(chrome.tabs.sendMessage).toHaveBeenCalledTimes(3);
+      releases.splice(0).forEach(fn => fn());
+      expect((await freshP).info?.token).toBe('tab-99-tok-3');
+
+      // 3. Invalidating tab 99 clears only tab 99 without dropping tab 100's lease.
+      runtime.invalidateFetchInfoCache(99);
+      expect((await runtime.getFetchInfo({ sender: tab100, maxAgeMs: 4_000 })).info?.token).toBe('tab-100-tok-2');
+      const afterInvP = runtime.getFetchInfo({ sender: tab99, maxAgeMs: 4_000 });
+      expect(chrome.tabs.sendMessage).toHaveBeenCalledTimes(4);
+      releases.splice(0).forEach(fn => fn());
+      expect((await afterInvP).info?.token).toBe('tab-99-tok-4');
+
+      // 4. forceFresh bypasses the direct lease immediately.
+      const forcedP = runtime.getFetchInfo({ sender: tab99, maxAgeMs: 4_000, forceFresh: true });
+      expect(chrome.tabs.sendMessage).toHaveBeenCalledTimes(5);
+      releases.splice(0).forEach(fn => fn());
+      expect((await forcedP).info?.token).toBe('tab-99-tok-5');
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
   it('keeps the owner loaded before background wiring and both files within budget', () => {
     const background = readFileSync(path.resolve('extension/background.js'), 'utf8');
     const owner = readFileSync(path.resolve('extension/fichamedico/fichamedico-transport-runtime.js'), 'utf8');

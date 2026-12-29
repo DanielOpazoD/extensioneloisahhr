@@ -38,8 +38,10 @@
     const hasClaim = assertFunction(deps.hasClaim, 'hasClaim');
     assertFunction(tabs && tabs.create, 'chrome.tabs.create');
 
-    const readVisibleRows = async ({ encId, sender }) => {
-      const context = await getClinicalReportContext(encId, null, null, sender);
+    const readVisibleRows = async ({ encId, sender, countOnly = false }) => {
+      const context = countOnly
+        ? await getClinicalReportContext(encId, null, null, sender, { allowCachedHeader: true, sessionMaxAgeMs: 4_000 })
+        : await getClinicalReportContext(encId, null, null, sender);
       if (context.error) return { ok: false, error: context.error };
       const [result, claims] = await Promise.all([
         readJson({
@@ -122,7 +124,7 @@
     // green bar). The same rows and permissions as the list.
     const count = async request => {
       try {
-        const result = await readVisibleRows(request);
+        const result = await readVisibleRows({ ...request, countOnly: true });
         return result.ok ? { ok: true, count: result.rows.length } : result;
       } catch (error) {
         return { ok: false, error: 'No se pudieron contar los documentos en Eloísa: ' + String((error && error.message) || error) };

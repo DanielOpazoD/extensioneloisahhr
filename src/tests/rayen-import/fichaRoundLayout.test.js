@@ -1424,3 +1424,53 @@ it('protege #medicationEntrySection envuelto y libera data-hhr-round-tile huérf
     vi.restoreAllMocks();
   }
 });
+
+it('asienta llegada en 32 ms en viewport estrecho y omite pack() intermedio mientras el stage vela skeletons (DEC-186)', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  let narrow = true;
+  vi.stubGlobal('matchMedia', () => ({ get matches() { return !narrow; }, addEventListener() {}, removeEventListener() {} }));
+  const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+    left: 16, top: 80, right: 600, bottom: 260, width: 584, height: 180,
+  });
+  vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{ width: 584, height: 180 }]);
+  const layout = globalThis.HhrFichaRoundLayout.create();
+  try {
+    // 1. Viewport estrecho + paciente sin signos vitales (status-card): asienta en 32 ms aunque haya peers con skeleton.
+    document.body.innerHTML = '<main><div class="MuiGrid-container">' +
+      '<div class="MuiGrid-item"><section id="diagnosisEntrySection"><div class="MuiCard-root"><div class="MuiCardHeader-root"><span class="MuiCardHeader-title">Diagnóstico</span></div><div class="MuiCardContent-root"><table><thead><tr><th></th><th>Diagnóstico</th><th>Estado</th></tr></thead><tbody><tr><td></td><td>Dx</td><td>Confirmado</td></tr></tbody></table></div></div></section></div>' +
+      '<div class="MuiGrid-item"><section id="observationEntrySection" data-hhr-ficha-summary-card="wide"><div class="MuiCard-root"><div class="MuiCardContent-root"><p>Nota</p></div></div></section></div>' +
+      '<div class="MuiGrid-item"><section id="shiftChangeEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><textarea></textarea></div></div></section></div>' +
+      '<div class="MuiGrid-item"><section id="alertEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><p>Sin alertas</p></div></div></section></div>' +
+      '<div class="MuiGrid-item"><section id="vitalSignsEntry"><div data-hhr-reading="status-card"><p data-hhr-reading="status-message">Sin registros</p></div></section></div>' +
+      '<div class="MuiGrid-item"><section id="medicationEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><span class="MuiSkeleton-root"></span></div></div></section></div>' +
+      '</div></main>';
+    const main = document.querySelector('main');
+    layout.refresh(main);
+    const frame = main.querySelector('[data-hhr-round="frame"]');
+    expect(frame.hasAttribute('data-hhr-round-arriving')).toBe(true);
+    vi.advanceTimersByTime(40);
+    expect(frame.hasAttribute('data-hhr-round-arriving')).toBe(false);
+
+    // 2. En desktop con stage activo (data-hhr-ficha-loading) y vitals aún en skeleton, pack() no fuerza lecturas de tiles.
+    layout.clear();
+    narrow = false;
+    document.documentElement.setAttribute('data-hhr-ficha-loading', 'body');
+    document.body.innerHTML = '<main><div class="MuiGrid-container">' +
+      slot('observationEntrySection', 'Nota') +
+      slot('shiftChangeEntrySection', '<textarea></textarea>') +
+      '<div class="MuiGrid-item"><section id="vitalSignsEntry"><div class="MuiCard-root"><div class="MuiCardContent-root"><span class="MuiSkeleton-root"></span></div></div></section></div>' +
+      slot('alertEntrySection', '<p>Alerta</p>') +
+      '</div></main>';
+    rectSpy.mockClear();
+    layout.refresh(document.querySelector('main'));
+    expect(document.querySelector('[data-hhr-round="frame"]').hasAttribute('data-hhr-round-columns')).toBe(true);
+    expect(rectSpy).not.toHaveBeenCalled();
+  } finally {
+    document.documentElement.removeAttribute('data-hhr-ficha-loading');
+    layout.clear();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  }
+});
