@@ -77,6 +77,7 @@
   let replayingSelectUp = false;
   const trackedPapers = new Set();
   const expandedAnthro = new WeakSet();
+  const attemptedForms = new WeakSet();
   const dialogWaiters = new Set();
 
   function isPrescriptionDialog(paper) {
@@ -545,15 +546,21 @@
       i = end;
     }
 
+    const submitted = attemptedForms.has(form);
+    for (const ctrl of form.querySelectorAll('.MuiFormControl-root')) {
+      if (ctrl.querySelector('.MuiInputBase-multiline, textarea')) continue;
+      const inp = ctrl.querySelector(`${INPUT_SEL}:not([type="checkbox"]):not([type="radio"])`);
+      if (inp && !submitted && inp.value.trim() === '') marks.set(ctrl, 'data-hhr-rx-empty-pristine', '1');
+    }
     for (const el of form.querySelectorAll('.MuiFormControl-root > .MuiInputLabel-root.MuiInputLabel-outlined')) marks.set(el, 'data-hhr-rx-label', '1');
     for (const el of form.querySelectorAll('.MuiInputBase-root.MuiInputBase-multiline')) marks.set(el, 'data-hhr-rx-multiline', '1');
     for (const el of form.querySelectorAll('textarea.MuiInputBase-input:not([aria-hidden="true"])')) marks.set(el, 'data-hhr-rx-textarea', '1');
     for (const helper of form.querySelectorAll('.MuiFormHelperText-root')) {
       marks.set(helper, 'data-hhr-rx-helper', '1');
-      if (helper.classList.contains('Mui-error')) continue;
       const ctrl = helper.closest('.MuiFormControl-root');
       if (!ctrl || ctrl.querySelector('.MuiInputBase-multiline, textarea')) continue;
       if (BARE_COUNT_RE.test(words(helper))) marks.set(helper, 'data-hhr-rx-quiet-count', '1');
+      else for (const part of helper.children) if (BARE_COUNT_RE.test(words(part))) marks.set(part, 'data-hhr-rx-quiet-count', '1');
     }
   }
 
@@ -609,14 +616,9 @@
     if (!episode) return;
     const { index: tabIndex, label: tabLabel } = activeTabOf(paper);
     armed = {
-      paper,
-      episode,
-      path: location.pathname,
+      paper, episode, path: location.pathname, tabIndex, tabLabel, at: Date.now(),
       source: document.querySelector('main[data-hhr-ficha-view="discharge"]') ? 'discharge' : 'summary',
-      tabIndex,
-      tabLabel,
       itemLabel: readItemLabel(paper, tabIndex),
-      at: Date.now(),
       existingErrors: new WeakSet(document.querySelectorAll(`${ERROR_TOAST}, .MuiSnackbar-root [role="alert"]`)),
     };
   }
@@ -736,17 +738,25 @@
       resetSession();
       return;
     }
-    if (!btn.disabled && btn.getAttribute('aria-disabled') !== 'true' && AGREGAR_RE.test(btnText)) {
-      armSubmit(paper);
+    if (btn && (AGREGAR_RE.test(btnText) || EDIT_SAVE_RE.test(btnText))) {
+      const form = btn.closest('form') || [...paper.querySelectorAll('.MuiDialogContent-root form')].find(f => !f.closest(ANTHRO_SEL));
+      if (form && !attemptedForms.has(form)) { attemptedForms.add(form); globalThis.HhrFichaDialogs?.scan?.(); }
     }
+    if (!btn.disabled && btn.getAttribute('aria-disabled') !== 'true' && AGREGAR_RE.test(btnText)) armSubmit(paper);
+  }, sig(true));
+
+  document.addEventListener('input', event => {
+    if (!trackedPapers.size || !compact()) return;
+    const ctrl = event.target?.closest?.('[data-hhr-rx-dialog] .MuiFormControl-root');
+    if (ctrl && !ctrl.querySelector('.MuiInputBase-multiline, textarea')) globalThis.HhrFichaDialogs?.scan?.();
   }, sig(true));
 
   document.addEventListener('submit', event => {
     if (!compact()) return;
     const paper = event.target?.closest?.(select.dialogPaper);
     if (!paper || !isPrescriptionDialog(paper)) return;
-    const submitBtn = [...event.target.querySelectorAll('button')]
-      .find(b => !b.disabled && AGREGAR_RE.test(plain(b.textContent)));
+    if (!attemptedForms.has(event.target)) { attemptedForms.add(event.target); globalThis.HhrFichaDialogs?.scan?.(); }
+    const submitBtn = [...event.target.querySelectorAll('button')].find(b => !b.disabled && AGREGAR_RE.test(plain(b.textContent)));
     if (submitBtn) armSubmit(paper);
   }, sig(true));
 
@@ -770,15 +780,8 @@
   }, sig(true));
 
   const onRoute = () => { disarm(); resetSession(); };
-  for (const type of ['popstate', 'hashchange', 'hhr:fichamedico-locationchange']) {
-    window.addEventListener(type, onRoute, sig(false));
-  }
-
-  function dispose() {
-    controller?.abort();
-    clearAll();
-    return { keepOpen };
-  }
+  for (const type of ['popstate', 'hashchange', 'hhr:fichamedico-locationchange']) window.addEventListener(type, onRoute, sig(false));
+  const dispose = () => { controller?.abort(); clearAll(); return { keepOpen }; };
 
   globalThis.HhrFichaPrescriptionDialog = Object.freeze({
     syncAll, clearAll, isPrescriptionDialog, dispose,

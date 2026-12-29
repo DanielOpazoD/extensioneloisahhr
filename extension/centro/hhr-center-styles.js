@@ -334,21 +334,24 @@
       #hhr-prescription-print-modal .hhr-patientbar-empty { padding: 18px 10px; color: ${r.muted}; text-align: center; font-size: ${r.textMeta}; }
       #hhr-prescription-print-modal .hhr-flow-tabs { flex: 0 0 auto; min-width: 230px; margin: 0; }
       #hhr-prescription-print-modal .hhr-home-grid {
-        display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px;
+        display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
+      }
+      #hhr-prescription-print-modal .hhr-home-card:first-child:nth-last-child(odd) {
+        grid-column:1 / -1;
       }
       #hhr-prescription-print-modal .hhr-home-card {
-        display:grid; grid-template-columns:36px minmax(0,1fr); column-gap:12px; row-gap:2px; align-items:center;
-        min-height:66px; padding:11px 14px; border:1px solid ${r.line}; border-radius:8px; background:${r.surface};
+        display:grid; grid-template-columns:34px minmax(0,1fr); column-gap:11px; row-gap:1px; align-items:center;
+        min-height:52px; padding:8px 12px; border:1px solid ${r.line}; border-radius:8px; background:${r.surface};
         color:${r.ink}; font:inherit; text-align:left; cursor:pointer;
       }
       #hhr-prescription-print-modal .hhr-home-card:hover { background:${r.band}; border-color:${r.buttonLine}; }
       #hhr-prescription-print-modal .hhr-home-card:focus-visible { outline:2px solid ${r.focus}; outline-offset:1px; }
       #hhr-prescription-print-modal .hhr-home-card strong { font-size:${r.textBody}; font-weight:${r.strong}; line-height:1.3; }
       #hhr-prescription-print-modal .hhr-home-card-desc {
-        font-size:${r.textMeta}; color:${r.muted}; line-height:1.35;
+        font-size:${r.textMeta}; color:${r.muted}; line-height:1.3;
       }
       #hhr-prescription-print-modal .hhr-home-card-icon {
-        grid-row:1 / span 2; width:36px; height:36px; display:grid; place-items:center; border-radius:8px;
+        grid-row:1 / span 2; width:34px; height:34px; display:grid; place-items:center; border-radius:8px;
         background:${r.actionHover}; color:${r.action};
       }
       #hhr-prescription-print-modal .hhr-home-card:hover .hhr-home-card-icon {
@@ -359,7 +362,7 @@
         stroke-linecap:round; stroke-linejoin:round;
       }
       #hhr-prescription-print-modal .hhr-home-footer {
-        margin-top:14px; padding-top:12px; border-top:1px solid ${r.lineSoft};
+        margin-top:10px; padding-top:10px; border-top:1px solid ${r.lineSoft};
         display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px;
       }
       #hhr-prescription-print-modal .hhr-home-shortcuts { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }

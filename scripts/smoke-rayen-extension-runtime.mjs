@@ -694,10 +694,10 @@ try {
     await home
       .locator(".hhr-center-nav-button")
       .evaluateAll((buttons) => buttons.map((button) => button.dataset.module)),
-    ["home", "recipes", "lab", "imaging", "settings", "connection"],
+    ["home", "antecedents", "recipes", "lab", "imaging", "settings", "connection"],
   );
   assert.deepEqual(await home.locator('.hhr-home-card strong').allTextContents(),
-    ['Abrir recetas', 'Ver resultados', 'Solicitar laboratorio', 'Solicitar imágenes']);
+    ['Antecedentes clínicos', 'Abrir recetas', 'Ver resultados', 'Solicitar laboratorio', 'Solicitar imágenes']);
   assert.doesNotMatch(
     await home.innerText(),
     /Entrega de turno|Signos vitales|Scores|BRADEN/i,

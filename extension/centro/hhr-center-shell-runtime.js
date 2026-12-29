@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  const PATIENT_BOUND_MODULES = new Set(['lab', 'imaging']);
+  const PATIENT_BOUND_MODULES = new Set(['antecedents', 'lab', 'imaging']);
 
   const create = dependencies => {
     const {
@@ -48,6 +48,10 @@
         {
           key: 'home', label: 'Inicio', title: 'Inicio · resumen y accesos directos',
           icon: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
+        },
+        {
+          key: 'antecedents', label: 'Antec.', title: 'Antecedentes clínicos (APS, UEA y Secundaria)',
+          icon: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
         },
         {
           key: 'recipes', label: 'Rx', title: 'Recetas',

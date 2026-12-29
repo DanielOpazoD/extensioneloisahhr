@@ -111,6 +111,9 @@
       '<rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'
     ),
     update: strokeIcon('<path d="M12 3v12m-5-5 5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>'),
+    antecedents: strokeIcon(
+      '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>'
+    ),
     recipes: strokeIcon(
       '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/>' +
       '<path d="M14 3v6h6M8 17v-6h2a2 2 0 0 1 0 4H8m2 0 4 5m0-5-4 5"/>'
@@ -227,7 +230,7 @@
     .divider{width:1px;height:18px;flex:0 0 auto;background:${r.line}}
     .modules{position:relative;display:flex;align-items:center;gap:2px;padding:1px;border-radius:7px;background:${r.band}}
     .module,.collapse {
-      display:inline-flex; align-items:center; justify-content:center; gap:4px; width:30px; height:28px; padding:0; border-radius:6px;
+      display:inline-flex; align-items:center; justify-content:center; gap:4px; width:28px; height:28px; padding:0; border-radius:6px;
       color:${r.action}; cursor:pointer; font-size:${r.textBody}; font-weight:${r.strong}; white-space:nowrap;
       transition-property:background-color,color,transform,box-shadow;
       transition-duration:var(--hhr-motion-fast, 120ms);
@@ -359,7 +362,7 @@
       display:grid; gap:1px; min-width:0;
     }
     .session-name {
-      width:84px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:${r.ink}; font-size:${r.textMeta}; font-weight:${r.strong};
+      width:68px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:${r.ink}; font-size:${r.textMeta}; font-weight:${r.strong};
     }
     .session.is-ready .avatar {
       border-color:color-mix(in srgb, ${r.accent} 45%, transparent); color:${r.action};
@@ -636,16 +639,20 @@
       .tip { display:none; }
     }
     @media(max-width:379px) {
-      :host([data-hhr-ops-slot="appbar"]) { gap:2px; }
+      :host([data-hhr-ops-slot="appbar"]) { gap:2px; padding:2px 3px; }
+      :host([data-hhr-ops-slot="appbar"]) .brand,
+      :host([data-hhr-ops-slot="appbar"]) .logout { width:24px; }
+      :host([data-hhr-ops-slot="appbar"]) .module { width:24px; }
       .update { width:24px; }
     }
     @media(max-width:340px) {
-      :host { gap:3px; padding:3px; }
+      :host { gap:2px; padding:2px 3px; }
       .divider,.collapse { display:none; }
-      .modules { gap:1px; padding:2px; }
-      .module { width:28px; padding:0 5px; }
-      .module svg { width:17px; height:17px; }
-      .view-toggle { padding:0 4px; }
+      .brand,.logout { width:24px; }
+      .modules { gap:1px; padding:1px; }
+      .module { width:24px; padding:0; }
+      .module svg { width:16px; height:16px; }
+      .view-toggle { padding:0 3px; }
     }
     .account-item:focus-visible,.exam-item:focus-visible { outline-offset:-2px; }
     @media(prefers-reduced-motion:no-preference) {

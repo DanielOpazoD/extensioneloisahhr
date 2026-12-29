@@ -511,3 +511,69 @@ it.each([true, false])('preserva el 401 de exámenes sin reintento ni resultado 
   expect(nativeFetch).toHaveBeenCalledTimes(2);
   expect(await requested.json()).toEqual({items:['synthetic']});
 });
+
+describe('serialización sync -> entrySummary y guarda anti-vacío en warm-up (DEC-188)', () => {
+  it('armSyncGate espera /api/encounter/sync/{enc} antes de disparar entrySummary/{enc} en cambios SPA', async () => {
+    const syncGate = deferred();
+    const order = [];
+    const nativeFetch = vi.fn(url => {
+      const s = String(url);
+      order.push(s.includes('/sync/') ? 'sync:start' : 'meds:start');
+      if (s.includes('/sync/')) return syncGate.promise;
+      return Promise.resolve(jsonResponse([{ id: 77, drug: 'Paracetamol' }]));
+    });
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname: '/dashboard/encounter-list/202' }),
+    });
+    const headers = { Authorization: 'HSP tok-sync-1', Accept: 'application/json' };
+
+    // Al cambiar de ficha A -> B en SPA, armSyncGate retiene entrySummary hasta que sync/202 responda.
+    opt.armSyncGate('202');
+    const medsPromise = opt.fetch(`${BACK}/api/encounter/entrySummary/medicationRequestEntry/202/false/1/25`, { headers });
+    await Promise.resolve();
+    expect(order).toEqual([]);
+
+    const syncPromise = opt.fetch(`${BACK}/api/encounter/sync/202`, { headers });
+    await Promise.resolve();
+    expect(order).toEqual(['sync:start']);
+
+    syncGate.resolve(jsonResponse({ synced: true }));
+    await syncPromise;
+    const medsRes = await medsPromise;
+    expect(order).toEqual(['sync:start', 'meds:start']);
+    expect(await medsRes.json()).toEqual([{ id: 77, drug: 'Paracetamol' }]);
+  });
+
+  it('descarta respuestas vacías de warm-up para /api/encounter/entrySummary/* para no mostrar falsos vacíos', async () => {
+    let medCall = 0;
+    const nativeFetch = vi.fn(url => {
+      const s = String(url);
+      if (s.includes('/patientHeaderData/')) return Promise.resolve(jsonResponse({ patID: 1 }));
+      if (s.includes('/entrySummary/medicationRequestEntry/')) {
+        medCall += 1;
+        // La primera lectura (warm-up antes de sync) llega vacía; la lectura real trae el fármaco.
+        return Promise.resolve(jsonResponse(medCall === 1 ? [] : [{ id: 88, drug: 'Ceftriaxona' }]));
+      }
+      return Promise.resolve(jsonResponse({ ok: true }));
+    });
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname: '/dashboard/encounter-list/303' }),
+    });
+    const headers = { Authorization: 'HSP tok-empty-1', Accept: 'application/json' };
+    // Siembra plantilla de headers backend.
+    await opt.fetch(`${BACK}/api/encounter/patientHeaderData/303/false`, { headers });
+
+    const medUrl = `${BACK}/api/encounter/entrySummary/medicationRequestEntry/303/false/1/25`;
+    expect(opt.warm(medUrl, { tag: '303' })).toBe(true);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(medCall).toBe(1);
+
+    // La petición real de Eloísa NO debe consumir el [] vacío del warmBuffer: debe ir en vivo.
+    const liveRes = await opt.fetch(medUrl, { headers });
+    expect(medCall).toBe(2);
+    expect(await liveRes.json()).toEqual([{ id: 88, drug: 'Ceftriaxona' }]);
+    expect(opt.stats().warmedHits).toBe(0);
+  });
+});

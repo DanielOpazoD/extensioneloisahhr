@@ -591,4 +591,57 @@ describe('rediseño compacto y modo continuo de «Indicaciones - Fármacos» (DE
     expect(freshPaper).not.toBeNull();
     expect(freshPaper.querySelector('.hhr-rx-status').textContent).toContain('Agregado: Ketoprofeno 100 mg');
   });
+
+  it('oculta alertas rojas prematuras en campos vacíos y el contador 0/50 aplastado, revelando errores reales al escribir o intentar agregar (DEC-188)', () => {
+    document.body.insertAdjacentHTML('beforeend', `
+      <div class="MuiDialog-root MuiModal-root"><div class="MuiDialog-container">
+        <div class="MuiPaper-root MuiDialog-paper" role="dialog" aria-labelledby="rx-err-title">
+          <div class="MuiStack-root"><h2 class="MuiDialogTitle-root" id="rx-err-title">Indicaciones - Fármacos</h2>
+            <div class="MuiStack-root"><button type="button" class="MuiIconButton-root" aria-label="Cerrar">×</button></div>
+          </div>
+          <div class="MuiDialogContent-root"><div class="MuiStack-root">
+            <form class="MuiStack-root" id="rx-err-form">
+              <div class="MuiFormControl-root"><label class="MuiInputLabel-root">Medicamento *</label>
+                <div class="MuiOutlinedInput-root"><input value="Paracetamol 10 mg/ml"></div></div>
+              <div class="MuiStack-root">
+                <div class="MuiFormControl-root" id="fc-dose">
+                  <label class="MuiInputLabel-root Mui-error">Dosis *</label>
+                  <div class="MuiOutlinedInput-root Mui-error"><input id="in-dose" value=""></div>
+                  <p class="MuiFormHelperText-root Mui-error" id="helper-dose">
+                    <span>Formato inválido. Ej: 99999,99 o 1-2-3</span>
+                    <span id="count-dose">0/50</span>
+                  </p>
+                </div>
+                <div class="MuiFormControl-root"><label class="MuiInputLabel-root">Unidad</label>
+                  <div class="MuiOutlinedInput-root"><div class="MuiSelect-select" role="combobox">Ampolla</div></div></div>
+              </div>
+              <div class="MuiBox-root"><button type="submit" id="btn-add" class="MuiButton-root MuiButton-contained">Agregar</button></div>
+            </form>
+          </div></div>
+        </div>
+      </div></div>`);
+
+    globalThis.HhrFichaDialogs.scan();
+
+    const fcDose = document.getElementById('fc-dose');
+    const inDose = document.getElementById('in-dose');
+    const countDose = document.getElementById('count-dose');
+    // 1. Campo vacío antes de escribir o enviar: marcado como pristine y contador 0/50 silenciado incluso en .Mui-error.
+    expect(fcDose.getAttribute('data-hhr-rx-empty-pristine')).toBe('1');
+    expect(countDose.getAttribute('data-hhr-rx-quiet-count')).toBe('1');
+
+    // 2. Si el usuario escribe un formato inválido (no vacío), el error real aparece de inmediato.
+    inDose.value = 'abc';
+    inDose.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(fcDose.hasAttribute('data-hhr-rx-empty-pristine')).toBe(false);
+
+    // 3. Si vuelve a vaciar antes de enviar, retorna a pristine; al intentar enviar/Agregar, muestra el error requerido.
+    inDose.value = '';
+    inDose.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(fcDose.getAttribute('data-hhr-rx-empty-pristine')).toBe('1');
+
+    document.getElementById('rx-err-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(fcDose.hasAttribute('data-hhr-rx-empty-pristine')).toBe(false);
+    expect(countDose.getAttribute('data-hhr-rx-quiet-count')).toBe('1');
+  });
 });

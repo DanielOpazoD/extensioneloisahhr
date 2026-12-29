@@ -483,6 +483,7 @@
       const target = place ?? getLocation();
       const nextEnc = String(eloisaMap?.positiveEpisodeOf?.(target) || '');
       if (nextEnc) {
+        if (lastRouteKey.startsWith('chart:') && lastRouteKey !== 'chart:' + nextEnc) optimizer.armSyncGate?.(nextEnc);
         lastRouteKey = 'chart:' + nextEnc;
         warmPreSync(nextEnc, { includeHeader: true });
         return;
@@ -747,6 +748,7 @@
           ? attemptSpaNavigate({
               href: data.href, eloisaMap, router: findNextRouter(page), locationObj: page.location,
               onWarm: encId => {
+                optimizer.armSyncGate?.(encId);
                 if (tabKey) activeController.setPendingTab(encId, tabKey);
                 activeController.warmPreSync(encId, { includeHeader: true });
               },

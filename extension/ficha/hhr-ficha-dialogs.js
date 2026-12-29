@@ -56,6 +56,50 @@
   ];
   let noticeTimer = 0, signatureConfirmedUntil = 0, waitingNotice = null, lastReceipt = null;
   let currentPath = location.pathname;
+  let writeScroll = null, writeScrollTimer = 0;
+  const WRITE_SCROLL_TTL_MS = 10_000;
+  const KEEP_SCROLL_ATTR = 'data-hhr-keep-scroll';
+  const clearWriteScroll = () => {
+    clearTimeout(writeScrollTimer); writeScrollTimer = 0; writeScroll = null;
+    document.documentElement.removeAttribute(KEEP_SCROLL_ATTR);
+  };
+  const captureWriteScroll = (episode, trigger = null) => {
+    clearWriteScroll();
+    if (!compact() || !episode) return;
+    const scroller = document.scrollingElement || document.documentElement;
+    const scrollY = Math.max(window.scrollY || 0, scroller?.scrollTop || 0);
+    const section = trigger?.closest?.('section[id]') || null;
+    const sectionId = section?.id || '';
+    if (scrollY <= 40 && !sectionId) return;
+    const expiresAt = Date.now() + WRITE_SCROLL_TTL_MS;
+    writeScroll = { episode, path: location.pathname, scrollY, sectionId, expiresAt };
+    document.documentElement.setAttribute(KEEP_SCROLL_ATTR, String(expiresAt));
+    writeScrollTimer = setTimeout(clearWriteScroll, WRITE_SCROLL_TTL_MS);
+  };
+  const restoreWriteScroll = () => {
+    const saved = writeScroll;
+    if (!saved || !compact() || saved.path !== location.pathname || saved.episode !== episodeOf(location) ||
+        Date.now() > saved.expiresAt) {
+      if (saved && (saved.path !== location.pathname || Date.now() > saved.expiresAt)) clearWriteScroll();
+      return false;
+    }
+    const scroller = document.scrollingElement || document.documentElement;
+    const maxScroll = Math.max(0, (scroller?.scrollHeight || 0) - window.innerHeight);
+    if (maxScroll <= 0 && saved.scrollY > 40) return false;
+    const targetY = Math.min(saved.scrollY, maxScroll);
+    if (Math.abs((window.scrollY || 0) - targetY) > 24) {
+      try { window.scrollTo({ top: targetY, behavior: 'instant' }); }
+      catch { if (scroller) scroller.scrollTop = targetY; }
+    }
+    clearWriteScroll();
+    return true;
+  };
+  const onStageSettled = () => { if (owned()) restoreWriteScroll(); };
+  const onManualScroll = event => {
+    if (!writeScroll || document.documentElement.hasAttribute('data-hhr-ficha-loading') || signatureOpen()) return;
+    if (event.type === 'keydown' && !['PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'Home', 'End', ' '].includes(event.key)) return;
+    clearWriteScroll();
+  };
 
   const timeFmt = new Intl.DateTimeFormat('es-CL', { timeZone: 'Pacific/Easter', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const time = date => timeFmt.format(date);
@@ -290,8 +334,27 @@
     }
     const text = words(button).toLowerCase();
     const paper = button.closest(select.dialogPaper);
+    if (compact() && (button.matches('[data-hhr-reading="order-validate"]') || text === 'validar tratamiento')) {
+      captureWriteScroll(episode, button);
+      globalThis.HhrFichaValidator?.reset?.();
+      return;
+    }
+    if (compact() && button.closest('#medicationEntrySection,#dilutionEntrySection,#freeIndicationEntrySection') &&
+        (/suspender/i.test(button.getAttribute('aria-label') || button.title || '') ||
+         button.querySelector('svg[data-testid="CancelIcon"],svg[data-hhr-icon-kind="cancel"],svg[aria-label="Suspender" i]'))) {
+      captureWriteScroll(episode, button);
+      return;
+    }
     if (text === 'confirmar' && paper?.matches(select.pendingDiscardDialog)) {
+      captureWriteScroll(episode, button);
       beginWrite('discard', episode);
+      return;
+    }
+    if (compact() && paper && /^(?:aceptar|confirmar|continuar|s[ií]|validar)$/i.test(text) &&
+        /validar tratamiento/i.test(words(paper.querySelector('.MuiDialogTitle-root')) + ' ' + words(paper.querySelector('.MuiDialogContent-root')))) {
+      captureWriteScroll(episode, document.getElementById('medicationEntrySection') || button);
+      globalThis.HhrFichaValidator?.reset?.();
+      pulseSavedSections(['fármacos']);
       return;
     }
     const parts = signatureParts(paper);
@@ -302,15 +365,17 @@
     if (review && review.episode !== episode) return;
     const snapshot = review?.submitted || { names: sectionNames(parts.groups), context: patientContext() };
     if (review) review.submitted = snapshot;
+    captureWriteScroll(episode, document.getElementById('medicationEntrySection'));
     beginWrite('sign', episode, snapshot);
   }
   function announceReceipt() {
     if (!waitingNotice || signatureOpen() || notice.getAttribute('aria-hidden') === 'true') return;
     notice.dataset.kind = waitingNotice.kind;
     notice.textContent = waitingNotice.text;
+    const duration = waitingNotice.kind === 'accepted' ? 3500 : 8500;
     waitingNotice = null;
     clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(clearNotice, 8500);
+    noticeTimer = setTimeout(clearNotice, duration);
   }
   async function onReceipt(event) {
     const data = event.data;
@@ -345,7 +410,13 @@
     intent.measure?.(accepted ? 'complete' : uncertain ? 'interrupted' : 'rejected');
     intents.delete(data.operation);
     markIntents();
-    if (accepted && compact()) globalThis.HhrFichaLoadingStage?.live?.afterWrite?.();
+    if (accepted && compact()) {
+      globalThis.HhrFichaLoadingStage?.live?.afterWrite?.();
+      if (intent.snapshot?.names?.modified?.some(name => /f[aá]rmac|medicament|indicaci[oó]n/i.test(name))) {
+        globalThis.HhrFichaValidator?.reset?.();
+      }
+      if (!globalThis.HhrFichaLoadingStage?.live?.isActive?.()) setTimeout(restoreWriteScroll, 220);
+    }
     if (data.operation === 'stage') {
       if (data.accepted) globalThis.HhrFichaDrafts?.staged?.(intent.draft, data.event);
       return;
@@ -522,7 +593,7 @@
       currentPath = location.pathname; clearTimeout(archiveTimer); archived = new WeakMap();
       intents.get('sign')?.measure?.('interrupted'); intents.clear(); markIntents();
       Object.assign(focusReturn, { episode: '', button: null, requested: false });
-      clearSavedPulse(); clearNotice();
+      clearSavedPulse(); clearNotice(); clearWriteScroll();
     }
     later();
   }
@@ -579,9 +650,11 @@
     }
     clearPatientDetailsActions(); globalThis.HhrFichaCarePicker?.clearAll(new Set());
     globalThis.HhrFichaPrescriptionDialog?.clearAll?.();
-    clearSavedPulse(); clearNotice(); notice.remove();
+    clearSavedPulse(); clearNotice(); clearWriteScroll(); notice.remove();
     document.removeEventListener('input', onInput, true);
     document.removeEventListener('click', onFlowClick, true);
+    document.removeEventListener('hhr:ficha-stage-settled', onStageSettled);
+    for (const type of ['wheel', 'touchmove', 'keydown']) document.removeEventListener(type, onManualScroll, true);
     for (const type of ['click', 'keydown', 'keyup']) document.removeEventListener(type, onDisclosure, true);
     window.removeEventListener('message', onReceipt);
     for (const type of ['popstate', 'hhr:fichamedico-locationchange']) removeEventListener(type, onLocation);
@@ -596,6 +669,8 @@
     watchPortals();
     document.addEventListener('input', onInput, true);
     document.addEventListener('click', onFlowClick, true);
+    document.addEventListener('hhr:ficha-stage-settled', onStageSettled);
+    for (const type of ['wheel', 'touchmove', 'keydown']) document.addEventListener(type, onManualScroll, { capture: true, passive: true });
     for (const type of ['click', 'keydown', 'keyup']) document.addEventListener(type, onDisclosure, true);
     window.addEventListener('message', onReceipt);
     for (const type of ['popstate', 'hhr:fichamedico-locationchange']) addEventListener(type, onLocation);

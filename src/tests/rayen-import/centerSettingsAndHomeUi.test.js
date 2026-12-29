@@ -71,8 +71,9 @@ describe('Centro HHR Ajustes, Velocidad e Inicio (DEC-106)', () => {
 
       const shortcutsRef = root.querySelector('.hhr-shortcuts-ref');
       expect(shortcutsRef?.getAttribute('aria-label')).toBe('Atajos de teclado');
-      expect(shortcutsRef?.querySelectorAll('.hhr-shortcuts-list > div')).toHaveLength(5);
+      expect(shortcutsRef?.querySelectorAll('.hhr-shortcuts-list > div')).toHaveLength(6);
       expect(shortcutsRef?.textContent).toContain('Alt+Shift+P');
+      expect(shortcutsRef?.textContent).toContain('Alt+Shift+A');
       expect(shortcutsRef?.textContent).toContain('Alt+Shift+L');
       expect(shortcutsRef?.textContent).toContain('Alt+Shift+R');
       expect(shortcutsRef?.textContent).toContain('Alt+Shift+M');
@@ -196,12 +197,14 @@ describe('Centro HHR Ajustes, Velocidad e Inicio (DEC-106)', () => {
 
     const cards = [...modalRoot.querySelectorAll('.hhr-home-card')];
     expect(cards.map(card => card.querySelector('strong')?.textContent)).toEqual([
+      'Antecedentes clínicos',
       'Abrir recetas',
       'Ver resultados',
       'Solicitar laboratorio',
       'Solicitar imágenes',
     ]);
     expect(cards.map(card => card.getAttribute('aria-label'))).toEqual([
+      'Antecedentes clínicos',
       'Abrir recetas',
       'Ver resultados',
       'Solicitar laboratorio',
@@ -235,6 +238,10 @@ describe('Centro HHR Ajustes, Velocidad e Inicio (DEC-106)', () => {
       isHeaderReplacementEnabled: () => false,
     });
     runtime.ensureOperationsBar('141121');
+
+    // Alt+Shift+A (macOS KeyA) opens Antecedentes clínicos (DEC-188).
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Å', code: 'KeyA', altKey: true, shiftKey: true, bubbles: true }));
+    expect(openCenterModule).toHaveBeenLastCalledWith('antecedents', '141121', expect.anything());
 
     // Alt+Shift+L (macOS KeyL) opens Lab results.
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Ò', code: 'KeyL', altKey: true, shiftKey: true, bubbles: true }));
