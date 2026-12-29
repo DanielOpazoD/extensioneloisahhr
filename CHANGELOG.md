@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.937
+
+- Panel clínico HHR más rápido al retirar la lectura de cuidados asignados (`extension/clinico/clinical-panel-runtime.js`): deja de consultar `/api/carePlanAssignedCare` al abrir el panel clínico en HHR (manteniendo `carePlanHeaders: []` por compatibilidad hacia atrás y conservando intactas las lecturas de historial, estados de medicamentos y validación diaria del tratamiento).
+
 ## 0.48.936
 
 - Olas C y D de eficiencia DOM, prioridad de ficha activa y red sin bloqueos seriales (consensuadas con GPT-6.3 Astra `max`; 0 archivos nuevos, 0-PHI, fail-closed, 100% reversible en «Eloísa original»):

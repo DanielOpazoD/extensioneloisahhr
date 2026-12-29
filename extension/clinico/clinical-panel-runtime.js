@@ -142,24 +142,6 @@
 (function (root) {
   'use strict';
 
-  const CARE_PLAN_BODY_FIELDS = [
-    'entryGuid',
-    'activityId',
-    'activity',
-    'title',
-    'tag',
-    'hoursRange',
-    'hoursRangeActi',
-    'administrationDate',
-    'timestamp',
-    'user',
-    'isPerformed',
-    'isPerformedOutSidePlanning',
-    'isFinished',
-    'isSuspended',
-    'doNotExecute',
-  ];
-
   const MEDICATION_STATE_FIELDS = [
     'id',
     'suspended',
@@ -178,17 +160,6 @@
           for (const field of fields) out[field] = item ? item[field] : undefined;
           return out;
         })
-      : [];
-
-  const slimCarePlanHeaders = payload =>
-    Array.isArray(payload && payload.carePlanHeader)
-      ? payload.carePlanHeader.map(header => ({
-          label: header && header.label,
-          labelDate: header && header.labelDate,
-          scheduledDate: header && header.scheduledDate,
-          isSuspended: header && header.isSuspended,
-          carePlanBody: pickFields(header && header.carePlanBody, CARE_PLAN_BODY_FIELDS),
-        }))
       : [];
 
   const slimMedicationStates = rows => pickFields(rows, MEDICATION_STATE_FIELDS);
@@ -307,14 +278,12 @@
       const historyPath =
         `/api/encounter/${encodedEncounter}/` +
         `getPatientEncounterHistoryReportServer/false/0/0/-${window.lookback}`;
-      const carePath = `/api/carePlanAssignedCare/${encodedEncounter}`;
       const medicationPath = `/api/carePlanMedication/${encodedEncounter}`;
 
       const buildSourceReads = info => (historyFrom ? [
         ['history', 'historial clínico', () => fetchFichaJson(info, historyPath, undefined, signal)],
       ] : [
         ['history', 'historial clínico', () => fetchFichaJson(info, historyPath, undefined, signal)],
-        ['care', 'plan de cuidados', () => fetchFichaJson(info, carePath, { page: 0, limit: 100, showAll: false }, signal)],
         ['medications_active', 'medicamentos activos', () => fetchMedicationStates(info, medicationPath, false, signal)],
         ['medications_inactive', 'medicamentos inactivos', () => fetchMedicationStates(info, medicationPath, true, signal)],
         ['validation', 'validación diaria del tratamiento', () =>
@@ -322,6 +291,7 @@
       ]);
 
       const sourceReads = buildSourceReads(activeInfo);
+      const validationIndex = sourceReads.findIndex(([id]) => id === 'validation');
       const durations = new Array(sourceReads.length).fill(0);
       const runSource = async (read, index) => {
         const started = performance.now();
@@ -338,7 +308,7 @@
       const failedIndexes = [];
       for (let index = 0; index < settledSources.length; index += 1) {
         const result = settledSources[index];
-        if (result.status === 'rejected' || (index === 4 && result.value && result.value.error)) {
+        if (result.status === 'rejected' || (index === validationIndex && result.value && result.value.error)) {
           failedIndexes.push(index);
         }
       }
@@ -379,12 +349,14 @@
       let sources;
       try {
         sources = unwrapRequiredSources(sourceReads.map(([, label], index) => ({ label, result: settledSources[index] })));
-        if (sources[4]?.error) throw new Error('validación diaria del tratamiento: ' + sources[4].error);
+        if (validationIndex !== -1 && sources[validationIndex]?.error) {
+          throw new Error('validación diaria del tratamiento: ' + sources[validationIndex].error);
+        }
       } catch (error) {
         // Fixed categories and timings only: never include an episode, URL or clinical payload.
         const diagnostic = settledSources.map((result, index) => {
           const failed = result.status === 'rejected'
-            || (index === 4 && result.value && result.value.error);
+            || (index === validationIndex && result.value && result.value.error);
           return `${sourceReads[index][0]}:${failed ? 'failed' : 'ok'}:${durations[index]}ms`;
         }).join(';');
         const message = String((error && error.message) || error);
@@ -393,7 +365,6 @@
 
       const [
         rawHistory,
-        carePayload,
         activeMedicationStates = [],
         suspendedMedicationStates = [],
         validationSource,
@@ -427,7 +398,7 @@
         ...(historyFrom ? await readAuditForms(encId, activeInfo) : {}),
         events,
         carePlan: {
-          carePlanHeaders: slimCarePlanHeaders(carePayload),
+          carePlanHeaders: [],
           medicationStates: [...activeMedicationStates, ...suspendedMedicationStates],
         },
       };

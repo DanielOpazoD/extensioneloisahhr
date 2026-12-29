@@ -52,7 +52,6 @@ const info = { apiOrigin, [sessionKey]: sessionValue, practitionerId: '81' };
 const createHarness = (overrides: Partial<ClinicalPanelDependencies> = {}) => {
   const fetchClinicalJson = vi.fn(async ({ path }: FetchInput) => {
     if (path.includes('getPatientEncounterHistoryReportServer')) return [];
-    if (path.includes('carePlanAssignedCare')) return { carePlanHeader: [] };
     if (path.includes('carePlanMedication')) return { Medication: [] };
     throw new Error(`Ruta inesperada: ${path}`);
   });
@@ -128,7 +127,7 @@ describe('clinical panel read runtime', () => {
     ).toThrow('No se pudo inicializar el runtime de lectura del panel clínico.');
   });
 
-  it('preserves endpoints, pagination lanes, timeout and current-validation context', async () => {
+  it('preserves endpoints without fetching assigned care, pagination lanes, timeout and current-validation context', async () => {
     const { runtime, dependencies } = createHarness();
 
     await expect(runtime.handleRequest({ encId: '141 336' })).resolves.toMatchObject({
@@ -137,16 +136,12 @@ describe('clinical panel read runtime', () => {
       carePlan: { carePlanHeaders: [], medicationStates: [] },
     });
 
-    expect(dependencies.fetchClinicalJson).toHaveBeenCalledTimes(4);
+    expect(dependencies.fetchClinicalJson).toHaveBeenCalledTimes(3);
     const inputs = vi.mocked(dependencies.fetchClinicalJson).mock.calls.map(call => call[0]);
     expect(inputs.map(input => ({ path: input.path, query: input.query }))).toEqual([
       {
         path: '/api/encounter/141%20336/getPatientEncounterHistoryReportServer/false/0/0/-14',
         query: undefined,
-      },
-      {
-        path: '/api/carePlanAssignedCare/141%20336',
-        query: { page: 0, limit: 100, showAll: false },
       },
       {
         path: '/api/carePlanMedication/141%20336',
@@ -166,7 +161,7 @@ describe('clinical panel read runtime', () => {
     expect(dependencies.fetchCurrentValidation).toHaveBeenCalledWith('141 336', info);
   });
 
-  it('normalizes only approved history, care-plan and medication fields', async () => {
+  it('normalizes only approved history and medication fields without fetching assigned care', async () => {
     const fetchClinicalJson = vi.fn(async ({ path, query }: FetchInput) => {
       if (path.includes('getPatientEncounterHistoryReportServer')) {
         return [
@@ -180,27 +175,6 @@ describe('clinical panel read runtime', () => {
           },
           { publishDatetime: '2026-07-17T09:00:00', privatePatientField: 'hidden' },
         ];
-      }
-      if (path.includes('carePlanAssignedCare')) {
-        return {
-          carePlanHeader: [
-            {
-              label: 'Hoy',
-              labelDate: '2026-07-18',
-              scheduledDate: '2026-07-18T12:00:00',
-              isSuspended: false,
-              privateHeaderField: 'hidden',
-              carePlanBody: [
-                {
-                  entryGuid: 'care-1',
-                  title: 'Control de signos vitales',
-                  isPerformed: true,
-                  privateCareField: 'hidden',
-                },
-              ],
-            },
-          ],
-        };
       }
       if (query?.isSuspended === false) {
         return { Medication: [{ id: 1, suspended: false, descriptor: 'hidden' }] };
@@ -240,10 +214,7 @@ describe('clinical panel read runtime', () => {
       publishDatetime: '2026-07-18T10:00:00',
       validationDatetime: '2026-07-18T10:00:00',
     });
-    expect(carePlan.carePlanHeaders[0]).not.toHaveProperty('privateHeaderField');
-    expect(
-      (carePlan.carePlanHeaders[0].carePlanBody as Record<string, unknown>[])[0]
-    ).not.toHaveProperty('privateCareField');
+    expect(carePlan.carePlanHeaders).toEqual([]);
     expect(carePlan.medicationStates).toMatchObject([
       { id: 1, suspended: false },
       { id: 2, suspended: true },
@@ -258,7 +229,6 @@ describe('clinical panel read runtime', () => {
       if (path.includes('getPatientEncounterHistoryReportServer')) {
         return [{ publishDatetime: validationDatetime, healthCarePractitionerValidator: 'Dra.' }];
       }
-      if (path.includes('carePlanAssignedCare')) return null;
       return { Medication: [] };
     });
     const { runtime } = createHarness({
@@ -276,15 +246,17 @@ describe('clinical panel read runtime', () => {
 
   it('fails closed with the same source label for rejected or error-valued dependencies', async () => {
     const rejected = createHarness({
-      fetchClinicalJson: vi.fn(async ({ path }: FetchInput) => {
-        if (path.includes('carePlanAssignedCare')) throw new Error('HTTP 503');
+      fetchClinicalJson: vi.fn(async ({ path, query }: FetchInput) => {
+        if (path.includes('carePlanMedication') && query?.isSuspended === false) {
+          throw new Error('HTTP 503');
+        }
         if (path.includes('getPatientEncounterHistoryReportServer')) return [];
         return { Medication: [] };
       }),
     }).runtime;
     await expect(rejected.handleRequest({ encId: '141336' })).resolves.toEqual({
       error: expect.stringContaining(
-        'Falló la descarga del panel clínico: plan de cuidados: HTTP 503'
+        'Falló la descarga del panel clínico: medicamentos activos: HTTP 503'
       ),
     });
 
@@ -303,7 +275,9 @@ describe('clinical panel read runtime', () => {
     vi.spyOn(performance, 'now').mockImplementation(() => (time += 10));
     const { runtime } = createHarness({
       fetchClinicalJson: vi.fn(async ({ path, query }: FetchInput) => {
-        if (path.includes('carePlanAssignedCare')) throw new Error('HTTP 503');
+        if (path.includes('carePlanMedication') && query?.isSuspended === false) {
+          throw new Error('HTTP 503');
+        }
         if (path.includes('getPatientEncounterHistoryReportServer')) {
           return [{ evolutionResume: [{ OBE_NOTES: 'private clinical text' }] }];
         }
@@ -316,7 +290,7 @@ describe('clinical panel read runtime', () => {
     const message = String(result.error);
     const diagnostic = message.slice(message.indexOf('[HHR_PANEL_V1;'));
     expect(diagnostic).toMatch(
-      /^\[HHR_PANEL_V1;history:ok:\d+ms;care:failed:\d+ms;medications_active:ok:\d+ms;medications_inactive:ok:\d+ms;validation:ok:\d+ms\]$/
+      /^\[HHR_PANEL_V1;history:ok:\d+ms;medications_active:failed:\d+ms;medications_inactive:ok:\d+ms;validation:ok:\d+ms\]$/
     );
     expect(diagnostic).not.toMatch(/private|https|fixture-session/);
   });
@@ -374,11 +348,10 @@ describe('clinical panel read runtime', () => {
         : path;
       const count = (calls.get(key) || 0) + 1;
       calls.set(key, count);
-      if (path.includes('carePlanAssignedCare') && count === 1) {
+      if (path.includes('carePlanMedication') && query?.isSuspended === false && count === 1) {
         throw Object.assign(new Error('HTTP 503'), { status: 503 });
       }
       if (path.includes('getPatientEncounterHistoryReportServer')) return [];
-      if (path.includes('carePlanAssignedCare')) return { carePlanHeader: [] };
       return { Medication: [] };
     });
     const { runtime, dependencies } = createHarness({
@@ -391,7 +364,7 @@ describe('clinical panel read runtime', () => {
       events: [],
       carePlan: { carePlanHeaders: [], medicationStates: [] },
     });
-    expect(calls.get('/api/carePlanAssignedCare/141336')).toBe(2);
+    expect(calls.get('/api/carePlanMedication/141336:false')).toBe(2);
     expect(calls.get('/api/encounter/141336/getPatientEncounterHistoryReportServer/false/0/0/-14')).toBe(1);
     expect(dependencies.fetchCurrentValidation).toHaveBeenCalledTimes(1);
   });
@@ -402,12 +375,15 @@ describe('clinical panel read runtime', () => {
       .fn()
       .mockResolvedValueOnce({ info })
       .mockResolvedValueOnce({ info: rotatedInfo });
-    const fetchClinicalJson = vi.fn(async ({ info: reqInfo, path }: FetchInput) => {
-      if (path.includes('carePlanAssignedCare') && reqInfo[sessionKey] === sessionValue) {
+    const fetchClinicalJson = vi.fn(async ({ info: reqInfo, path, query }: FetchInput) => {
+      if (
+        path.includes('carePlanMedication') &&
+        query?.isSuspended === false &&
+        reqInfo[sessionKey] === sessionValue
+      ) {
         throw Object.assign(new Error('HTTP 401'), { status: 401 });
       }
       if (path.includes('getPatientEncounterHistoryReportServer')) return [];
-      if (path.includes('carePlanAssignedCare')) return { carePlanHeader: [] };
       return { Medication: [] };
     });
     const { runtime } = createHarness({
@@ -421,8 +397,8 @@ describe('clinical panel read runtime', () => {
 
     // Same token returned after 401: fail closed without retrying the endpoint.
     const sameResolve = vi.fn().mockResolvedValue({ info });
-    const always401 = vi.fn(async ({ path }: FetchInput) => {
-      if (path.includes('carePlanAssignedCare')) {
+    const always401 = vi.fn(async ({ path, query }: FetchInput) => {
+      if (path.includes('carePlanMedication') && query?.isSuspended === false) {
         throw Object.assign(new Error('HTTP 401'), { status: 401 });
       }
       if (path.includes('getPatientEncounterHistoryReportServer')) return [];
@@ -436,7 +412,11 @@ describe('clinical panel read runtime', () => {
     await expect(failed.handleRequest({ encId: '141336' })).resolves.toEqual({
       error: expect.stringContaining('HTTP 401'),
     });
-    expect(always401.mock.calls.filter(([arg]) => arg.path.includes('carePlanAssignedCare'))).toHaveLength(1);
+    expect(
+      always401.mock.calls.filter(
+        ([arg]) => arg.path.includes('carePlanMedication') && arg.query?.isSuspended === false
+      )
+    ).toHaveLength(1);
   });
 
   it('retries transient session resolution once and deduplicates concurrent panel reads in flight', async () => {
@@ -454,7 +434,6 @@ describe('clinical panel read runtime', () => {
         });
         return [];
       }
-      if (path.includes('carePlanAssignedCare')) return { carePlanHeader: [] };
       return { Medication: [] };
     });
     const { runtime } = createHarness({
@@ -471,7 +450,7 @@ describe('clinical panel read runtime', () => {
     expect(a).toMatchObject({ ok: true });
     expect(b).toEqual(a);
     expect(resolveSession).toHaveBeenCalledTimes(2);
-    expect(fetchClinicalJson).toHaveBeenCalledTimes(4);
+    expect(fetchClinicalJson).toHaveBeenCalledTimes(3);
   });
 
   it('cancels the prior episode signal when the same tab switches beds without cancelling sibling tabs', async () => {
