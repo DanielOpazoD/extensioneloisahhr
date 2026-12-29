@@ -56,7 +56,7 @@ describe('HHR medication actions runtime', () => {
     vi.restoreAllMocks();
   });
 
-  it('owns medication behavior, fails closed and loads before its consumer', () => {
+  it('owns medication behavior, fails closed and lives in the deferred menu-actions bundle', () => {
     const contentSource = readExtensionAsset('contenido/content-prescription-print.js');
     const scripts = manifest.content_scripts
       .filter(entry => entry.matches?.includes('https://fichamedico.rayensalud.cl/*'))
@@ -67,9 +67,9 @@ describe('HHR medication actions runtime', () => {
     expect(() => owner().create({})).toThrow(
       'No se pudo inicializar el runtime de acciones de medicación HHR.'
     );
-    expect(scripts.indexOf('centro/hhr-medication-actions-runtime.js')).toBeGreaterThanOrEqual(0);
-    expect(scripts.indexOf('centro/hhr-medication-actions-runtime.js')).toBeLessThan(
-      scripts.indexOf('contenido/content-prescription-print.js')
+    expect(scripts).not.toContain('centro/hhr-medication-actions-runtime.js');
+    expect(readExtensionAsset('contratos/center-bundle-contract.js')).toContain(
+      "'centro/hhr-medication-actions-runtime.js'"
     );
     expect(typeof runtime.findPharmaHeading).toBe('function');
     expect(typeof runtime.downloadIndications).toBe('function');

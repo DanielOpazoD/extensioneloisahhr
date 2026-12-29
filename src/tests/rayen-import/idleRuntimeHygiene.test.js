@@ -396,6 +396,7 @@ describe('higiene de runtime ocioso (DEC-112)', () => {
       expect(menuScans()).toBe(scans);
       expect(hasVisibleNursingRole).not.toHaveBeenCalled();
       document.body.replaceChildren();
+      epicrisis.mockClear();
       await change('balanced');
       window.dispatchEvent(new Event('offline'));
       document.dispatchEvent(new Event('hhr:summary-expired'));
@@ -403,12 +404,14 @@ describe('higiene de runtime ocioso (DEC-112)', () => {
       expect(page.counters()).toEqual(counts);
       expect(world.HhrFichaExperience.counters()).toMatchObject({ cuts: 1, expired: 1, recovered: 1 });
       expect(marked()).toBe(true);
-      expect(epicrisis).toHaveBeenLastCalledWith(false);
+      // Sin menú abierto en el DOM, DEC-187 omite el escaneo de acciones de alta hasta abrir un menú.
+      expect(epicrisis).not.toHaveBeenCalled();
       expect(create).toHaveBeenCalledTimes(1);
       document.body.innerHTML = '<div role="menu"></div>';
       window.dispatchEvent(new Event('focus'));
       await vi.advanceTimersByTimeAsync(100);
       expect(create).toHaveBeenCalledTimes(2);
+      expect(epicrisis).toHaveBeenCalledWith(true);
       expect(world.__hhrPrescriptionPrintRuntime.dispose()).toBe(true);
       expect(listeners.size).toBe(0);
       expect(world.HhrFichaExperience).toBeUndefined();

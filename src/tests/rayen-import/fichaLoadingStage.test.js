@@ -1783,6 +1783,13 @@ describe('armonía de transiciones en listas de trabajo: F5 sin destello gris, w
         '<div data-hhr-round="vitals"><div data-hhr-reading="vital-grid"></div></div>';
       expect(globalThis.HhrFichaLoadingDom.readingRow(frame, document.querySelector('main'), false, true)).toBeNull();
       expect(globalThis.HhrFichaLoadingDom.vitalSurface(frame)).toBeNull();
+
+      // 3. Hover en pestañas secundarias (incluyendo alta de enfermería) resuelve paquete diferido (DEC-187).
+      const nurseTab = document.createElement('button');
+      nurseTab.setAttribute('role', 'tab');
+      nurseTab.id = 'encounter-event-tab-nurse-discharge';
+      nurseTab.setAttribute('aria-selected', 'false');
+      expect(globalThis.HhrFichaLoadingDom.linkWarmTarget(nurseTab, globalThis.HhrEloisaMap)?.[0]).toBe('ficha-discharge');
     } finally {
       localStage?.dispose();
       vi.unstubAllGlobals();

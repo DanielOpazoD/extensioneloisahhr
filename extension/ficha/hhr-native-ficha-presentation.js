@@ -434,7 +434,6 @@
       const top = Math.max(0, header.getBoundingClientRect().bottom);
       const left = Math.max(0, bounds.left);
       const rowHeight = row.getBoundingClientRect().height;
-      // Only a new width can wrap the rail. Re-measure height only if width changed.
       const widthChanged = setPixels(row, '--hhr-section-width', Math.max(0, Math.min(bounds.width, innerWidth - left)));
       const height = widthChanged ? row.getBoundingClientRect().height : rowHeight;
       setPixels(row, '--hhr-section-top', top);
@@ -449,24 +448,64 @@
       const hiddenRail = document.documentElement.dataset.hhrFichaTheme === 'compact' &&
         slot?.getAttribute('data-hhr-ficha-section-slot') === 'round' && row?.parentElement === slot;
       const rail = !hiddenRail && row?.isConnected && slot?.isConnected;
-      const tabsBottom = rail ? positionRow() : (primary.closest('.MuiAppBar-root') || primary).getBoundingClientRect().bottom;
-      actions?.placeNewEvolution(tabsBottom);
-      round.placeTableHeads(tabsBottom);
-      reports?.place();
-      noteReader.measure?.();
-      if (!rail) return;
-      const boundary = row.getBoundingClientRect().bottom + 14;
-      // With shorter cards the final section may be visible before it can reach the top rail.
-      const scroll = lastTarget?.scroller;
-      const atEnd = scroll && scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop <= 2;
-      const visibleBottom = scroll && scroll !== document.scrollingElement ? Math.min(innerHeight, scroll.getBoundingClientRect().bottom) : innerHeight;
+      // Phase 1 (pure reads): collect every rect/scroll measurement before writing any style or attribute (DEC-187).
+      const header = primary.closest('.MuiAppBar-root') || primary;
+      const headerBottom = header.getBoundingClientRect().bottom;
+      const tabsBottom = rail ? Math.max(0, headerBottom) : headerBottom;
+      let railPlan = null;
+      if (rail) {
+        const bounds = slot.getBoundingClientRect();
+        const left = Math.max(0, bounds.left);
+        const width = Math.max(0, Math.min(bounds.width, innerWidth - left));
+        const rowRect = row.getBoundingClientRect();
+        const scroll = lastTarget?.scroller;
+        const atEnd = scroll && scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop <= 2;
+        const visibleBottom = scroll && scroll !== document.scrollingElement ? Math.min(innerHeight, scroll.getBoundingClientRect().bottom) : innerHeight;
+        const widthChanged = row.style.getPropertyValue('--hhr-section-width') !== width + 'px';
+        const heightChanged = slot.style.getPropertyValue('--hhr-section-height') !== (rowRect.height + 4) + 'px';
+        const railMoved = widthChanged || heightChanged || row.style.getPropertyValue('--hhr-section-top') !== tabsBottom + 'px';
+        const targets = [];
+        if (!railMoved) {
+          for (const [element, item] of links) {
+            const target = document.getElementById(item.id);
+            if (target) targets.push([element, target, target.getBoundingClientRect()]);
+          }
+        }
+        railPlan = { left, width, widthChanged, railMoved, rowHeight: rowRect.height, rowBottom: rowRect.bottom, atEnd, visibleBottom, targets };
+      }
+      const evoPlan = actions?.measureNewEvolution?.(tabsBottom);
+      const headsPlan = round.measureTableHeads?.(tabsBottom);
+      const reportsPlan = reports?.measurePlace?.();
+      const notePlan = noteReader.measureScroll?.();
+
+      // Phase 2 (batched writes): apply all style properties and attributes together.
+      if (railPlan) {
+        setPixels(row, '--hhr-section-width', railPlan.width);
+        const height = railPlan.widthChanged ? row.getBoundingClientRect().height : railPlan.rowHeight;
+        setPixels(row, '--hhr-section-top', tabsBottom);
+        setPixels(row, '--hhr-section-left', railPlan.left);
+        setPixels(slot, '--hhr-section-height', height + 4);
+      }
+      if (actions?.applyNewEvolution) actions.applyNewEvolution(evoPlan);
+      else actions?.placeNewEvolution?.(tabsBottom);
+      if (round.applyTableHeads) round.applyTableHeads(headsPlan);
+      else round.placeTableHeads(tabsBottom);
+      if (reports?.applyPlace) reports.applyPlace(reportsPlan);
+      else reports?.place?.();
+      if (noteReader.applyScroll) noteReader.applyScroll(notePlan);
+      else noteReader.measure?.();
+      if (!railPlan) return;
+      const boundary = (railPlan.railMoved ? row.getBoundingClientRect().bottom : railPlan.rowBottom) + 14;
+      const targets = railPlan.railMoved
+        ? [...links].map(([element, item]) => {
+            const target = document.getElementById(item.id);
+            return target ? [element, target, target.getBoundingClientRect()] : null;
+          }).filter(Boolean)
+        : railPlan.targets;
       let pinned, crossing, upcoming;
-      for (const [element, item] of links) {
-        const target = document.getElementById(item.id);
-        if (!target) continue;
-        const rect = target.getBoundingClientRect();
+      for (const [element, target, rect] of targets) {
         if ((!rect.height && !rect.width) || rect.bottom <= boundary) continue;
-        if (target === lastTarget?.target && (rect.top <= boundary + 2 || (atEnd && rect.top < visibleBottom))) {
+        if (target === lastTarget?.target && (rect.top <= boundary + 2 || (railPlan.atEnd && rect.top < railPlan.visibleBottom))) {
           pinned = element;
           break;
         }

@@ -768,6 +768,15 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
       expect(opt.stats().warmEntries).toBeGreaterThan(0);
       vi.advanceTimersByTime(6_500);
       expect(opt.stats().warmEntries).toBe(0);
+
+      // 5. Pestaña recordada al cambiar de paciente (DEC-187): tras sync/401 precalienta Historial automáticamente.
+      pathname = '/dashboard/encounter-list/401';
+      warmup.onRouteChange(pathname);
+      warmup.setPendingTab('401', 'history');
+      nativeFetch.mockClear();
+      await opt.fetch(`${BACK}/api/encounter/sync/401`, { headers: authHeaders });
+      const tabUrls = nativeFetch.mock.calls.map(([u]) => String(u));
+      expect(tabUrls.some(u => u.includes('/RolesHistoryEntry/401/'))).toBe(true);
       warmup.stop();
     } finally {
       vi.useRealTimers();
