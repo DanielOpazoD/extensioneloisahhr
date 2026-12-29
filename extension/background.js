@@ -284,14 +284,9 @@ relayReinjectionRuntime = self.HhrRelayReinjectionRuntime.create({
   onReinjected: () => healthHeartbeat.pushNow('relays-reinjected'),
   onDegradation: code => extensionDiagnosticTracker.recordDegradation(code),
 }); relayReinjectionRuntime.start();
-const { bufferToBase64, base64ToArrayBuffer } = self.HhrExtensionRuntime;
-const lazy = factory => {
-  let value;
-  const get = () => (value ??= factory());
-  get.peek = () => value;
-  return get;
-};
-const lazyApi = get => new Proxy({}, { get: (_t, prop) => (...args) => get()[prop](...args) });
+const {
+  bufferToBase64, base64ToArrayBuffer, lazy, lazyApi, createChartEpisodeAuthorizer, createNonHhrOriginMatcher,
+} = self.HhrExtensionRuntime;
 const getEgresoLookup = lazy(() => self.HhrGestionCamasEgresoQueryRuntime.create({
   resolveSession: resolveGestionCamasSession,
   classifyRejection: classifyGestionCamasRejection,
@@ -646,25 +641,9 @@ const authorizeEpisode = async (sender, encId) => {
   await patientFlowRuntime.authorizationReady;
   return patientFlowRuntime.canRequestClinicalEpisode(sender, encId);
 };
-const authorizeChartEpisode = async (sender, encId) => {
-  if (!(await authorizeEpisode(sender, encId))) return false;
-  const clean = String(encId || '');
-  // On SPA navigation Eloísa updates sender.tab.url while sender.url may stay on a prior route.
-  const openUrl = sender?.tab?.url || sender?.url || '';
-  const openEnc = self.HhrEloisaMap.episodeOf(openUrl);
-  if (openEnc === clean) return true;
-  if (openUrl && !openEnc && !self.HhrEloisaMap.isFichaMedico(openUrl)) return true;
-  if (Number.isInteger(sender?.tab?.id) && typeof chrome.tabs?.get === 'function') {
-    try {
-      const liveTab = await chrome.tabs.get(sender.tab.id);
-      const liveUrl = liveTab?.url || '';
-      const liveEnc = self.HhrEloisaMap.episodeOf(liveUrl);
-      if (liveEnc === clean) return true;
-      if (liveUrl && !liveEnc && !self.HhrEloisaMap.isFichaMedico(liveUrl)) return true;
-    } catch { /* fail closed */ }
-  }
-  return false;
-};
+const authorizeChartEpisode = createChartEpisodeAuthorizer({
+  authorizeEpisode, map: self.HhrEloisaMap, chromeTabs: chrome.tabs,
+});
 const getPabellonClient = lazy(() => self.HhrPabellonClient.create({
   pabellonAuth, authorizeEpisode: authorizeChartEpisode, getClinicalReportContext, fetchImpl: fetch,
   onDegradation: code => extensionDiagnosticTracker.recordDegradation(code),
@@ -767,16 +746,9 @@ const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
   acknowledgeClinicalWrite, handleClinicalWriteRecoveryRequest,
 });
 
-const ALLOWED_NON_HHR_ORIGINS = new Set([
-  'https://fichamedico.rayensalud.cl', 'https://hospitalizado.rayensalud.cl',
-  'https://gestionquirurgica.eloisa.cl', 'https://urgencia.saludenred.cl', 'http://10.4.69.90',
-]);
-const isAllowedNonHhrUrl = url => {
-  const raw = String(url || '');
-  const runtimeId = typeof chrome.runtime?.id === 'string' ? chrome.runtime.id : '';
-  if (runtimeId && (raw === `chrome-extension://${runtimeId}` || raw.startsWith(`chrome-extension://${runtimeId}/`))) return true;
-  try { return ALLOWED_NON_HHR_ORIGINS.has(new URL(raw).origin); } catch { return false; }
-};
+const isAllowedNonHhrUrl = createNonHhrOriginMatcher(() =>
+  (typeof chrome.runtime?.id === 'string' ? chrome.runtime.id : '')
+);
 chrome.runtime.onMessage.addListener(messageContract.createRuntimeRouter(runtimeMessageRoutes, {
   isHhrUrl: self.HhrAppOrigins.matchesUrl,
   isFichaMedico: self.HhrEloisaMap.isFichaMedico,

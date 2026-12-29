@@ -66,26 +66,20 @@
         const hit = headers.find(p => Array.isArray(p) && String(p[0] || '').toLowerCase() === target);
         return hit ? String(hit[1] || '') : '';
       }
-      if (typeof headers === 'object') {
-        const key = Object.keys(headers).find(k => k.toLowerCase() === target);
-        return key ? String(headers[key] || '') : '';
-      }
-    } catch { /* ignore unreadable header bags */ }
-    return '';
+      const key = typeof headers === 'object' ? Object.keys(headers).find(k => k.toLowerCase() === target) : '';
+      return key ? String(headers[key] || '') : '';
+    } catch { return ''; }
   }
 
   function clonePlainHeaders(headers) {
     const out = {};
     if (!headers) return out;
     try {
-      if (typeof headers.forEach === 'function') {
-        headers.forEach((value, key) => { out[String(key)] = String(value); });
-      } else if (Array.isArray(headers)) {
-        for (const pair of headers) {
-          if (Array.isArray(pair) && pair[0]) out[String(pair[0])] = String(pair[1] ?? '');
-        }
+      if (typeof headers.forEach === 'function') headers.forEach((v, k) => { out[String(k)] = String(v); });
+      else if (Array.isArray(headers)) {
+        for (const p of headers) if (Array.isArray(p) && p[0]) out[String(p[0])] = String(p[1] ?? '');
       } else if (typeof headers === 'object') {
-        for (const key of Object.keys(headers)) out[key] = String(headers[key] ?? '');
+        for (const k of Object.keys(headers)) out[k] = String(headers[k] ?? '');
       }
     } catch { /* ignore unreadable header bags */ }
     return out;
@@ -678,47 +672,40 @@
       const scope = authHeader ? hashScope(authHeader) : (currentAuthScope || 'anon');
       const epoch = cacheEpoch;
 
-      if (classified.kind === 'session') {
-        if (creds !== 'omit' && isJsonAccept(accept) && sessionCache && now() - sessionCache.savedAt < SESSION_TTL_MS) {
+      const serveCachedOrCoalesce = (hit, metricKey, flightKey, onFresh) => {
+        if (hit) {
           if (callerSignal?.aborted) return Promise.reject(abortError(callerSignal));
-          metrics.sessionHits += 1;
-          return Promise.resolve(buildCachedResponse(sessionCache, ResponseCtor));
+          metrics[metricKey] += 1;
+          return Promise.resolve(buildCachedResponse(hit, ResponseCtor));
         }
-        const onFresh = creds !== 'omit' ? res => populateSessionCache(epoch, res) : null;
-        return coalesce(`session|${classified.key}|${acceptKey}|${credsKey}`, input, init, callerSignal, onFresh);
+        return coalesce(flightKey, input, init, callerSignal, onFresh);
+      };
+
+      if (classified.kind === 'session') {
+        const hit = creds !== 'omit' && isJsonAccept(accept) && sessionCache && now() - sessionCache.savedAt < SESSION_TTL_MS ? sessionCache : null;
+        return serveCachedOrCoalesce(hit, 'sessionHits', `session|${classified.key}|${acceptKey}|${credsKey}`,
+          creds !== 'omit' ? res => populateSessionCache(epoch, res) : null);
       }
 
-      if (classified.kind === 'static') {
-        emitRequestEvent({ phase: 'start', kind: 'static', url: classified.url });
+      if (classified.kind === 'static' || classified.kind === 'quota') {
+        const isStatic = classified.kind === 'static';
+        if (isStatic) emitRequestEvent({ phase: 'start', kind: 'static', url: classified.url });
         const canCache = Boolean(authHeader) && isJsonAccept(accept);
         const memKey = `${scope}|${classified.key}|${acceptKey}`;
+        let hit = null;
         if (canCache) {
-          const hit = getStaticHit(memKey, classified.key, scope);
-          if (hit) {
-            if (callerSignal?.aborted) return Promise.reject(abortError(callerSignal));
-            metrics.staticHits += 1;
-            return Promise.resolve(buildCachedResponse(hit, ResponseCtor));
+          if (isStatic) hit = getStaticHit(memKey, classified.key, scope);
+          else {
+            const q = memoryQuota.get(memKey);
+            if (q && now() - q.savedAt < QUOTA_TTL_MS) hit = q;
+            else if (q) memoryQuota.delete(memKey);
           }
-        }
-        const onFresh = canCache ? res => populateStaticCache(epoch, memKey, classified.key, scope, res) : null;
-        return coalesce(`static|${memKey}|${credsKey}`, input, init, callerSignal, onFresh);
-      }
-
-      if (classified.kind === 'quota') {
-        const canCache = Boolean(authHeader) && isJsonAccept(accept);
-        const memKey = `${scope}|${classified.key}|${acceptKey}`;
-        if (canCache) {
-          const hit = memoryQuota.get(memKey);
-          if (hit && now() - hit.savedAt < QUOTA_TTL_MS) {
-            if (callerSignal?.aborted) return Promise.reject(abortError(callerSignal));
-            metrics.staticHits += 1;
-            return Promise.resolve(buildCachedResponse(hit, ResponseCtor));
-          }
-          if (hit) memoryQuota.delete(memKey);
         }
         const qEpoch = quotaEpoch;
-        const onFresh = canCache ? res => populateQuotaCache(qEpoch, memKey, res) : null;
-        return coalesce(`quota|${memKey}|${credsKey}`, input, init, callerSignal, onFresh);
+        const onFresh = !canCache ? null : isStatic
+          ? res => populateStaticCache(epoch, memKey, classified.key, scope, res)
+          : res => populateQuotaCache(qEpoch, memKey, res);
+        return serveCachedOrCoalesce(hit, 'staticHits', `${classified.kind}|${memKey}|${credsKey}`, onFresh);
       }
 
       // classified.kind === 'coalesce': one-shot warm-up buffer hit, then in-flight deduplication (TTL = 0 ms).

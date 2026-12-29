@@ -66,6 +66,7 @@
   };
 
   const cleanLine = value => String(value ?? '').replace(/\s+/g, ' ').trim();
+  const setAttribute = (node, key, value) => { if (node.getAttribute(key) !== value) node.setAttribute(key, value); };
 
   const create = dependencies => {
     const {
@@ -108,7 +109,6 @@
     let replacedTrigger = null;
     let replacedHeader = null;
     let replacedSlot = null;
-    let pendingActionCleanup = null;
     let shortcutsBound = false;
 
     const EDITABLE_SELECTOR = 'input,textarea,select,[contenteditable="true"],[contenteditable=""]';
@@ -157,162 +157,14 @@
       shortcutsBound = false;
     };
 
-    const findNativeAccountTrigger = () => {
-      const direct = documentRef.querySelector('header.MuiAppBar-root button[aria-controls="menu-appbar"]');
-      if (direct) return direct;
-      return [...documentRef.querySelectorAll('header.MuiAppBar-root button')].find(btn =>
-        !btn.closest('[data-hhr-ops-account-slot], #hhr-clinical-operations-bar') &&
-        !btn.hasAttribute('data-hhr-patient-switch') &&
-        Boolean(btn.querySelector('.MuiAvatar-root')) &&
-        (btn.hasAttribute('aria-haspopup') || btn.hasAttribute('aria-controls'))
-      ) || null;
-    };
-
-    const findNativeAccountMenu = (trigger = findNativeAccountTrigger()) => {
-      const byId = documentRef.getElementById('menu-appbar');
-      if (byId) return byId;
-      const controlled = trigger?.getAttribute('aria-controls');
-      if (controlled) {
-        const byAttr = documentRef.getElementById(controlled);
-        if (byAttr) return byAttr;
-      }
-      const actionRe = /^(?:a[nñ]adir\s+cuenta|cerrar\s+sesi[oó]n)$/i;
-      return [...documentRef.querySelectorAll('.MuiPopover-root, .MuiMenu-root, [role="menu"]')].find(node =>
-        !node.closest('#hhr-clinical-operations-bar, #hhr-prescription-print-modal') &&
-        [...node.querySelectorAll('[role="menuitem"]')].some(item =>
-          actionRe.test(cleanLine(item.textContent)) ||
-          ['person-add', 'logout'].includes(globalThis.HhrSharedUtils?.materialIconKind?.(item.querySelector('svg')))
-        )
-      ) || null;
-    };
-
-    const findNativeMenuItem = action => {
-      const menu = findNativeAccountMenu();
-      if (!menu) return null;
-      const testId = action === 'add-account' ? 'PersonAddRoundedIcon' : 'LogoutRoundedIcon';
-      const iconKind = action === 'add-account' ? 'person-add' : 'logout';
-      const pattern = action === 'add-account' ? /^a[nñ]adir\s+cuenta$/i : /^cerrar\s+sesi[oó]n$/i;
-      const items = [...menu.querySelectorAll('[role="menuitem"]')];
-      return (
-        items.find(item => item.querySelector(`svg[data-testid="${testId}"]`) ||
-          globalThis.HhrSharedUtils?.materialIconKind?.(item.querySelector('svg')) === iconKind) ||
-        items.find(item => pattern.test(cleanLine(item.textContent))) ||
-        null
-      );
-    };
-
-    const readNativeAccountIdentity = trigger => {
-      const menu = findNativeAccountMenu(trigger);
-      const idBox = menu?.querySelector(
-        '.MuiMenu-list > .MuiBox-root:first-child, [role="menu"] > .MuiBox-root:first-child'
-      );
-      const menuLines = idBox ? [...idBox.querySelectorAll('p')].map(p => cleanLine(p.textContent)) : [];
-      const triggerLines = trigger
-        ? [...trigger.querySelectorAll('.MuiStack-root > .MuiTypography-root')].map(el => cleanLine(el.textContent))
-        : [];
-      const fullName = menuLines[0] || triggerLines[0] || '';
-      const role = menuLines[1] || triggerLines[1] || '';
-      const facility = menuLines[2] || '';
-      const avatarText = cleanLine(trigger?.querySelector('.MuiAvatar-root')?.textContent);
-      const hasAddAccount = menu ? Boolean(findNativeMenuItem('add-account')) : true;
-      return { fullName, role, facility, avatarText, hasAddAccount };
-    };
-
-    // Rayen can refresh the same header repeatedly while sections load. Preserve its text nodes and focus.
-    const setText = (node, value) => {
-      if (node && node.textContent !== value) node.textContent = value;
-    };
-    const setAttribute = (node, key, value) => {
-      if (node.getAttribute(key) !== value) node.setAttribute(key, value);
-    };
-    const syncNativeAccountUi = (bar, trigger) => {
-      const identity = readNativeAccountIdentity(trigger);
-      if (identity.fullName) setAttribute(bar, 'data-hhr-native-account-name', identity.fullName);
-      else delete bar.dataset.hhrNativeAccountName;
-
-      const fullNameNode = barPart(bar, '.account-fullname');
-      const roleNode = barPart(bar, '.account-role');
-      const facilityNode = barPart(bar, '.account-facility');
-      const addAccountBtn = barPart(bar, '.hhr-account-add');
-      const displayFullName = identity.fullName || bar.dataset.hhrHealthAccountName || 'Cuenta Eloísa';
-      setText(fullNameNode, displayFullName);
-      setText(roleNode, identity.role);
-      setText(facilityNode, identity.facility);
-      addAccountBtn?.toggleAttribute('hidden', !identity.hasAddAccount);
-
-      const session = barPart(bar, '.hhr-ops-session');
-      const avatar = barPart(bar, '.hhr-ops-avatar');
-      const sessionName = barPart(bar, '.session-name');
-      const sourceName = identity.fullName || bar.dataset.hhrHealthAccountName;
-      if (sourceName) {
-        setText(avatar, initials(sourceName) || identity.avatarText || 'HHR');
-        setText(sessionName, shortName(sourceName));
-        if (session && /^(?:Abrir conexiones|Cuenta y conexiones(?: · .*)?)$/.test(session.getAttribute('aria-label') || '')) {
-          setAttribute(session, 'aria-label', 'Cuenta y conexiones · ' + sourceName);
-        }
-      } else if (avatar && identity.avatarText && avatar.textContent === 'HHR') {
-        avatar.textContent = identity.avatarText;
-      }
-    };
-
-    const cancelPendingAccountAction = () => {
-      pendingActionCleanup?.();
-      pendingActionCleanup = null;
-    };
-
-    const triggerNativeAccountAction = action => {
-      cancelPendingAccountAction();
-      const direct = findNativeMenuItem(action);
-      if (direct) {
-        direct.click();
-        return true;
-      }
-      const trigger = findNativeAccountTrigger();
-      if (!trigger) {
-        onAccountActionError?.(
-          action === 'add-account'
-            ? 'No se encontró la opción «Añadir cuenta» en Eloísa.'
-            : 'No se encontró la opción «Cerrar sesión» en Eloísa.'
-        );
-        return false;
-      }
-      const ObserverCtor = windowRef.MutationObserver || globalThis.MutationObserver;
-      let settled = false;
-      let timer = 0;
-      let observer = null;
-      const finish = found => {
-        if (settled) return;
-        settled = true;
-        windowRef.clearTimeout(timer);
-        observer?.disconnect();
-        pendingActionCleanup = null;
-        if (found) found.click();
-        else {
-          onAccountActionError?.(
-            action === 'add-account'
-              ? 'No se encontró «Añadir cuenta» en el menú de Eloísa.'
-              : 'No se pudo activar «Cerrar sesión» desde el menú de Eloísa.'
-          );
-        }
-      };
-      pendingActionCleanup = () => {
-        settled = true;
-        windowRef.clearTimeout(timer);
-        observer?.disconnect();
-      };
-      if (typeof ObserverCtor === 'function' && documentRef.body) {
-        observer = new ObserverCtor(() => {
-          const item = findNativeMenuItem(action);
-          if (item) finish(item);
-        });
-        observer.observe(documentRef.body, { childList: true, subtree: true });
-      }
-      timer = windowRef.setTimeout(() => finish(findNativeMenuItem(action)), 800);
-      trigger.click();
-      const immediate = findNativeMenuItem(action);
-      if (immediate) finish(immediate);
-      return true;
-    };
+    const {
+      findNativeAccountTrigger,
+      syncNativeAccountUi,
+      triggerNativeAccountAction,
+      cancelPendingAccountAction,
+    } = ui.createNativeAccountBridge({
+      documentRef, windowRef, barPart, shortName, initials, onAccountActionError,
+    });
 
     const releaseReplacedAccount = bar => {
       const wasAppBar = Boolean(replacedTrigger || bar?.dataset.hhrOpsSlot === 'appbar');

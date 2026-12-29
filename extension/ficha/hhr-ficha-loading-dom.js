@@ -426,6 +426,54 @@
     };
   }
 
+  function requestWarmBundle({ bundle, loadedGlobal, requestedBundles, win, root, themes, runtimeMessages, chromeApi }) {
+    if (requestedBundles.has(bundle) || win[loadedGlobal] || themes?.cached?.() === 'off') return false;
+    const loadType = runtimeMessages?.LOAD_CENTER_BUNDLE;
+    const send = chromeApi?.runtime?.sendMessage;
+    if (!loadType || typeof send !== 'function') return false;
+    requestedBundles.add(bundle);
+    const skipPrereqs = bundle === 'ficha-view' && Boolean(
+      root.dataset?.hhrPrescriptionPrintScript && win.HhrSharedUtils && win.HhrClinicalFormatters && win.HhrDomObserverHub
+    );
+    const payload = skipPrereqs ? { type: loadType, bundle, skipPrereqs: true } : { type: loadType, bundle };
+    try {
+      Promise.resolve(send.call(chromeApi.runtime, payload))
+        .then(result => { if (result && result.ok === false) requestedBundles.delete(bundle); })
+        .catch(() => { requestedBundles.delete(bundle); });
+      return true;
+    } catch {
+      requestedBundles.delete(bundle);
+      return false;
+    }
+  }
+
+  function applyChromeState({
+    root, win, appliedChrome, cachedTopBar, cachedTabsBar, rootAttr, topbarAttr,
+    mode, header, tabsBar = null, topbarReady, isFicha, fallbackBar = '',
+  }) {
+    const top = topbarReady ? readBarMetric(win, header, cachedTopBar, 44, 88, 64) : 0;
+    const bar = topbarReady ? (isFicha ? readBarMetric(win, tabsBar, cachedTabsBar, Math.max(48, top + 1), 140, top + 40) : top) : 0;
+    if (appliedChrome.mode !== mode) {
+      if (root.getAttribute(rootAttr) !== mode) root.setAttribute(rootAttr, mode);
+      appliedChrome.mode = mode;
+    }
+    if (appliedChrome.topbar !== topbarReady) {
+      if (topbarReady) root.setAttribute(topbarAttr, '');
+      else root.removeAttribute(topbarAttr);
+      appliedChrome.topbar = topbarReady;
+    }
+    appliedChrome.topbarSize = topbarReady ? top + 'px' : '';
+    appliedChrome.barSize = topbarReady ? bar + 'px' : fallbackBar;
+  }
+
+  function checkCappedReady(needsWait, seenAt, setSeenAt, now, capMs, scheduleCap) {
+    if (!needsWait) { setSeenAt(0); return true; }
+    const start = seenAt || (setSeenAt(now()), now());
+    if (now() - start >= capMs) return true;
+    scheduleCap(start);
+    return false;
+  }
+
   globalThis.HhrFichaLoadingDom = Object.freeze({
     SPLASH_SELECTOR, ACCOUNT_TRIGGER, SUMMARY_CONTENT, findRealTab, findSummaryTab, isSummaryTabNode, isKnownChartTab,
     hasNativeAccountBtn, hasPatientHeaderStack, findTopBar, findSplashContainer, isOnlyStageMutation,
@@ -435,5 +483,6 @@
     hasWorklistLayoutShell, hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
     syncDashboardView, isThemeAllowedForRoute, syncSplashMarks, readBarMetric,
     linkWarmTarget, pointerWarmTarget, parsePatientHeaderHint,
+    requestWarmBundle, applyChromeState, checkCappedReady,
   });
 })();
