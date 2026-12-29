@@ -294,7 +294,9 @@
           return { fatal: true, error: 'Eloísa no autorizó la búsqueda de informes para la sesión actual.' };
         }
         if (!response.ok) return { error: 'Eloísa respondió HTTP ' + response.status + ' al buscar las hospitalizaciones.' };
-        const payload = await response.json();
+        const payload = typeof root.HhrExtensionRuntime?.readBodyTimed === 'function'
+          ? await root.HhrExtensionRuntime.readBodyTimed(response, 'json', 30000)
+          : await response.json();
         if (!Array.isArray(payload)) return { error: 'Eloísa entregó una lista de hospitalizaciones no válida.' };
         return { rows: payload };
       } catch (error) {

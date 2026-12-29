@@ -102,8 +102,17 @@
         return view(await entryOf(person), { error: 'Sin conexión con HHR: tus plantillas se guardan en este equipo y se sincronizan después.' });
       }
     }
-    const syncWithin = person => Promise.race([sync(person),
-      new Promise(resolve => setTimeout(() => entryOf(person).then(entry => resolve(view(entry, { slow: true }))), SYNC_WAIT_MS))]);
+    const raceWithTimeout = (task, onTimeout) => {
+      let timer = 0;
+      return Promise.race([
+        task,
+        new Promise(resolve => { timer = setTimeout(() => { timer = 0; void onTimeout().then(resolve); }, SYNC_WAIT_MS); }),
+      ]).finally(() => { if (timer) { clearTimeout(timer); timer = 0; } });
+    };
+    const syncWithin = person => raceWithTimeout(
+      sync(person),
+      () => entryOf(person).then(entry => view(entry, { slow: true }))
+    );
 
     async function save(person, input) {
       const saved = await update(person, entry => {
@@ -214,12 +223,10 @@
         });
       }
     }
-    const syncSharedWithin = person => Promise.race([
+    const syncSharedWithin = person => raceWithTimeout(
       syncSharedFreePlan(person),
-      new Promise(resolve => setTimeout(async () => {
-        resolve(sharedView(await readSharedStore(), person ? await entryOf(person) : null, { slow: true }));
-      }, SYNC_WAIT_MS)),
-    ]);
+      async () => sharedView(await readSharedStore(), person ? await entryOf(person) : null, { slow: true })
+    );
 
     async function saveSharedFreePlan(sender, input) {
       const pm = presetModel();

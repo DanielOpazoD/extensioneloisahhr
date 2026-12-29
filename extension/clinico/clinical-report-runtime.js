@@ -191,7 +191,7 @@
         const printableBuffer = await pdfPrint.preparePdfForBrowserPrint(buffer, filename);
         const sessionStore = chromeApi.storage && chromeApi.storage.session;
         const sweep = extensionRuntime.sweepSessionPrefix || root.HhrExtensionRuntime?.sweepSessionPrefix;
-        if (typeof sweep === 'function') await sweep(sessionStore, 'hhr-pdf-print-', 5 * 60 * 1000, { now });
+        if (typeof sweep === 'function') await sweep(sessionStore, 'hhr-pdf-print-', 5 * 60 * 1000, { now, limit: 2 });
         const jobId = cryptoApi.randomUUID();
         const storageKey = `hhr-pdf-print-${jobId}`;
         await chromeApi.storage.session.set({
@@ -304,7 +304,7 @@
               ' al consultar pacientes egresados.',
           };
         }
-        const payload = await response.json();
+        const payload = await readTimed(response, 'json', 25000);
         rows = Array.isArray(payload) ? payload : [];
       } catch (error) {
         return {
@@ -344,7 +344,7 @@
             }
           );
           if (!response.ok) return '';
-          const header = await response.json();
+          const header = await readTimed(response, 'json', 25000);
           return normalizeRun(header && header.preferredIdentifierCode) === expectedRun
             ? String(row.id)
             : '';

@@ -154,8 +154,11 @@
     const inflightDirect = new Map(), cachedDirect = new Map(), directGen = new Map();
     let inflightShared = null, cachedShared = null, cacheGen = 0;
     const invalidateFetchInfoCache = tabId => {
-      if (tabId != null) { cachedDirect.delete(tabId); directGen.set(tabId, (directGen.get(tabId) || 0) + 1); }
-      else { cachedDirect.clear(); directGen.clear(); }
+      if (tabId != null) {
+        cachedDirect.delete(tabId);
+        if (inflightDirect.has(tabId)) directGen.set(tabId, (directGen.get(tabId) || 0) + 1);
+        else directGen.delete(tabId);
+      } else { cachedDirect.clear(); directGen.clear(); }
       if (tabId != null && cachedShared?.tabId != null && cachedShared.tabId !== tabId) return;
       cacheGen += 1; cachedShared = null;
     };

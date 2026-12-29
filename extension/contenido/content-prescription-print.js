@@ -598,10 +598,14 @@
       if (needsWorklist(pathname)) void ensureWorklistBundle();
       scheduleWorklistRefresh(pathname, relevant, !sameRoute);
       if (!document.hidden) {
-        if (hasAccountTrigger() && !document.querySelector('header[data-hhr-ops-header]')) {
+        const opsBar = document.getElementById(OPERATIONS_BAR_ID);
+        const opsHeaderLive = Boolean(document.querySelector('header[data-hhr-ops-header]'));
+        if (hasAccountTrigger() && !opsHeaderLive) {
           if (barPosFrame) { cancelAnimationFrame(barPosFrame); barPosFrame = 0; }
           flushOperationsBarPosition();
-        } else if (!barPosFrame) {
+        } else if (!barPosFrame && (!opsBar || globalThis.HhrEloisaMap.isWorklist(pathname) ||
+            opsBar.hasAttribute('data-hhr-ops-awaiting-layout') ||
+            opsBar.dataset.hhrOpsSlot !== 'appbar' || !opsHeaderLive)) {
           barPosFrame = requestAnimationFrame(flushOperationsBarPosition);
         }
       }

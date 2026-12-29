@@ -3,6 +3,7 @@
   'use strict';
   const PREFIX = 'hhr-document-preview-';
   const TTL = 10 * 60 * 1000;
+  const MAX_STORED_PREVIEWS = 2;
   const create = ({ chromeApi, cryptoApi, bufferToBase64, base64ToArrayBuffer, openPdfPrintDialog, now }) => {
     const busy = new Set();
     const owner = sender => {
@@ -13,6 +14,14 @@
           ? { tabId: sender.tab.id, url: url.href } : null;
       } catch (_error) { return null; }
     };
+    const readPreviewEntries = async () => {
+      const store = chromeApi.storage.session;
+      if (typeof store.getKeys === 'function') {
+        const keys = (await store.getKeys()).filter(key => key.startsWith(PREFIX));
+        return keys.length ? Object.entries(await store.get(keys)) : [];
+      }
+      return Object.entries(await store.get(null)).filter(([key]) => key.startsWith(PREFIX));
+    };
     const prepare = async ({ buffer, filename, sender }) => {
       const source = owner(sender);
       if (!source) return { error: 'Abre la vista previa desde la pestaña de Ficha Médico.' };
@@ -21,9 +30,18 @@
         error: 'El documento supera el tamaño disponible para la vista previa.', errorCode: 'PREVIEW_TOO_LARGE',
       };
       try {
-        const stored = await chromeApi.storage.session.get(null);
-        const obsolete = Object.entries(stored).filter(([key, job]) => key.startsWith(PREFIX) &&
-          (!job || now() - Number(job.createdAt || 0) > TTL)).map(([key]) => key);
+        const entries = await readPreviewEntries();
+        const obsolete = [];
+        const survivors = [];
+        for (const [key, job] of entries) {
+          const staleEpisode = job && job.tabId === source.tabId && job.url !== source.url;
+          if (!job || now() - Number(job.createdAt || 0) > TTL || staleEpisode) obsolete.push(key);
+          else survivors.push([key, job]);
+        }
+        if (survivors.length >= MAX_STORED_PREVIEWS) {
+          survivors.sort((a, b) => Number(b[1].createdAt || 0) - Number(a[1].createdAt || 0));
+          for (const [key] of survivors.slice(MAX_STORED_PREVIEWS - 1)) obsolete.push(key);
+        }
         if (obsolete.length) await chromeApi.storage.session.remove(obsolete);
         const jobId = cryptoApi.randomUUID();
         const pdfBase64 = bufferToBase64(buffer);

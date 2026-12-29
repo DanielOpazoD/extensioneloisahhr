@@ -18,14 +18,20 @@
   };
 
   function registeredStore() {
-    const db = new Promise((resolve, reject) => {
-      const request = indexedDB.open('hhr-handoff-registration', 1);
-      request.onupgradeneeded = () => request.result.createObjectStore('accounts');
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
+    let db = null;
+    const openDb = () => {
+      if (db) return db;
+      db = new Promise((resolve, reject) => {
+        const request = indexedDB.open('hhr-handoff-registration', 1);
+        request.onupgradeneeded = () => request.result.createObjectStore('accounts');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => { db = null; reject(request.error); };
+      }).catch(error => { db = null; throw error; });
+      return db;
+    };
     const call = async (mode, operation) => {
-      const transaction = (await db).transaction('accounts', mode);
+      const conn = await openDb();
+      const transaction = conn.transaction('accounts', mode);
       return new Promise((resolve, reject) => {
         const request = operation(transaction.objectStore('accounts'));
         transaction.oncomplete = () => resolve(request.result);

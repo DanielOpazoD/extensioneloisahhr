@@ -236,12 +236,20 @@
         // Identity verification before scales, documents or reports must always read live.
         // Passive display-only callers (e.g. badge count) may opt into the 15 s session-scoped header cache (DEC-186).
         const gen = cacheGeneration;
-        const header = options?.allowCachedHeader === true
-          ? await readCachedPatientHeader(encId, info, sender)
-          : await fetchPatientHeader(encId, info);
-        if (options?.allowCachedHeader !== true && header && typeof header === 'object') {
+        let header;
+        if (options?.allowCachedHeader === true) {
+          header = await readCachedPatientHeader(encId, info, sender);
+        } else {
           const sessionKey = await fichaSessionCacheKey(info, sender);
-          storeRawHeader(`${sessionKey}:${encId}`, gen, header);
+          const cacheKey = `${sessionKey}:${encId}`;
+          const liveTask = Promise.resolve(fetchPatientHeader(encId, info)).then(data => {
+            storeRawHeader(cacheKey, gen, data);
+            return data;
+          }).finally(() => {
+            if (rawHeaderInFlight.get(cacheKey) === liveTask) rawHeaderInFlight.delete(cacheKey);
+          });
+          rawHeaderInFlight.set(cacheKey, liveTask);
+          header = await liveTask;
         }
         const candidate = firstTruthy(
           header && header.patID,

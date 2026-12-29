@@ -3,6 +3,7 @@
 (() => {
   'use strict';
   const attribute = 'data-hhr-plan';
+  const paintedMarkCache = new WeakMap();
   const plain = globalThis.HhrSharedUtils.plain;
   // The name Eloísa gives a button: on the button or, as in the scheduling tools, on its icon.
   // A tooltip this reader wrote is not a name of Eloísa's.
@@ -430,6 +431,15 @@
       // Read native computed styles for all cards in one pass before mutating DOM/attributes (DEC-155).
       const struckCells = new Set();
       const paintedMarksByCard = new Map();
+      const isPaintedMark = mark => {
+        if (mark.hasAttribute(attribute + '-mark')) return true;
+        const key = `${mark.className}|${mark.style?.backgroundColor || ''}`;
+        const cached = paintedMarkCache.get(mark);
+        if (cached && cached.key === key) return cached.painted;
+        const painted = getComputedStyle(mark).backgroundColor !== 'rgba(0, 0, 0, 0)';
+        paintedMarkCache.set(mark, { key, painted });
+        return painted;
+      };
       for (const [card, plan] of found) {
         if (otherLabels && ronda?.isCareScheduleCard(card)) {
           for (const cell of plan.indicationCells) {
@@ -440,9 +450,7 @@
           const paintedMarks = [];
           for (const slot of plan.grid.slots) {
             const mark = slot.querySelector(':scope > .MuiBox-root');
-            if (mark && (mark.hasAttribute(attribute + '-mark') || getComputedStyle(mark).backgroundColor !== 'rgba(0, 0, 0, 0)')) {
-              paintedMarks.push(mark);
-            }
+            if (mark && isPaintedMark(mark)) paintedMarks.push(mark);
           }
           paintedMarksByCard.set(card, paintedMarks);
         }

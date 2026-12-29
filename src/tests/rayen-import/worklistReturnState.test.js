@@ -83,3 +83,27 @@ it('usa sender.tab.url tras navegación SPA manteniendo validación de origen en
   expect((await handle(back, spaSender)).snapshot?.query).toBe('sintético');
   expect(await handle(back, { ...spaSender, url: 'https://evil.example/dashboard/encounter-list-nurse' })).toEqual({});
 });
+
+it('evita escrituras/borrados de session al cerrar pestañas ajenas sin estado pendiente (DEC-192)', async () => {
+  const removed = [];
+  const state = new Map();
+  const events = {};
+  const chrome = {
+    runtime: { id: 'extension' },
+    tabs: Object.fromEntries(['onRemoved', 'onUpdated'].map(type => [type, { addListener: h => { events[type] = h; } }])),
+    storage: {
+      session: {
+        getKeys: async () => [...state.keys()],
+        set: async data => Object.entries(data).forEach(([k, v]) => state.set(k, v)),
+        get: async key => ({ [key]: state.get(key) }),
+        remove: async key => { removed.push(key); state.delete(key); },
+      },
+    },
+  };
+  const context = vm.createContext({ chrome, URL, crypto: { randomUUID } });
+  context.self = context;
+  vm.runInContext(eloisaMapSource, context, { filename: 'contratos/eloisa-map.js' });
+  vm.runInContext(source, context, { filename: 'listas/worklist-return-state.js' });
+  await events.onRemoved(999);
+  expect(removed).toEqual([]);
+});

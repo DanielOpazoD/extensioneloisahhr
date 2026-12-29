@@ -44,7 +44,9 @@
               errorCode: readErrors.classify({ kind: 'http', status: response.status }),
             };
           }
-          const rows = await response.json();
+          const rows = typeof root.HhrExtensionRuntime?.readBodyTimed === 'function'
+            ? await root.HhrExtensionRuntime.readBodyTimed(response, 'json', 20000)
+            : await response.json();
           if (!Array.isArray(rows)) return { error: 'Respuesta de permisos inválida.', errorCode: 'invalid_response' };
           return {
             claims: rows

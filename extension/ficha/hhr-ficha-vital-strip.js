@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const { collapseSpace: clean, plain: key } = globalThis.HhrSharedUtils;
+  const redFlagCache = new WeakMap();
   // Names used by both medical and nursing cards, and by the native detail table.
   const signs = [
     ['PA','Presión arterial',['PA'],['Presión','P. Arterial','Presión art.']],
@@ -408,8 +409,17 @@
           ? [value.firstElementChild] : [value];
         for (const reading of readings) {
           if (reading.hasAttribute('data-hhr-vital-flag')) { flagged.add(reading); continue; }
-          const [r, g, b] = (getComputedStyle(reading).color.match(/\d+/g) || []).map(Number);
-          if (r >= 180 && g <= 90 && b <= 90) flagged.add(reading);
+          const key = `${reading.className}|${reading.style?.color || ''}`;
+          const cached = redFlagCache.get(reading);
+          let isRed;
+          if (cached && cached.key === key) {
+            isRed = cached.red;
+          } else {
+            const [r, g, b] = (getComputedStyle(reading).color.match(/\d+/g) || []).map(Number);
+            isRed = r >= 180 && g <= 90 && b <= 90;
+            redFlagCache.set(reading, { key, red: isRed });
+          }
+          if (isRed) flagged.add(reading);
         }
       }
       const tileAges = [];
