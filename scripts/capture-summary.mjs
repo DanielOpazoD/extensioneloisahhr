@@ -751,7 +751,9 @@ async function verifyShapes(browser, assets, directory) {
         '<tbody>' +
           '<tr><td>02-12-2026 16:30:00</td><td>Diuresis</td><td>Registro sintético</td><td>0</td><td>-600</td><td>Profesional Ejemplo</td>' +
             '<td><button class="MuiIconButton-root" aria-label="Editar"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button></td></tr>' +
-          '<tr><td></td><td></td><td>Total Ingresos y egresos</td><td>0</td><td>-600</td><td>Balance Neto</td><td>-600</td></tr>' +
+          '<tr><td><div class="MuiStack-root"><p>28-12-2026</p><p>22:47:19</p></div></td><td>Diuresis</td><td>Segundo registro</td><td>0</td><td>-200</td><td>Profesional Ejemplo</td>' +
+            '<td><button class="MuiIconButton-root" aria-label="Editar"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button></td></tr>' +
+          '<tr><td></td><td></td><td>Total Ingresos y egresos</td><td>0</td><td>-800</td><td>Balance Neto</td><td>-800</td></tr>' +
         '</tbody></table></div>';
     balanceBody.append(wrap);
   });
@@ -787,6 +789,13 @@ async function verifyShapes(browser, assets, directory) {
       balanceTotalBg: balTotal ? getComputedStyle(balTotal).backgroundColor : '',
       balanceNetColor: balNet ? getComputedStyle(balNet).color : '',
       balanceNetAlign: balNet ? getComputedStyle(balNet).textAlign : '',
+      balanceStamps: [...balance.querySelectorAll('tbody td[data-hhr-balance-stamp]')].map(td => ({
+        attr: td.getAttribute('data-hhr-balance-stamp'),
+        cellFont: getComputedStyle(td).fontSize,
+        afterContent: getComputedStyle(td, '::after').content,
+        afterFont: getComputedStyle(td, '::after').fontSize,
+        height: Math.round(td.getBoundingClientRect().height),
+      })),
     };
   });
   assert.ok(!dec071.holdsCare && dec071.examReq.left >= dec071.signs.right - 1 && dec071.surgReq.left >= dec071.signs.right - 1,
@@ -799,6 +808,12 @@ async function verifyShapes(browser, assets, directory) {
     dec071.balanceHeadHeight <= 30 && dec071.balanceItemHeadAlign === 'start' && dec071.balanceTotalBg === 'rgb(242, 246, 244)' &&
     dec071.balanceNetColor === 'rgb(40, 95, 89)' && (dec071.balanceNetAlign === 'right' || dec071.balanceNetAlign === 'end'),
     'Balance Hídrico con registros adopta tabla full-bleed minimalista con fila de totales limpia (DEC-071): ' + JSON.stringify(dec071));
+  assert.ok(dec071.balanceStamps.length === 2 &&
+    dec071.balanceStamps[0].attr === '02-12-2026 16:30' &&
+    dec071.balanceStamps[1].attr === '28-12-2026 22:47' &&
+    dec071.balanceStamps[0].height === dec071.balanceStamps[1].height &&
+    dec071.balanceStamps.every(s => s.cellFont === '0px' && s.afterFont === '12px' && s.afterContent.includes(s.attr) && s.height <= 40),
+    'Balance Hídrico omite segundos y mantiene fecha y hora en una línea compacta (DEC-184): ' + JSON.stringify(dec071.balanceStamps));
   await page.locator('[data-hhr-round="vitals"]').scrollIntoViewIfNeeded();
   await page.screenshot({path:path.join(directory, '1440-signos-sin-solapamiento.png')});
   await page.locator('#fixture-nurse-exam').scrollIntoViewIfNeeded();

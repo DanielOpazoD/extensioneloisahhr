@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.950
+
+- **Balance hídrico sin segundos en el Resumen compacto (`DEC-184`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):**
+  - En `ficha/hhr-ficha-reading-surfaces.js` y `ficha/hhr-ficha-controls.css`, las celdas de «Fecha/hora registro» omiten `:SS` y muestran `DD-MM-AAAA HH:MM` en una sola línea tabular (`data-hhr-balance-stamp`), tanto en texto plano como en bloques apilados (`.MuiStack-root`/`<p>`) o con `<br>`, conservando el texto nativo de React en el árbol accesible y revirtiendo por completo en «Eloísa original».
+
 ## 0.48.949
 
 - Corrección estructural del modal **«Indicaciones - Fármacos»** y estabilidad completa al modificar y guardar indicaciones (`DEC-183`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):

@@ -117,6 +117,14 @@
     }
   }
   const ALLERGY_ACTIVE_RE = /^(?:activ[ao]|s[ií]|grave|sever[ao]|alta|anafilaxia)\b/i;
+  const BALANCE_STAMP_RE = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})[,\s]*([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/;
+  const BALANCE_STAMP_GUARD = 'a,button,input,select,textarea,svg,img,table,[role],[tabindex],[contenteditable]';
+  function formatBalanceStamp(cell) {
+    if (!cell || cell.querySelector(BALANCE_STAMP_GUARD)) return '';
+    const match = BALANCE_STAMP_RE.exec(cell.textContent.trim());
+    if (!match) return '';
+    return `${match[1].padStart(2, '0')}-${match[2].padStart(2, '0')}-${match[3]} ${match[4].padStart(2, '0')}:${match[5]}`;
+  }
   const statusGuard = [
     'button,input,label,select,textarea,a,svg,img,canvas,table,iframe,details,[role],[tabindex],[contenteditable]',
     '[title],[aria-label],[aria-labelledby],[aria-live],[aria-busy=true]',
@@ -543,7 +551,13 @@
               const heading = label(th);
               if (/^fecha/i.test(heading)) {
                 setMeta(meta, th, 'data-hhr-balance-date', '');
-                for (const row of dataRows) if (row.cells[index]) setMeta(meta, row.cells[index], 'data-hhr-balance-date', '');
+                for (const row of dataRows) {
+                  const cell = row.cells[index];
+                  if (!cell) continue;
+                  setMeta(meta, cell, 'data-hhr-balance-date', '');
+                  const stamp = formatBalanceStamp(cell);
+                  if (stamp) setMeta(meta, cell, 'data-hhr-balance-stamp', stamp);
+                }
               } else if (/^(?:ingreso|egreso)s?$/i.test(heading)) {
                 setMeta(meta, th, 'data-hhr-balance-num', '');
                 for (const row of dataRows) if (row.cells[index]) setMeta(meta, row.cells[index], 'data-hhr-balance-num', '');
