@@ -228,4 +228,75 @@ describe('health heartbeat runtime (extension)', () => {
       expect.objectContaining({ publicationSequence: 2, reason: 'worker-restarted' })
     );
   });
+
+  it('pausa la alarma y omite readHealth en modo OFF si no hay pestañas HHR abiertas, y la mantiene activa si HHR sí está abierta', async () => {
+    const storageListeners: Array<(changes: Record<string, { newValue?: unknown }>, area: string) => void> = [];
+    const localValues: Record<string, unknown> = { 'hhr-ficha-theme-v1': 'off' };
+    const sessionValues: Record<string, unknown> = {};
+    let openTabs: Array<{ id: number; url: string }> = [
+      { id: 10, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/1' },
+    ];
+    const clear = vi.fn(async () => true);
+    const create = vi.fn();
+    const get = vi.fn(async () => undefined);
+    const readHealth = vi.fn(async () => REPORT);
+    const chromeApi = {
+      alarms: { get, create, clear, onAlarm: { addListener: vi.fn() } },
+      runtime: { onInstalled: { addListener: vi.fn() } },
+      storage: {
+        local: { get: vi.fn(async (key: string) => ({ [key]: localValues[key] })) },
+        session: {
+          get: vi.fn(async (key: string) => ({ [key]: sessionValues[key] })),
+          set: vi.fn(async (values: Record<string, unknown>) => Object.assign(sessionValues, values)),
+        },
+        onChanged: {
+          addListener: vi.fn((fn: (changes: Record<string, { newValue?: unknown }>, area: string) => void) => {
+            storageListeners.push(fn);
+          }),
+        },
+      },
+      tabs: {
+        query: vi.fn(async () => openTabs),
+        sendMessage: vi.fn(async () => undefined),
+      },
+    };
+
+    const runtime = runtimeModule.create({
+      chromeApi,
+      readHealth,
+      targetMatchPatterns: ['https://fichamedico.rayensalud.cl/*', 'https://hhr-hospitalizados.app/*'],
+      isTargetTab: () => true,
+      isStandbyTargetTab: (tab: { url?: string }) => Boolean(tab.url?.startsWith('https://hhr-hospitalizados.app/')),
+      log: vi.fn(),
+    });
+
+    expect(runtime.start()).toBe(true);
+    await vi.waitFor(() => expect(clear).toHaveBeenCalledWith('hhr-health-heartbeat'));
+    expect(create).not.toHaveBeenCalled();
+
+    // Sin pestaña HHR en modo OFF, ningún evento de pestaña ni latido ejecuta readHealth().
+    await expect(runtime.pushNow('heartbeat')).resolves.toEqual({ pushed: 0 });
+    await expect(runtime.pushNow('source-tab-updated')).resolves.toEqual({ pushed: 0 });
+    await expect(runtime.pushNow('source-tab-activated')).resolves.toEqual({ pushed: 0 });
+    expect(readHealth).not.toHaveBeenCalled();
+
+    // Si hay una pestaña HHR abierta, los avisos de salud siguen llegando SOLO a HHR (no a Eloísa).
+    openTabs = [
+      { id: 10, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/1' },
+      { id: 22, url: 'https://hhr-hospitalizados.app/' },
+    ];
+    await expect(runtime.pushNow('source-tab-updated')).resolves.toEqual({ pushed: 1 });
+    expect(readHealth).toHaveBeenCalledTimes(1);
+    expect(chromeApi.tabs.sendMessage).toHaveBeenCalledExactlyOnceWith(22, expect.any(Object));
+
+    // Al volver a ON sin pestaña HHR abierta (solo Eloísa), la alarma vuelve a crearse; al pasar a OFF se limpia.
+    openTabs = [{ id: 10, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/1' }];
+    create.mockClear();
+    clear.mockClear();
+    storageListeners[0]?.({ 'hhr-ficha-theme-v1': { newValue: 'compact' } }, 'local');
+    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+
+    storageListeners[0]?.({ 'hhr-ficha-theme-v1': { newValue: 'off' } }, 'local');
+    await vi.waitFor(() => expect(clear).toHaveBeenCalledWith('hhr-health-heartbeat'));
+  });
 });
