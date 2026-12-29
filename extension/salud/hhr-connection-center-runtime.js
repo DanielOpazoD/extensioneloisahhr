@@ -241,11 +241,17 @@
           <div class="hhr-connection-drift" data-connection-drift role="status" hidden></div>
           <div class="hhr-connection-grid">
             <section class="hhr-connection-card hhr-connection-extension">
-              <div class="hhr-connection-card-header"><span class="hhr-connection-icon">${CONNECTION_ICONS.ext}</span><div><h3>Extensión</h3><span class="hhr-connection-status">Comprobando…</span></div></div>
+              <div class="hhr-connection-card-header">
+                <span class="hhr-connection-icon">${CONNECTION_ICONS.ext}</span>
+                <div><h3>Extensión</h3><span class="hhr-connection-status">Comprobando…</span></div>
+              </div>
               <div class="hhr-connection-user">Puente Eloísa → HHR<span class="hhr-connection-detail">Leyendo versión vigente…</span></div>
             </section>
             <section class="hhr-connection-card hhr-connection-ficha">
-              <div class="hhr-connection-card-header"><span class="hhr-connection-icon">${CONNECTION_ICONS.ficha}</span><div><h3>Ficha Hospitalizados</h3><span class="hhr-connection-status">Comprobando…</span></div></div>
+              <div class="hhr-connection-card-header">
+                <span class="hhr-connection-icon">${CONNECTION_ICONS.ficha}</span>
+                <div><h3>Ficha Hospitalizados</h3><span class="hhr-connection-status">Comprobando…</span></div>
+              </div>
               <div class="hhr-connection-user">Sesión clínica<span class="hhr-connection-detail">Leyendo identidad vigente…</span></div>
               <div class="hhr-connection-actions">
                 <a class="hhr-center-action hhr-connection-open" data-open-card="ficha"
@@ -253,8 +259,13 @@
               </div>
             </section>
             <section class="hhr-connection-card hhr-connection-camas">
-              <div class="hhr-connection-card-header"><span class="hhr-connection-icon">${CONNECTION_ICONS.camas}</span><div><h3>Gestión de Camas</h3><span class="hhr-connection-status">Comprobando…</span></div></div>
-              <div class="hhr-connection-user">Cuenta Rayen<span class="hhr-connection-detail">Necesaria para egresos, Alta Administrativa e historial CUDYR.</span></div>
+              <div class="hhr-connection-card-header">
+                <span class="hhr-connection-icon">${CONNECTION_ICONS.camas}</span>
+                <div><h3>Gestión de Camas</h3><span class="hhr-connection-status">Comprobando…</span></div>
+              </div>
+              <div class="hhr-connection-user">Cuenta Rayen
+                <span class="hhr-connection-detail">Necesaria para egresos, Alta Administrativa e historial CUDYR.</span>
+              </div>
               <div class="hhr-connection-actions">
                 <button class="hhr-center-action hhr-center-action-primary hhr-connection-connect" type="button" hidden></button>
                 <a class="hhr-center-action hhr-connection-open" data-open-card="camas"
@@ -263,7 +274,10 @@
               </div>
             </section>
             <section class="hhr-connection-card hhr-connection-hhr">
-              <div class="hhr-connection-card-header"><span class="hhr-connection-icon">${CONNECTION_ICONS.hhr}</span><div><h3>Aplicación HHR</h3><span class="hhr-connection-status">Comprobando…</span></div></div>
+              <div class="hhr-connection-card-header">
+                <span class="hhr-connection-icon">${CONNECTION_ICONS.hhr}</span>
+                <div><h3>Aplicación HHR</h3><span class="hhr-connection-status">Comprobando…</span></div>
+              </div>
               <div class="hhr-connection-user">Enlace con el censo<span class="hhr-connection-detail">Comprobando el relé HHR…</span></div>
               <div class="hhr-connection-actions">
                 <a class="hhr-center-action hhr-connection-open" data-open-card="hhr"
@@ -275,7 +289,11 @@
             <button class="hhr-center-action hhr-center-action-primary hhr-connection-repair" type="button" hidden></button>
             <button class="hhr-center-action hhr-connection-copy" type="button">Copiar diagnóstico</button>
           </div>
-          <div class="hhr-connection-privacy"><strong>Acceso protegido.</strong> La contraseña se ingresa únicamente en la página oficial de Rayen. La extensión conserva temporalmente el token de acceso durante esta sesión de Chrome y lo elimina al olvidar la conexión, recargar la extensión o cerrar el navegador.</div>
+          <div class="hhr-connection-privacy">
+            <strong>Acceso protegido.</strong> La contraseña se ingresa únicamente en la página oficial de Rayen.
+            La extensión conserva temporalmente el token de acceso durante esta sesión de Chrome y lo elimina al
+            olvidar la conexión, recargar la extensión o cerrar el navegador.
+          </div>
           <div class="hhr-connection-feedback" role="status" aria-live="polite" aria-atomic="true"></div>
         </div>
       `;

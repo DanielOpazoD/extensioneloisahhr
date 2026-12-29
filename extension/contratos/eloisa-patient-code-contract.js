@@ -39,11 +39,13 @@
     return normalized;
   };
   const activeDeviceEntries = entries => {
-    const active = (Array.isArray(entries) ? entries : []).filter(entry => entry && entry.archived !== true && entry.deleted !== true && !entry.removedDatetime);
+    const active = (Array.isArray(entries) ? entries : [])
+      .filter(entry => entry && entry.archived !== true && entry.deleted !== true && !entry.removedDatetime);
     if (active.length > 30) throw new Error('Eloísa informó más de 30 dispositivos activos; revisa el episodio antes de copiarlo.');
     return active.map(entry => ({
       name: boundedText(entry.name, 160, 'nombre'), location: boundedText(entry.location, 160, 'ubicación') || undefined,
-      measuredNumber: entry.measuredNumber == null ? undefined : boundedText(entry.measuredNumber, 40, 'número'), installationDatetime: boundedText(entry.installationDatetime, 80, 'fecha de instalación') || undefined,
+      measuredNumber: entry.measuredNumber == null ? undefined : boundedText(entry.measuredNumber, 40, 'número'),
+      installationDatetime: boundedText(entry.installationDatetime, 80, 'fecha de instalación') || undefined,
       expirationDatetime: boundedText(entry.expirationDatetime, 80, 'fecha de vencimiento') || undefined,
     }))
     .filter(entry => entry.name);
@@ -74,8 +76,13 @@
     return payload;
   };
   const createCode = async ({ payload, cryptoApi = root.crypto }) => {
-    const encoded = base64Url(new TextEncoder().encode(JSON.stringify(canonicalize(payload)))); const material = PREFIX + '.' + encoded; const code = material + '.' + await digest(cryptoApi, material);
-    if (code.length > MAX_CODE_LENGTH) throw new Error('La evidencia de dispositivos supera el tamaño seguro para transferirla a HHR; revisa el episodio antes de copiarlo.'); return code;
+    const encoded = base64Url(new TextEncoder().encode(JSON.stringify(canonicalize(payload))));
+    const material = PREFIX + '.' + encoded;
+    const code = material + '.' + await digest(cryptoApi, material);
+    if (code.length > MAX_CODE_LENGTH) {
+      throw new Error('La evidencia de dispositivos supera el tamaño seguro para transferirla a HHR; revisa el episodio antes de copiarlo.');
+    }
+    return code;
   };
   const api = Object.freeze({ PREFIX, FORMAT_VERSION, canonicalize, buildPayload, createCode }); root.HhrEloisaPatientCodeContract = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

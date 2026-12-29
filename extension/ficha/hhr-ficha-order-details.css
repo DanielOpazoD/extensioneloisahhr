@@ -5,7 +5,7 @@
       -webkit-line-clamp:unset !important; text-overflow:clip !important;
       max-height:none !important; height:auto !important; overflow:visible !important;
     }
-    [data-hhr-reading="order-disclosure"] { display:none !important; }
+    [data-hhr-reading="order-disclosure"] { display:none; }
     :is(.MuiChip-root,[data-hhr-reading="order-marker-external"])[data-hhr-reading^="order-marker-"] {
       display:inline-flex; align-items:center; width:auto; max-width:none;
       background:var(--hhr-marker-surface); color:var(--hhr-marker-ink);

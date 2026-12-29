@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.959
+
+- **Ola estructural A — Poda auditada de `!important`, tokens exactos, higiene de íconos y cero líneas anchas en JS (`DEC-193`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):**
+  - **Poda verificada de 92 `!important` en CSS y tokens semánticos (`ficha/hhr-ficha-round-layout.css`, `ficha/hhr-ficha-themes.css`, `ficha/hhr-ficha-reading-labels.css`, `ficha/hhr-ficha-evolution-authors.css`, `ficha/hhr-ficha-order-details.css`, `ficha/hhr-ficha-controls.css`):** reduce `!important` de `449 → 357` (`-20,5 %`) con verificación Playwright en páginas reales y auditoría de cascada línea a línea contra `hhr-native-ficha-presentation.js` y estilos inline de MUI, sustituye literales exactos por tokens (`var(--hhr-ficha-accent)`, `var(--hhr-ficha-surface)`, `var(--hhr-ficha-action-pressed)`, `var(--hhr-ficha-tool)`, `var(--hhr-ficha-icon)`) y retira el ícono sin uso `chevronsRight` en `centro/hhr-ui-styles.js`.
+  - **Forma del código (`scripts/code-shape-baseline.json`, `scripts/style-literals-baseline.json`):** elimina las 73 líneas JS `> 160` caracteres en 29 módulos (`74 → 1` global; queda solo un PNG base64 en `listas/hhr-nursing-worklist.css`) y fija los nuevos techos verificados en ambas líneas base.
+
 ## 0.48.958
 
 - **Ola 3 proactiva — Estabilidad del Service Worker MV3, protección de cuota `storage.session` y eficiencia de render/red (`DEC-192`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):**

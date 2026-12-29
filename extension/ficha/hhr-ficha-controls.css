@@ -160,7 +160,7 @@
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"]
     :is(tbody > tr, #alertEntrySection .MuiCardContent-root .MuiStack-root):not(:hover, :focus-within)
     .MuiIconButton-root:enabled:not(:is(dialog,[role=dialog]) *) {
-    color:#8a9692;
+    color:var(--hhr-ficha-tool);
   }
 
   /* Unified checked switch tint across compact ficha views (matches dialogs and Alta). */

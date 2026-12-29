@@ -9,7 +9,8 @@
     if (!notice) {
       notice = document.createElement('div');
       notice.setAttribute('role', 'status');
-      notice.style.cssText = 'position:fixed;bottom:18px;left:16px;z-index:99999;background:#164f4c;color:white;padding:9px 14px;border-radius:5px;font:14px system-ui;max-width:32em';
+      notice.style.cssText = 'position:fixed;bottom:18px;left:16px;z-index:99999;' +
+        'background:#164f4c;color:white;padding:9px 14px;border-radius:5px;font:14px system-ui;max-width:32em';
       (document.body || document.documentElement).append(notice);
     }
     notice.textContent = text;

@@ -80,8 +80,11 @@
         return button;
       }));
       saveButton.disabled = !selection.length;
-      status.textContent = query.length ? (visible ? visible + (visible === 1 ? ' examen coincide' : ' exámenes coinciden') : 'No hay coincidencias. Prueba otro nombre o abreviatura.') :
-        '';
+      status.textContent = query.length
+        ? (visible
+          ? visible + (visible === 1 ? ' examen coincide' : ' exámenes coinciden')
+          : 'No hay coincidencias. Prueba otro nombre o abreviatura.')
+        : '';
     };
     search.addEventListener('input', render);
     grid.addEventListener('change', render);

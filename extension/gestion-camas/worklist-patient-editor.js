@@ -56,7 +56,9 @@
         [order.patientId, encounterPatient].some(id => id != null && String(id) !== request.patient)) {
       return { error: 'El paciente de Gestión de Camas no coincide con el de la fila. Actualiza la lista.' };
     }
-    if (document.querySelector('dialog[open],.pt-dialog:not([hidden]),[role="dialog"][aria-modal="true"]')) return { error: 'Cierra el cuadro abierto en Gestión de Camas y vuelve a pulsar el lápiz.' };
+    if (document.querySelector('dialog[open],.pt-dialog:not([hidden]),[role="dialog"][aria-modal="true"]')) {
+      return { error: 'Cierra el cuadro abierto en Gestión de Camas y vuelve a pulsar el lápiz.' };
+    }
     const cells = view.typeViewResult(type, bed);
     const allowed = cells.some(cell => cell.bed === bed && cell.action?.flat().some(option => option.value === 'requestModified' && !option.disabled));
     if (!allowed) return { error: 'La opción «Modificar paciente» no está disponible para este episodio.' };
@@ -207,7 +209,9 @@
           // Retry with the current listener and the same verified request.
         }
         if (result.wait && Date.now() - pending.searchStarted > 20000) {
-          result = { error: 'Gestión de Camas no encontró el episodio entre sus hospitalizaciones editables. Actualiza la lista antes de volver a intentarlo.' };
+          result = {
+            error: 'Gestión de Camas no encontró el episodio entre sus hospitalizaciones editables. Actualiza la lista antes de volver a intentarlo.',
+          };
         }
         if (!result.wait) await store.remove(storageKey);
         return result;

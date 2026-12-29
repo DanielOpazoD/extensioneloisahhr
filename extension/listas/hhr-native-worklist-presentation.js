@@ -7,7 +7,9 @@
   // Match the native result heading that belongs to the table. Tabs, menus and
   // drawers can be hidden or remounted independently of the underlying list.
   const headings = {
-    '/dashboard/encounter-list': /^(?:Resultados de b[uú]squeda (?:no asignados|pacientes asignados|pacientes con alta)|Mis pacientes de interconsulta en .+?)\s*\((\d+)\)$/i,
+    '/dashboard/encounter-list': new RegExp(
+      '^(?:Resultados de b[uú]squeda (?:no asignados|pacientes asignados|pacientes con alta)|Mis pacientes de interconsulta en .+?)\\s*\\((\\d+)\\)$', 'i',
+    ),
     '/dashboard/encounter-list-nurse': /^(?:Pacientes hospitalizados|Resultados de b[uú]squeda (?:ingresos|con novedad|sin novedad|alta))\s*\((\d+)\)$/i,
   };
   const overlay = 'dialog,[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],.MuiDrawer-root,.MuiPopover-root';
@@ -69,7 +71,8 @@
     ['beds', /^gestión de camas$/i, 'M3 4v16m18-8v8M3 16h18v-4H9v4m1-8h7a4 4 0 014 4M4 9h4v3H4z'],
   ];
   const drawerIcons = drawerItems.map(([key, , path]) => {
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/></svg>';
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black"' +
+      ' stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/></svg>';
     return `[data-hhr-menu-icon="${key}"]::before { --hhr-menu-icon:url("data:image/svg+xml,${encodeURIComponent(svg)}"); }`;
   }).join('\n');
   const css = `
@@ -324,7 +327,9 @@
         .hhr-location-service { font-weight:400; color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta) !important; }
         .hhr-location-bed { color:var(--hhr-ficha-ink); font-weight:var(--hhr-ficha-weight-strong); }
         [data-hhr-patient-name-row] > :nth-child(2) { color:var(--hhr-ficha-ink) !important; font-weight:var(--hhr-ficha-weight-strong) !important; }
-        button[data-hhr-copy-run], [data-hhr-patient-identifier] { color:var(--hhr-ficha-ink-soft) !important; font-size:var(--hhr-ficha-text-meta) !important; }
+        button[data-hhr-copy-run], [data-hhr-patient-identifier] {
+          color:var(--hhr-ficha-ink-soft) !important; font-size:var(--hhr-ficha-text-meta) !important;
+        }
         button[data-hhr-copy-run]:is(:hover,:focus-visible) { color:var(--hhr-ficha-action) !important; }
       }
     }

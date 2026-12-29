@@ -64,14 +64,18 @@
           <button class="hhr-rx-tab" type="button" role="tab" data-rx-module="indications" aria-selected="false">Indicaciones</button>
         </div>
         <div class="hhr-rx-tabs hhr-rx-scope-tabs" role="tablist" aria-label="Alcance de impresión">
-          <button class="hhr-rx-tab" id="hhr-rx-tab-current" type="button" role="tab" data-tab="current" aria-controls="hhr-rx-tabpanel" aria-selected="true">Paciente actual</button>
-          <button class="hhr-rx-tab" id="hhr-rx-tab-hospitalized" type="button" role="tab" data-tab="hospitalized" aria-controls="hhr-rx-tabpanel" aria-selected="false">Hospitalizados</button>
+          <button class="hhr-rx-tab" id="hhr-rx-tab-current" type="button" role="tab" data-tab="current"
+            aria-controls="hhr-rx-tabpanel" aria-selected="true">Paciente actual</button>
+          <button class="hhr-rx-tab" id="hhr-rx-tab-hospitalized" type="button" role="tab" data-tab="hospitalized"
+            aria-controls="hhr-rx-tabpanel" aria-selected="false">Hospitalizados</button>
         </div>
       </div>
       <div class="hhr-rx-format-bar" hidden></div>
       <div class="hhr-center-content hhr-center-embed">
         <p class="hhr-rx-subtitle">Elige qué recetas necesitas y abre un único diálogo de impresión.</p>
-        <div class="hhr-rx-body" id="hhr-rx-tabpanel" role="tabpanel" aria-labelledby="hhr-rx-tab-current"><div class="hhr-rx-status">Buscando recetas disponibles…</div></div>
+        <div class="hhr-rx-body" id="hhr-rx-tabpanel" role="tabpanel" aria-labelledby="hhr-rx-tab-current">
+          <div class="hhr-rx-status">Buscando recetas disponibles…</div>
+        </div>
       </div>
       <footer class="hhr-rx-footer">
         <button class="hhr-rx-action hhr-rx-cancel" type="button">Cancelar</button>
@@ -201,7 +205,8 @@
         list.className = 'hhr-rx-list';
         const selectableGroups = [...externalGroups, ...groups];
         const totalCount = groups.reduce((sum, group) => sum + (Number(group.count) || 0), 0);
-        const currentValidationValue = response.validation && (response.validation.dateTime || response.validation.date); const currentValidation = currentValidationValue
+        const currentValidationValue = response.validation && (response.validation.dateTime || response.validation.date);
+        const currentValidation = currentValidationValue
           ? ' · validación ' + helper.formatDateTimeLabel(currentValidationValue) + (response.validation.dateTime ? ' (hora Rapa Nui)' : '')
           : '';
         const buildMedicationPreview = medications => {
@@ -246,7 +251,8 @@
                 (externalGroups.length === 1 ? ' receta externa' : ' recetas externas')
               : '') +
             currentValidation,
-          medications: groups.flatMap(group => Array.isArray(group.medications) ? group.medications : []), // externalGroups only projects a printable subset of these rows.
+          // externalGroups only projects a printable subset of these rows.
+          medications: groups.flatMap(group => Array.isArray(group.medications) ? group.medications : []),
           checked: true,
         });
         if (externalGroups.length) {

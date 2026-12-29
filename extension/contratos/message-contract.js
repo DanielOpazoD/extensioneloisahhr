@@ -35,7 +35,9 @@
     IMAGING_FORM_PRINT_REQUEST: 'RAYEN_IMAGING_FORM_PRINT_REQUEST',
     HISTORY_SCALES_REQUEST: 'RAYEN_HISTORY_SCALES_REQUEST',
     PATIENT_CLINICAL_BUNDLE_REQUEST: 'RAYEN_PATIENT_CLINICAL_BUNDLE_REQUEST',
-    CLINICAL_PANEL_REQUEST: 'RAYEN_CLINICAL_PANEL_REQUEST', CLINICAL_ANTECEDENTS_REQUEST: 'RAYEN_CLINICAL_ANTECEDENTS_REQUEST', URGENCY_DAU_AUTH_REQUEST: 'RAYEN_URGENCY_DAU_AUTH_REQUEST',
+    CLINICAL_PANEL_REQUEST: 'RAYEN_CLINICAL_PANEL_REQUEST',
+    CLINICAL_ANTECEDENTS_REQUEST: 'RAYEN_CLINICAL_ANTECEDENTS_REQUEST',
+    URGENCY_DAU_AUTH_REQUEST: 'RAYEN_URGENCY_DAU_AUTH_REQUEST',
     SURGICAL_PROTOCOL_REQUEST: 'RAYEN_SURGICAL_PROTOCOL_REQUEST', PABELLON_AUTH_REQUEST: 'RAYEN_PABELLON_AUTH_REQUEST',
     EPISODE_LABS_REQUEST: 'RAYEN_EPISODE_LABS_REQUEST',
     LAB_SEARCH_REQUEST: 'RAYEN_LAB_SEARCH_REQUEST',
@@ -112,7 +114,8 @@
     [types.OPEN_ENCOUNTER_REQUEST]: { encId: 'id', routeHint: 'string?' },
     [types.PATIENT_DOCUMENT_MANAGER_REQUEST]: { encId: 'id', operation: 'string', documentId: 'string?' },
     [types.EGRESO_LOOKUP_REQUEST]: { reqId: 'id', runs: 'array', targets: 'array?' },
-    [types.MONTHLY_CUDYR_REPORT_REQUEST]: { month: 'string', censusDate: 'string?' }, [types.EGRESO_REPORT_REQUEST]: { dateStart: 'string?', dateEnd: 'string?' },
+    [types.MONTHLY_CUDYR_REPORT_REQUEST]: { month: 'string', censusDate: 'string?' },
+    [types.EGRESO_REPORT_REQUEST]: { dateStart: 'string?', dateEnd: 'string?' },
     [types.EGRESO_REPORT_SAVE]: { dateStart: 'string?', dateEnd: 'string?' },
     [types.STATISTICAL_DISCHARGE_REPORT_REQUEST]: { encId: 'id' },
     [types.STATISTICAL_DISCHARGE_EVIDENCE_REQUEST]: { encId: 'id' },
@@ -169,7 +172,10 @@
       pdfBase64: 'string',
       patientRun: 'string',
     },
-    [types.NURSING_MEDICAL_EPICRISIS_PRINT_REQUEST]: { encId: 'id?', patientRun: 'string', admissionDate: 'string?', censusDate: 'string?', delivery: 'string?', operation: 'string?', documentType: 'string?' },
+    [types.NURSING_MEDICAL_EPICRISIS_PRINT_REQUEST]: {
+      encId: 'id?', patientRun: 'string', admissionDate: 'string?', censusDate: 'string?',
+      delivery: 'string?', operation: 'string?', documentType: 'string?',
+    },
     [types.AUDIT_DOCUMENTS_REQUEST]: { requestId: 'string', patients: 'array', documentTypes: 'array' },
     [types.AUDIT_DOCUMENTS_CANCEL]: { requestId: 'string' },
     [types.EXAM_REQUEST_COMBINE_PRINT_REQUEST]: {
@@ -186,7 +192,10 @@
     },
     [types.NURSING_HANDOFF_TABLE]: { action: 'string' },
     [types.NURSING_HANDOFF_OPEN]: { encId: 'id', inline: 'boolean?' },
-    [types.NURSING_HANDOFF_EDITOR]: { id: 'string', action: 'string', date: 'string?', shift: 'string?', since: 'string?', version: 'string?', text: 'string?', expiresAt: 'number?' },
+    [types.NURSING_HANDOFF_EDITOR]: {
+      id: 'string', action: 'string', date: 'string?', shift: 'string?',
+      since: 'string?', version: 'string?', text: 'string?', expiresAt: 'number?',
+    },
     [types.WORKLIST_RETURN_CONTEXT]: { action: 'string', snapshot: 'object?', entryKeys: 'array?', fromEpisode: 'string?', receipt: 'string?' },
     [types.WORKLIST_CUDYR_LAST]: { encId: 'id', refresh: 'boolean?' },
     [types.WORKLIST_PATIENT_EDIT]: { encId: 'id' },
@@ -241,7 +250,11 @@
   });
   const knownTypes = new Set(Object.values(types));
   const cleanMessage = value => String(value || '').replace(/\s+/g, ' ').trim();
-  const scalarRules = Object.freeze({ string: value => typeof value === 'string', number: value => typeof value === 'number' && Number.isFinite(value), boolean: value => typeof value === 'boolean' });
+  const scalarRules = Object.freeze({
+    string: value => typeof value === 'string',
+    number: value => typeof value === 'number' && Number.isFinite(value),
+    boolean: value => typeof value === 'boolean',
+  });
   const responses = Object.freeze({
     success: data => ({ ...(data && typeof data === 'object' ? data : {}), ok: true }),
     error: (message, code = '', data) => ({

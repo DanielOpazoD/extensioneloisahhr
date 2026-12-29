@@ -372,7 +372,10 @@
           return;
         }
         if (patient.unverified) {
-          lines.push([run, patient.name, '', '', '', `${patient.unverified} hospitalización(es) que Eloísa entregó sin fecha o RUT verificable. Revisar en Eloísa`, '']);
+          lines.push([
+            run, patient.name, '', '', '',
+            `${patient.unverified} hospitalización(es) que Eloísa entregó sin fecha o RUT verificable. Revisar en Eloísa`, '',
+          ]);
         }
         const own = documents.filter(document => document.run === patient.run);
         if (own.length === 0 && !patient.unverified) {

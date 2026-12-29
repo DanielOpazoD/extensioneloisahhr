@@ -336,9 +336,16 @@
   .head .brand small { display: block; font-weight: 600; font-size: 8.5px; letter-spacing: .02em; }
   .head h1 { flex: 1; margin: 0; text-align: center; font-size: 18px; }
   .head .network { font-size: 8.5px; font-weight: 700; text-align: right; white-space: nowrap; }
-  .box { display: inline-flex; align-items: center; justify-content: center; vertical-align: -1px; width: 11px; height: 11px; border: 1.2px solid #111; border-radius: 1px; color: #111; font-size: 13px; font-weight: 900; line-height: 1; }
+  .box {
+    display: inline-flex; align-items: center; justify-content: center; vertical-align: -1px;
+    width: 11px; height: 11px; border: 1.2px solid #111; border-radius: 1px;
+    color: #111; font-size: 13px; font-weight: 900; line-height: 1;
+  }
   .box.on { background: #fff; border-color: #111; }
-  .meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 5px 0; border-top: 2px solid #111; border-bottom: 1.5px solid #111; }
+  .meta {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 5px 0; border-top: 2px solid #111; border-bottom: 1.5px solid #111;
+  }
   .meta b { font-size: 9.5px; }
   .proc { display: flex; align-items: center; gap: 10px; }
   .proc-pair { display: inline-flex; flex-direction: column; gap: 2px; }
@@ -364,7 +371,15 @@
   .bottom .right { display: grid; align-content: space-evenly; gap: 9px; padding: 12px 14px; }
   .bottom .line { display: flex; gap: 6px; align-items: baseline; font-size: 10px; }
   .bottom .line b { white-space: nowrap; font-size: 9.5px; }
-  .bottom .line span { flex: 1; border-bottom: 1px solid #111; min-height: 12px; padding: 0 3px; font-weight: 700; text-transform: uppercase; } .bottom .line span.two-lines { border-bottom: 0; min-height: 30px; line-height: 15px; background: repeating-linear-gradient(transparent 0 14px, #111 14px 15px); } .bottom .line span.two-lines::before { content: '\\200b'; }
+  .bottom .line span {
+    flex: 1; border-bottom: 1px solid #111; min-height: 12px; padding: 0 3px;
+    font-weight: 700; text-transform: uppercase;
+  }
+  .bottom .line span.two-lines {
+    border-bottom: 0; min-height: 30px; line-height: 15px;
+    background: repeating-linear-gradient(transparent 0 14px, #111 14px 15px);
+  }
+  .bottom .line span.two-lines::before { content: '\\200b'; }
   @page { size: letter portrait; margin: 4mm; }
 </style></head><body>`;
     const page = `<section class="lab-order-copy">
@@ -379,8 +394,15 @@
     <span class="prev"><b>PREVISION:</b> FONASA: ${fonasa}<br>ISAPRE ________ &nbsp; PRAIS ${box(Boolean(state.prais))}</span>
   </div>
   <div class="patient">
-    <div class="row"><div class="field"><b>NOMBRES Y APELLIDOS:</b><span>${escapeHtml(state.patient.name || '')}</span></div><div class="field" style="max-width:140px"><b>FICHA:</b><span>${escapeHtml(state.ficha || '')}</span></div></div>
-    <div class="row"><div class="field"><b>RUT:</b><span>${escapeHtml(state.patient.run || '')}</span></div><div class="field"><b>FECHA DE NACIMIENTO:</b><span>${escapeHtml(state.patient.birthDate || '')}</span></div><div class="field"><b>FECHA:</b><span>${escapeHtml(todayCL())}</span></div></div>
+    <div class="row">
+      <div class="field"><b>NOMBRES Y APELLIDOS:</b><span>${escapeHtml(state.patient.name || '')}</span></div>
+      <div class="field" style="max-width:140px"><b>FICHA:</b><span>${escapeHtml(state.ficha || '')}</span></div>
+    </div>
+    <div class="row">
+      <div class="field"><b>RUT:</b><span>${escapeHtml(state.patient.run || '')}</span></div>
+      <div class="field"><b>FECHA DE NACIMIENTO:</b><span>${escapeHtml(state.patient.birthDate || '')}</span></div>
+      <div class="field"><b>FECHA:</b><span>${escapeHtml(todayCL())}</span></div>
+    </div>
     <div class="row"><div class="field"><b>DIAGNOSTICO:</b><span>${escapeHtml(state.diagnosis || '')}</span></div></div>
   </div>
   <div class="grid">

@@ -13,7 +13,9 @@
         <div class="hhr-center-content hhr-imaging-content">
           ${globalThis.HhrLabRequestPatient.sectionHtml(encId, true)}
           <div class="hhr-imaging-patient-summary" hidden>
-            <div class="hhr-imaging-patient-identity"><strong class="hhr-imaging-patient-name"></strong><span class="hhr-imaging-patient-id" hidden></span></div>
+            <div class="hhr-imaging-patient-identity">
+              <strong class="hhr-imaging-patient-name"></strong><span class="hhr-imaging-patient-id" hidden></span>
+            </div>
             <button class="hhr-center-action hhr-imaging-edit" type="button">Editar</button>
           </div>
           <div class="hhr-imaging-controls">
@@ -30,7 +32,9 @@
                   <span>Ancho</span>
                 </button>
                 <button type="button" data-sheet-fit="page" aria-label="Hoja completa" title="Hoja completa" aria-pressed="false">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6V3h3m6 0h3v3m0 12v3h-3m-6 0H6v-3"/><rect x="8" y="6" width="8" height="12" rx="1"/></svg>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M6 6V3h3m6 0h3v3m0 12v3h-3m-6 0H6v-3"/><rect x="8" y="6" width="8" height="12" rx="1"/>
+                  </svg>
                   <span>Hoja completa</span>
                 </button>
               </div>
@@ -38,8 +42,10 @@
             <input class="hhr-center-search hhr-imaging-physician" type="text" maxlength="120"
               placeholder="Médico solicitante" aria-label="Médico solicitante">
             <div class="hhr-imaging-tools" role="group" aria-label="Herramientas de marcado">
-              <button class="hhr-center-action hhr-imaging-tool is-active" type="button" data-tool="cross" aria-pressed="true" aria-label="Cruz" title="Cruz"><span>Cruz</span></button>
-              <button class="hhr-center-action hhr-imaging-tool" type="button" data-tool="text" aria-pressed="false" aria-label="Texto" title="Texto"><span>Texto</span></button>
+              <button class="hhr-center-action hhr-imaging-tool is-active" type="button" data-tool="cross"
+                aria-pressed="true" aria-label="Cruz" title="Cruz"><span>Cruz</span></button>
+              <button class="hhr-center-action hhr-imaging-tool" type="button" data-tool="text"
+                aria-pressed="false" aria-label="Texto" title="Texto"><span>Texto</span></button>
               <button class="hhr-center-action hhr-imaging-undo" type="button" aria-label="Deshacer" title="Deshacer"><span>Deshacer</span></button>
             </div>
           </div>

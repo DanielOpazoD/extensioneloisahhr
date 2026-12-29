@@ -1,69 +1,15 @@
 {
- "centro/hhr-center-settings.js": {
-  "wide": 1
- },
- "centro/hhr-center-shell-runtime.js": {
-  "wide": 1
- },
  "centro/hhr-center-styles.js": {
-  "wide": 1,
+  "wide": 0,
   "important": 1
- },
- "centro/hhr-discharge-actions-runtime.js": {
-  "wide": 1
- },
- "centro/hhr-document-preview-runtime.js": {
-  "wide": 1
- },
- "centro/hhr-imaging-center.js": {
-  "wide": 2
- },
- "centro/hhr-imaging-request-view.js": {
-  "wide": 4
- },
- "centro/hhr-lab-center.js": {
-  "wide": 8
- },
- "centro/hhr-lab-request-patient.js": {
-  "wide": 3
- },
- "centro/hhr-lab-selection-runtime.js": {
-  "wide": 1
- },
- "centro/hhr-prescription-center.js": {
-  "wide": 5
- },
- "centro/hhr-request-forms.js": {
-  "wide": 5
  },
  "clinico/clinical-checklist.css": {
   "wide": 0,
   "important": 1
  },
- "clinico/clinical-day-runtime.js": {
-  "wide": 4
- },
- "contenido/content-worklist-editor-destination.js": {
-  "wide": 1
- },
- "contratos/eloisa-patient-code-contract.js": {
-  "wide": 4
- },
- "contratos/message-contract.js": {
-  "wide": 5
- },
- "documentos/audit-documents-runtime.js": {
-  "wide": 1
- },
  "entrega-enfermeria/nursing-handoff-dialog.css": {
   "wide": 0,
   "important": 2
- },
- "entrega-enfermeria/nursing-handoff-dialog.js": {
-  "wide": 1
- },
- "entrega-enfermeria/nursing-handoff-editor.js": {
-  "wide": 1
  },
  "estado/extension-status.css": {
   "wide": 0,
@@ -75,7 +21,7 @@
  },
  "ficha/hhr-ficha-evolution-authors.css": {
   "wide": 0,
-  "important": 23
+  "important": 15
  },
  "ficha/hhr-ficha-history.css": {
   "wide": 0,
@@ -88,20 +34,20 @@
  },
  "ficha/hhr-ficha-order-details.css": {
   "wide": 0,
-  "important": 7
+  "important": 6
  },
  "ficha/hhr-ficha-reading-labels.css": {
   "wide": 0,
-  "important": 34,
+  "important": 17,
   "has": 2
  },
  "ficha/hhr-ficha-round-layout.css": {
   "wide": 0,
-  "important": 91
+  "important": 45
  },
  "ficha/hhr-ficha-themes.css": {
   "wide": 0,
-  "important": 88
+  "important": 68
  },
  "ficha/hhr-ficha-transitions.css": {
   "wide": 0,
@@ -115,43 +61,16 @@
   "wide": 0,
   "important": 127
  },
- "fichamedico/fichamedico-census-runtime.js": {
-  "wide": 1
- },
- "fichamedico/fichamedico-normalization.js": {
-  "wide": 1
- },
- "fichamedico/fichamedico-patient-context.js": {
-  "wide": 5
- },
  "gestion-camas/gestion-camas-connection-indicator.js": {
   "wide": 0,
   "important": 1
  },
- "gestion-camas/inject-gestioncamas.js": {
-  "wide": 1
- },
- "gestion-camas/worklist-patient-editor.js": {
-  "wide": 2
- },
  "listas/hhr-native-worklist-presentation.js": {
-  "wide": 3,
+  "wide": 0,
   "important": 29
- },
- "listas/hhr-nursing-novelty.js": {
-  "wide": 1
  },
  "listas/hhr-nursing-worklist.css": {
   "wide": 1,
   "important": 16
- },
- "listas/hhr-nursing-worklist.js": {
-  "wide": 1
- },
- "salud/hhr-connection-center-runtime.js": {
-  "wide": 6
- },
- "syslab/syslab-bridge.js": {
-  "wide": 2
  }
 }

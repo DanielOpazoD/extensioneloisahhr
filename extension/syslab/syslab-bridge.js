@@ -294,7 +294,8 @@
       const rutBody = self.HhrLabViewer.extractRutBodyFromReportText(text);
       if (!rutBody || rutBody !== expectedRutBody) {
         throw new Error(!rutBody
-          ? 'No se pudo verificar el RUN: el informe no contiene un encabezado legible y único del paciente. Puede estar pendiente o tener un formato no reconocido.'
+          ? 'No se pudo verificar el RUN: el informe no contiene un encabezado legible y único del paciente. ' +
+            'Puede estar pendiente o tener un formato no reconocido.'
           : 'El RUN leído en el informe es distinto del solicitado. No se incorporaron sus resultados.');
       }
       const detail = {
@@ -395,7 +396,9 @@
 
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     // Do not claim the private shared-document protocol or another extension channel.
-    if (!message || !/^RAYEN_SYSLAB_(STATUS|LOGIN|PREPARE_SEARCH|SUBMIT_SEARCH|READ_RESULTS|READ_DETAILS|VALIDATE_REPORT)$/.test(message.type)) return undefined;
+    const syslabTypeRe =
+      /^RAYEN_SYSLAB_(STATUS|LOGIN|PREPARE_SEARCH|SUBMIT_SEARCH|READ_RESULTS|READ_DETAILS|VALIDATE_REPORT)$/;
+    if (!message || !syslabTypeRe.test(message.type)) return undefined;
     Promise.resolve(handleMessage(message)).then(sendResponse, error => {
       sendResponse(failedReply(error));
     });

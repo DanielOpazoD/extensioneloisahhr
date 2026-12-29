@@ -203,7 +203,10 @@
     const hoursPreference = globalThis.HhrPlanHours;
     if (hoursPreference) {
       for (const value of hoursPreference.choices) {
-        planHours.add(new Option(value === 'auto' ? 'Automática, según la ventana (' + hoursPreference.fit(window.innerWidth) + ')' : value + ' horas', String(value)));
+        const label = value === 'auto'
+          ? 'Automática, según la ventana (' + hoursPreference.fit(window.innerWidth) + ')'
+          : value + ' horas';
+        planHours.add(new Option(label, String(value)));
       }
       hoursPreference.load().then(value => { planHours.value = String(value); planHours.disabled = false; })
         .catch(() => { planHoursStatus.textContent = 'No se pudo leer el ajuste de horas.'; });

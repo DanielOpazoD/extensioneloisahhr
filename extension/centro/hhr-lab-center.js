@@ -65,7 +65,10 @@
         <div class="hhr-center-content">
           <div class="hhr-lab-patient hhr-census-anchor">
             ${labRequestPatient.pickerButtonHtml()}
-            <div class="hhr-lab-patient-identity"><strong>Verificación Syslab</strong><span>Cruzando identidad Eloísa ↔ Syslab…</span><span class="hhr-lab-status">Comprobando conexión a Syslab</span></div>
+            <div class="hhr-lab-patient-identity">
+              <strong>Verificación Syslab</strong><span>Cruzando identidad Eloísa ↔ Syslab…</span>
+              <span class="hhr-lab-status">Comprobando conexión a Syslab</span>
+            </div>
             ${labRequestPatient.routeNoticeHtml}
           </div>
           <div class="hhr-syslab-access" role="region" aria-label="Acceso seguro a Syslab" hidden>
@@ -73,7 +76,13 @@
               <strong>Inicio de sesión requerido</strong>
               <span class="hhr-syslab-access-message">Ingresa tus credenciales de Syslab. No se guardan.</span>
             </div>
-            <form class="hhr-syslab-access-form"><input name="username" type="text" autocomplete="username" placeholder="Usuario" aria-label="Usuario Syslab" maxlength="120" required><input name="password" type="password" autocomplete="current-password" placeholder="Contraseña" aria-label="Contraseña Syslab" maxlength="256" required><button class="hhr-center-action hhr-center-action-primary" type="submit">Reconectar y continuar</button></form>
+            <form class="hhr-syslab-access-form">
+              <input name="username" type="text" autocomplete="username" placeholder="Usuario"
+                aria-label="Usuario Syslab" maxlength="120" required>
+              <input name="password" type="password" autocomplete="current-password" placeholder="Contraseña"
+                aria-label="Contraseña Syslab" maxlength="256" required>
+              <button class="hhr-center-action hhr-center-action-primary" type="submit">Reconectar y continuar</button>
+            </form>
           </div>
           <div class="hhr-lab-selection" role="status" aria-live="polite">Buscando exámenes en Syslab…</div>
           <div class="hhr-lab-exam-list"></div>
@@ -400,7 +409,10 @@
             <div class="hhr-labreq-meta-group" role="radiogroup" aria-label="Procedencia">
               <span class="hhr-labreq-meta-label">Procedencia</span>
               ${requestForms.PROCEDENCIA_OPTIONS.map(option => `
-                <label class="hhr-labreq-chip"><input type="radio" name="hhr-labreq-procedencia" value="${option}" ${option === 'Hospitalización' ? 'checked' : ''}>${option}</label>
+                <label class="hhr-labreq-chip">
+                  <input type="radio" name="hhr-labreq-procedencia" value="${option}"
+                    ${option === 'Hospitalización' ? 'checked' : ''}>${option}
+                </label>
               `).join('')}
             </div>
             <div class="hhr-labreq-meta-group" role="radiogroup" aria-label="Previsión">
@@ -428,8 +440,10 @@
             `).join('')}
           </div>
           <div class="hhr-labreq-footer">
-            <input class="hhr-center-search hhr-labreq-otros" type="text" autocomplete="off" maxlength="160" placeholder="Otros exámenes" aria-label="Otros exámenes">
-            <input class="hhr-center-search hhr-labreq-medico" type="text" autocomplete="off" maxlength="120" placeholder="Médico tratante" aria-label="Médico tratante">
+            <input class="hhr-center-search hhr-labreq-otros" type="text" autocomplete="off" maxlength="160"
+              placeholder="Otros exámenes" aria-label="Otros exámenes">
+            <input class="hhr-center-search hhr-labreq-medico" type="text" autocomplete="off" maxlength="120"
+              placeholder="Médico tratante" aria-label="Médico tratante">
           </div>
           <div class="hhr-connection-feedback hhr-labreq-feedback" role="status" aria-live="polite"></div>
         </div>
@@ -478,7 +492,9 @@
           if (input.matches('.hhr-labreq-prais')) return 'prais';
           return { 'hhr-labreq-patient-source': 'source', 'hhr-labreq-procedencia': 'procedencia', 'hhr-labreq-fonasa': 'fonasa' }[input.name] || null;
         },
-        capture: () => ({ selected: Object.fromEntries(Array.from(main.querySelectorAll('.hhr-labreq-exam input')).map(input => [input.dataset.key, input.checked])), others: othersInput.value,
+        capture: () => ({
+          selected: Object.fromEntries(Array.from(main.querySelectorAll('.hhr-labreq-exam input')).map(input => [input.dataset.key, input.checked])),
+          others: othersInput.value,
           copies: copiesInput.value, physician: main.querySelector('.hhr-labreq-medico').value,
           source: main.querySelector('[name="hhr-labreq-patient-source"]:checked')?.value,
           episodeDiagnosis: patientSection.captureDiagnosis(),
@@ -491,7 +507,11 @@
           othersInput.value = state.others; main.querySelector('.hhr-labreq-medico').value = state.physician;
           copiesInput.value = state.copies ?? '1';
           manualKeys.forEach(key => { main.querySelector('[data-manual="' + key + '"]').value = state.manual[key] || ''; });
-          [['hhr-labreq-patient-source', state.source], ['hhr-labreq-procedencia', state.procedencia], ['hhr-labreq-fonasa', state.fonasa]].forEach(([name, value]) => {
+          [
+            ['hhr-labreq-patient-source', state.source],
+            ['hhr-labreq-procedencia', state.procedencia],
+            ['hhr-labreq-fonasa', state.fonasa],
+          ].forEach(([name, value]) => {
             main.querySelectorAll('[name="' + name + '"]').forEach(input => { input.checked = input.value === value; });
           });
           main.querySelector('.hhr-labreq-prais').checked = state.prais;
@@ -517,7 +537,11 @@
         try { logoUrl = chrome.runtime.getURL('icons/hhr-logo.svg'); } catch (_error) {}
         const html = requestForms.buildLabRequestPrintHtml({
           copies: copiesInput.valueAsNumber,
-          patient: { name: patient.name, run: patient.run, birthDate: patient.birthDate && requestForms.formatDateCL ? requestForms.formatDateCL(patient.birthDate) : patient.birthDate },
+          patient: {
+            name: patient.name, run: patient.run,
+            birthDate: patient.birthDate && requestForms.formatDateCL
+              ? requestForms.formatDateCL(patient.birthDate) : patient.birthDate,
+          },
           diagnosis: patient.diagnosis,
           ficha: patient.ficha,
           procedencia: procedencia ? procedencia.value : 'Hospitalización',
