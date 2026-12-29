@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.945
+
+- Endurecimiento del Service Worker en modo **OFF («Eloísa original»)** y cierre de higiene residual al arrancar o navegar (`DEC-180`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):
+  - **Protección contra carrera de `storage`, rearmado real de alarma al abrir HHR y consultas limpias (`salud/health-worker-runtime.js`):** guarda `standbyRevision` y `alarmGeneration` para que una lectura inicial tardía de `storage.local` nunca deshaga un cambio a `OFF` e invalida operaciones `pushNow`/`ensureAlarm` en vuelo; escucha eventos reales `tabs.onCreated`/`onUpdated` para rearmar automáticamente `hhr-health-heartbeat` apenas se abre HHR con el worker despierto en `OFF` (con retorno `O(1)` en pestañas ajenas y en navegación SPA de Eloísa); separa fallos transitorios de `tabs.query` frente a 0 pestañas objetivo (sin borrar la alarma por error de consulta), evita consultas duplicadas (`verifiedTargets`) y evita reservar secuencias o ejecutar `readHealth()` sin destinatarios conservando `invalidateHealth()`.
+  - **Menos trabajo en actualizaciones de pestañas sin cambio de URL (`salud/relay-reinjection-runtime.js`, `salud/health-worker-runtime.js`):** ignora eventos `tabs.onUpdated` exclusivos de título, ícono o estado distinto de `complete`, preservando activación, navegación, restauración y reinyección tras actualización.
+  - **Cero listeners ni escaneos residuales en modo OFF y formateador perezoso (`ficha/hhr-ficha-experience.js`, `entrega-enfermeria/nursing-handoff-preference.js`, `listas/hhr-nursing-novelty.js`, `contenido/content-prescription-print.js`):** vincula el ciclo de vida de `HhrFichaExperience` (sus 5 listeners) y de `HhrNursingHandoffPreference` (lectura/suscripción de storage y marca DOM, manteniendo intacta la preferencia guardada y Ajustes) al modo activo; crea `Intl.DateTimeFormat` (`Pacific/Easter`) bajo demanda en `hhr-nursing-novelty.js`; difiere la instancia de `HhrMedicationActionsRuntime` y el escaneo de menú/rol hasta superar el retorno temprano de `OFF` conservando las protecciones de episodio y modal.
+
 ## 0.48.944
 
 - Pausa de sondeos del Service Worker en modo **OFF («Eloísa original»)** cuando no hay pestañas de HHR abiertas (`salud/health-worker-runtime.js`, `background.js`):

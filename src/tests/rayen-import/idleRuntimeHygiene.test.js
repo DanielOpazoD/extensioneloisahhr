@@ -207,6 +207,10 @@ describe('higiene de runtime ocioso (DEC-112)', () => {
       // 2. ISOLATED document_start + document_end loaders attach zero listeners/observers and request zero bundles.
       addDocSpy.mockClear();
       addWinSpy.mockClear();
+      const withoutThemes = { localStorage: memStorage };
+      Function('globalThis', readExt('ficha/hhr-ficha-experience.js'))(withoutThemes);
+      Function('globalThis', readExt('entrega-enfermeria/nursing-handoff-preference.js'))(withoutThemes);
+      expect(withoutThemes.HhrFichaExperience).toBeUndefined();
       for (const file of [
         'ficha/hhr-ficha-loading-dom.js',
         'ficha/hhr-ficha-loading-stage.js',
@@ -280,6 +284,141 @@ describe('higiene de runtime ocioso (DEC-112)', () => {
       delete globalThis.HhrNurseTemplatesEntry;
       delete globalThis.__hhrNursingHandoffLoaderInstalled;
       delete globalThis.HhrFichaReminders;
+    }
+  });
+
+  it('alterna experiencia, entrega y menús con el observador de tema de la ficha sin perder la protección de episodio (DEC-178)', async () => {
+    const { readFileSync } = await import('node:fs');
+    vi.useFakeTimers();
+    window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+    const theme = 'hhr-ficha-theme-v1', handoff = 'hhr-nursing-handoff-enabled';
+    const stored = { [theme]: 'off', [handoff]: true };
+    const listeners = new Set();
+    const get = vi.fn(async key => ({ [key]: stored[key] }));
+    const chrome = {
+      runtime: { sendMessage: (_msg, reply) => reply({ ok: false }) },
+      storage: {
+        local: { get, set: async values => {
+          Object.assign(stored, values);
+          for (const fn of [...listeners]) fn({ [theme]: { newValue: stored[theme] } }, 'local');
+        } },
+        onChanged: { addListener: fn => listeners.add(fn), removeListener: fn => listeners.delete(fn) },
+      },
+    };
+    const hasVisibleNursingRole = vi.fn(() => true);
+    const create = vi.fn(() => ({ hasVisibleNursingRole }));
+    const epicrisis = vi.fn();
+    const pageStore = new Map();
+    const pageStorage = {
+      getItem: key => (pageStore.has(key) ? pageStore.get(key) : null),
+      setItem: (key, value) => pageStore.set(key, String(value)),
+      removeItem: key => pageStore.delete(key),
+    };
+    const world = {
+      document, location, localStorage: pageStorage, addEventListener: window.addEventListener.bind(window),
+      HhrEloisaMap: globalThis.HhrEloisaMap, HhrClinicalFormatters: globalThis.HhrClinicalFormatters, HhrSharedUtils: globalThis.HhrSharedUtils,
+      HhrRayenMessageContract: { types: {} }, HhrCenterBundleContract: { getBundle: () => null }, HhrUI: {},
+      HhrConnectionLabels: {}, HhrConnectionBadgeRuntime: { create: () => ({ dispose: vi.fn() }) },
+      HhrOperationsBarRuntime: { create: () => ({ ensureOperationsBar: vi.fn(), dispose: vi.fn() }) },
+      HhrEloisaSpeed: { watch: () => ({ stop: vi.fn() }) },
+      HhrMedicationActionsRuntime: { create },
+      HhrDischargeActionsRuntime: { create: () => ({
+        ensureCorrectedDischargePrintItems: vi.fn(), ensureNursingMedicalEpicrisisPrintItem: epicrisis, ensureNursingIndicationsPrintItem: vi.fn(),
+      }) },
+    };
+    const run = file => Function('globalThis', 'self', 'chrome', readFileSync('extension/' + file, 'utf8'))(world, world, chrome);
+    const change = async value => {
+      await world.HhrFichaThemes.save(value);
+      await vi.advanceTimersByTimeAsync(100);
+    };
+    const query = vi.spyOn(document, 'querySelector');
+    const menuScans = () => query.mock.calls.filter(([selector]) => selector.includes('[role="menu"]')).length;
+    const marked = () => document.documentElement.hasAttribute('data-hhr-handoff-enabled');
+    try {
+      pageStorage.setItem('hhr-eloisa-original', '1');
+      document.body.innerHTML = '<div role="menu"></div>';
+      run('ficha/hhr-ficha-themes.js');
+      const winEvents = vi.spyOn(window, 'addEventListener');
+      const docEvents = vi.spyOn(document, 'addEventListener');
+      run('ficha/hhr-ficha-experience.js');
+      run('entrega-enfermeria/nursing-handoff-preference.js');
+      expect(winEvents).not.toHaveBeenCalled();
+      expect(docEvents).not.toHaveBeenCalled();
+      expect(listeners.size).toBe(0);
+      for (const file of [
+        'ficha/hhr-dom-observer-hub.js', 'salud/health-push-ordering-runtime.js', 'centro/hhr-prescription-content-runtime.js',
+        'centro/hhr-prescription-ui-lifecycle.js', 'centro/hhr-center-primitives.js', 'centro/hhr-extension-cost.js',
+        'ficha/hhr-care-execution.js', 'contenido/content-prescription-print.js',
+      ]) run(file);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(world.HhrFichaExperience).toBeUndefined();
+      expect(get.mock.calls).toEqual([[theme]]);
+      expect(marked()).toBe(false);
+      expect(create).not.toHaveBeenCalled();
+      expect(menuScans()).toBe(0);
+
+      const modal = document.createElement('div');
+      modal.id = 'hhr-prescription-print-modal';
+      modal.dataset.encounterId = '101';
+      document.body.append(modal);
+      await change('compact');
+      const page = world.HhrFichaExperience;
+      expect(modal.isConnected).toBe(true);
+      expect(marked()).toBe(true);
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(hasVisibleNursingRole).toHaveBeenCalled();
+      expect(epicrisis).toHaveBeenCalledWith(true);
+      await change('reading');
+      expect(world.HhrFichaExperience).toBe(page);
+      expect(create).toHaveBeenCalledTimes(1);
+      window.dispatchEvent(new Event('offline'));
+      document.dispatchEvent(new Event('hhr:summary-expired'));
+      window.dispatchEvent(new Event('online'));
+      document.dispatchEvent(new Event('hhr:summary-recovered'));
+      const finish = page.start('open');
+      document.dispatchEvent(new Event('visibilitychange'));
+      finish();
+      expect(page.snapshot().open[0].state).toBe('interrupted');
+      expect(page.counters()).toMatchObject({ cuts: 1, offline: false, expired: 1, recovered: 1, lateReturns: 1 });
+
+      const scans = menuScans(), counts = page.counters();
+      const pending = page.start('note');
+      hasVisibleNursingRole.mockClear();
+      await change('off');
+      pending();
+      expect(page.snapshot().note[0].state).toBe('interrupted');
+      window.history.replaceState(null, '', '/dashboard/encounter-list/102');
+      window.dispatchEvent(new Event('popstate'));
+      expect(modal.isConnected).toBe(false);
+      expect(world.HhrFichaExperience).toBeUndefined();
+      expect(marked()).toBe(false);
+      expect(listeners.size).toBe(1);
+      expect(menuScans()).toBe(scans);
+      expect(hasVisibleNursingRole).not.toHaveBeenCalled();
+      document.body.replaceChildren();
+      await change('balanced');
+      window.dispatchEvent(new Event('offline'));
+      document.dispatchEvent(new Event('hhr:summary-expired'));
+      document.dispatchEvent(new Event('hhr:summary-recovered'));
+      expect(page.counters()).toEqual(counts);
+      expect(world.HhrFichaExperience.counters()).toMatchObject({ cuts: 1, expired: 1, recovered: 1 });
+      expect(marked()).toBe(true);
+      expect(epicrisis).toHaveBeenLastCalledWith(false);
+      expect(create).toHaveBeenCalledTimes(1);
+      document.body.innerHTML = '<div role="menu"></div>';
+      window.dispatchEvent(new Event('focus'));
+      await vi.advanceTimersByTimeAsync(100);
+      expect(create).toHaveBeenCalledTimes(2);
+      expect(world.__hhrPrescriptionPrintRuntime.dispose()).toBe(true);
+      expect(listeners.size).toBe(0);
+      expect(world.HhrFichaExperience).toBeUndefined();
+    } finally {
+      if (world.__hhrPrescriptionPrintRuntime?.isActive()) world.__hhrPrescriptionPrintRuntime.dispose();
+      pageStore.clear();
+      for (const key of ['hhrUiActiveInstance', 'hhrPrescriptionPrintState', 'hhrPrescriptionPrintScript', 'hhrHandoffEnabled']) {
+        delete document.documentElement.dataset[key];
+      }
+      vi.useRealTimers();
     }
   });
 

@@ -1,7 +1,7 @@
 // Per document, isolated world. Never accept text, identifiers or URLs as dimensions.
 (() => {
   'use strict';
-  if (globalThis.HhrFichaExperience) return;
+  if (globalThis.HhrFichaExperienceLifecycle || globalThis.HhrFichaExperience) return;
   const actions = ['open', 'switch', 'summary', 'tab', 'refresh', 'note', 'orders', 'sign'];
   // Retrospective signal only. Never shorten a timeout or start a request from a percentile.
   function unusual(rows, ms) {
@@ -61,12 +61,34 @@
       ...counts, offline:disconnectedAt !== null
     }) };
   }
-  const page = create();
-  if (navigator.onLine === false) page.offline();
-  window.addEventListener('offline', page.offline);
-  window.addEventListener('online', page.online);
-  // Untrusted page signals update aggregate display counts only. Never take action on them.
-  for (const key of ['expired','recovered']) document.addEventListener('hhr:summary-' + key, () => page.count(key));
-  document.addEventListener('visibilitychange', page.interrupt);
-  globalThis.HhrFichaExperience = Object.freeze({ create, ...page });
+
+  let events = null;
+  function setActive(active) {
+    if (active === Boolean(events)) return;
+    if (!active) {
+      events.abort();
+      events = null;
+      globalThis.HhrFichaExperience.interrupt();
+      delete globalThis.HhrFichaExperience;
+      return;
+    }
+    const page = create();
+    events = new AbortController();
+    const { signal } = events;
+    if (navigator.onLine === false) page.offline();
+    window.addEventListener('offline', page.offline, { signal });
+    window.addEventListener('online', page.online, { signal });
+    // Untrusted page signals update aggregate display counts only. Never take action on them.
+    for (const key of ['expired','recovered']) document.addEventListener('hhr:summary-' + key, () => page.count(key), { signal });
+    document.addEventListener('visibilitychange', page.interrupt, { signal });
+    globalThis.HhrFichaExperience = Object.freeze({ create, ...page });
+  }
+
+  // The loading stage measures the first opening at document_start. The shared theme observer takes over at document_end.
+  globalThis.HhrFichaExperienceLifecycle = Object.freeze({ setActive });
+  let theme = globalThis.HhrFichaThemes?.cached?.();
+  if (!theme) {
+    try { if (globalThis.localStorage?.getItem('hhr-eloisa-original') === '1') theme = 'off'; } catch { /* No page storage. */ }
+  }
+  setActive(theme !== 'off');
 })();

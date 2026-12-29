@@ -17,10 +17,6 @@
     return Number.isFinite(instant) ? 'instant:' + instant + ':' + fraction.slice(3) : '';
   }
 
-  const hospitalTime = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Pacific/Easter', year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  });
   const tidy = value => typeof value === 'string'
     ? value.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim() : '';
   // Only labels reach the tooltip. Excerpts stay in the explicit preview.
@@ -40,8 +36,13 @@
   const authorOf = entry => tidy(entry.HCP_LEGAL || entry.HCP_NAME) ||
     [entry.HCP_FGN, entry.HCP_NGN, entry.HCP_FFN, entry.HCP_SFN].map(tidy).filter(Boolean).join(' ');
   const inactive = entry => [true, 1, 'true', '1'].some(flag => entry.ARCHIVED === flag || entry.IS_CROSSED_OUT === flag);
+  let hospitalTime;
   function localMinute(publication, key) {
     if (key.startsWith('wall:')) return publication.slice(0, 16);
+    hospitalTime ||= new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Pacific/Easter', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    });
     const parts = Object.fromEntries(hospitalTime.formatToParts(new Date(publication)).map(({ type, value }) => [type, value]));
     return parts.year + '-' + parts.month + '-' + parts.day + 'T' + parts.hour + ':' + parts.minute;
   }

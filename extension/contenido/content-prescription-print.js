@@ -139,14 +139,20 @@
       showPageNotice, sendMessage, runtimeMessages,
     }));
 
-    const { hasVisibleNursingRole } = medicationActionsOwner.create({
+    let medicationActions = null;
+    const ensureMedicationActions = () => (medicationActions ||= medicationActionsOwner.create({
       documentRef: document,
       normalizedText,
       currentRouteEncounterId,
       createFeedbackModal,
       sendMessage,
       runtimeMessages,
-    });
+    }));
+    const disposeMenuActions = () => {
+      medicationActions = null;
+      dischargeActions?.dispose?.();
+      dischargeActions = null;
+    };
 
     let latestHealthPushReport = null;
     const healthPushOrdering = globalThis.HhrHealthPushOrderingRuntime.createReceiver();
@@ -469,8 +475,6 @@
         return;
       }
       const encId = helper.resolveEncounterId(window.location.href);
-      const hasOpenMenu = Boolean(document.querySelector('[role="menu"],.MuiMenu-list,[class*="MuiMenu-paper"],[class*="MuiPopover-paper"]'));
-      const nursingContext = hasOpenMenu && (helper.isNursingRouteUrl(window.location.href) || hasVisibleNursingRole());
       const existing = document.getElementById(BUTTON_ID);
       const existingIndications = document.getElementById(INDICATIONS_BUTTON_ID);
       const expectedEncounterId = encId || '';
@@ -487,6 +491,8 @@
         document.documentElement.setAttribute('data-hhr-prescription-print-state', encId ? 'ready' : 'operations-ready');
         return;
       }
+      const hasOpenMenu = Boolean(document.querySelector('[role="menu"],.MuiMenu-list,[class*="MuiMenu-paper"],[class*="MuiPopover-paper"]'));
+      const nursingContext = hasOpenMenu && (helper.isNursingRouteUrl(window.location.href) || ensureMedicationActions().hasVisibleNursingRole());
       if (stale) present();
       ensureOperationsBar(encId);
       const actions = ensureDischargeActions();
@@ -609,6 +615,8 @@
       const next = standby ? 'standby' : 'full';
       if (watchMode === next) return;
       watchMode = next;
+      globalThis.HhrFichaExperienceLifecycle?.setActive(!standby);
+      globalThis.HhrNursingHandoffPreference?.setActive?.(!standby);
       fullEvents?.abort(); fullEvents = null;
       standbyBar.stop();
       driftWatch.stop();
@@ -616,7 +624,7 @@
       if (standby) {
         speedTiming.stop();
         remindersProxy.stopBackground();
-        dischargeActions?.dispose?.(); dischargeActions = null;
+        disposeMenuActions();
         cancelAnimationFrame(presenting); presenting = 0;
         cancelAnimationFrame(barPosFrame); barPosFrame = 0;
         window.clearTimeout(scheduled); scheduled = 0;
@@ -694,13 +702,15 @@
         () => chrome.runtime.onMessage?.removeListener?.(onRuntimeMessage),
         () => connectionCenterRuntime?.dispose(), () => connectionBadgeRuntime.dispose(), driftWatch.stop,
         stopTheme,
+        () => globalThis.HhrFichaExperienceLifecycle?.setActive(false),
+        () => globalThis.HhrNursingHandoffPreference?.setActive?.(false, { keepMarks: superseded }),
         () => fichaView?.evolutions.dispose(superseded),
         () => remindersProxy.dispose(superseded),
         () => [globalThis.HhrFichaDrafts, globalThis.HhrFichaPatientBar, globalThis.HhrFichaNews,
           globalThis.HhrFichaFolds, globalThis.HhrFichaDischarge,
           globalThis.HhrFichaDialogs, globalThis.HhrFichaPrescriptionDialog, globalThis.HhrExamRequestPrint]
           .forEach(mod => mod?.dispose?.(superseded)),
-        () => { dischargeActions?.dispose?.(); dischargeActions = null; },
+        disposeMenuActions,
         () => fichaView?.patientSwitcher?.clear(), () => fichaView?.historyNavigation?.dispose(),
         () => fichaView?.nativePresentation.dispose(superseded ? uiLifecycle.onFichaTakeover : null),
         () => { if (!superseded) careExecution.clear(); }, () => worklistPresentation?.dispose({ keepMarks:superseded }),

@@ -2,9 +2,11 @@
 // Off unless turned on in Centro HHR · Ajustes: the list of patients does not show «Entrega de turno» (owner, 29-11-2026).
 (() => {
   'use strict';
+  if (globalThis.HhrNursingHandoffPreference) return;
   const key = 'hhr-nursing-handoff-enabled';
   const cacheKey = 'hhr-nursing-handoff-enabled-v1';
-  const storage = chrome.storage.local;
+  const mark = 'data-hhr-handoff-enabled';
+  let active;
   let enabled = false;
   let revision = 0;
   const mirror = value => {
@@ -15,22 +17,43 @@
   };
   const display = value => {
     enabled = value === true;
+    if (!active) return;
     mirror(enabled);
-    document.documentElement.toggleAttribute('data-hhr-handoff-enabled', enabled);
+    document.documentElement.toggleAttribute(mark, enabled);
   };
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local' || !Object.hasOwn(changes, key)) return;
+  const onChanged = (changes, area) => {
+    if (!active || area !== 'local' || !Object.hasOwn(changes, key)) return;
     revision++;
     display(changes[key].newValue);
-  });
+  };
   const load = async () => {
     const before = revision;
-    const stored = await storage.get(key);
+    const stored = await chrome.storage.local.get(key);
     if (revision === before) display(stored[key]);
   };
-  globalThis.HhrNursingHandoffPreference = Object.freeze({
-    get: () => enabled, load,
-    set: value => storage.set({ [key]: value === true }),
-  });
-  void load().catch(() => {});
+  const set = async value => {
+    const before = revision;
+    await chrome.storage.local.set({ [key]: value === true });
+    // Settings can still save in OFF, when there is no change listener to update get().
+    if (!active && before === revision) { revision++; enabled = value === true; }
+  };
+  const setActive = (next, { keepMarks = false } = {}) => {
+    if (active === next) return;
+    if (active) chrome.storage.onChanged.removeListener(onChanged);
+    active = next;
+    revision++; // Ignore reads from a previous activation, even after a quick OFF → ON.
+    if (!active) {
+      // document_start may have restored the mark before the theme changed.
+      if (!keepMarks && document.documentElement.hasAttribute(mark)) document.documentElement.removeAttribute(mark);
+      return;
+    }
+    chrome.storage.onChanged.addListener(onChanged);
+    void load().catch(() => {});
+  };
+  globalThis.HhrNursingHandoffPreference = Object.freeze({ get: () => enabled, load, set, setActive });
+  let theme = globalThis.HhrFichaThemes?.cached?.();
+  if (!theme) {
+    try { if (globalThis.localStorage?.getItem('hhr-eloisa-original') === '1') theme = 'off'; } catch { /* No page storage. */ }
+  }
+  setActive(theme !== 'off');
 })();
