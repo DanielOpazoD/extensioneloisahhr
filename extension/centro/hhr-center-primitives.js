@@ -76,7 +76,9 @@
   `;
 
   const ensureNoticeStyles = documentRef => {
-    if (!documentRef || documentRef.getElementById(NOTICE_STYLE_ID)) return;
+    if (!documentRef) return;
+    const existing = documentRef.getElementById(NOTICE_STYLE_ID);
+    if (existing) { if (existing.textContent !== NOTICE_CSS) existing.textContent = NOTICE_CSS; return; }
     const style = documentRef.createElement('style');
     style.id = NOTICE_STYLE_ID;
     style.textContent = NOTICE_CSS;

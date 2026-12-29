@@ -14,10 +14,13 @@
   const hadRuntimeId = Boolean(globalThis.chrome?.runtime?.id);
   const runtimeAlive = () => !hadRuntimeId || Boolean(globalThis.chrome?.runtime?.id);
   let enabled = false;
+  let themeOff = false;
   let persistedRevision = 0;
   let loading = null;
   let routeBound = false;
+  let storageBound = false;
   let retired = false;
+  let stopTheme = null;
 
   const unbindRoutes = () => {
     if (!routeBound) return;
@@ -35,7 +38,12 @@
     if (retired) return;
     retired = true;
     unbindRoutes();
-    try { chrome.storage.onChanged.removeListener(onStorageChanged); } catch { /* Invalidated context. */ }
+    stopTheme?.();
+    stopTheme = null;
+    if (storageBound) {
+      storageBound = false;
+      try { chrome.storage.onChanged.removeListener(onStorageChanged); } catch { /* Invalidated context. */ }
+    }
   };
 
   const ensureLoaded = () => {
@@ -79,7 +87,7 @@
       retire();
       return;
     }
-    if (!enabled) {
+    if (!enabled || themeOff) {
       unbindRoutes();
       return;
     }
@@ -119,14 +127,27 @@
       updateEnabled(changes[KEY].newValue);
     }
   }
-  if (!isOriginalOff()) {
+  const startStorage = () => {
+    if (retired || storageBound || !runtimeAlive()) return;
+    storageBound = true;
     chrome.storage.onChanged.addListener(onStorageChanged);
     const revision = persistedRevision;
     void chrome.storage.local
       .get(KEY)
       .then(data => {
-        if (revision === persistedRevision) updateEnabled(data[KEY]);
+        if (!retired && revision === persistedRevision) updateEnabled(data[KEY]);
       })
       .catch(() => {});
+  };
+  if (typeof globalThis.HhrFichaThemes?.observe === 'function') {
+    stopTheme = globalThis.HhrFichaThemes.observe(theme => {
+      if (retired || !runtimeAlive()) { retire(); return; }
+      themeOff = theme === 'off';
+      if (themeOff) unbindRoutes();
+      else if (!storageBound) startStorage();
+      else updateEnabled(enabled);
+    });
+  } else if (!isOriginalOff()) {
+    startStorage();
   }
 })();

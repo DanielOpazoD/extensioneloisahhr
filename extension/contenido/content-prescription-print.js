@@ -690,6 +690,8 @@
       globalThis.HhrFichaLoadingStage?.live?.syncDashboard?.(theme);
       if (theme === 'off') {
         worklistPresentation?.dispose(); worklistPresentation = null;
+        fichaView?.historyNavigation?.dispose?.();
+        globalThis.HhrExamRequestPrint?.dispose?.();
         if (previous && previous !== 'off') { if (fichaView) present(); else careExecution?.clear(); }
         syncWatchMode(true);
       } else {
@@ -733,8 +735,10 @@
         () => remindersProxy.dispose(superseded),
         () => [globalThis.HhrFichaDrafts, globalThis.HhrFichaPatientBar, globalThis.HhrFichaNews,
           globalThis.HhrFichaFolds, globalThis.HhrFichaDischarge,
-          globalThis.HhrFichaDialogs, globalThis.HhrFichaPrescriptionDialog, globalThis.HhrExamRequestPrint]
+          globalThis.HhrFichaDialogs, globalThis.HhrFichaPrescriptionDialog, globalThis.HhrExamRequestPrint,
+          globalThis.HhrNurseTemplatesEntry, globalThis.HhrNursingHandoffDialog]
           .forEach(mod => mod?.dispose?.(superseded)),
+        () => { if (!superseded) globalThis.HhrFichaLoadingStage?.live?.dispose?.(); },
         disposeMenuActions,
         () => fichaView?.patientSwitcher?.clear(), () => fichaView?.historyNavigation?.dispose(),
         () => fichaView?.nativePresentation.dispose(superseded ? uiLifecycle.onFichaTakeover : null),

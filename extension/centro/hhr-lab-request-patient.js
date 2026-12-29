@@ -90,6 +90,7 @@
     const manualFields = main.querySelector('.hhr-labreq-manual-fields');
     let diagnosisEdited = false;
     let episodeKey = '';
+    let loadError = '';
 
     // Un selector que no encuentra su campo devolvería undefined y rompería al leer
     // `.value`: se trata como vacío y el botón simplemente no se habilita.
@@ -151,7 +152,12 @@
     const summaryText = () => {
       if (source() === 'blank') return '';
       if (usesManualPatient()) return manualPatient() ? '' : MANUAL_HINT;
-      return episodePatient() ? '' : LOADING_HINT;
+      return episodePatient() ? '' : (loadError || LOADING_HINT);
+    };
+
+    const setLoadError = message => {
+      loadError = String(message || '').trim();
+      refreshSummary();
     };
 
     const refreshSummary = () => {
@@ -221,6 +227,7 @@
       diagnosisOverride,
       captureDiagnosis,
       restoreDiagnosis,
+      setLoadError,
       refresh,
       summaryText,
     };

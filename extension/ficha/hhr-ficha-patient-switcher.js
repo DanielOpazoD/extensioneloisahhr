@@ -112,7 +112,7 @@
       if (tabWatchStop) { tabWatchStop(); tabWatchStop = null; }
       if (tabManualStop) { tabManualStop(); tabManualStop = null; }
     };
-    const restoreRememberedTab = encounterId => {
+    const restoreRememberedTab = (encounterId, priorTabList = null) => {
       cancelTabRestore();
       const pending = peekRememberedTab(encounterId);
       if (!pending) return;
@@ -126,7 +126,10 @@
       tabManualStop = () => document.removeEventListener('click', onUserTab, true);
       const trySelect = () => {
         if (current !== String(encounterId || '')) { cancelTabRestore(); return true; }
-        const target = mainChartTabs().find(tab => plain(tab.textContent) === pending.tab);
+        const tabs = mainChartTabs();
+        if (priorTabList && tabs[0]?.closest('[role="tablist"]') === priorTabList &&
+            document.documentElement.hasAttribute('data-hhr-ficha-loading')) return false;
+        const target = tabs.find(tab => plain(tab.textContent) === pending.tab);
         if (!target) return false;
         clearRememberedTab();
         cancelTabRestore();
@@ -545,7 +548,9 @@
 
     function refresh(encounterId, active = true) {
       const episode = String(encounterId || '');
-      if (current !== episode) {
+      const changed = current !== episode;
+      const priorTabList = changed ? (mainChartTabs()[0]?.closest('[role="tablist"]') || null) : null;
+      if (changed) {
         step++;
         close(false);
         closeGuard(false);
@@ -574,7 +579,9 @@
       } else if (name) {
         mountPending();
       }
-      if (active && current) restoreRememberedTab(current);
+      if (active && current && (changed || (!tabRestoreTimer && !tabWatchStop && peekRememberedTab(current)))) {
+        restoreRememberedTab(current, priorTabList);
+      }
     }
     return Object.freeze({ refresh, clear: () => { close(false); release(); }, hrefFor });
   }

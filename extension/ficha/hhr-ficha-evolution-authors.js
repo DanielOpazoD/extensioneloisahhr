@@ -482,8 +482,11 @@
     });
     const dispose = (superseded = false) => {
       document.removeEventListener('click', onMore, true);
-      if (superseded) watchToolbar(null);
-      else clear();
+      if (superseded) {
+        watchToolbar(null);
+        notesReader?.close?.();
+        unfilter();
+      } else clear();
     };
     return { refresh, measure, clear, dispose };
   }

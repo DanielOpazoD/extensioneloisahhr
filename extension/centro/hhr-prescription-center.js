@@ -369,14 +369,16 @@
           body.innerHTML =
             '<div class="hhr-rx-status">Revisando pacientes hospitalizados y sus recetas activas…</div>';
           if (!hospitalizedRequest) {
-            hospitalizedRequest = sendMessage({
+            const req = sendMessage({
               type: runtimeMessages.HOSPITALIZED_PRESCRIPTION_OPTIONS_REQUEST,
               currentEncId: encId,
+            });
+            hospitalizedRequest = req.finally(() => {
+              if (hospitalizedRequest === req) hospitalizedRequest = null;
             });
           }
           const requestedResponse = await hospitalizedRequest;
           if (!body.isConnected || generation !== viewGeneration) return;
-          hospitalizedRequest = null;
           hospitalizedResponse = requestedResponse;
         }
         if (!body.isConnected || generation !== viewGeneration) return;

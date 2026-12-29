@@ -18,7 +18,12 @@
   const fallsView = globalThis.HhrChecklistFallsView;
   // In memory only. Revalidate the patient and author before restoring any answers.
   const drafts = new Map();
+  const isOriginalOff = () => {
+    if (globalThis.HhrFichaThemes?.cached?.() === 'off') return true;
+    try { return globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { return false; }
+  };
   let enabled = false,
+    themeOff = isOriginalOff(),
     launcher,
     launcherEpisode,
     dialog,
@@ -27,6 +32,7 @@
     insertedReceipt,
     stopWatch = null,
     stopOwnerWatch = null,
+    stopThemeWatch = null,
     retired = false,
     persistedRevision = 0;
 
@@ -42,7 +48,8 @@
     el.addEventListener('click', click);
     return el;
   };
-  const current = state => !retired && owned() && enabled && state === session && route() === state.episode;
+  const activeEnabled = () => enabled && !themeOff;
+  const current = state => !retired && owned() && activeEnabled() && state === session && route() === state.episode;
   const nextFrame = () =>
     typeof requestAnimationFrame === 'function'
       ? new Promise(resolve => requestAnimationFrame(() => resolve()))
@@ -227,6 +234,8 @@
     stopWatch = null;
     stopOwnerWatch?.();
     stopOwnerWatch = null;
+    stopThemeWatch?.();
+    stopThemeWatch = null;
     window.removeEventListener('popstate', refresh);
     window.removeEventListener('hhr:fichamedico-locationchange', refresh);
     try { chrome.storage?.onChanged?.removeListener?.(onStorageChanged); } catch { /* Invalidated context. */ }
@@ -241,7 +250,7 @@
   function openInstrument(templateId, encounter) {
     if (!owned()) { retire(); return 'Recarga la pestaña de Eloísa para continuar.'; }
     if (route() !== encounter) return 'Cambió el episodio en Eloísa.';
-    if (!enabled) return 'Activa Escalas en Centro HHR para aplicar el instrumento.';
+    if (!activeEnabled()) return 'Activa Escalas en Centro HHR para aplicar el instrumento.';
     if (!['braden', 'falls'].includes(templateId) && !falls?.templateFor(templateId) && !braden?.isBundledBraden(templateId)) {
       return 'La escala no está disponible.';
     }
@@ -331,21 +340,22 @@
       launcher.root.remove();
       launcher = null;
     }
-    if (!enabled || (session && session.episode !== episode) || (insertedReceipt && insertedReceipt.episode !== episode)) {
+    const on = activeEnabled();
+    if (!on || (session && session.episode !== episode) || (insertedReceipt && insertedReceipt.episode !== episode)) {
       drafts.clear();
       session = null;
       close(false);
     }
-    if (!enabled || insertedReceipt?.episode !== episode) insertedReceipt = null;
+    if (!on || insertedReceipt?.episode !== episode) insertedReceipt = null;
     if (dialog && (!dialog.isConnected || dialog.closest('#hhr-evolution-reference[hidden]'))) close(false);
     if (dialog?.open) return;
     const nativeDialogs = evo.dialogs();
     // A portal such as Plantillas can temporarily hide Evolución with aria-hidden.
-    if (enabled && episode && nativeDialogs.some(evo.templateDialog)) return;
+    if (on && episode && nativeDialogs.some(evo.templateDialog)) return;
     const nativeDialog = nativeDialogs.find(evo.evolutionDialog);
-    const host = enabled && episode ? evo.resolveTriggerHost(nativeDialog) : null;
+    const host = on && episode ? evo.resolveTriggerHost(nativeDialog) : null;
     if (!host) {
-      if (enabled && episode && launcher?.root.isConnected && launcher.root.closest('[inert],[aria-hidden="true"]')) return;
+      if (on && episode && launcher?.root.isConnected && launcher.root.closest('[inert],[aria-hidden="true"]')) return;
       launcher?.root.remove();
       launcher = null;
       return;
@@ -378,10 +388,10 @@
     enabled = on === true;
     stopWatch?.();
     stopWatch = null;
-    if (enabled) {
+    if (activeEnabled()) {
       stopWatch = globalThis.HhrDomObserverHub.watchTree(() => {
         if (!owned()) { retire(); return; }
-        if (enabled) refresh();
+        if (activeEnabled()) refresh();
       }, {
         attributes: ['open', 'hidden', 'aria-hidden', 'inert'],
         coalesce: 'raf',
@@ -401,6 +411,13 @@
   stopOwnerWatch = globalThis.HhrDomObserverHub?.watchRootAttribute?.('data-hhr-checklist-owner', () => {
     if (!owned()) retire();
   }) || null;
+  stopThemeWatch = globalThis.HhrFichaThemes?.observe?.(theme => {
+    if (!owned()) { retire(); return; }
+    const nextOff = theme === 'off';
+    if (nextOff === themeOff) return;
+    themeOff = nextOff;
+    display(enabled);
+  }) || null;
   chrome.storage.onChanged.addListener(onStorageChanged);
   const revision = persistedRevision;
   void chrome.storage.local
@@ -411,5 +428,5 @@
     .catch(() => {});
   window.addEventListener('popstate', refresh);
   window.addEventListener('hhr:fichamedico-locationchange', refresh);
-  globalThis.HhrChecklistDialog = Object.freeze({ openInstrument, get enabled() { return !retired && owned() && enabled; } });
+  globalThis.HhrChecklistDialog = Object.freeze({ openInstrument, get enabled() { return !retired && owned() && activeEnabled(); } });
 })();

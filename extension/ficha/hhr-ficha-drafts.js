@@ -450,7 +450,7 @@
   const token = String(Date.now()) + '-' + Math.random().toString(36).slice(2, 8);
   const hadRuntimeId = Boolean(globalThis.chrome?.runtime?.id);
   document.documentElement.dataset[OWNER] = token;
-  let disposed = false, stopBodyWatch = null, rafId = 0;
+  let disposed = false, stopBodyWatch = null, stopThemeWatch = null, rafId = 0;
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const sig = (capture = false) => (controller ? { capture, signal: controller.signal } : capture);
   const owned = () => !disposed && document.documentElement.dataset[OWNER] === token &&
@@ -461,6 +461,8 @@
     controller?.abort();
     stopBodyWatch?.();
     stopBodyWatch = null;
+    stopThemeWatch?.();
+    stopThemeWatch = null;
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     frames = 0;
     for (const state of open.values()) if (state.timer) { clearTimeout(state.timer); state.timer = 0; }
@@ -722,10 +724,24 @@
     if ((button.form && button.type === 'submit') || !SAVE.test(words(button))) return;
     submit(paper);
   }, sig(true));
+  const syncThemeWatch = () => {
+    if (!owned()) { dispose(); return; }
+    if (!viewOn()) {
+      stopBodyWatch?.();
+      stopBodyWatch = null;
+      removeInlineOffers();
+      return;
+    }
+    if (!stopBodyWatch) stopBodyWatch = globalThis.HhrDomObserverHub.watchBodyChildren(onBodyChildren);
+    scan();
+  };
   function start() {
     if (!owned()) return;
-    stopBodyWatch = globalThis.HhrDomObserverHub.watchBodyChildren(onBodyChildren);
-    scan();
+    stopThemeWatch = globalThis.HhrDomObserverHub?.watchRootAttribute?.('data-hhr-ficha-theme', syncThemeWatch) || null;
+    if (viewOn()) {
+      stopBodyWatch = globalThis.HhrDomObserverHub.watchBodyChildren(onBodyChildren);
+      scan();
+    }
   }
   if (document.body) start(); else addEventListener('DOMContentLoaded', start, { once: true });
 

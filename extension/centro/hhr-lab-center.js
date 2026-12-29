@@ -539,10 +539,12 @@
       }
       const loadPatient = async () => {
         setLiveRegion(feedback, '');
+        patientSection.setLoadError('');
         const result = await fetchPatientHeaderView(encId);
         if (!printButton.isConnected || root.dataset.selectedEncounterId !== String(encId)) return;
         if (result.error) {
           if (patientSection.usesLocalPatient()) { draft?.confirmManual(); updateCount(); return; }
+          patientSection.setLoadError(result.error);
           setLiveRegion(feedback, result.error, 'error');
           globalThis.HhrReadRecovery?.attach({ root, host: feedback, response: result,
             isCurrent: () => printButton.isConnected && root.dataset.selectedEncounterId === String(encId),
@@ -550,6 +552,7 @@
           return;
         }
         episodePatient = { patient: result.patient, view: result.view, actorId: result.actorId };
+        patientSection.setLoadError('');
         patientSection.refresh();
         if (patientSection.usesLocalPatient()) draft?.confirmManual();
         else draft?.confirm(result.patient.patientId, result.actorId);

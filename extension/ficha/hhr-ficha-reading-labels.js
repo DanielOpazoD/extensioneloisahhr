@@ -96,12 +96,17 @@
 
   // The last time the person scrolled, pressed or typed anywhere on the page.
   let lastInput = -1, summaryReturn = -1;
+  globalThis.__hhrReadingLabelsInputAbort?.abort();
+  const inputAbort = typeof AbortController === 'function' ? new AbortController() : null;
+  if (inputAbort) globalThis.__hhrReadingLabelsInputAbort = inputAbort;
+  const inputSignal = inputAbort ? { capture: true, signal: inputAbort.signal } : true;
+  const passiveSignal = inputAbort ? { capture: true, passive: true, signal: inputAbort.signal } : { capture: true, passive: true };
   globalThis.addEventListener?.('click', event => {
     const tab = event.target?.closest?.('[role=tab][aria-selected=false]');
     if (tab && tab.id === globalThis.HhrEloisaMap?.tabIds?.summary) summaryReturn = performance.now();
-  }, true);
+  }, inputSignal);
   for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
-    globalThis.addEventListener?.(type, () => { lastInput = performance.now(); }, {capture:true, passive:true});
+    globalThis.addEventListener?.(type, () => { lastInput = performance.now(); }, passiveSignal);
   }
   // Where the summary scrolls: the page, or a container of the page with a scroll of its own.
   function pageScroller(element) {

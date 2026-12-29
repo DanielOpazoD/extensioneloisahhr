@@ -8,13 +8,32 @@
   if (globalThis.__hhrNursingHandoffLoaderInstalled || globalThis.__hhrNursingHandoffMounted) return;
   globalThis.__hhrNursingHandoffLoaderInstalled = true;
 
+  const hadRuntimeId = Boolean(globalThis.chrome?.runtime?.id);
+  const runtimeAlive = () => !hadRuntimeId || Boolean(globalThis.chrome?.runtime?.id);
   let loading = null;
+  let bound = false;
+  let retired = false;
+  let stopTheme = null;
   const isNursingWorklist = () =>
     globalThis.HhrEloisaMap.isWorklist(location) &&
     location.pathname.replace(/\/$/, '') === '/dashboard/encounter-list-nurse';
 
-  const retire = () => {
+  const unbind = () => {
+    if (!bound) return;
+    bound = false;
     document.removeEventListener('click', onClick, true);
+  };
+  const bind = () => {
+    if (bound || retired) return;
+    bound = true;
+    document.addEventListener('click', onClick, true);
+  };
+  const retire = () => {
+    if (retired) return;
+    retired = true;
+    unbind();
+    stopTheme?.();
+    stopTheme = null;
   };
 
   const ensureLoaded = () => {
@@ -22,10 +41,10 @@
       retire();
       return Promise.resolve(true);
     }
+    if (!runtimeAlive()) { retire(); return Promise.resolve(false); }
     if (loading) return loading;
     const type = globalThis.HhrRayenMessageContract?.types?.LOAD_CENTER_BUNDLE || 'RAYEN_LOAD_CENTER_BUNDLE';
-    loading = chrome.runtime
-      .sendMessage({ type, bundle: 'nursing-handoff' })
+    loading = Promise.resolve().then(() => chrome.runtime.sendMessage({ type, bundle: 'nursing-handoff' }))
       .then(result => {
         const ok = Boolean(result?.ok && globalThis.__hhrNursingHandoffMounted);
         if (ok) retire();
@@ -39,7 +58,7 @@
   };
 
   function onClick(event) {
-    if (globalThis.__hhrNursingHandoffMounted) {
+    if (globalThis.__hhrNursingHandoffMounted || !runtimeAlive()) {
       retire();
       return;
     }
@@ -75,5 +94,13 @@
     try { return globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { return false; }
   };
 
-  if (!isOriginalOff()) document.addEventListener('click', onClick, true);
+  if (typeof globalThis.HhrFichaThemes?.observe === 'function') {
+    stopTheme = globalThis.HhrFichaThemes.observe(theme => {
+      if (retired || !runtimeAlive()) { retire(); return; }
+      if (theme === 'off') unbind();
+      else bind();
+    });
+  } else if (!isOriginalOff()) {
+    bind();
+  }
 })();

@@ -547,10 +547,14 @@
     }
 
     const submitted = attemptedForms.has(form);
-    for (const ctrl of form.querySelectorAll('.MuiFormControl-root')) {
-      if (ctrl.querySelector('.MuiInputBase-multiline, textarea')) continue;
-      const inp = ctrl.querySelector(`${INPUT_SEL}:not([type="checkbox"]):not([type="radio"])`);
-      if (inp && !submitted && inp.value.trim() === '') marks.set(ctrl, 'data-hhr-rx-empty-pristine', '1');
+    if (!submitted) {
+      for (const ctrl of form.querySelectorAll('.MuiFormControl-root')) {
+        const inp = ctrl.querySelector(`${INPUT_SEL}:not([type="checkbox"]):not([type="radio"]), textarea:not([aria-hidden="true"])`);
+        const sel = !inp ? ctrl.querySelector('.MuiSelect-nativeInput') : null;
+        const selBtn = !inp && !sel ? ctrl.querySelector('.MuiSelect-select,[role="combobox"]') : null;
+        const empty = inp ? !inp.value.trim() : sel ? !sel.value.trim() : Boolean(selBtn && (!words(selBtn) || /^seleccione\b/i.test(words(selBtn))));
+        if (empty) marks.set(ctrl, 'data-hhr-rx-empty-pristine', '1');
+      }
     }
     for (const el of form.querySelectorAll('.MuiFormControl-root > .MuiInputLabel-root.MuiInputLabel-outlined')) marks.set(el, 'data-hhr-rx-label', '1');
     for (const el of form.querySelectorAll('.MuiInputBase-root.MuiInputBase-multiline')) marks.set(el, 'data-hhr-rx-multiline', '1');
@@ -714,6 +718,10 @@
           return;
         }
       }
+      if (target?.closest?.('button[role="tab"]')) {
+        for (const f of paper.querySelectorAll('.MuiDialogContent-root form')) attemptedForms.delete(f);
+        globalThis.HhrFichaDialogs?.scan?.(); return;
+      }
     }
     if (!event.isTrusted) return;
     const btn = target?.closest?.('button');
@@ -734,9 +742,7 @@
     const btnText = plain(btn.textContent);
     const btnLabel = plain(btn.getAttribute('aria-label') || btn.title || btnText);
     if (CLOSE_RE.test(btnLabel) || btnLabel === 'close' || btnLabel === 'x' || /^[\u00d7\u2715]$/.test(btnLabel)) {
-      disarm();
-      resetSession();
-      return;
+      disarm(); resetSession(); return;
     }
     if (btn && (AGREGAR_RE.test(btnText) || EDIT_SAVE_RE.test(btnText))) {
       const form = btn.closest('form') || [...paper.querySelectorAll('.MuiDialogContent-root form')].find(f => !f.closest(ANTHRO_SEL));
@@ -748,7 +754,7 @@
   document.addEventListener('input', event => {
     if (!trackedPapers.size || !compact()) return;
     const ctrl = event.target?.closest?.('[data-hhr-rx-dialog] .MuiFormControl-root');
-    if (ctrl && !ctrl.querySelector('.MuiInputBase-multiline, textarea')) globalThis.HhrFichaDialogs?.scan?.();
+    if (ctrl) globalThis.HhrFichaDialogs?.scan?.();
   }, sig(true));
 
   document.addEventListener('submit', event => {

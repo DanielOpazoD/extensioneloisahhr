@@ -1,11 +1,7 @@
 /** Presentation controls and access to Favorites inside Centro HHR. */
 (() => {
   'use strict';
-  const syncHandoffCheckbox = () => {
-    const input = document.querySelector('#hhr-prescription-print-modal [data-setting="handoff"]');
-    if (input) input.checked = globalThis.HhrNursingHandoffPreference.get();
-  };
-  globalThis.HhrDomObserverHub.watchRootAttribute('data-hhr-handoff-enabled', syncHandoffCheckbox);
+  let stopHandoffAttrWatch = null;
   // Chrome does not update an unpacked extension. Say which version runs and whether a later one is published.
   const guide = 'https://github.com/DanielOpazoD/extensioneloisahhr/blob/main/docs/instalacion/README.md#actualizar-una-instalaci%C3%B3n-existente';
   const showRelease = (line, bar) => {
@@ -282,10 +278,11 @@
     const checklist = main.querySelector('[data-checklist-enabled]');
     const checklistStatus = main.querySelector('[data-checklist-status]');
     const checklistKey = 'hhr-clinical-checklists-enabled';
-    chrome.storage.local.get(checklistKey).then(stored => {
+    Promise.resolve().then(() => chrome.storage.local.get(checklistKey)).then(stored => {
+      if (!checklist.isConnected) return;
       checklist.checked = stored[checklistKey] === true;
       checklist.disabled = false;
-    }).catch(() => { checklistStatus.textContent = 'No se pudo leer el ajuste de escalas.'; });
+    }).catch(() => { if (checklistStatus.isConnected) checklistStatus.textContent = 'No se pudo leer el ajuste de escalas.'; });
     checklist.addEventListener('change', async () => {
       checklist.disabled = true;
       try { await chrome.storage.local.set({ [checklistKey]: checklist.checked }); checklistStatus.textContent = ''; }
@@ -296,6 +293,11 @@
     const checkbox = main.querySelector('[data-setting="handoff"]');
     const status = main.querySelector('[data-handoff-status]');
     const refreshHandoff = () => { checkbox.checked = handoff.get(); };
+    stopHandoffAttrWatch?.();
+    stopHandoffAttrWatch = globalThis.HhrDomObserverHub.watchRootAttribute('data-hhr-handoff-enabled', () => {
+      if (!checkbox.isConnected) { stopHandoffAttrWatch?.(); stopHandoffAttrWatch = null; return; }
+      refreshHandoff();
+    });
     handoff.load().then(() => { refreshHandoff(); checkbox.disabled = false; })
       .catch(() => { status.textContent = 'No se pudo leer el ajuste.'; checkbox.disabled = false; });
     const update = () => {

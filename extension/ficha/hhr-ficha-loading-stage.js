@@ -3,8 +3,7 @@
 // intermediate skeleton jumps by holding one quiet Resumen silhouette until the page settles.
 (() => {
   'use strict';
-  if (globalThis.HhrFichaLoadingStage) return;
-
+  globalThis.HhrFichaLoadingStage?.live?.dispose?.();
   const DASHBOARD = 'data-hhr-dashboard-view';
   const ROOT_ATTR = 'data-hhr-ficha-loading';
   const TOPBAR_ATTR = 'data-hhr-loading-topbar';
@@ -492,11 +491,12 @@
       // A first load can also have a fully packed row. Never use this shortcut for a
       // retained SPA frame, a second frame still on screen, or a pending patient change.
       const wide = win.matchMedia?.('(min-width:1100px)');
-      const packed = (!fromRouteChange || cardSkeletons) && !roundArriving && chromeReady && summarySelected &&
-        (!fromRouteChange || (frame !== priorFrame && !priorFrame?.isConnected)) &&
+      const packed = (!fromRouteChange || cardSkeletons) && !roundArriving && chromeReady &&
+        summarySelected && (!fromRouteChange || (frame !== priorFrame && !priorFrame?.isConnected)) &&
         wide && readingRow(frame, main, false, !wide.matches);
+      const secondaryPending = !summarySelected && Boolean(realTab) && tabPending(main, loadedViewer);
       const loadingNow = pendingFrame || emptyDoc || hasSplash || awaitingFichaShell || awaitingChromeStyle ||
-        tabSkeletons || linearProgress || emptySummaryBody || (cardSkeletons && !packed) || roundArriving;
+        tabSkeletons || linearProgress || emptySummaryBody || (cardSkeletons && !packed) || roundArriving || secondaryPending;
 
       if (loadingNow) {
         if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
@@ -535,17 +535,8 @@
 
     const scheduleSync = () => {
       if (disposed || !active || syncRaf || syncTimer) return;
-      if (!doc.hidden && typeof win.requestAnimationFrame === 'function') {
-        syncRaf = win.requestAnimationFrame(() => {
-          syncRaf = 0;
-          sync();
-        });
-      } else {
-        syncTimer = win.setTimeout(() => {
-          syncTimer = 0;
-          sync();
-        }, 16);
-      }
+      if (!doc.hidden && typeof win.requestAnimationFrame === 'function') syncRaf = win.requestAnimationFrame(() => { syncRaf = 0; sync(); });
+      else syncTimer = win.setTimeout(() => { syncTimer = 0; sync(); }, 16);
     };
 
     const attachObserver = () => {
