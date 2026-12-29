@@ -245,7 +245,7 @@
       el.setAttribute(name, value); return true;
     };
     const collectTiles = () => [...requests, ...peers.filter(([, role]) => role === 'peer').map(([el]) => el).filter(el =>
-      !el.hasAttribute('data-hhr-round-medication') && el.querySelector(EMPTY_CARD))]
+      !el.hasAttribute('data-hhr-round-medication') && !byId(el, 'medicationEntrySection') && el.querySelector(EMPTY_CARD))]
       .sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
     const orderTiles = list => {
       const deniedSet = new Set();
@@ -349,7 +349,9 @@
       const folded = compact && showOverview(tiles.length - deniedSet.size, deniedSet.size);
       if (overviewState() !== prevOverview) tilesMutated = true;
       const tileSet = new Set(tiles);
-      for (const tile of placed) if (!tileSet.has(tile)) { release(tile); tilesMutated = true; }
+      for (const tile of new Set([...placed, ...frame.querySelectorAll('[data-hhr-round-tile]')])) {
+        if (!tileSet.has(tile)) { release(tile); tilesMutated = true; }
+      }
       placed = tiles;
       if (attr(frame, 'data-hhr-round-side', side || null)) tilesMutated = true;
       if (applyTileRoles(ordered, deniedSet, tileRoles)) tilesMutated = true;
@@ -407,7 +409,7 @@
         frame.style.removeProperty('--hhr-round-line');
         for (const item of stacks[2] || []) item.style.removeProperty('--hhr-round-under');
       }
-      for (const tile of placed) release(tile);
+      for (const tile of new Set([...placed, ...(frame ? frame.querySelectorAll('[data-hhr-round-tile]') : [])])) release(tile);
       placed = [];
       for (const item of stacks.flat()) item.style.removeProperty('--hhr-round-offset');
       leadCard?.style.removeProperty('--hhr-round-floor');

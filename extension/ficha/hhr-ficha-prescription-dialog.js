@@ -17,13 +17,23 @@
   const PREF_KEY = 'hhr-rx-keep-open-v1';
   const FOREIGN = '[data-hhr-templates-ui],#hhr-prescription-print-modal,.hhr-checklist-dialog,.MuiModal-hidden,[hidden],[aria-hidden="true"]';
   const ERROR_TOAST = '.MuiAlert-standardError,.MuiAlert-filledError,.MuiAlert-outlinedError';
-  const ERROR_TEXT = /(?:error|fall[oó]|no se pudo|inv[aá]lid|obligatori|requerid|complet|rechaz)/i;
+  const SUCCESS_TOAST = '.MuiAlert-standardSuccess,.MuiAlert-filledSuccess,.MuiAlert-outlinedSuccess';
+  const ERROR_TEXT = /(?:error|fall[oó]|no se pudo|inv[aá]lid|obligatori|requerid|incomplet|rechaz|campos?\s+pendientes?)/i;
   const TITLE_RE = /^indicaciones\s*[-–—]\s*f[aá]rmacos$/;
+  const MODIFY_TITLE_RE = /^(?:modificar|editar)\s+(?:indicaci[oó]n(?:es)?|medicamento|f[aá]rmaco|diluci[oó]n)\b/;
+  const RX_FIELD_RE = /^(?:tipo de prescripcion|medicamento|dosis|indicaciones especificas)\b/;
   const AGREGAR_RE = /^agregar$/;
+  const EDIT_SAVE_RE = /^(?:modificar|guardar|actualizar)$/;
   const CLOSE_RE = /^(?:cerrar|minimizar|cancelar|volver|salir)$/;
   const BARE_COUNT_RE = /^\d+\s*\/\s*\d+$/;
   const PAIR_NUM_RE = /^(?:dosis|cada|por|cantidad|volumen)\b/;
   const PAIR_UNIT_RE = /^(?:unidad|frecuencia|tiempo|via)\b/;
+  const WRAPPER_SEL = '.MuiStack-root, .MuiGrid-container, .MuiBox-root';
+  const FIELD_NODE_SEL = '.MuiFormControl-root, .MuiAutocomplete-root, .MuiFormControlLabel-root, [data-hhr-form-footer]';
+  const FORM_FIELD_SEL = 'input:not([type="hidden"]), textarea, select, [role="combobox"], [contenteditable="true"]';
+  const FAB_SEL = '#summarybuttonform button.MuiSpeedDial-fab, button.MuiSpeedDial-fab[aria-label="summary button form"],' +
+    'button.MuiSpeedDial-fab[aria-label="Acciones del resumen"], .MuiSpeedDial-fab';
+  const ARMED_MAX_MS = 15_000;
   const SELECT_LISTBOX_SEL = '.MuiPopover-root [role="listbox"], .MuiMenu-paper [role="listbox"],' +
     ' .MuiPopover-root [role="menu"], .MuiMenu-paper [role="menu"]';
   const { select, words, episodeOf } = globalThis.HhrEloisaMap;
@@ -67,6 +77,7 @@
   let replayingSelectUp = false;
   const trackedPapers = new Set();
   const expandedAnthro = new WeakSet();
+  const dialogWaiters = new Set();
 
   function isPrescriptionDialog(paper) {
     if (!paper || !paper.isConnected || paper.closest(FOREIGN)) return false;
@@ -76,7 +87,22 @@
     const tabKey = tabs.join('|');
     if (tabKey === 'medicamento|dilucion|indicaciones libres' || tabKey.startsWith('medicamento|dilucion')) return true;
     const title = plain(paper.querySelector(select.dialogTitle)?.textContent);
-    return TITLE_RE.test(title) && Boolean(paper.querySelector('form, [role="tablist"], [role="combobox"]'));
+    if (TITLE_RE.test(title) && Boolean(paper.querySelector('form, [role="tablist"], [role="combobox"]'))) return true;
+    if (!MODIFY_TITLE_RE.test(title) || !paper.querySelector('form')) return false;
+    return [...paper.querySelectorAll('.MuiDialogContent-root form label, .MuiDialogContent-root form .MuiInputLabel-root')]
+      .some(el => RX_FIELD_RE.test(plain(el.textContent)));
+  }
+
+  function isEditDialog(paper) {
+    const form = [...paper.querySelectorAll('.MuiDialogContent-root form')].find(f => !f.closest(ANTHRO_SEL));
+    const scope = form || paper.querySelector('.MuiDialogContent-root');
+    if (!scope) return false;
+    const labels = [...scope.querySelectorAll('button')]
+      .filter(b => !b.closest(`[${BAR_ATTR}]`))
+      .map(b => plain(b.textContent));
+    if (labels.some(t => AGREGAR_RE.test(t))) return false;
+    if (labels.some(t => EDIT_SAVE_RE.test(t))) return true;
+    return MODIFY_TITLE_RE.test(plain(paper.querySelector(select.dialogTitle)?.textContent));
   }
 
   function findOpenRxDialog(exclude = null) {
@@ -148,34 +174,23 @@
   }
 
   function showVeil() {
-    if (!compact() || !document.body) return;
-    if (document.getElementById(VEIL_ID)) return;
-    const veil = document.createElement('div');
-    veil.id = VEIL_ID;
-    veil.className = 'hhr-rx-reopen-veil';
+    if (!compact() || !document.body || document.getElementById(VEIL_ID)) return;
+    const veil = Object.assign(document.createElement('div'), { id: VEIL_ID, className: 'hhr-rx-reopen-veil' });
     veil.setAttribute('aria-hidden', 'true');
-    const pill = document.createElement('span');
-    pill.className = 'hhr-rx-reopen-pill';
-    pill.textContent = 'Preparando siguiente indicación…';
-    veil.append(pill);
+    veil.append(Object.assign(document.createElement('span'), { className: 'hhr-rx-reopen-pill', textContent: 'Preparando siguiente indicación…' }));
     document.body.append(veil);
     clearTimeout(veilTimer);
     veilTimer = setTimeout(removeVeil, 2400);
   }
 
-  function resetSession() {
-    session.episode = '';
-    session.path = '';
-    session.count = 0;
-    session.lastLabel = '';
-  }
+  function resetSession() { Object.assign(session, { episode: '', path: '', count: 0, lastLabel: '' }); }
 
   function disarm() {
-    armed = null;
-    pendingSelect = null;
+    armed = pendingSelect = null;
     reopenSeq += 1;
     reopening = false;
     removeVeil();
+    if (dialogWaiters.size) for (const check of [...dialogWaiters]) check();
   }
 
   function findSummaryPrescriptionAction() {
@@ -210,7 +225,9 @@
   function hasNewErrorAlert(existingErrors) {
     for (const alert of document.querySelectorAll(`${ERROR_TOAST}, .MuiSnackbar-root [role="alert"]`)) {
       if (existingErrors?.has(alert) || !visible(alert)) continue;
-      if (alert.matches(ERROR_TOAST) || ERROR_TEXT.test(words(alert))) return true;
+      if (alert.matches(ERROR_TOAST)) return true;
+      if (alert.matches(`${SUCCESS_TOAST}, [data-hhr-pending-changes], .MuiSnackbarContent-root`)) continue;
+      if (ERROR_TEXT.test(words(alert))) return true;
     }
     return false;
   }
@@ -223,6 +240,7 @@
       const finish = value => {
         if (done) return;
         done = true;
+        dialogWaiters.delete(check);
         stop();
         clearTimeout(timer);
         resolve(value);
@@ -232,6 +250,7 @@
         const found = findOpenRxDialog(exclude);
         if (found) finish(found);
       };
+      dialogWaiters.add(check);
       const stop = globalThis.HhrDomObserverHub?.watchBodyChildren
         ? globalThis.HhrDomObserverHub.watchBodyChildren(check)
         : (() => {
@@ -268,98 +287,82 @@
   function ensureBar(paper) {
     let bar = paper.querySelector(`:scope > [${BAR_ATTR}]`);
     if (!bar) {
-      bar = document.createElement('div');
-      bar.className = 'hhr-rx-bar';
+      bar = Object.assign(document.createElement('div'), { className: 'hhr-rx-bar' });
       bar.setAttribute(BAR_ATTR, '1');
-      const label = document.createElement('label');
-      label.className = 'hhr-rx-keep';
-      const checkbox = document.createElement('input');
-      checkbox.type = 'checkbox';
-      checkbox.className = 'hhr-rx-keep-input';
-      checkbox.checked = keepOpen;
+      const label = Object.assign(document.createElement('label'), { className: 'hhr-rx-keep' });
+      const checkbox = Object.assign(document.createElement('input'), { type: 'checkbox', className: 'hhr-rx-keep-input', checked: keepOpen });
       checkbox.addEventListener('change', () => {
         keepOpen = checkbox.checked;
         saveKeepPref(keepOpen);
         if (!keepOpen) armed = null;
         renderBarState(bar, paper);
       });
-      const text = document.createElement('span');
-      text.textContent = 'Seguir agregando';
-      label.append(checkbox, text);
-      const status = document.createElement('span');
-      status.className = 'hhr-rx-status';
+      label.append(checkbox, Object.assign(document.createElement('span'), { textContent: 'Seguir agregando' }));
+      const status = Object.assign(document.createElement('span'), { className: 'hhr-rx-status' });
       status.setAttribute('role', 'status');
       status.setAttribute('aria-live', 'polite');
-      const doneBtn = document.createElement('button');
-      doneBtn.type = 'button';
-      doneBtn.className = 'hhr-rx-done';
-      doneBtn.textContent = 'Listo';
-      doneBtn.addEventListener('click', () => {
-        disarm();
-        resetSession();
-        findCloseButton(paper)?.click();
-      });
+      const doneBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'hhr-rx-done', textContent: 'Listo' });
+      doneBtn.addEventListener('click', () => { disarm(); resetSession(); findCloseButton(paper)?.click(); });
       bar.append(label, status, doneBtn);
       paper.append(bar);
     }
     renderBarState(bar, paper);
   }
 
+  async function openFromSummary(state, seq, timeoutMs) {
+    let opened = findOpenRxDialog(state.paper);
+    if (opened) return opened;
+    let action = findSummaryPrescriptionAction();
+    if (action && !action.closest('.MuiSpeedDial-actionsClosed')) {
+      action.click();
+      opened = await waitForDialog(state.paper, timeoutMs, seq);
+      if (opened || seq !== reopenSeq) return opened;
+    }
+    const fab = document.querySelector(FAB_SEL);
+    if (fab && !fab.disabled) {
+      if (fab.getAttribute('aria-expanded') !== 'true') { fab.click(); await waitMs(120); }
+      if (seq !== reopenSeq) return null;
+      if ((opened = findOpenRxDialog(state.paper))) return opened;
+      if ((action = findSummaryPrescriptionAction())) {
+        action.click();
+        if ((opened = await waitForDialog(state.paper, 1600, seq))) return opened;
+      }
+      if (fab.isConnected && fab.getAttribute('aria-expanded') === 'true') fab.click();
+    } else if (action) {
+      action.click();
+      return waitForDialog(state.paper, timeoutMs, seq);
+    }
+    return null;
+  }
+
   async function reopenAfterSubmit(state) {
     if (reopening) return;
     reopening = true;
     const seq = ++reopenSeq;
+    const canContinue = () => seq === reopenSeq && compact() && keepOpen &&
+      episodeOf(location) === state.episode && location.pathname === state.path && !hasNewErrorAlert(state.existingErrors);
     try {
       await waitMs(60);
-      if (seq !== reopenSeq || !compact() || !keepOpen) return;
-      if (episodeOf(location) !== state.episode || location.pathname !== state.path) return;
-      if (hasNewErrorAlert(state.existingErrors)) return;
-      if (findOpenRxDialog(state.paper)) return;
-
+      if (!canContinue() || findOpenRxDialog(state.paper)) return;
       showVeil();
-      let fresh = null;
-      if (state.source === 'discharge') {
+      const openOnce = async timeoutMs => {
+        if (state.source !== 'discharge') return openFromSummary(state, seq, timeoutMs);
         const trigger = findDischargePrescriptionTrigger();
-        if (trigger) {
-          trigger.click();
-          fresh = await waitForDialog(state.paper, 1800, seq);
-        }
-      } else {
-        let action = findSummaryPrescriptionAction();
-        if (action) {
-          action.click();
-          fresh = await waitForDialog(state.paper, 450, seq);
-        }
-        if (!fresh && seq === reopenSeq) {
-          const fabSel = '#summarybuttonform button.MuiSpeedDial-fab, button.MuiSpeedDial-fab[aria-label="summary button form"],' +
-            'button.MuiSpeedDial-fab[aria-label="Acciones del resumen"], .MuiSpeedDial-fab';
-          const fab = document.querySelector(fabSel);
-          if (fab && !fab.disabled) {
-            fab.click();
-            await waitMs(120);
-            action = findSummaryPrescriptionAction();
-            if (action && seq === reopenSeq) {
-              action.click();
-              fresh = await waitForDialog(state.paper, 1800, seq);
-            }
-          }
-        }
-      }
+        if (!trigger) return null;
+        trigger.click();
+        return waitForDialog(state.paper, 1800, seq);
+      };
+      let fresh = await openOnce(700);
+      if (!fresh && canContinue()) { await waitMs(240); if (canContinue()) fresh = await openOnce(1400); }
       if (!fresh || seq !== reopenSeq || !compact() || episodeOf(location) !== state.episode) return;
       const sameSession = session.episode === state.episode && session.path === state.path;
-      session.episode = state.episode;
-      session.path = state.path;
-      session.count = (sameSession ? session.count : 0) + 1;
-      session.lastLabel = state.itemLabel;
+      Object.assign(session, { episode: state.episode, path: state.path, count: (sameSession ? session.count : 0) + 1, lastLabel: state.itemLabel });
       removeVeil();
       globalThis.HhrFichaDialogs?.scan?.();
       if (state.tabIndex > 0) {
         const tabs = [...fresh.querySelectorAll('.MuiTabs-root [role="tab"]')];
         const targetTab = tabs.find(t => plain(t.textContent) === state.tabLabel) || tabs[state.tabIndex];
-        if (targetTab && targetTab.getAttribute('aria-selected') !== 'true') {
-          targetTab.click();
-          await waitFrame();
-        }
+        if (targetTab && targetTab.getAttribute('aria-selected') !== 'true') { targetTab.click(); await waitFrame(); }
       }
       await waitFrame();
       if (fresh.isConnected && seq === reopenSeq) {
@@ -368,10 +371,7 @@
         focusPrimaryField(fresh);
       }
     } finally {
-      if (seq === reopenSeq) {
-        reopening = false;
-        removeVeil();
-      }
+      if (seq === reopenSeq) { reopening = false; removeVeil(); }
     }
   }
 
@@ -413,15 +413,33 @@
     }
   }
 
+  function resolveGridHost(form) {
+    const shells = [];
+    let host = form;
+    for (let depth = 0; depth < 3; depth += 1) {
+      const nonFooter = [...host.children].filter(el => !el.matches('[data-hhr-form-footer]') && !el.querySelector('[data-hhr-form-footer]'));
+      if (nonFooter.length !== 1) break;
+      const candidate = nonFooter[0];
+      if (!candidate.matches(WRAPPER_SEL) || candidate.matches(FIELD_NODE_SEL)) break;
+      const childCount = candidate.children.length;
+      const typeAndDrug = childCount === 2 && isPrescriptionType(candidate.children[0]) && isMedication(candidate.children[1]);
+      const wrapsAnother = childCount === 1 && candidate.firstElementChild.matches(WRAPPER_SEL) &&
+        !candidate.firstElementChild.matches(FIELD_NODE_SEL);
+      if (childCount < 3 && !typeAndDrug && !wrapsAnother) break;
+      shells.push(host);
+      host = candidate;
+    }
+    return { gridHost: host, shells };
+  }
+
   function markFormStructure(form) {
-    marks.set(form, 'data-hhr-rx-form', '1');
-    const nonFooter = [...form.children].filter(el => !el.matches('[data-hhr-form-footer]') && !el.querySelector('[data-hhr-form-footer]'));
-    const gridHost = nonFooter.length === 1 && nonFooter[0].matches('.MuiStack-root, .MuiGrid-container') &&
-      nonFooter[0].children.length >= 3 ? nonFooter[0] : form;
-    if (gridHost !== form) marks.set(gridHost, 'data-hhr-rx-form', '1');
+    const { gridHost, shells } = resolveGridHost(form);
+    for (const shell of shells) marks.set(shell, 'data-hhr-rx-form-shell', '1');
+    marks.set(gridHost, 'data-hhr-rx-form', '1');
 
     for (const container of form.querySelectorAll('.MuiStack-root, .MuiGrid-container, .MuiBox-root, .MuiFormGroup-root')) {
-      if (container === gridHost || container.matches('[data-hhr-form-footer]') || container.closest('[data-hhr-form-footer]')) continue;
+      if (container === gridHost || shells.includes(container) ||
+          container.matches('[data-hhr-form-footer]') || container.closest('[data-hhr-form-footer]')) continue;
       const kids = [...container.children];
       if (kids.length < 2) continue;
       const formControls = container.querySelectorAll('.MuiFormControl-root');
@@ -474,6 +492,11 @@
     }
 
     const hostKids = [...gridHost.children];
+    const lastKid = gridHost !== form ? hostKids.at(-1) : null;
+    if (lastKid && !lastKid.matches('[data-hhr-form-footer]') && !lastKid.matches(FORM_FIELD_SEL) &&
+        lastKid.querySelector('button.MuiButton-root') && !lastKid.querySelector(FORM_FIELD_SEL)) {
+      marks.set(lastKid, 'data-hhr-rx-footer', '1');
+    }
     const pairedSwitches = new WeakSet();
     for (let i = 0; i < hostKids.length; i += 1) {
       const child = hostKids[i];
@@ -546,7 +569,7 @@
 
   function checkArmedClose(activePapers) {
     if (!armed) return;
-    if (Date.now() - armed.at > 10_000 || !compact() || episodeOf(location) !== armed.episode || location.pathname !== armed.path) {
+    if (Date.now() - armed.at > ARMED_MAX_MS || !compact() || episodeOf(location) !== armed.episode || location.pathname !== armed.path) {
       armed = null; return;
     }
     if (activePapers.has(armed.paper) && armed.paper.isConnected && !armed.paper.closest(FOREIGN)) return;
@@ -558,16 +581,19 @@
   function syncAll(papers) {
     marks.begin();
     const active = new Set();
+    const barOwners = new Set();
     if (compact()) {
       for (const paper of papers || []) {
         if (!isPrescriptionDialog(paper)) continue;
         active.add(paper); trackedPapers.add(paper);
-        markDialogStructure(paper); ensureBar(paper);
+        markDialogStructure(paper);
+        if (!isEditDialog(paper)) { barOwners.add(paper); ensureBar(paper); }
       }
     }
-    for (const bar of document.querySelectorAll(`[${BAR_ATTR}]`)) if (!active.has(bar.parentElement)) bar.remove();
+    for (const bar of document.querySelectorAll(`[${BAR_ATTR}]`)) if (!barOwners.has(bar.parentElement)) bar.remove();
     for (const paper of [...trackedPapers]) if (!active.has(paper)) trackedPapers.delete(paper);
     marks.end();
+    if (dialogWaiters.size) for (const check of [...dialogWaiters]) check();
     checkArmedClose(active);
     if (!active.size && !armed && !reopening) resetSession();
   }
@@ -578,7 +604,7 @@
   }
 
   function armSubmit(paper) {
-    if (!compact() || !keepOpen || !isPrescriptionDialog(paper)) return;
+    if (!compact() || !keepOpen || !isPrescriptionDialog(paper) || isEditDialog(paper)) return;
     const episode = episodeOf(location);
     if (!episode) return;
     const { index: tabIndex, label: tabLabel } = activeTabOf(paper);
@@ -621,15 +647,17 @@
     pendingSelect = { combo, x: event.clientX, y: event.clientY, at: Date.now(), suppressClickUntil: 0 };
   }, sig(true));
 
-  window.addEventListener('pointerup', event => {
-    if (replayingSelectUp || !pendingSelect || !compact()) return;
-    const listbox = findVisibleSelectListbox();
-    if (!listbox) return;
+  const isStationaryRelease = (event, listbox) => {
     const dt = Date.now() - pendingSelect.at;
     const moved = Math.hypot(event.clientX - pendingSelect.x, event.clientY - pendingSelect.y);
     const inListbox = Boolean(listbox.contains(event.target));
-    const stationary = (!inListbox && moved <= 8 && dt <= 900) || (inListbox && moved <= 6 && dt <= 450);
-    if (stationary && !pendingSelect.combo.contains(event.target)) {
+    return (!inListbox && moved <= 8 && dt <= 900) || (inListbox && moved <= 6 && dt <= 450);
+  };
+
+  window.addEventListener('pointerup', event => {
+    if (replayingSelectUp || !pendingSelect || !compact()) return;
+    const listbox = findVisibleSelectListbox();
+    if (listbox && isStationaryRelease(event, listbox) && !pendingSelect.combo.contains(event.target)) {
       event.preventDefault();
       event.stopImmediatePropagation();
     }
@@ -638,15 +666,9 @@
   window.addEventListener('mouseup', event => {
     if (replayingSelectUp || !pendingSelect || !compact()) return;
     const listbox = findVisibleSelectListbox();
-    if (!listbox) { pendingSelect = null; return; }
-    const dt = Date.now() - pendingSelect.at;
-    const moved = Math.hypot(event.clientX - pendingSelect.x, event.clientY - pendingSelect.y);
-    const inListbox = Boolean(listbox.contains(event.target));
-    const onCombo = Boolean(pendingSelect.combo.contains(event.target));
-    const stationary = (!inListbox && moved <= 8 && dt <= 900) || (inListbox && moved <= 6 && dt <= 450);
-    if (!stationary) { pendingSelect = null; return; }
+    if (!listbox || !isStationaryRelease(event, listbox)) { pendingSelect = null; return; }
     pendingSelect.suppressClickUntil = Date.now() + 180;
-    if (!onCombo) {
+    if (!pendingSelect.combo.contains(event.target)) {
       event.preventDefault();
       event.stopImmediatePropagation();
       replayingSelectUp = true;
@@ -655,9 +677,7 @@
           bubbles: true, cancelable: true, composed: true, button: 0,
           clientX: event.clientX, clientY: event.clientY,
         }));
-      } finally {
-        replayingSelectUp = false;
-      }
+      } finally { replayingSelectUp = false; }
     }
   }, sig(true));
 

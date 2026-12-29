@@ -1392,3 +1392,35 @@ it('falls back to unique settled card titles without extra layout reads and reje
     styleSpy.mockRestore();
   }
 });
+
+it('protege #medicationEntrySection envuelto y libera data-hhr-round-tile huérfano al poblarse Indicaciones Libres (DEC-183)', () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{ width: 120, height: 24 }]);
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, right: 600, bottom: 24, width: 120, height: 24 });
+  const desktop = globalThis.HhrFichaRoundLayout.create();
+  try {
+    document.body.innerHTML = '<main><div class="MuiGrid-container">' +
+      slot('observationEntrySection', 'Nota') +
+      slot('shiftChangeEntrySection', '<textarea></textarea>') +
+      slot('vitalSignsEntry', 'Signos') +
+      '<div class="MuiGrid-item"><div class="bridge-wrapper"><section id="medicationEntrySection"><div data-hhr-reading="status-card"><p data-hhr-reading="status-message">Sin registros</p></div></section></div></div>' +
+      '<div class="MuiGrid-item" id="free-slot" data-hhr-round-tile="item"><section id="freeIndicationEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><table><tbody><tr><td>Control cada 4 h</td></tr></tbody></table></div></div></section></div>' +
+      '</div></main>';
+    const main = document.querySelector('main');
+    desktop.refresh(main);
+
+    const medPeer = main.querySelector('#medicationEntrySection').closest('[data-hhr-round="peer"]');
+    expect(medPeer).not.toBeNull();
+    expect(medPeer.hasAttribute('data-hhr-round-medication')).toBe(true);
+    expect(medPeer.hasAttribute('data-hhr-round-tile')).toBe(false);
+
+    const freeSlot = document.getElementById('free-slot');
+    expect(freeSlot.hasAttribute('data-hhr-round-tile')).toBe(false);
+    expect(freeSlot.style.getPropertyValue('--hhr-round-tile')).toBe('');
+  } finally {
+    desktop.clear();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  }
+});

@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.949
+
+- Corrección estructural del modal **«Indicaciones - Fármacos»** y estabilidad completa al modificar y guardar indicaciones (`DEC-183`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):
+  - **Cero colapso del formulario ni superposición de «Agregar» sobre «Medicamento» (`ficha/hhr-ficha-prescription-dialog.js`, `ficha/hhr-ficha-evolution-workspace.css`):** separa las envolturas exteriores del `<form>` (`data-hhr-rx-form-shell="1"`, columna flex al 100 %) de la grilla de 12 columnas (`data-hhr-rx-form="1"` únicamente sobre el `gridHost` resuelto hasta 3 niveles) y añade respaldo `:where([data-hhr-rx-form] > *) { grid-column: 1 / -1; }` y `[data-hhr-rx-footer="1"]`, cubriendo formularios planos o anidados en todas las pestañas y en modo modificación.
+  - **Reapertura estable y separación limpia entre Agregar y Modificar (`ficha/hhr-ficha-prescription-dialog.js`, `ficha/hhr-ficha-loading-dom.js`):** detecta diálogos de edición/modificación (`Modificar`/`Guardar`/`Actualizar` sin `Agregar`) para mantener el diseño compacto sin montar la barra «Seguir agregando» ni rearmar reapertura; excluye toasts de éxito (`MuiAlert-*Success`, sin falso positivo en «completada») y `[data-hhr-pending-changes]` al validar errores; soporta portales reutilizados `.MuiDialog-root.MuiModal-hidden`, abre el SpeedDial cerrado con un reintento limpio si Eloísa remonta acciones tras guardar y precalienta `ficha-reference` al pulsar `⋮` o ítems de menú en Fármacos e Indicaciones libres.
+  - **Protección de tarjetas de indicaciones en el Resumen (`ficha/hhr-ficha-round-map.js`, `ficha/hhr-ficha-round-layout.js`):** reconoce `#medicationEntrySection` incluso bajo contenedores puente (`closest('[data-hhr-round="peer"]')`), excluye Fármacos de tiles vacíos y barre cualquier `data-hhr-round-tile` huérfano (`visibility: hidden`) en el marco al repoblarse secciones de indicaciones tras guardar.
+
 ## 0.48.948
 
 - Unificación total del ritmo de movimiento en Centro HHR, cierre de la trampa `border-color` en controles hermanos y cobertura `worklist-table` en cambios lentos de pestañas internas de listas (`DEC-182`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):

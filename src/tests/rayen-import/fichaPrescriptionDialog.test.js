@@ -421,4 +421,174 @@ describe('rediseño compacto y modo continuo de «Indicaciones - Fármacos» (DE
     expect(styleSpy).not.toHaveBeenCalled();
     expect(qsaSpy).not.toHaveBeenCalled();
   });
+
+  it('separa la envoltura del formulario de la grilla de 12 columnas en formularios anidados de uno o dos niveles (DEC-183)', () => {
+    const buildNested = doubleWrapped => {
+      const inner = `
+        <div class="MuiStack-root" id="nested-host">
+          <div class="MuiStack-root" id="nested-type">
+            <div class="MuiFormControl-root"><label class="MuiInputLabel-root">Tipo de prescripción</label><div class="MuiSelect-select" role="combobox">Estándar</div></div>
+            <label class="MuiFormControlLabel-root"><span class="MuiSwitch-root"><input type="checkbox"></span><span class="MuiFormControlLabel-label">Todos</span></label>
+          </div>
+          <div class="MuiFormControl-root" id="nested-drug"><label class="MuiInputLabel-root">Medicamento *</label><div class="MuiOutlinedInput-root"><input value=""></div></div>
+          <label class="MuiFormControlLabel-root"><span class="MuiSwitch-root"><input type="checkbox"></span><span class="MuiFormControlLabel-label">Medicamento externo al hospital</span></label>
+          <div class="MuiFormControl-root"><label class="MuiInputLabel-root">Indicaciones específicas</label><textarea></textarea></div>
+        </div>`;
+      const body = doubleWrapped ? `<div class="MuiBox-root" id="mid-shell">${inner}</div>` : inner;
+      return `<div class="MuiDialog-root MuiModal-root"><div class="MuiDialog-container">
+        <div class="MuiPaper-root MuiDialog-paper" role="dialog" aria-labelledby="form-dialog-title">
+          <div class="MuiStack-root"><h2 class="MuiDialogTitle-root" id="form-dialog-title">Indicaciones - Fármacos</h2>
+            <div class="MuiStack-root"><button type="button" class="MuiIconButton-root" aria-label="Cerrar">×</button></div></div>
+          <div class="MuiDialogContent-root"><div class="MuiStack-root">
+            <div class="MuiTabs-root"><div role="tablist">
+              <button class="MuiTab-root Mui-selected" role="tab" aria-selected="true">Medicamento</button>
+              <button class="MuiTab-root" role="tab" aria-selected="false">Dilución</button>
+              <button class="MuiTab-root" role="tab" aria-selected="false">Indicaciones Libres</button>
+            </div></div>
+            <form class="MuiBox-root" id="outer-form">${body}
+              <div class="MuiBox-root" id="nested-footer"><button type="submit" class="MuiButton-root MuiButton-contained">Agregar</button></div>
+            </form>
+          </div></div>
+        </div></div></div>`;
+    };
+
+    for (const doubleWrapped of [false, true]) {
+      document.body.innerHTML = '<main><section id="medicationEntrySection"></section></main>' + buildNested(doubleWrapped);
+      globalThis.HhrFichaDialogs.scan();
+
+      const outerForm = document.getElementById('outer-form');
+      const gridHost = document.getElementById('nested-host');
+      const footer = document.getElementById('nested-footer');
+      expect(outerForm.getAttribute('data-hhr-rx-form-shell')).toBe('1');
+      expect(outerForm.hasAttribute('data-hhr-rx-form')).toBe(false);
+      if (doubleWrapped) {
+        const mid = document.getElementById('mid-shell');
+        expect(mid.getAttribute('data-hhr-rx-form-shell')).toBe('1');
+        expect(mid.hasAttribute('data-hhr-rx-form')).toBe(false);
+      }
+      expect(gridHost.getAttribute('data-hhr-rx-form')).toBe('1');
+      expect(document.getElementById('nested-type').getAttribute('data-hhr-rx-slot')).toBe('type');
+      expect(document.getElementById('nested-drug').getAttribute('data-hhr-rx-slot')).toBe('drug');
+      expect(footer.hasAttribute('data-hhr-form-footer')).toBe(true);
+      expect(gridHost.contains(footer)).toBe(false);
+    }
+  });
+
+  it('mantiene el estilo compacto en modo edición/modificación sin montar «Seguir agregando» ni reabrir al guardar (DEC-183)', async () => {
+    const reopenSpy = vi.fn();
+    buildSpeedDial(reopenSpy);
+
+    const buildEditModal = (title, action) => `
+      <div class="MuiDialog-root MuiModal-root"><div class="MuiDialog-container">
+        <div class="MuiPaper-root MuiDialog-paper" role="dialog" aria-labelledby="edit-title">
+          <div class="MuiStack-root"><h2 class="MuiDialogTitle-root" id="edit-title">${title}</h2>
+            <div class="MuiStack-root"><button type="button" class="MuiIconButton-root" aria-label="Cerrar">×</button></div></div>
+          <div class="MuiDialogContent-root"><div class="MuiStack-root">
+            <form class="MuiStack-root" id="edit-form">
+              <div class="MuiStack-root"><div class="MuiFormControl-root"><label class="MuiInputLabel-root">Tipo de prescripción</label><div class="MuiSelect-select" role="combobox">Estándar</div></div>
+                <label class="MuiFormControlLabel-root"><span class="MuiSwitch-root"><input type="checkbox"></span><span class="MuiFormControlLabel-label">Todos</span></label></div>
+              <div class="MuiFormControl-root"><label class="MuiInputLabel-root">Medicamento *</label><div class="MuiOutlinedInput-root"><input value="Paracetamol 500 mg"></div></div>
+              <div class="MuiFormControl-root"><label class="MuiInputLabel-root">Indicaciones específicas</label><textarea>Cada 8 horas</textarea></div>
+              <div class="MuiBox-root"><button type="submit" class="MuiButton-root MuiButton-contained">${action}</button></div>
+            </form>
+          </div></div>
+        </div></div></div>`;
+
+    for (const [title, action] of [['Indicaciones - Fármacos', 'Guardar'], ['Modificar medicamento', 'Modificar']]) {
+      document.body.innerHTML = '<main><section id="medicationEntrySection"></section></main>';
+      buildSpeedDial(reopenSpy);
+      document.body.insertAdjacentHTML('beforeend', buildEditModal(title, action));
+      globalThis.HhrFichaDialogs.scan();
+
+      const paper = document.querySelector('.MuiDialog-paper');
+      expect(paper.getAttribute('data-hhr-rx-dialog')).toBe('summary');
+      expect(paper.querySelector('[data-hhr-rx-form="1"]')).not.toBeNull();
+      expect(paper.querySelector('[data-hhr-rx-bar]')).toBeNull();
+
+      document.getElementById('edit-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      paper.closest('.MuiDialog-root').remove();
+      globalThis.HhrFichaDialogs.scan();
+      await vi.advanceTimersByTimeAsync(500);
+      expect(reopenSpy).not.toHaveBeenCalled();
+    }
+  });
+
+  it('no aborta la reapertura ante avisos de éxito ni ante la barra de cambios pendientes (DEC-183)', async () => {
+    let opens = 0;
+    const mountModal = () => {
+      opens += 1;
+      document.body.insertAdjacentHTML('beforeend', buildRxModal({ drug: 'Amoxicilina 500 mg' }));
+      globalThis.HhrFichaDialogs.scan();
+    };
+    buildSpeedDial(mountModal);
+    mountModal();
+
+    document.querySelectorAll('form')[1].dispatchEvent(new Event('submit', { bubbles: true }));
+    document.querySelector('.MuiDialog-root').remove();
+
+    const successToast = document.createElement('div');
+    successToast.className = 'MuiSnackbar-root';
+    successToast.innerHTML = '<div class="MuiAlert-root MuiAlert-standardSuccess" role="alert">Indicación completada correctamente</div>';
+    successToast.firstElementChild.getClientRects = () => [{ width: 140, height: 32 }];
+    const pendingBar = document.createElement('div');
+    pendingBar.className = 'MuiSnackbar-root';
+    pendingBar.innerHTML = '<div class="MuiSnackbarContent-root" role="alert" data-hhr-pending-changes="1">Cambios pendientes</div>';
+    pendingBar.firstElementChild.getClientRects = () => [{ width: 220, height: 36 }];
+    document.body.append(successToast, pendingBar);
+
+    globalThis.HhrFichaDialogs.scan();
+    await vi.advanceTimersByTimeAsync(120);
+    expect(opens).toBe(2);
+    expect(document.querySelector('.MuiDialog-paper')).not.toBeNull();
+  });
+
+  it('abre el SpeedDial cerrado, reintenta si Eloísa remonta acciones y detecta portales reutilizados con MuiModal-hidden (DEC-183)', async () => {
+    document.body.insertAdjacentHTML('beforeend', buildRxModal({ drug: 'Ketoprofeno 100 mg' }));
+    const dialogRoot = document.querySelector('.MuiDialog-root');
+    globalThis.HhrFichaDialogs.scan();
+
+    // Simula un SpeedDial inicialmente desmontado durante el refresco y luego montado cerrado,
+    // abriendo el mismo portal .MuiDialog-root reutilizado (retirando .MuiModal-hidden).
+    const mountClosedSpeedDial = () => {
+      const wrap = document.createElement('div');
+      wrap.className = 'MuiSpeedDial-root';
+      wrap.innerHTML = `<button type="button" class="MuiSpeedDial-fab" aria-expanded="false">+</button>
+        <div id="summarybuttonform-actions" class="MuiSpeedDial-actions MuiSpeedDial-actionsClosed" role="menu">
+          <span id="summarybuttonform-action-9" class="MuiSpeedDialAction-staticTooltip">
+            <span id="summarybuttonform-action-9-label" class="MuiSpeedDialAction-staticTooltipLabel">Indicaciones - Fármacos</span>
+            <button type="button" role="menuitem" aria-labelledby="summarybuttonform-action-9-label">IF</button>
+          </span></div>`;
+      const fab = wrap.querySelector('.MuiSpeedDial-fab');
+      const actions = wrap.querySelector('.MuiSpeedDial-actions');
+      const actionBtn = wrap.querySelector('[role="menuitem"]');
+      fab.addEventListener('click', () => {
+        const nextOpen = fab.getAttribute('aria-expanded') !== 'true';
+        fab.setAttribute('aria-expanded', String(nextOpen));
+        actions.classList.toggle('MuiSpeedDial-actionsClosed', !nextOpen);
+      });
+      actionBtn.addEventListener('click', () => {
+        if (actions.classList.contains('MuiSpeedDial-actionsClosed')) return;
+        dialogRoot.classList.remove('MuiModal-hidden');
+        dialogRoot.removeAttribute('aria-hidden');
+        // Eloísa monta un nuevo paper dentro del mismo portal reutilizado sin agregar hijos a body.
+        dialogRoot.innerHTML = buildRxModal({ drug: '' }).replace(/^[\s\S]*?<div class="MuiDialog-container">/, '<div class="MuiDialog-container">').replace(/<\/div>\s*$/, '');
+        globalThis.HhrFichaDialogs.scan();
+      });
+      document.body.append(wrap);
+    };
+
+    dialogRoot.querySelectorAll('form')[1].dispatchEvent(new Event('submit', { bubbles: true }));
+    dialogRoot.classList.add('MuiModal-hidden');
+    dialogRoot.setAttribute('aria-hidden', 'true');
+    globalThis.HhrFichaDialogs.scan();
+
+    // El SpeedDial vuelve a montarse tras el guardado (~150 ms) durante el reintento.
+    setTimeout(mountClosedSpeedDial, 150);
+    await vi.advanceTimersByTimeAsync(700);
+
+    expect(dialogRoot.classList.contains('MuiModal-hidden')).toBe(false);
+    const freshPaper = dialogRoot.querySelector('.MuiDialog-paper');
+    expect(freshPaper).not.toBeNull();
+    expect(freshPaper.querySelector('.hhr-rx-status').textContent).toContain('Agregado: Ketoprofeno 100 mg');
+  });
 });

@@ -279,6 +279,42 @@ async function captureDischarge(browser, assets, directory, verifyWorktree) {
         assert.ok(wide.fits && wide.labels, 'Indicaciones cabe con una letra más ancha: ' + JSON.stringify(wide));
       }
       if (width === 1440) {
+        // Verifica el mismo modal con campos anidados dentro de un MuiStack-root separado del pie (estructura real de Eloísa, DEC-183).
+        await page.evaluate(html => {
+          document.querySelector('.fixture-rx').remove();
+          document.body.insertAdjacentHTML('beforeend', html);
+          window.fichaFixture.refresh();
+        }, dischargeDialog('Indicaciones Libres', { nested: true }));
+        await settle(page);
+        await page.screenshot({path:path.join(directory, '1440-alta-indicaciones-anidado.png')});
+        const nestedGeom = await page.getByRole('dialog').evaluate(paper => {
+          const box = el => { const r = el.getBoundingClientRect(); return { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom), width: Math.round(r.width), height: Math.round(r.height) }; };
+          const form = paper.querySelector('#drug')?.closest('form');
+          const typeSlot = paper.querySelector('[data-hhr-rx-slot="type"]');
+          const drugSlot = paper.querySelector('[data-hhr-rx-slot="drug"]');
+          const notes = paper.querySelector('#comments')?.closest('.MuiFormControl-root');
+          const footer = paper.querySelector('[data-hhr-form-footer]');
+          const addBtn = footer?.querySelector('button');
+          return {
+            shell: form?.getAttribute('data-hhr-rx-form-shell'),
+            formGrid: form?.hasAttribute('data-hhr-rx-form'),
+            type: typeSlot && box(typeSlot),
+            drug: drugSlot && box(drugSlot),
+            notes: notes && box(notes),
+            footer: footer && box(footer),
+            addBtn: addBtn && box(addBtn),
+          };
+        });
+        assert.ok(
+          nestedGeom.shell === '1' && !nestedGeom.formGrid &&
+          nestedGeom.type?.width >= 200 && nestedGeom.drug?.width >= 300 &&
+          nestedGeom.drug.left >= nestedGeom.type.right - 2 &&
+          nestedGeom.notes?.width >= 550 && nestedGeom.footer?.width >= 550 &&
+          nestedGeom.footer.top >= nestedGeom.notes.bottom &&
+          nestedGeom.addBtn.top >= nestedGeom.drug.bottom,
+          'Indicaciones - Fármacos con formulario anidado conserva todo el ancho y nunca superpone Agregar sobre Medicamento (DEC-183): ' + JSON.stringify(nestedGeom)
+        );
+
         await page.evaluate(({secondary, popper}) => {
           document.querySelector('.fixture-rx').remove();
           document.body.insertAdjacentHTML('beforeend', secondary + popper);
