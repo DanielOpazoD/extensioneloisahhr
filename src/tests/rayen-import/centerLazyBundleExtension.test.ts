@@ -80,6 +80,7 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
         HhrPrescriptionCenterRuntime: {},
         HhrHospitalizedDocumentsCenterRuntime: {},
         HhrLabCenterRuntime: {},
+        HhrAntecedentsCenterRuntime: {},
         HhrRequestForms: {},
         HhrLabViewer: {},
       })
@@ -275,16 +276,23 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
     expect(document.getElementById('hhr-prescription-print-styles')).toBeNull();
     expect(bar.shadowRoot?.querySelector('.hhr-ops-connection-dot')).not.toBeNull();
 
+    bar.shadowRoot?.querySelector<HTMLButtonElement>('.hhr-ops-antecedents')?.click();
     bar.shadowRoot?.querySelector<HTMLButtonElement>('.hhr-ops-recipes')?.click();
     bar.shadowRoot?.querySelector<HTMLButtonElement>('.hhr-ops-session')?.click();
     expect(openCenterModule).toHaveBeenNthCalledWith(
       1,
+      'antecedents',
+      '141121',
+      bar.shadowRoot?.querySelector('.hhr-ops-antecedents')
+    );
+    expect(openCenterModule).toHaveBeenNthCalledWith(
+      2,
       'recipes',
       '141121',
       bar.shadowRoot?.querySelector('.hhr-ops-recipes')
     );
     expect(openCenterModule).toHaveBeenNthCalledWith(
-      2,
+      3,
       'connection',
       '141121',
       bar.shadowRoot?.querySelector('.hhr-ops-session')

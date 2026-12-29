@@ -1796,4 +1796,55 @@ describe('armonía de transiciones en listas de trabajo: F5 sin destello gris, w
       history.replaceState({}, '', prevPath);
     }
   });
+
+  it('cubre recarga masiva post-firma cuando hay >=2 tarjetas skeleton aunque Observaciones ya tenga textarea y dispara hhr:ficha-stage-settled (DEC-188)', () => {
+    vi.useFakeTimers();
+    const prevPath = location.pathname;
+    history.replaceState({}, '', '/dashboard/encounter-list/880');
+    let localStage = null;
+    const settledEvents = [];
+    const onSettled = event => settledEvents.push({
+      detail: event.detail,
+      loadingAttrDuringEvent: document.documentElement.getAttribute('data-hhr-ficha-loading'),
+    });
+    document.addEventListener('hhr:ficha-stage-settled', onSettled);
+    try {
+      document.documentElement.dataset.hhrFichaTheme = 'compact';
+      document.body.innerHTML =
+        '<header id="menu-app-bar-element" data-hhr-patient-header="" data-hhr-ops-header="">' +
+        '<div class="MuiToolbar-root"><div class="MuiStack-root"><p>Paciente Sintético</p></div></div></header>' +
+        '<main><header class="MuiAppBar-root"><div class="MuiTabs-root" data-hhr-ficha-primary="">' +
+        '<button role="tab" id="encounter-event-tab-summary" aria-selected="true">Resumen</button></div></header>' +
+        '<section id="observationEntrySection"><div class="MuiCard-root"><textarea>Nota</textarea></div></section>' +
+        '<section id="diagnosisEntrySection"><div class="MuiCard-root"><span class="MuiSkeleton-root"></span></div></section>' +
+        '<section id="medicationEntrySection"><div class="MuiCard-root"><span class="MuiSkeleton-root"></span></div></section>' +
+        '</main>';
+
+      const main = document.querySelector('main');
+      // Con >=2 tarjetas en skeleton, readReload retorna 'loading' sin ser engañado por el textarea de Observaciones.
+      expect(globalThis.HhrFichaLoadingDom.readReload(main, false, null)).toBe('loading');
+
+      localStage = globalThis.HhrFichaLoadingStage.create({ themes: { cached: () => 'compact' } });
+      localStage.afterWrite();
+      vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.TAB_DEBOUNCE_MS + 20);
+      expect(localStage.isActive()).toBe(true);
+
+      // Al asentarse las tarjetas (0-1 skeletons), libera y emite hhr:ficha-stage-settled ANTES de levantar el velo.
+      document.querySelectorAll('.MuiSkeleton-root').forEach(el => el.remove());
+      expect(globalThis.HhrFichaLoadingDom.readReload(main, false, null)).toBe('ready');
+      localStage.sync();
+      expect(localStage.isActive()).toBe(false);
+      expect(settledEvents).toHaveLength(1);
+      expect(settledEvents[0].detail).toEqual({ kind: 'tab' });
+      expect(settledEvents[0].loadingAttrDuringEvent).toBe('tab-body');
+
+      // Con solo 1 tarjeta skeleton (ej. suspender un fármaco puntual), readReload permanece en calma sin velo global.
+      document.querySelector('#medicationEntrySection .MuiCard-root').innerHTML = '<span class="MuiSkeleton-root"></span>';
+      expect(globalThis.HhrFichaLoadingDom.readReload(main, false, null)).toBe('ready');
+    } finally {
+      document.removeEventListener('hhr:ficha-stage-settled', onSettled);
+      localStage?.dispose();
+      history.replaceState({}, '', prevPath);
+    }
+  });
 });

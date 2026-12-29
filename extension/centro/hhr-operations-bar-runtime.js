@@ -8,6 +8,12 @@
 
   const HOME_SHORTCUTS = Object.freeze([
     {
+      module: 'antecedents',
+      icon: 'antecedents',
+      label: 'Antecedentes clínicos',
+      desc: 'Historial APS, UEA, atención secundaria y visor de urgencia (VIAU).',
+    },
+    {
       module: 'recipes',
       icon: 'recipes',
       label: 'Abrir recetas',
@@ -43,6 +49,13 @@
   ]);
 
   const OPERATIONS_MODULES = Object.freeze([
+    {
+      key: 'antecedents',
+      icon: 'antecedents',
+      tip: 'Antecedentes clínicos',
+      note: 'Historial APS, UEA, secundaria y visor de urgencia (Alt+Shift+A).',
+      aria: 'Abrir antecedentes clínicos',
+    },
     {
       key: 'recipes',
       icon: 'recipes',
@@ -132,10 +145,11 @@
       if (!currentBar || !isActive() || event.defaultPrevented || event.repeat) return;
       if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey) return;
       const key = String(event.key || '').toLowerCase();
+      const isAntecedents = event.code === 'KeyA' || key === 'a';
       const isLab = event.code === 'KeyL' || key === 'l';
       const isRecipes = event.code === 'KeyR' || key === 'r';
       const isReminders = event.code === 'KeyM' || key === 'm';
-      if (!isLab && !isRecipes && !isReminders) return;
+      if (!isAntecedents && !isLab && !isRecipes && !isReminders) return;
       if (isShortcutBlocked(event.target)) return;
       if (isLab && !isLabAvailable()) return;
       if (isReminders && typeof globalThis.HhrFichaReminders?.open !== 'function') return;
@@ -145,7 +159,9 @@
         return;
       }
       const encId = currentBar.dataset.encounterId;
-      if (isLab) {
+      if (isAntecedents) {
+        openCenterModule('antecedents', encId, barPart(currentBar, '.hhr-ops-antecedents'));
+      } else if (isLab) {
         openCenterModule('lab', encId, barPart(currentBar, '.hhr-ops-exams'), 'results');
       } else {
         openCenterModule('recipes', encId, barPart(currentBar, '.hhr-ops-recipes'));
@@ -537,6 +553,9 @@
           <div class="tip" role="tooltip"><strong></strong><span></span></div>
         `;
         const brandButton = shadow.querySelector('.brand');
+        shadow.querySelector('.hhr-ops-antecedents')?.addEventListener('click', () =>
+          openCenterModule('antecedents', bar.dataset.encounterId, shadow.querySelector('.hhr-ops-antecedents'))
+        );
         shadow.querySelector('.hhr-ops-recipes').addEventListener('click', () =>
           openCenterModule('recipes', bar.dataset.encounterId, shadow.querySelector('.hhr-ops-recipes'))
         );

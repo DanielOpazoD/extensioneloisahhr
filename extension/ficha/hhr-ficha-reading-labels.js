@@ -132,7 +132,7 @@
         document.activeElement.blur();
         // The page followed that focus, far down Eloísa's own layout, and would stay there once the
         // summary is laid out. Nobody has scrolled, pressed or typed yet: the summary opens at its top.
-        if (lastInput < born) {
+        if (lastInput < born && !(Number(document.documentElement.getAttribute('data-hhr-keep-scroll')) > Date.now())) {
           const scroller = pageScroller(row);
           if (scroller?.scrollTop) scroller.scrollTop = 0;
         }
@@ -707,6 +707,7 @@
         const first = !seenFields.has(field); seenFields.add(field);
         if (!first || field !== document.activeElement || lastInput >= Math.max(openedAt, summaryReturn) || field.value) continue;
         field.blur();
+        if (Number(document.documentElement.getAttribute('data-hhr-keep-scroll')) > Date.now()) continue;
         const scroller = pageScroller(field);
         if (scroller?.scrollTop) scroller.scrollTop = 0;
       }

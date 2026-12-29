@@ -250,6 +250,19 @@
 
   // A loading button, floating menu or a background refresh of one card must not veil usable content.
   const CARD_PLACEHOLDERS = PANEL_CHROME + ',' + TAB_LOADER;
+  const CARD_RELOAD_SKELETON =
+    CARD_SKELETON + ', .MuiCard-root > .MuiSkeleton-root:first-child, section > .MuiPaper-root > .MuiSkeleton-root:first-child';
+  const countCardSkeletons = main => {
+    if (!main) return 0;
+    let count = 0;
+    for (const bar of main.querySelectorAll(CARD_RELOAD_SKELETON)) {
+      const body = bar.parentElement;
+      if (!body || body.closest(EXCLUDE) || body.querySelector(':scope > :not(.MuiSkeleton-root)')) continue;
+      count += 1;
+      if (count >= 2) return count;
+    }
+    return count;
+  };
   const summaryAvailable = main => hasRealWorklistRow(main, EXCLUDE) ||
     Array.prototype.some.call(main.querySelectorAll('.MuiCardContent-root'), card =>
       !card.closest(EXCLUDE) && (hasVisibleText(card, CARD_PLACEHOLDERS) ||
@@ -263,7 +276,8 @@
       if (hasRealWorklistRow(main) || hasCompactWorklistLoader(main)) return 'ready';
       if (busy || hasVisibleLoader(main, WORKLIST_SKELETON + ', .MuiLinearProgress-root')) return 'loading';
     } else {
-      if (hasVisible(main, ARRIVING, EXCLUDE) || unmarkedRound(main)) return 'loading';
+      // A full post-signature rebuild shows multiple skeleton cards even if one inline form already mounted.
+      if (hasVisible(main, ARRIVING, EXCLUDE) || unmarkedRound(main) || countCardSkeletons(main) >= 2) return 'loading';
       const pending = busy || hasVisible(main, TAB_LOADER, EXCLUDE);
       if (pending) {
         // An estimated-discharge form may already exist among a whole page of placeholders.
@@ -295,7 +309,7 @@
   const localTab = tab => tab?.closest('dialog,[role="dialog"],[role="menu"],[hidden],[inert]');
   const chartSelector = () => globalThis.HhrEloisaMap.select.chartTab;
   const KNOWN_TAB_LABELS = new Set([
-    'resumen', 'antecedentes', 'plan de tratamiento', 'ejecucion de cuidados', 'historial', 'alta',
+    'resumen', 'antecedentes', 'visor ssmo', 'plan de tratamiento', 'ejecucion de cuidados', 'historial', 'alta',
   ]);
   const normalizeTabLabel = value => String(value || '')
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();

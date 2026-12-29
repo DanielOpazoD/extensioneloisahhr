@@ -770,4 +770,90 @@ describe('confirmación y verificación de firma en respuestas reales de Eloísa
       type: types.EVOLUTION_NOTES_REQUEST, encId: '141121', verifyEvent: '55', requireNote: false,
     });
   });
+
+  it('ancla el scroll en suspender/validar/firmar, resetea HhrFichaValidator y acorta el recibo aceptado a 3.5 s (DEC-188)', async () => {
+    vi.useFakeTimers();
+    const prevPath = location.pathname;
+    history.replaceState(null, '', '/dashboard/encounter-list/141121');
+    document.documentElement.dataset.hhrFichaTheme = 'compact';
+    const validatorReset = vi.fn();
+    globalThis.HhrFichaValidator = { reset: validatorReset };
+    document.body.innerHTML =
+      '<main><section id="medicationEntrySection"><div class="MuiCard-root">' +
+      '<button type="button" id="btn-validate">Validar tratamiento</button>' +
+      '<button type="button" id="btn-suspend" aria-label="Suspender">x</button>' +
+      '</div></section></main>' +
+      '<div class="MuiModal-root"><div class="MuiDialog-paper" role="dialog">' +
+      '<div class="MuiStack-root"><h6 class="MuiTypography-root">Confirmar firma</h6><p>Fecha y hora: 29-12-2026</p></div>' +
+      '<div class="MuiDialogContent-root"><div class="MuiGrid-container"><p>Modificaste:</p><div><p>Fármacos</p></div></div></div>' +
+      '<div class="MuiStack-root"><div class="MuiStack-root"><button type="button">Volver</button><button type="submit" id="btn-sign">Firmar</button></div></div>' +
+      '</div></div>';
+
+    const clickHandlers = [];
+    const origAdd = document.addEventListener.bind(document);
+    vi.spyOn(document, 'addEventListener').mockImplementation((type, fn, opts) => {
+      if (type === 'click' && typeof fn === 'function') clickHandlers.push(fn);
+      return origAdd(type, fn, opts);
+    });
+    await import('../../../extension/ficha/hhr-ficha-dialogs.js?scroll=' + Math.random());
+    vi.restoreAllMocks();
+    const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, value: 2400 });
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 640 });
+    dialogs().scan();
+
+    const trustedClick = target => {
+      for (const fn of clickHandlers) fn({ isTrusted: true, type: 'click', target });
+    };
+    try {
+      // 1. Validar tratamiento ancla el scroll y resetea el caché del validador.
+      trustedClick(document.getElementById('btn-validate'));
+      expect(document.documentElement.hasAttribute('data-hhr-keep-scroll')).toBe(true);
+      expect(validatorReset).toHaveBeenCalledTimes(1);
+
+      // Simula que Eloísa saltó el scroll a 0 durante el remontaje; al asentarse el velo, lo restaura ANTES de levantar el velo.
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
+      document.dispatchEvent(new CustomEvent('hhr:ficha-stage-settled', { detail: { kind: 'tab' } }));
+      expect(scrollToSpy).toHaveBeenCalledWith({ top: 640, behavior: 'instant' });
+      expect(document.documentElement.hasAttribute('data-hhr-keep-scroll')).toBe(false);
+
+      // 2. Suspender (⊗) dentro de #medicationEntrySection también ancla el scroll.
+      trustedClick(document.getElementById('btn-suspend'));
+      expect(document.documentElement.hasAttribute('data-hhr-keep-scroll')).toBe(true);
+
+      // 3. Firmar -> recibo aceptado dura 3500 ms (no 8500 ms) y también limpia HhrFichaValidator.
+      trustedClick(document.getElementById('btn-sign'));
+      const attempt = document.documentElement.getAttribute('data-hhr-pending-sign');
+      expect(attempt).toBeTruthy();
+      document.querySelector('.MuiModal-root').remove();
+      dialogs().scan();
+      window.dispatchEvent(new MessageEvent('message', {
+        source: window,
+        origin: window.location.origin,
+        data: {
+          type: globalThis.HhrEloisaMap.SIGNATURE_RESULT,
+          operation: 'sign',
+          episode: '141121',
+          attempt,
+          accepted: true,
+          http: 200,
+        },
+      }));
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(validatorReset).toHaveBeenCalledTimes(2);
+      const notice = document.querySelector('.hhr-signature-result');
+      expect(notice?.dataset.kind).toBe('accepted');
+      vi.advanceTimersByTime(3400);
+      expect(notice?.dataset.kind).toBe('accepted');
+      vi.advanceTimersByTime(200);
+      expect(notice?.dataset.kind).toBeUndefined();
+    } finally {
+      dialogs().dispose();
+      delete globalThis.HhrFichaValidator;
+      delete document.documentElement.dataset.hhrFichaTheme;
+      history.replaceState(null, '', prevPath);
+      vi.useRealTimers();
+    }
+  });
 });

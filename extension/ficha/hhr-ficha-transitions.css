@@ -38,6 +38,13 @@
   html[data-hhr-ficha-switching][data-hhr-ficha-loading="tab-body"]::view-transition-old(*),
   html[data-hhr-ficha-switching][data-hhr-ficha-loading="tab-body"]::view-transition-new(*) { animation:none; }
 
+  @media (prefers-reduced-motion:no-preference) {
+    html[data-hhr-ficha-theme="compact"] #medicationEntrySection > .MuiCard-root,
+    html[data-hhr-ficha-theme="compact"] #medicationEntrySection > .MuiCard-root > .MuiCardContent-root {
+      transition:opacity var(--hhr-motion-fast) var(--hhr-motion-ease);
+    }
+  }
+
   @media (prefers-reduced-motion:reduce) {
     html[data-hhr-ficha-theme="compact"]:is([data-hhr-ficha-settling],[data-hhr-ficha-revealing]) main > div:not(.MuiAppBar-root),
     html[data-hhr-ficha-theme="compact"]:is([data-hhr-ficha-settling],[data-hhr-ficha-revealing]) main > section,

@@ -176,15 +176,15 @@
       tabsSeenAt = 0;
       worklistStyleSeenAt = 0;
       if (remember && episodeKey && finishedKind !== 'tab') completedEpisode = episodeKey;
-      root.removeAttribute(ROOT_ATTR);
-      root.removeAttribute(TOPBAR_ATTR);
-      const stageEl = doc.getElementById(STAGE_ID);
-      stageNode = null;
+      if (finishedKind === 'reload' || finishedKind === 'tab') {
+        try { doc.dispatchEvent(new CustomEvent('hhr:ficha-stage-settled', { detail: { kind: finishedKind } })); } catch {}
+      }
+      root.removeAttribute(ROOT_ATTR); root.removeAttribute(TOPBAR_ATTR);
+      const stageEl = doc.getElementById(STAGE_ID); stageNode = null;
       const reducedMotion = Boolean(win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
       if (fade && !disposed && wasPainted && stageEl && prevMode && !reducedMotion) {
         if (fadeTimer) { win.clearTimeout(fadeTimer); fadeTimer = 0; }
-        stageEl.dataset.hhrStageMode = prevMode;
-        stageEl.toggleAttribute(TOPBAR_ATTR, prevTopbar);
+        stageEl.dataset.hhrStageMode = prevMode; stageEl.toggleAttribute(TOPBAR_ATTR, prevTopbar);
         // A replacement already has its own stable grid. Keep the same easing and
         // shorten only the exit, never the checks that release the patient cover.
         const duration = freshRound ? 32 : FADE_MS;

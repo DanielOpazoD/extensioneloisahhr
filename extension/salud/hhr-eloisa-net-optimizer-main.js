@@ -31,6 +31,25 @@
     /\/(?:sync|discard\w*|save\w*|confirm\w*|update\w*|delete\w*|create\w*|logout|signout)(?:\/|$)/i;
   const SETTER_PATH_RE = /\/set[A-Z]\w*(?:\/|$)/; // Case-sensitive: skips /setPhysicalFormsCache, keeps /setting.
   const BINARY_PATH_RE = /(?:\/(?:pdf|download|report|ReportServer)\b|\.pdf$)/i;
+  const SYNC_ENC_PATH_RE = /^\/api\/encounter\/sync\/([1-9]\d{0,15})$/i;
+  const ENTRY_SUMMARY_ENC_RE = /^\/api\/encounter\/entrySummary\/[a-zA-Z]+\/([1-9]\d{0,15})(?:\/|$)/i;
+  const SYNC_ARM_CAP_MS = 350;
+  const SYNC_WAIT_CAP_MS = 6_000;
+  const EMPTY_SUMMARY_WRAP_RE = /^\{\s*"(?:data|result|items|entries)"\s*:\s*(?:\[\]|null)\s*\}$/;
+  const isEmptySummaryWarm = (pathname, text) => {
+    if (!ENTRY_SUMMARY_ENC_RE.test(pathname || '')) return false;
+    const trimmed = String(text || '').trim();
+    return !trimmed || trimmed === '[]' || trimmed === '{}' || trimmed === 'null' ||
+      (trimmed.length <= 64 && EMPTY_SUMMARY_WRAP_RE.test(trimmed));
+  };
+  const waitSync = (pending, signal) => new Promise((resolve, reject) => {
+    let done = false;
+    const end = fn => { if (done) return; done = true; clearTimeout(t); signal?.removeEventListener?.('abort', onAbort); fn(); };
+    const onAbort = () => end(() => reject(abortError(signal)));
+    const t = setTimeout(() => end(resolve), SYNC_WAIT_CAP_MS);
+    signal?.addEventListener?.('abort', onAbort, { once: true });
+    pending.then(() => end(resolve), () => end(resolve));
+  });
 
   // Strict allowlist of non-PHI facility/role catalogs verified against live Eloísa traffic.
   const STATIC_METADATA_PATHS = Object.freeze([
@@ -95,8 +114,7 @@
   const isJsonAccept = accept => !accept || accept.includes('json') || accept.includes('*/*');
   const normalizeAcceptKey = accept => (isJsonAccept(accept) ? 'json' : accept);
   const normalizeCredsKey = creds => creds || 'same-origin';
-  const AUTH_TOKEN_RE = /^(?:HSP|Bearer)\s+\S+/i;
-  const DIGIT_ID_RE = /^\d{1,12}$/;
+  const AUTH_TOKEN_RE = /^(?:HSP|Bearer)\s+\S+/i, DIGIT_ID_RE = /^\d{1,12}$/;
   const isJsonContentType = headers => {
     const ct = readHeader(headers, 'content-type').toLowerCase();
     return ct.includes('application/json') || ct.includes('+json');
@@ -106,31 +124,21 @@
     if (!host || doc.querySelector?.('link[data-hhr-preconnect="back"]')) return false;
     for (const [rel, cross] of [['preconnect', 'anonymous'], ['dns-prefetch', '']]) {
       const link = doc.createElement('link');
-      link.rel = rel;
-      link.href = 'https://' + BACK_HOST;
+      link.rel = rel; link.href = 'https://' + BACK_HOST;
       if (cross) link.crossOrigin = cross;
       link.setAttribute('data-hhr-preconnect', 'back');
       host.appendChild(link);
     }
     return true;
   }
-  const safeClone = res => {
-    if (res && typeof res.clone === 'function') { try { return res.clone(); } catch { return res; } }
-    return res;
-  };
+  const safeClone = res => (res && typeof res.clone === 'function' ? (() => { try { return res.clone(); } catch { return res; } })() : res);
   const buildCachedResponse = (entry, ResponseCtor) => new ResponseCtor(entry.body, {
-    status: entry.status,
-    statusText: entry.statusText || 'OK',
-    headers: entry.headers || { 'content-type': 'application/json' },
+    status: entry.status, statusText: entry.statusText || 'OK', headers: entry.headers || { 'content-type': 'application/json' },
   });
-
   function abortError(signal) {
     if (signal && signal.reason !== undefined) return signal.reason;
-    try { return new DOMException('The operation was aborted.', 'AbortError'); } catch {
-      const err = new Error('The operation was aborted.');
-      err.name = 'AbortError';
-      return err;
-    }
+    try { return new DOMException('The operation was aborted.', 'AbortError'); }
+    catch { return Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' }); }
   }
 
   /** Classifies a fetch request for the optimizer. Pure helper used by runtime and tests. */
@@ -204,7 +212,7 @@
     now = () => Date.now(), ResponseCtor = globalThis.Response, RequestCtor = globalThis.Request,
     AbortControllerCtor = globalThis.AbortController, isDisabled = null,
   }) {
-    const inFlight = new Map(), memoryStatic = new Map(), memoryQuota = new Map(), warmBuffer = new Map();
+    const inFlight = new Map(), memoryStatic = new Map(), memoryQuota = new Map(), warmBuffer = new Map(), inFlightSync = new Map();
     const writeListeners = new Set(), requestListeners = new Set();
     let sessionCache = null, currentAuthScope = '', lastBackRequest = null;
     let sessionEpoch = 0, cacheEpoch = 0, quotaEpoch = 0;
@@ -270,14 +278,38 @@
       memoryQuota.clear();
       clearWarm();
     };
+    const releaseSyncGates = () => { for (const gate of inFlightSync.values()) gate.release(); inFlightSync.clear(); };
+    const openSyncGate = (encId, started) => {
+      const existing = inFlightSync.get(encId);
+      if (existing) {
+        if (started && !existing.started) {
+          existing.started = true; clearTimeout(existing.timer);
+          existing.timer = setTimeout(existing.release, SYNC_WAIT_CAP_MS);
+        }
+        return existing;
+      }
+      let resolveGate;
+      const gate = { promise: new Promise(r => { resolveGate = r; }), started, timer: 0, release: () => {} };
+      gate.release = () => {
+        clearTimeout(gate.timer);
+        if (inFlightSync.get(encId) === gate) inFlightSync.delete(encId);
+        resolveGate();
+      };
+      gate.timer = setTimeout(gate.release, started ? SYNC_WAIT_CAP_MS : SYNC_ARM_CAP_MS);
+      inFlightSync.set(encId, gate);
+      return gate;
+    };
+    const armSyncGate = encId => {
+      const id = String(encId || '');
+      if (checkDisabled() || !/^[1-9]\d{0,15}$/.test(id)) return false;
+      openSyncGate(id, false); return true;
+    };
     const clearAll = () => {
       sessionEpoch += 1; cacheEpoch += 1; quotaEpoch += 1;
-      clearWarm();
+      clearWarm(); releaseSyncGates();
       for (const entry of inFlight.values()) entry.recovery?.abort();
-      inFlight.clear();
-      sessionCache = lastBackRequest = null;
-      memoryStatic.clear(); memoryQuota.clear();
-      clearStorageStatic();
+      inFlight.clear(); sessionCache = lastBackRequest = null;
+      memoryStatic.clear(); memoryQuota.clear(); clearStorageStatic();
       emitRequestEvent({ phase: 'clear' });
     };
 
@@ -320,17 +352,12 @@
     };
 
     const setBounded = (map, max, key, value) => {
-      if (map.has(key)) map.delete(key);
-      else if (map.size >= max) map.delete(map.keys().next().value);
+      if (map.has(key)) map.delete(key); else if (map.size >= max) map.delete(map.keys().next().value);
       map.set(key, value);
     };
-
     const getStaticHit = (memKey, urlKey, scope) => {
       const mem = memoryStatic.get(memKey);
-      if (mem) {
-        if (now() - mem.savedAt < STATIC_TTL_MS) return mem;
-        memoryStatic.delete(memKey);
-      }
+      if (mem) { if (now() - mem.savedAt < STATIC_TTL_MS) return mem; memoryStatic.delete(memKey); }
       const stored = readStorageStatic(urlKey, scope);
       if (stored) { setBounded(memoryStatic, MAX_MEMORY_STATIC, memKey, stored); return stored; }
       return null;
@@ -443,7 +470,7 @@
       return reader.waitForBody(slot, entry, expires - now()).then(text => {
         if (!current() || !sameSession() || path !== getLocation()?.pathname) throw new DOMException('Lectura sustituida', 'AbortError');
         entry.pendingWarm = false;
-        if (!text || text.length > MAX_WARM_BYTES || now() >= expires) return start();
+        if (!text || text.length > MAX_WARM_BYTES || now() >= expires || isEmptySummaryWarm(slot.pathname, text)) return start();
         entry.fromWarm = true;
         metrics.warmedHits++;
         return buildCachedResponse({ ...slot, body: text }, ResponseCtor);
@@ -564,7 +591,7 @@
           }
           if (!active || !response || !response.ok || response.status !== 200 ||
               !isJsonContentType(response.headers)) return;
-          const meta = buildJsonMeta(response, now(), { tag, speculative: entry.speculative });
+          const meta = buildJsonMeta(response, now(), { tag, speculative: entry.speculative, pathname: classified.url.pathname });
           const bodyPromise = typeof response.text === 'function' ? response.text() : null;
           if (!bodyPromise) return;
           const slot = { ...meta, pending: bodyPromise, controller: sharedController };
@@ -572,7 +599,9 @@
           bodyPromise.then(
             text => {
               if (warmBuffer.get(flightKey) !== slot) return;
-              if (!text || text.length > MAX_WARM_BYTES) { deleteWarmSlot(flightKey, false); return; }
+              if (!text || text.length > MAX_WARM_BYTES || isEmptySummaryWarm(classified.url.pathname, text)) {
+                deleteWarmSlot(flightKey, false); return;
+              }
               setWarmBufferEntry(flightKey, { ...meta, body: text });
             },
             () => { if (warmBuffer.get(flightKey) === slot) deleteWarmSlot(flightKey, false); }
@@ -649,6 +678,11 @@
         const epoch = sessionEpoch;
         emitRequestEvent({ phase: 'start', kind: 'bypass', url: classified.url });
         const pending = watchAuthError(nativeFetch.apply(this, arguments));
+        const syncEnc = classified.url.hostname === BACK_HOST ? SYNC_ENC_PATH_RE.exec(classified.url.pathname)?.[1] : '';
+        if (syncEnc) {
+          const gate = openSyncGate(syncEnc, true);
+          Promise.resolve(pending).then(gate.release, gate.release);
+        }
         Promise.resolve(pending).then(res => {
           if (epoch === sessionEpoch && res?.ok) emitRequestEvent({ phase: 'ok', kind: 'bypass', url: classified.url });
         }, () => {});
@@ -699,9 +733,17 @@
       const flightKey = `get|${scope}|${classified.key}|${acceptKey}|${credsKey}`;
       emitRequestEvent({ phase: 'start', kind: 'coalesce', url: classified.url });
       if (callerSignal?.aborted) return Promise.reject(abortError(callerSignal));
+      const summaryEnc = classified.url.hostname === BACK_HOST ? ENTRY_SUMMARY_ENC_RE.exec(classified.url.pathname)?.[1] : '';
+      const activeSync = summaryEnc ? inFlightSync.get(summaryEnc) : null;
+      const onFreshCoalesce = (res, fromWarm = false) => { if (res?.ok) emitOkReadText(classified.url, res, fromWarm); };
+      if (activeSync) {
+        deleteWarmSlot(flightKey, true);
+        return waitSync(activeSync.promise, callerSignal).then(() => coalesce(flightKey, input, init, callerSignal, onFreshCoalesce, null));
+      }
       let slot = deleteWarmSlot(flightKey, false);
       if (slot) {
-        if (now() - slot.savedAt >= WARM_TTL_MS) {
+        const emptyBody = typeof slot.body === 'string' && isEmptySummaryWarm(classified.url.pathname, slot.body);
+        if (now() - slot.savedAt >= WARM_TTL_MS || emptyBody) {
           slot.controller?.abort();
           slot = null;
         } else if (typeof slot.body === 'string') {
@@ -710,9 +752,6 @@
           return Promise.resolve(buildCachedResponse(slot, ResponseCtor));
         }
       }
-      const onFreshCoalesce = (res, fromWarm = false) => {
-        if (res?.ok) emitOkReadText(classified.url, res, fromWarm);
-      };
       return coalesce(flightKey, input, init, callerSignal, onFreshCoalesce, slot);
     };
 
@@ -722,7 +761,7 @@
       staticEntries: memoryStatic.size, warmEntries: warmBuffer.size, inFlight: inFlight.size,
     });
     return Object.freeze({
-      fetch: wrappedFetch, clear: clearAll, clearWarm, warm, stats,
+      fetch: wrappedFetch, clear: clearAll, clearWarm, warm, armSyncGate, stats,
       authScope: () => currentAuthScope, onWrite, onRequestEvent,
     });
   }
@@ -752,6 +791,7 @@
     clear: () => { activeInstance?.clear(); },
     clearWarm: (keepTag, opts) => { activeInstance?.clearWarm(keepTag, opts); },
     warm: (url, opts) => (activeInstance ? activeInstance.warm(url, opts) : false),
+    armSyncGate: encId => (activeInstance ? activeInstance.armSyncGate(encId) : false),
     onWrite: listener => (activeInstance ? activeInstance.onWrite(listener) : () => {}),
     onRequestEvent: listener => (activeInstance ? activeInstance.onRequestEvent(listener) : () => {}),
   });
