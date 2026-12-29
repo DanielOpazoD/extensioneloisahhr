@@ -159,7 +159,9 @@
       padding:3px 4px; border:1px solid ${r.line}; border-radius:10px; background:${r.surface};
       box-shadow:0 1px 2px rgba(17,38,34,.08),0 8px 24px rgba(17,38,34,.14); color:${r.inkSoft};
       font-family:${r.sans}; line-height:1.2; contain:layout style;
-      transition:opacity .22s ease,filter .22s ease,box-shadow .22s ease;
+      transition-property:opacity,filter,box-shadow;
+      transition-duration:var(--hhr-motion-standard, 160ms);
+      transition-timing-function:var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1));
     }
     :host(.is-idle) {
       opacity:.45; filter:saturate(.6);
@@ -205,7 +207,9 @@
     .brand,.update {
       position:relative; display:inline-grid; place-items:center; flex:none; width:28px; height:28px;
       padding:0; cursor:pointer; border-radius:7px; color:${r.action};
-      transition:background-color var(--hhr-motion-fast,120ms) ease,color var(--hhr-motion-fast,120ms) ease;
+      transition-property:background-color,color;
+      transition-duration:var(--hhr-motion-fast, 120ms);
+      transition-timing-function:var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1));
     }
     .brand:hover,.update:hover { background:${r.actionHover}; color:${r.action}; }
     .brand svg { width:17px; height:17px; }
@@ -225,7 +229,9 @@
     .module,.collapse {
       display:inline-flex; align-items:center; justify-content:center; gap:4px; width:30px; height:28px; padding:0; border-radius:6px;
       color:${r.action}; cursor:pointer; font-size:${r.textBody}; font-weight:${r.strong}; white-space:nowrap;
-      transition:background-color .16s ease,color .16s ease,transform .16s ease,box-shadow .16s ease;
+      transition-property:background-color,color,transform,box-shadow;
+      transition-duration:var(--hhr-motion-fast, 120ms);
+      transition-timing-function:var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1));
     }
     .module:hover,.collapse:hover {
       background:${r.surface}; color:${r.action}; box-shadow:0 1px 4px rgba(17,38,34,.12);
@@ -252,7 +258,9 @@
       display:inline-flex; align-items:center; gap:4px; height:28px; padding:0 6px 0 5px;
       border:1px solid ${r.line}; border-radius:7px; background:${r.rail}; color:${r.muted};
       cursor:pointer; flex:0 0 auto; white-space:nowrap;
-      transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease;
+      transition-property:background-color,border-color,color,box-shadow;
+      transition-duration:var(--hhr-motion-fast, 120ms);
+      transition-timing-function:var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1));
     }
     .view-toggle:hover {
       background:${r.surface}; border-color:${r.buttonLine};
@@ -268,14 +276,15 @@
     }
     .view-toggle-track {
       display:inline-flex; align-items:center; width:22px; height:12px; padding:2px; border-radius:999px;
-      background:${r.muted}; flex:0 0 auto; transition:background-color .16s ease;
+      background:${r.muted}; flex:0 0 auto;
+      transition:background-color var(--hhr-motion-fast, 120ms) var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1));
     }
     .view-toggle[aria-checked="true"] .view-toggle-track {
       background:${r.action};
     }
     .view-toggle-knob {
       width:8px; height:8px; border-radius:50%; background:${r.surface};
-      transition:transform .16s ease;
+      transition:transform var(--hhr-motion-fast, 120ms) var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1));
     }
     .view-toggle[aria-checked="true"] .view-toggle-knob {
       transform:translateX(10px);
@@ -324,7 +333,7 @@
     }
     .session {
       display:flex; align-items:center; gap:5px; height:28px; padding:2px 4px; border-radius:6px; cursor:pointer; text-align:left;
-      transition:background-color .16s ease;
+      transition:background-color var(--hhr-motion-fast, 120ms) var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1));
     }
     .session:hover {
       background:${r.actionHover};
@@ -372,7 +381,10 @@
       position:absolute; top:calc(100% + 9px); left:0; z-index:7; box-sizing:border-box; max-width:min(264px,100vw - 16px); overflow-wrap:anywhere;
       padding:8px 11px 9px; border-radius:9px;
       background:${r.tip}; color:${r.tipInk}; font-size:${r.textMeta}; line-height:1.45; box-shadow:0 4px 12px rgb(17 38 34 / 18%); opacity:0;
-      transform:translateY(-3px); pointer-events:none; transition:opacity .14s ease,transform .14s ease;
+      transform:translateY(-3px); pointer-events:none;
+      transition-property:opacity,transform;
+      transition-duration:var(--hhr-motion-fast, 120ms);
+      transition-timing-function:var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1));
     }
     .tip.is-above {
       top:auto; bottom:calc(100% + 9px); transform:translateY(3px);
@@ -394,7 +406,10 @@
     }
     .session-caret {
       display:none; align-items:center; justify-content:center; width:14px; height:14px; flex:0 0 auto;
-      color:${r.muted}; transition:transform .15s ease,color .15s ease;
+      color:${r.muted};
+      transition-property:transform,color;
+      transition-duration:var(--hhr-motion-fast, 120ms);
+      transition-timing-function:var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1));
     }
     .session-caret svg {
       width:14px; height:14px;
@@ -405,7 +420,9 @@
     .logout {
       display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; padding:0;
       border-radius:7px; color:${r.action}; cursor:pointer;
-      transition:background-color .15s ease,color .15s ease;
+      transition-property:background-color,color;
+      transition-duration:var(--hhr-motion-fast, 120ms);
+      transition-timing-function:var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1));
     }
     .logout svg {
       width:16px; height:16px; flex:0 0 auto;
@@ -571,7 +588,9 @@
     .logout-btn {
       height:28px; padding:0 10px; border:1px solid transparent; border-radius:6px;
       font-size:${r.textMeta}; font-weight:${r.strong}; cursor:pointer;
-      transition:background-color .14s ease,color .14s ease;
+      transition-property:background-color,color;
+      transition-duration:var(--hhr-motion-fast, 120ms);
+      transition-timing-function:var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1));
     }
     .logout-cancel {
       color:${r.action};

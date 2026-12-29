@@ -499,6 +499,7 @@ try {
         `La silueta F5 de lista (${kind}) alinea con la geometría real de la tabla en 1280 px (DEC-181): ` + JSON.stringify(wlVeilTable));
 
       if (kind === 'medica') {
+        await wl.addStyleTag({content:await assets.source('ficha/hhr-ficha-chrome.css')});
         await wl.addStyleTag({content:await assets.source('listas/hhr-nursing-worklist.css')});
         await wl.evaluate(() => {
           document.body.innerHTML =
@@ -524,6 +525,7 @@ try {
             fakeToolbarDisplay: fakeToolbar ? getComputedStyle(fakeToolbar).display : null,
             fakeTableTop: fakeTable ? Math.round(fakeTable.getBoundingClientRect().top) : null,
             tabBorderWidth: tab ? getComputedStyle(tab).borderTopWidth : null,
+            tabTransitionProp: tab ? getComputedStyle(tab).transitionProperty : null,
           };
         });
         assert.ok(
@@ -531,8 +533,9 @@ try {
           wlEmptyPanel.stageTop === wlEmptyPanel.toolbarBottom &&
           wlEmptyPanel.fakeToolbarDisplay === 'none' &&
           wlEmptyPanel.fakeTableTop === wlEmptyPanel.toolbarBottom + 7 &&
-          wlEmptyPanel.tabBorderWidth === '0px',
-          'En Lista de trabajo Médico con panel vacío durante fetch, muestra solo la silueta de tabla bajo la barra real sin bordes en pestañas (DEC-181): ' +
+          wlEmptyPanel.tabBorderWidth === '0px' &&
+          !String(wlEmptyPanel.tabTransitionProp || '').includes('border-color'),
+          'En Lista de trabajo Médico con panel vacío durante fetch, muestra solo la silueta de tabla bajo la barra real sin bordes ni transición border-color en pestañas (DEC-181, DEC-182): ' +
             JSON.stringify(wlEmptyPanel)
         );
       }

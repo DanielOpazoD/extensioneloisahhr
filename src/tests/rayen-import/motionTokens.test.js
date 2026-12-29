@@ -3,18 +3,15 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-// One rhythm (DEC-123): the motion of the ficha, the worklists and their dialogs reads its durations and its curve
-// from hhr-ficha-tokens.css. Centro HHR comes in one sheet at a time: its window is in (DEC-129); the bar, the
-// workspace and the view switch keep their own pace for now. Vendors are not ours.
+// One rhythm (DEC-123, DEC-182): the motion of the ficha, the worklists, their dialogs and all of Centro HHR
+// (window, workspace and operations bar) reads its durations and curve from hhr-ficha-tokens.css. Vendors are not ours.
 const root = path.resolve('extension');
-const centroIn = ['hhr-center-styles.js'];
 const tokens = Object.fromEntries([...readFileSync(path.join(root, 'ficha/hhr-ficha-tokens.css'), 'utf8')
   .matchAll(/--hhr-motion-([a-z-]+)\s*:\s*([^;]+);/g)].map(([, token, value]) => [token, value.trim()]));
 const sources = (function walk(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
     const file = path.join(dir, entry.name);
     if (entry.isDirectory()) return dir === root && entry.name === 'vendor' ? [] : walk(file);
-    if (path.basename(dir) === 'centro' && !centroIn.includes(entry.name)) return [];
     return /\.(?:css|js|html)$/.test(entry.name) ? [file] : [];
   });
 })(root);
@@ -117,6 +114,8 @@ describe('un solo ritmo para el movimiento de la ficha y las listas (DEC-123)', 
     // A walk that found nothing would pass every check above.
     expect(sheets.filter(({ rules }) => rules.some(moving)).map(({ file }) => file).sort()).toEqual([
       'centro/hhr-center-styles.js',
+      'centro/hhr-center-workspace-styles.js',
+      'centro/hhr-ui-styles.js',
       'clinico/clinical-checklist.css',
       'ficha/hhr-ficha-chrome.css',
       'ficha/hhr-ficha-dialogs.css',

@@ -441,17 +441,23 @@
   }
 
   html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view], [data-hhr-dashboard-view]) {
-    :is([data-hhr-worklist-rail],[data-hhr-ficha-primary]) [role="tab"],
     [data-hhr-worklist-filterbar] #long-button, [data-hhr-worklist-filterbar] .MuiOutlinedInput-notchedOutline,
+    [data-hhr-drawer-enhanced] .hhr-favorite-links a {
+      @media (prefers-reduced-motion:no-preference) {
+        transition-property:background-color,color,border-color,box-shadow;
+        transition-duration:var(--hhr-motion-fast); transition-timing-function:var(--hhr-motion-ease);
+      }
+      @media (prefers-reduced-motion:reduce) { transition:none; }
+    }
+    :is([data-hhr-worklist-rail],[data-hhr-ficha-primary]) [role="tab"],
     [data-hhr-drawer-enhanced] [data-hhr-menu-icon], [data-hhr-drawer-enhanced] .hhr-drawer-shortcut,
-    [data-hhr-drawer-enhanced] .hhr-favorite-links a,
     &[data-hhr-dashboard-view="reports"] main .MuiTabs-root [role="tab"],
     :is(.MuiMenu-list,[role="menu"]) > [role="menuitem"],
     :is(.MuiMenu-list,[role="menu"]) > [role="option"],
     .MuiAutocomplete-listbox > .MuiAutocomplete-option,
     #hhr-daily-reports, #hhr-daily-reports-menu button {
       @media (prefers-reduced-motion:no-preference) {
-        transition-property:background-color,color,border-color,box-shadow;
+        transition-property:background-color,color,box-shadow;
         transition-duration:var(--hhr-motion-fast); transition-timing-function:var(--hhr-motion-ease);
       }
       @media (prefers-reduced-motion:reduce) { transition:none; }

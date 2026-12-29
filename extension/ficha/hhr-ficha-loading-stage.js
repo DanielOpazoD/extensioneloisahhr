@@ -12,12 +12,12 @@
   const FADE_ATTR = 'data-hhr-loading-fading';
   const TAB_PENDING_ATTR = 'data-hhr-tab-pending';
   const {
-    SUMMARY_CONTENT, findRealTab, findSummaryTab, isSummaryTabNode, isKnownChartTab,
+    SUMMARY_CONTENT, findRealTab, findSummaryTab, isSummaryTabNode, isKnownChartTab, isWorklistTabNode,
     hasNativeAccountBtn, hasPatientHeaderStack, findTopBar, isOnlyStageMutation,
     STAGE_ID, HOST_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON,
     hasVitalsGrid, replacingVitals, readingRow, summaryRow, sameReadingRow,
     hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
-    hasWorklistLayoutShell, isWorklistShellUnmounted, hasEmptyWorklistBody,
+    hasWorklistLayoutShell, isWorklistShellUnmounted, hasEmptyWorklistBody, isWorklistTabPending,
     hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
     syncDashboardView, isThemeAllowedForRoute, syncSplashMarks, readBarMetric,
     linkWarmTarget, pointerWarmTarget, parsePatientHeaderHint,
@@ -314,7 +314,8 @@
     };
     const syncTabBody = (pending = false) => {
       const route = currentRoute();
-      if (!route || route.kind !== 'ficha' || route.key !== episodeKey || !isThemeAllowed('ficha')) {
+      const worklist = tabStageKind === 'worklist';
+      if (!route || route.kind !== (worklist ? 'worklist' : 'ficha') || route.key !== episodeKey || !isThemeAllowed(route.kind)) {
         finish({ remember: false });
         return;
       }
@@ -324,6 +325,17 @@
       }
       const main = doc.querySelector('main');
       const header = findTopBar(doc, map);
+      if (worklist) {
+        const scope = main || doc.body;
+        if (pending || isWorklistTabPending(scope)) {
+          const toolbar = scope?.querySelector('[data-hhr-worklist-filterbar]') || scope?.querySelector('[data-hhr-worklist-rail]') || null;
+          applyChrome({ mode: 'worklist-table', header, tabsBar: toolbar, topbarReady: true, isFicha: false });
+          ensureStageMounted('worklist');
+          return;
+        }
+        finish({ remember: false, fade: true });
+        return;
+      }
       const realTab = findRealTab(doc);
       // Same measured row as a same-route reload. A secondary card keeps its own placeholder.
       if (!pending && tabStageKind === 'ficha' && header && !header.querySelector('.MuiSkeleton-root') &&
@@ -609,15 +621,16 @@
       sync();
       return active;
     };
-    const startTabBody = (key, isSummary, saved) => {
+    const startTabBody = (key, isSummary, saved, worklist = false) => {
       if (disposed || active) return false;
       const route = currentRoute();
-      if (!route || route.kind !== 'ficha' || route.key !== key || !isThemeAllowed('ficha')) return false;
+      const kind = worklist ? 'worklist' : 'ficha';
+      if (!route || route.kind !== kind || route.key !== key || !isThemeAllowed(kind)) return false;
       const main = doc.querySelector('main');
-      if (!needsCover(main, saved)) return false;
-      afterSave = saved;
+      if (worklist ? !isWorklistTabPending(main || doc.body) : !needsCover(main, saved)) return false;
+      afterSave = !worklist && saved;
       routeKind = 'tab';
-      tabStageKind = isSummary ? 'ficha' : 'tab';
+      tabStageKind = worklist ? 'worklist' : isSummary ? 'ficha' : 'tab';
       episodeKey = key;
       startedAt = now();
       active = true;
@@ -684,17 +697,17 @@
       const target = pointerWarmTarget(event, map, win.location?.pathname);
       if (target) warmBundle(target[0], target[1]);
     };
-    const queueBody = (key, isSummary, saved = false) => {
+    const queueBody = (key, isSummary, saved = false, worklist = false) => {
       if (tabTimer) win.clearTimeout(tabTimer);
       clearFade();
       loadedViewer = null;
       measure?.('interrupted');
-      measure = globalThis.HhrFichaExperience?.start(saved ? 'refresh' : isSummary ? 'summary' : 'tab');
+      measure = worklist ? null : globalThis.HhrFichaExperience?.start(saved ? 'refresh' : isSummary ? 'summary' : 'tab');
       root.setAttribute(TAB_PENDING_ATTR, '');
       tabTimer = win.setTimeout(() => {
         tabTimer = 0;
         root.removeAttribute(TAB_PENDING_ATTR);
-        startTabBody(key, isSummary, saved);
+        startTabBody(key, isSummary, saved, worklist);
         if (!active) { measure?.(); measure = null; loadedViewer = null; }
       }, TAB_DEBOUNCE_MS);
     };
@@ -708,9 +721,16 @@
       if (disposed || (active && routeKind !== 'tab' && routeKind !== 'reload')) return;
       if (event?.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const tab = event.target?.closest?.('[role="tab"]');
-      if (!isKnownChartTab(tab) || tab.getAttribute('aria-selected') === 'true' || tab.disabled || tab.getAttribute('aria-disabled') === 'true') return;
+      if (!tab || tab.getAttribute('aria-selected') === 'true' || tab.disabled || tab.getAttribute('aria-disabled') === 'true') return;
       const route = currentRoute();
-      if (!route || route.kind !== 'ficha' || !isThemeAllowed('ficha')) return;
+      if (!route || !isThemeAllowed(route.kind)) return;
+      if (route.kind === 'worklist') {
+        if (!isWorklistTabNode(tab)) return;
+        if (active) finish({ remember: false });
+        queueBody(route.key, false, false, true);
+        return;
+      }
+      if (route.kind !== 'ficha' || !isKnownChartTab(tab)) return;
       if (active) finish({ remember: false });
       queueBody(route.key, isSummaryTabNode(tab, tab.id));
     };
