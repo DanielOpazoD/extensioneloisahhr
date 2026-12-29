@@ -86,6 +86,28 @@
     return Boolean(rail && (rail.matches('[role="tablist"]') || rail.querySelector('[role="tablist"]')));
   }
 
+  function isWorklistShellUnmounted(scope, header) {
+    if (header || hasWorklistLayoutShell(scope) || hasRealWorklistRow(scope) ||
+        hasCompactWorklistLoader(scope) || hasVisibleAlert(scope)) {
+      return false;
+    }
+    return !scope || !hasVisibleText(scope, DIALOG_OR_HIDDEN);
+  }
+
+  function hasEmptyWorklistBody(scope) {
+    const layout = scope?.querySelector?.('[data-hhr-worklist-layout]');
+    if (!layout || hasRealWorklistRow(scope) || hasCompactWorklistLoader(scope) || hasVisibleAlert(scope)) {
+      return false;
+    }
+    const panels = [...layout.querySelectorAll('[role="tabpanel"]:not([hidden]), .hhr-hospitalized-panel:not([hidden])')]
+      .filter(el => !el.matches('[inert],[aria-hidden="true"]') && !el.closest(DIALOG_OR_HIDDEN));
+    if (!panels.length) return true;
+    return panels.every(panel =>
+      !panel.querySelector('table, [role="alert"], .MuiAlert-root, ' + COMPACT_WORKLIST_LOADING) &&
+      !hasVisibleText(panel, DIALOG_OR_HIDDEN)
+    );
+  }
+
   function hasVisibleText(root, excluded) {
     const stack = [root];
     while (stack.length) {
@@ -452,7 +474,11 @@
     mode, header, tabsBar = null, topbarReady, isFicha, fallbackBar = '',
   }) {
     const top = topbarReady ? readBarMetric(win, header, cachedTopBar, 44, 88, 64) : 0;
-    const bar = topbarReady ? (isFicha ? readBarMetric(win, tabsBar, cachedTabsBar, Math.max(48, top + 1), 140, top + 40) : top) : 0;
+    const bar = topbarReady
+      ? (isFicha ? readBarMetric(win, tabsBar, cachedTabsBar, Math.max(48, top + 1), 140, top + 40)
+        : tabsBar ? readBarMetric(win, tabsBar, cachedTabsBar, Math.max(48, top + 1), 180, top + 34)
+        : top)
+      : 0;
     if (appliedChrome.mode !== mode) {
       if (root.getAttribute(rootAttr) !== mode) root.setAttribute(rootAttr, mode);
       appliedChrome.mode = mode;
@@ -480,7 +506,8 @@
     STAGE_ID, HOST_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON, TAB_LOADER,
     hasVitalsGrid, replacingVitals, readingRow, summaryRow, sameReadingRow,
     hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
-    hasWorklistLayoutShell, hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
+    hasWorklistLayoutShell, isWorklistShellUnmounted, hasEmptyWorklistBody,
+    hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
     syncDashboardView, isThemeAllowedForRoute, syncSplashMarks, readBarMetric,
     linkWarmTarget, pointerWarmTarget, parsePatientHeaderHint,
     requestWarmBundle, applyChromeState, checkCappedReady,

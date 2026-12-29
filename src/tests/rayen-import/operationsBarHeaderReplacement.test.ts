@@ -301,4 +301,62 @@ describe('Header user bar replacement and native logout (DEC-076)', () => {
 
     runtime.dispose();
   });
+
+  it('waits briefly for the green AppBar on worklists before docking into worklistLayout, then fails open (DEC-181)', () => {
+    vi.useFakeTimers();
+    try {
+      const worklistLayout = document.createElement('div');
+      worklistLayout.setAttribute('data-hhr-worklist-layout', 'medical');
+      document.body.append(worklistLayout);
+
+      const g = globalThis as Record<string, any>;
+      const runtime = g.HhrOperationsBarRuntime.create({
+        documentRef: document,
+        windowRef: window,
+        chromeApi: { runtime: { getURL: (file: string) => `chrome-extension://test/${file}` } },
+        ui: g.HhrUI,
+        uiLifecycle: { takeBar: (id: string) => document.getElementById(id), markBar: () => {} },
+        runtimeMessages: { EXTENSION_RELEASE_STATUS: 'EXTENSION_RELEASE_STATUS' },
+        sendMessage: vi.fn(async () => ({ available: false })),
+        openCenterModule: vi.fn(),
+        refreshOperationsConnectionBadge: vi.fn(async () => null),
+        isWorklistPath: () => true,
+        isHeaderReplacementEnabled: () => true,
+      });
+
+      // Worklist layout arrives before <header>: bar stays hidden awaiting AppBar instead of jumping into toolbar.
+      const bar = runtime.ensureOperationsBar('');
+      expect(bar.hasAttribute('data-hhr-ops-awaiting-layout')).toBe(true);
+      expect(bar.parentElement).toBe(document.body);
+
+      // Once <header> arrives within the cap, bar mounts directly in AppBar with zero toolbar jump.
+      const { slot } = mountNativeAppBar();
+      runtime.updateOperationsBarPosition(bar);
+      expect(bar.hasAttribute('data-hhr-ops-awaiting-layout')).toBe(false);
+      expect(bar.parentElement).toBe(slot);
+      expect(bar.dataset.hhrOpsSlot).toBe('appbar');
+
+      // If a worklist header mounts without an account button, dock into worklistLayout immediately (no wait).
+      document.querySelector('header.MuiAppBar-root')?.remove();
+      const plainHeader = document.createElement('header');
+      plainHeader.className = 'MuiAppBar-root';
+      plainHeader.textContent = 'Eloísa';
+      document.body.prepend(plainHeader);
+      runtime.updateOperationsBarPosition(bar);
+      expect(bar.hasAttribute('data-hhr-ops-awaiting-layout')).toBe(false);
+      expect(bar.parentElement).toBe(worklistLayout);
+
+      // If no header exists at all on a worklist page, the 900 ms cap fails open into worklistLayout.
+      plainHeader.remove();
+      runtime.updateOperationsBarPosition(bar);
+      expect(bar.hasAttribute('data-hhr-ops-awaiting-layout')).toBe(true);
+      vi.advanceTimersByTime(910);
+      expect(bar.hasAttribute('data-hhr-ops-awaiting-layout')).toBe(false);
+      expect(bar.parentElement).toBe(worklistLayout);
+
+      runtime.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

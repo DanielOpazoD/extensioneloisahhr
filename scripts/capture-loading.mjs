@@ -495,8 +495,47 @@ try {
         const b = document.querySelector('#hhr-ficha-loading-stage .hhr-loading-table')?.getBoundingClientRect();
         return b ? { x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width) } : null;
       });
-      assert.deepEqual(wlVeilTable, { x: 32, y: 113, w: 1216 },
-        `La silueta F5 de lista (${kind}) alinea con la geometría real de la tabla en 1280 px: ` + JSON.stringify(wlVeilTable));
+      assert.deepEqual(wlVeilTable, { x: 32, y: 103, w: 1216 },
+        `La silueta F5 de lista (${kind}) alinea con la geometría real de la tabla en 1280 px (DEC-181): ` + JSON.stringify(wlVeilTable));
+
+      if (kind === 'medica') {
+        await wl.addStyleTag({content:await assets.source('listas/hhr-nursing-worklist.css')});
+        await wl.evaluate(() => {
+          document.body.innerHTML =
+            '<header class="MuiAppBar-root" data-hhr-ops-header="" style="position:fixed;inset:0 0 auto;height:64px;background:linear-gradient(105deg,#0f7b6e,#12887b);color:#fff;display:flex;align-items:center;padding-inline:16px">Lista de trabajo Médico</header>' +
+            '<main style="padding:68px 32px 16px"><div data-hhr-worklist-layout="medical">' +
+            '<div data-hhr-worklist-rail="" role="tablist"><button role="tab" aria-selected="true">Pacientes sin médico</button><button role="tab" aria-selected="false">Mis pacientes</button></div>' +
+            '<div data-hhr-worklist-filterbar="" class="MuiPaper-root" style="height:28px"><input id="search-encounter-list"></div>' +
+            '<div role="tabpanel"></div></div></main>';
+          window.HhrFichaLoadingStage.live.sync();
+        });
+        await settle(wl);
+        const wlEmptyPanel = await wl.evaluate(() => {
+          const stage = document.getElementById('hhr-ficha-loading-stage');
+          const toolbar = document.querySelector('[data-hhr-worklist-filterbar]');
+          const tab = document.querySelector('[data-hhr-worklist-rail] [role="tab"]');
+          const fakeToolbar = stage?.querySelector('.hhr-loading-toolbar');
+          const fakeTable = stage?.querySelector('.hhr-loading-table');
+          return {
+            mode: document.documentElement.getAttribute('data-hhr-ficha-loading'),
+            topbarLive: document.documentElement.hasAttribute('data-hhr-loading-topbar'),
+            stageTop: stage ? Math.round(stage.getBoundingClientRect().top) : null,
+            toolbarBottom: toolbar ? Math.round(toolbar.getBoundingClientRect().bottom) : null,
+            fakeToolbarDisplay: fakeToolbar ? getComputedStyle(fakeToolbar).display : null,
+            fakeTableTop: fakeTable ? Math.round(fakeTable.getBoundingClientRect().top) : null,
+            tabBorderWidth: tab ? getComputedStyle(tab).borderTopWidth : null,
+          };
+        });
+        assert.ok(
+          wlEmptyPanel.mode === 'worklist-table' && wlEmptyPanel.topbarLive &&
+          wlEmptyPanel.stageTop === wlEmptyPanel.toolbarBottom &&
+          wlEmptyPanel.fakeToolbarDisplay === 'none' &&
+          wlEmptyPanel.fakeTableTop === wlEmptyPanel.toolbarBottom + 7 &&
+          wlEmptyPanel.tabBorderWidth === '0px',
+          'En Lista de trabajo Médico con panel vacío durante fetch, muestra solo la silueta de tabla bajo la barra real sin bordes en pestañas (DEC-181): ' +
+            JSON.stringify(wlEmptyPanel)
+        );
+      }
 
       await wl.evaluate(() => {
         const jsx = (type, props) => typeof type === 'function' ? type(props) : { type, props };

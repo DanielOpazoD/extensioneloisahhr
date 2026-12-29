@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.947
+
+- Armonía de transiciones y carga `F5`/SPA en Lista de trabajo Médico y Gestión de cuidados (`DEC-181`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):
+  - **Cero destello gris `F5` ni pantalla sin barra verde (`ficha/hhr-ficha-loading-dom.js`, `ficha/hhr-ficha-loading-stage.js`, `ficha/hhr-ficha-loading.css`):** mantiene la barra verde continua y la silueta de tabla ante el shell SSR vacío de Next.js (`isWorklistShellUnmounted`) y cuando los filtros montan antes que `<header>` (con tope fail-open de `900 ms`), vuelve transparente `body` mientras cubre `html` antes de montar el stage y calibra el margen superior (`padding-block-start: 4px`) para eliminar el salto vertical de `12 px` al asentarse la tabla.
+  - **Cero vacío gris de 1,5–3 s en Lista de trabajo Médico (`ficha/hhr-ficha-loading-dom.js`, `ficha/hhr-ficha-loading-stage.js`, `ficha/hhr-ficha-loading.css`):** agrega el modo `worklist-table` bajo el riel real (`[data-hhr-worklist-filterbar]`/`[data-hhr-worklist-rail]`) cuando `[role="tabpanel"]` aún está vacío esperando la consulta inicial, ocultando el toolbar ficticio y conservando solo la tarjeta de carga alineada a la tabla real (interactiva en pestañas y buscador, y cediendo de inmediato ante filas, «No hay pacientes asignados» o alertas).
+  - **Cero salto de la barra operativa al riel ni borrado de la barra verde en SPA (`centro/hhr-operations-bar-runtime.js`, `contenido/content-prescription-print.js`, `ficha/hhr-ficha-loading-stage.js`):** espera brevemente (`900 ms` máx.) el botón de cuenta en el AppBar verde antes de caer a `worklistLayout` en listas, adopta `<header>` sincrónicamente en el mismo microtítulo al montar el trigger de cuenta y omite el velo provisional de pantalla completa en cambios de ruta SPA entre listas.
+  - **Pestañas sin destello de bordes, etiquetas estables y buscador sin muesca (`listas/hhr-nursing-worklist.css`, `listas/hhr-worklist-boot.css`, `listas/hhr-native-worklist-presentation.js`):** cambia las pestañas de lista a `border: 0` (eliminando la transición de `120 ms` desde `currentcolor` a `transparent` que dibujaba cajas al montar), corrige el eje de alineación horizontal en flex columna (`align-items: flex-start; justify-content: center`) para anclar «Pacientes hospitalizados» y «Egresos» al llegar los totales, y oculta `<legend>` del buscador para cerrar la muesca en su borde superior.
+
 ## 0.48.946
 
 - Adelgazamiento selectivo de CSS (`document_start`, `-6,0 KiB`) y JS (`document_end`, `-2,0 KiB`), junto con descompresión interna de los últimos 4 módulos cercanos al techo de 800 líneas (0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):
