@@ -221,5 +221,66 @@
     }
     return { refresh, clear };
   }
-  globalThis.HhrFichaSummaryDensity = Object.freeze({ create });
+
+  function selectedChartTab(normalize) {
+    const isFichaTab = element => element.id?.startsWith(globalThis.HhrEloisaMap.tabPrefix) ||
+      (normalize(element.textContent) === 'resumen' && element.closest('.MuiTabs-root'));
+    return Array.from(document.querySelectorAll('[role="tab"][aria-selected="true"]'))
+      .find(element => isFichaTab(element) &&
+        !element.closest('dialog,[role="dialog"],[hidden],[inert]') && element.getClientRects().length);
+  }
+
+  // Read only this pass's native labels alongside the tabs, before decorating a new summary.
+  function measureLabels(main, noteCard) {
+    const { select } = globalThis.HhrEloisaMap;
+    const visible = new Map();
+    const measure = el => {
+      if (el) visible.set(el, el.checkVisibility?.({ visibilityProperty: true }) ?? (el.getClientRects().length > 0));
+    };
+    measure(noteCard);
+    measure(noteCard?.querySelector(select.evolutionByline));
+    for (const p of main.querySelectorAll('.MuiGrid-item > p.MuiTypography-body2, .MuiGrid-root:not(.MuiGrid-container) > p.MuiTypography-body2')) {
+      measure(p);
+    }
+    for (const section of main.querySelectorAll(select.orderSections)) {
+      measure(section);
+      measure(section.querySelector(select.cardByline));
+      for (const button of section.querySelectorAll('.MuiCardHeader-action button')) {
+        visible.set(button, button.getClientRects().length > 0);
+      }
+    }
+    return visible;
+  }
+
+  function sectionRail(main, row, normalize) {
+    const caption = main && [...main.querySelectorAll('.MuiGrid-container .MuiTypography-caption')].find(element =>
+      ['evolucion', 'valoracion'].includes(normalize(element.textContent)) && (row?.contains(element) ||
+        element.closest('.MuiGrid-container')?.parentElement?.nextElementSibling?.matches('[data-hhr-round="frame"]') || element.getClientRects().length));
+    return caption?.closest('.MuiGrid-container');
+  }
+
+  function createRecognition() {
+    let unrecognized = null, unrecognizedTimer = 0;
+    const announced = new Set();
+    return (view, missing, encounter) => {
+      const key = missing ? encounter + ':' + view : null;
+      if (key === unrecognized) return;
+      unrecognized = key;
+      clearTimeout(unrecognizedTimer);
+      document.documentElement.removeAttribute('data-hhr-view-unrecognized');
+      if (!key) return;
+      unrecognizedTimer = setTimeout(() => {
+        if (unrecognized !== key) return;
+        document.documentElement.setAttribute('data-hhr-view-unrecognized', view);
+        if (announced.has(key)) return;
+        if (announced.size >= 64) announced.delete(announced.values().next().value);
+        announced.add(key);
+        document.dispatchEvent(new CustomEvent('hhr-view-unrecognized', { detail: view }));
+      }, 4000);
+    };
+  }
+
+  globalThis.HhrFichaSummaryDensity = Object.freeze({
+    create, selectedChartTab, measureLabels, sectionRail, createRecognition,
+  });
 })();

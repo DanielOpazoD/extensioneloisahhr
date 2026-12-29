@@ -208,25 +208,9 @@
     };
     chrome.runtime.onMessage?.addListener(onRuntimeMessage);
 
-    const fetchPatientHeaderView = async encId => {
-      const response = await sendMessage({ type: runtimeMessages.PATIENT_HEADER_REQUEST, encId });
-      if (!response || response.error) {
-        return {
-          error: (response && response.error) || 'No se pudo identificar al paciente.',
-          errorCode: response?.errorCode,
-          code: response?.code,
-          requiresLogin: response?.requiresLogin,
-          state: response?.state,
-          status: response?.status,
-        };
-      }
-      const patient = response.patient || {};
-      return {
-        patient,
-        actorId: response.actorId,
-        view: globalThis.HhrRequestForms?.buildPatientView(patient, patient.formattedRun) || null,
-      };
-    };
+    const fetchPatientHeaderView = globalThis.HhrPrescriptionContentRuntime.createPatientHeaderReader({
+      sendMessage, runtimeMessages,
+    });
     const tabBundleFor = globalThis.HhrPrescriptionContentRuntime.createTabResolver(tabIds, normalizedText);
     const ensureHistoryNavigation = () => {
       if (!fichaView || fichaView.historyNavigation || !globalThis.HhrHistoryDateNavigation) return fichaView?.historyNavigation || null;
@@ -491,30 +475,10 @@
       const existingIndications = document.getElementById(INDICATIONS_BUTTON_ID);
       const expectedEncounterId = encId || '';
       const modal = document.getElementById(MODAL_ID);
-      if (modal && modal.dataset.routeIndependent !== 'true' &&
-          modal.dataset.encounterId !== expectedEncounterId) {
-        if (modal.dataset.routeStale === 'true') {
-          // A clinical write was already in flight when the route changed; keep frozen panel visible.
-        } else if (typeof modal.__hhrDismiss === 'function') {
-          const guard = getClinicalGuard(modal);
-          if (guard.pending.size) {
-            clinicalWriteClientRuntime?.freezeClinicalModalForEncounterChange(modal);
-          } else {
-            if (guard.dirty.size) {
-              showPageNotice(
-                'El episodio cambió. Los datos sin guardar se descartaron para evitar asociarlos al paciente equivocado.',
-                { title: 'Cambio de paciente' }
-              );
-            }
-            if (typeof modal.__hhrConnectionDispose === 'function') {
-              modal.__hhrConnectionDispose();
-            }
-            modal.remove();
-          }
-        } else {
-          closeModal(true);
-        }
-      }
+      globalThis.HhrPrescriptionContentRuntime.reconcileModalForRoute({
+        modal, expectedEncounterId, getClinicalGuard, showPageNotice, closeModal,
+        freezeModal: node => clinicalWriteClientRuntime?.freezeClinicalModalForEncounterChange(node),
+      });
       if (modal?.isConnected) globalThis.HhrCenterPatientContext?.refreshRoute(modal, encId);
       if (fichaTheme === 'off') {
         ensureOperationsBar(encId);

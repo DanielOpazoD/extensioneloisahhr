@@ -54,6 +54,32 @@ function unpack(folder, bytes) {
   return files;
 }
 
+export function pruneBackups(parentDir, keepPath = '', maxKeep = 3) {
+  const limit = Math.max(1, Number(maxKeep) || 3);
+  const keepResolved = keepPath ? path.resolve(keepPath) : '';
+  const entries = [];
+  for (const name of fs.readdirSync(parentDir)) {
+    if (!name.startsWith('.hhr-sync-')) continue;
+    const full = path.join(parentDir, name);
+    try {
+      const stat = fs.lstatSync(full);
+      if (!stat.isDirectory() || stat.isSymbolicLink()) continue;
+      if (!fs.existsSync(path.join(full, 'anterior', 'manifest.json'))) continue;
+      entries.push({ full: path.resolve(full), mtimeMs: stat.mtimeMs });
+    } catch { /* ignore concurrent or unreadable entries */ }
+  }
+  entries.sort((a, b) => {
+    if (a.full === keepResolved) return -1;
+    if (b.full === keepResolved) return 1;
+    return b.mtimeMs - a.mtimeMs;
+  });
+  const removed = [];
+  for (const item of entries.slice(limit)) {
+    try { fs.rmSync(item.full, { recursive: true, force: true }); removed.push(item.full); } catch { /* ignore */ }
+  }
+  return removed;
+}
+
 export function install(target, github, commit, descriptor, bytes) {
   const assets = new Map(github.assets.map(a => [a.name, a.digest]));
   const hash = digest(bytes);
@@ -85,7 +111,7 @@ export function install(target, github, commit, descriptor, bytes) {
     check(stage);
     if (!delta) {
       check(target);
-      return { version:next, changed:false };
+      return { version:next, changed:false, pruned:pruneBackups(path.dirname(target), '', 3).length };
     }
     const metadata = path.join(target, '_metadata');
     if (fs.existsSync(metadata)) fs.cpSync(metadata, path.join(stage, '_metadata'), { recursive:true });
@@ -99,7 +125,8 @@ export function install(target, github, commit, descriptor, bytes) {
       fs.renameSync(backup, target);
       throw error;
     }
-    return { version:next, changed:true, backup };
+    const pruned = pruneBackups(path.dirname(target), work, 3).length;
+    return { version:next, changed:true, backup, pruned };
   } finally {
     fs.rmSync(stage, { recursive:true, force:true });
     if (!fs.existsSync(backup)) fs.rmdirSync(work);
@@ -120,6 +147,7 @@ function sync() {
     console.log('Extensión HHR v' + result.version + ' verificada en ' + target);
     if (result.changed) console.log('Copia anterior en ' + result.backup + '. Pulsa Actualizar en chrome://extensions.');
     else console.log('La carpeta ya coincide con la publicación oficial.');
+    if (result.pruned) console.log('Se limpiaron ' + result.pruned + ' respaldos antiguos (.hhr-sync-*).');
   } finally {
     fs.rmSync(tmp, { recursive:true, force:true });
   }

@@ -499,9 +499,47 @@
     return { armBackground, stopBackground, dispose };
   };
 
+  /** Fetches the active patient's header metadata and builds the request-forms view. */
+  const createPatientHeaderReader = ({ sendMessage, runtimeMessages }) => async encId => {
+    const response = await sendMessage({ type: runtimeMessages.PATIENT_HEADER_REQUEST, encId });
+    if (!response || response.error) {
+      return {
+        error: (response && response.error) || 'No se pudo identificar al paciente.',
+        errorCode: response?.errorCode, code: response?.code,
+        requiresLogin: response?.requiresLogin, state: response?.state, status: response?.status,
+      };
+    }
+    const patient = response.patient || {};
+    return {
+      patient, actorId: response.actorId,
+      view: globalThis.HhrRequestForms?.buildPatientView(patient, patient.formattedRun) || null,
+    };
+  };
+
+  /** Reconciles an open Centro HHR modal when the clinician switches patient episode. */
+  const reconcileModalForRoute = ({ modal, expectedEncounterId, getClinicalGuard, freezeModal, showPageNotice, closeModal }) => {
+    if (!modal || modal.dataset.routeIndependent === 'true' || modal.dataset.encounterId === expectedEncounterId) return;
+    if (modal.dataset.routeStale === 'true') return;
+    if (typeof modal.__hhrDismiss === 'function') {
+      const guard = getClinicalGuard(modal);
+      if (guard.pending.size) { freezeModal?.(modal); return; }
+      if (guard.dirty.size) {
+        showPageNotice(
+          'El episodio cambió. Los datos sin guardar se descartaron para evitar asociarlos al paciente equivocado.',
+          { title: 'Cambio de paciente' }
+        );
+      }
+      modal.__hhrConnectionDispose?.();
+      modal.remove();
+      return;
+    }
+    closeModal(true);
+  };
+
   root.HhrPrescriptionContentRuntime = Object.freeze({
     bindChartPrinter, printMenu, receivePrint, createSendMessage, createTabResolver, createRouteLoader, bindTabPreload,
     bindWorklistInteractions, showHandoffConfirmed, hasAccountTrigger, createSummaryRedrawDetector, isRelevantMutation,
     createLazySpeedTiming, createStandbyBarController, createLazyDriftWatch, createLazyRemindersProxy,
+    createPatientHeaderReader, reconcileModalForRoute,
   });
 })(typeof self !== 'undefined' ? self : globalThis);

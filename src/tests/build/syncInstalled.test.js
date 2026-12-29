@@ -70,3 +70,23 @@ it('restaura la carpeta si falla la comprobación tras el reemplazo', () => {
   expect(fs.readFileSync(path.join(target, 'ui/main.js'), 'utf8')).toBe('1.0.0');
   expect(fs.readdirSync(root)).toEqual(['instalada']);
 });
+
+it('rota los respaldos .hhr-sync-* conservando solo los 3 más recientes sin tocar otras carpetas', () => {
+  const untouched = path.join(root, '.hhr-sync-otro');
+  fs.mkdirSync(untouched);
+  fs.writeFileSync(path.join(untouched, 'nota.txt'), 'no tocar');
+  const backups = [];
+  for (let i = 1; i <= 5; i += 1) {
+    const res = install(target, ...fixture('1.0.' + i).args);
+    const parent = path.dirname(res.backup);
+    const ts = new Date(Date.now() + i * 1000);
+    fs.utimesSync(parent, ts, ts);
+    backups.push(parent);
+  }
+  const syncDirs = fs.readdirSync(root).filter(n => n.startsWith('.hhr-sync-') && n !== '.hhr-sync-otro');
+  expect(syncDirs).toHaveLength(3);
+  expect(fs.existsSync(backups[0])).toBe(false);
+  expect(fs.existsSync(backups[1])).toBe(false);
+  expect(fs.existsSync(backups[4])).toBe(true);
+  expect(fs.existsSync(path.join(untouched, 'nota.txt'))).toBe(true);
+});

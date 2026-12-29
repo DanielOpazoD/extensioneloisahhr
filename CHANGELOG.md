@@ -1,5 +1,18 @@
 # Cambios
 
+## 0.48.943
+
+- Higiene operativa de instalación y descompresión estructural de los archivos centrales pegados al techo de 800 líneas (0 archivos nuevos en `extension/`, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):
+  - **Rotación automática de respaldos en `scripts/sync-installed.mjs` (`syncInstalled.test.js`):** conserva únicamente los 3 respaldos `.hhr-sync-*` más recientes (verificados por `anterior/manifest.json`) y limpia los más antiguos tras validar la huella de la copia instalada, evitando la acumulación de cientos de MB en `~/Documents/`.
+  - **Descompresión quirúrgica de 7 módulos críticos hacia hermanos ya co-cargados (`-370` líneas de presión sobre el techo de 800 L sin cambios funcionales ni visuales):**
+    - `hhr-operations-bar-runtime.js` (`791 → 643 L`) → `hhr-ui.js` (`createNativeAccountBridge`).
+    - `hhr-native-ficha-presentation.js` (`797 → 740 L`) → `hhr-ficha-summary-density.js` (`selectedChartTab`, `measureLabels`, `sectionRail`, `createRecognition`).
+    - `hhr-ficha-loading-stage.js` (`794 → 751 L`) → `hhr-ficha-loading-dom.js` (`requestWarmBundle`, `applyChromeState`, `checkCappedReady`).
+    - `hhr-ficha-surgical-protocol.js` (`796 → 756 L`): unifica la ejecución de acciones de protocolo (`loadProtocolAction`) y bloques narrativos.
+    - `content-prescription-print.js` (`789 → 753 L`) → `hhr-prescription-content-runtime.js` (`createPatientHeaderReader`, `reconcileModalForRoute`).
+    - `background.js` (`784 → 756 L`) → `salud/runtime-loader.js` (`lazy`, `lazyApi`, `createChartEpisodeAuthorizer`, `createNonHhrOriginMatcher`).
+    - `hhr-eloisa-net-optimizer-main.js` (`796 → 783 L`): consolida la ruta de acierto en caché o coalescencia (`serveCachedOrCoalesce`).
+
 ## 0.48.942
 
 - Adelgazamiento de carga inicial en `document_end` (`-41,0 KB`) y en `ficha-view` (`-42,7 KB`) junto con cierre de listeners residuales en modo OFF (`DEC-179`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):

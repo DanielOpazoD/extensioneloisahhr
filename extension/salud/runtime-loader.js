@@ -265,6 +265,58 @@
     };
   };
 
+  var lazy = function (factory) {
+    var value;
+    var get = function () { return (value !== undefined ? value : (value = factory())); };
+    get.peek = function () { return value; };
+    return get;
+  };
+
+  var lazyApi = function (get) {
+    return new Proxy({}, {
+      get: function (_t, prop) {
+        return function () { return get()[prop].apply(get(), arguments); };
+      },
+    });
+  };
+
+  var createChartEpisodeAuthorizer = function (options) {
+    var authorizeEpisode = options.authorizeEpisode;
+    var map = options.map;
+    var chromeTabs = options.chromeTabs;
+    var matchesRoute = function (url, clean) {
+      var openEnc = map.episodeOf(url);
+      if (openEnc === clean) return true;
+      return Boolean(url && !openEnc && !map.isFichaMedico(url));
+    };
+    return async function (sender, encId) {
+      if (!(await authorizeEpisode(sender, encId))) return false;
+      var clean = String(encId || '');
+      var openUrl = (sender && sender.tab && sender.tab.url) || (sender && sender.url) || '';
+      if (matchesRoute(openUrl, clean)) return true;
+      if (Number.isInteger(sender && sender.tab && sender.tab.id) && chromeTabs && typeof chromeTabs.get === 'function') {
+        try {
+          var liveTab = await chromeTabs.get(sender.tab.id);
+          if (matchesRoute((liveTab && liveTab.url) || '', clean)) return true;
+        } catch (_e) { /* fail closed */ }
+      }
+      return false;
+    };
+  };
+
+  var ALLOWED_NON_HHR_ORIGINS = new Set([
+    'https://fichamedico.rayensalud.cl', 'https://hospitalizado.rayensalud.cl',
+    'https://gestionquirurgica.eloisa.cl', 'https://urgencia.saludenred.cl', 'http://10.4.69.90',
+  ]);
+  var createNonHhrOriginMatcher = function (getRuntimeId) {
+    return function (url) {
+      var raw = String(url || '');
+      var runtimeId = typeof getRuntimeId === 'function' ? getRuntimeId() : '';
+      if (runtimeId && (raw === 'chrome-extension://' + runtimeId || raw.startsWith('chrome-extension://' + runtimeId + '/'))) return true;
+      try { return ALLOWED_NON_HHR_ORIGINS.has(new URL(raw).origin); } catch (_e) { return false; }
+    };
+  };
+
   root.HhrExtensionRuntime = {
     withTimeout: withTimeout,
     fetchWithTimeout: fetchWithTimeout,
@@ -274,6 +326,10 @@
     decodeJwtPayload: decodeJwtPayload,
     sweepSessionPrefix: sweepSessionPrefix,
     createDeferredBundleLoader: createDeferredBundleLoader,
+    lazy: lazy,
+    lazyApi: lazyApi,
+    createChartEpisodeAuthorizer: createChartEpisodeAuthorizer,
+    createNonHhrOriginMatcher: createNonHhrOriginMatcher,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = root.HhrExtensionRuntime;

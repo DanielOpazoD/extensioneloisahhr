@@ -343,68 +343,69 @@
       const eq = parsed?.equipo || {};
       const horario = [parsed?.fecha || surgery.dateDisplay,
         [parsed?.horaInicio || surgery.startTime, parsed?.horaTermino || surgery.endTime].filter(Boolean).join('–'),
-        parsed?.duracion ? `(${parsed.duracion})` : '',
-        parsed?.pabellon || surgery.theater].filter(Boolean).join(' · ');
+        parsed?.duracion ? `(${parsed.duracion})` : '', parsed?.pabellon || surgery.theater].filter(Boolean).join(' · ');
       addField(grid, 'Fecha / Pabellón', horario);
       addField(grid, 'Intervenciones', parsed?.intervenciones?.replace(/\n+/g, '; ') || surgery.intervention);
       addField(grid, 'Dx preoperatorio', parsed?.diagnosticoPreop);
       addField(grid, 'Dx postoperatorio', parsed?.diagnosticoPostop || surgery.postDiagnosis);
-      const team = [
-        (eq.cirujano1 || surgery.surgeon) ? `1° Cirujano: ${eq.cirujano1 || surgery.surgeon}` : '',
-        eq.cirujano2 ? `2° Cirujano: ${eq.cirujano2}` : '',
-        eq.ayudante1 ? `1° Ayudante: ${eq.ayudante1}` : '',
-        eq.anestesista ? `Anestesista: ${eq.anestesista}` : '',
-      ].filter(Boolean).join(' · ');
-      addField(grid, 'Equipo médico', team);
-      const details = [
-        parsed?.anestesia ? `Anestesia: ${parsed.anestesia}` : '',
-        parsed?.tipoHerida ? `Herida: ${parsed.tipoHerida}` : '',
-        parsed?.riesgoOperatorio ? `Riesgo: ${parsed.riesgoOperatorio}` : '',
-        parsed?.biopsia ? `Biopsia: ${parsed.biopsia}` : '',
-        parsed?.destino ? `Destino: ${parsed.destino}` : '',
-      ].filter(Boolean).join(' | ');
-      addField(grid, 'Datos operación', details);
+      addField(grid, 'Equipo médico', [
+        (eq.cirujano1 || surgery.surgeon) && `1° Cirujano: ${eq.cirujano1 || surgery.surgeon}`,
+        eq.cirujano2 && `2° Cirujano: ${eq.cirujano2}`,
+        eq.ayudante1 && `1° Ayudante: ${eq.ayudante1}`,
+        eq.anestesista && `Anestesista: ${eq.anestesista}`,
+      ].filter(Boolean).join(' · '));
+      addField(grid, 'Datos operación', [
+        parsed?.anestesia && `Anestesia: ${parsed.anestesia}`,
+        parsed?.tipoHerida && `Herida: ${parsed.tipoHerida}`,
+        parsed?.riesgoOperatorio && `Riesgo: ${parsed.riesgoOperatorio}`,
+        parsed?.biopsia && `Biopsia: ${parsed.biopsia}`,
+        parsed?.destino && `Destino: ${parsed.destino}`,
+      ].filter(Boolean).join(' | '));
       panel.append(grid);
-      if (parsed?.detalleOperatorio) {
+      for (const [label, body] of [['Detalle operatorio', parsed?.detalleOperatorio], ['Indicaciones postoperatorias', parsed?.indicaciones]]) {
+        if (!body) continue;
         const block = el('div', '', 'hhr-surgical-narrative');
-        block.append(el('div', 'Detalle operatorio', 'hhr-surgical-field-label'), el('div', parsed.detalleOperatorio));
-        panel.append(block);
-      }
-      if (parsed?.indicaciones) {
-        const block = el('div', '', 'hhr-surgical-narrative');
-        block.append(el('div', 'Indicaciones postoperatorias', 'hhr-surgical-field-label'), el('div', parsed.indicaciones));
+        block.append(el('div', label, 'hhr-surgical-field-label'), el('div', body));
         panel.append(block);
       }
       return panel;
     };
 
-    const openProtocolModal = async (surgery, triggerBtn, surface) => {
+    const loadProtocolAction = async (surgery, btn, { busyLabel = '…', restLabel = btn?.textContent || '', isLive, field, fallbackError }) => {
       const currentEnc = episode;
-      if (!currentEnc || !onEpisode(currentEnc) || !surgery.opreId) return;
+      if (!currentEnc || !onEpisode(currentEnc) || !surgery.opreId) return null;
       const ticket = generation;
-      if (triggerBtn) triggerBtn.disabled = true;
-      const originalLabel = triggerBtn?.textContent || '';
-      if (triggerBtn) triggerBtn.textContent = 'Cargando…';
-      let result;
+      if (btn) { btn.disabled = true; btn.textContent = busyLabel; }
+      let result = null;
       try { result = await fetchProtocol(surgery, currentEnc, ticket); } catch { result = null; }
-      if (triggerBtn) {
-        triggerBtn.disabled = false;
-        triggerBtn.textContent = originalLabel;
-      }
-      if (ticket !== generation || !surface?.box?.isConnected || episode !== currentEnc || !onEpisode(currentEnc)) return;
+      if (btn && ticket === generation) btn.disabled = false;
+      if (ticket !== generation || !isLive() || episode !== currentEnc || !onEpisode(currentEnc)) return null;
       if (result?.connected === false) {
+        if (btn) btn.textContent = restLabel;
         resetDisconnected({ expired: Boolean(result.expired) });
-        return;
+        return null;
       }
-      if (!result?.ok || !result.pdfBase64) {
-        state = { ...state, error: result?.error || 'No se pudo cargar el protocolo operatorio.' };
+      if (!result?.ok || !result[field]) {
+        if (btn) btn.textContent = restLabel;
+        state = { ...state, error: result?.error || fallbackError };
         paint();
-        return;
+        return null;
       }
+      return { result, currentEnc };
+    };
+
+    const openProtocolModal = async (surgery, triggerBtn, surface) => {
+      const restLabel = triggerBtn?.textContent || '';
+      const loaded = await loadProtocolAction(surgery, triggerBtn, {
+        busyLabel: 'Cargando…', restLabel, isLive: () => Boolean(surface?.box?.isConnected),
+        field: 'pdfBase64', fallbackError: 'No se pudo cargar el protocolo operatorio.',
+      });
+      if (triggerBtn) triggerBtn.textContent = restLabel;
+      if (!loaded) return;
+      const { result, currentEnc } = loaded;
       closeModal();
       modalReturnFocus = surface.onReturnFocus || null;
-      const blob = base64ToPdfBlob(result.pdfBase64);
-      activeBlobUrl = URL.createObjectURL(blob);
+      activeBlobUrl = URL.createObjectURL(base64ToPdfBlob(result.pdfBase64));
 
       const d = el('dialog', '', 'hhr-surgical-dialog hhr-surgical-viewer');
       const wrap = el('div', '', 'hhr-surgical-viewer-body');
@@ -417,24 +418,19 @@
       if (result.summaryText && typeof surface.draftAction === 'function') {
         const insert = surface.draftAction(
           () => Boolean(modal === d && d.isConnected && d.open && episode === currentEnc && onEpisode(currentEnc)),
-          () => result.summaryText || '',
-          status,
-          'Insertar protocolo operatorio en evolución'
+          () => result.summaryText || '', status, 'Insertar protocolo operatorio en evolución'
         );
         if (insert) head.append(status, insert.control);
       }
 
       const copyBtn = button('Copiar resumen', async () => {
-        const ok = await copyToClipboard(result.summaryText || '');
-        if (!ok) return;
+        if (!(await copyToClipboard(result.summaryText || ''))) return;
         copyBtn.textContent = 'Copiado ✓';
         setTimeout(() => { if (copyBtn.isConnected) copyBtn.textContent = 'Copiar resumen'; }, 1800);
       });
       const printBtn = button('Imprimir', () => {
         const frame = d.querySelector('.hhr-surgical-pdf');
-        try {
-          if (frame?.contentWindow) { frame.contentWindow.focus(); frame.contentWindow.print(); return; }
-        } catch { /* fallback below */ }
+        try { if (frame?.contentWindow) { frame.contentWindow.focus(); frame.contentWindow.print(); return; } } catch { /* fallback */ }
         window.open(activeBlobUrl, '_blank', 'noopener');
       });
       const downloadBtn = button('Descargar PDF', () => {
@@ -444,11 +440,8 @@
         link.download = `Protocolo_Operatorio_${dateTag}_${surgery.opreId}.pdf`;
         link.click();
       });
-      const closeBtn = button('Cerrar', () => closeModal(), { ghost: true });
-      head.append(copyBtn, printBtn, downloadBtn, closeBtn);
-      wrap.append(head);
-
-      wrap.append(buildStructuredPanel(surgery, result.parsed));
+      head.append(copyBtn, printBtn, downloadBtn, button('Cerrar', () => closeModal(), { ghost: true }));
+      wrap.append(head, buildStructuredPanel(surgery, result.parsed));
 
       const frame = el('iframe', '', 'hhr-surgical-pdf');
       frame.src = activeBlobUrl;
@@ -462,28 +455,13 @@
     };
 
     const copySummary = async (surgery, btn, surface) => {
-      const currentEnc = episode;
-      if (!currentEnc || !onEpisode(currentEnc) || !surgery.opreId) return;
-      const ticket = generation;
       const restLabel = surface?.compact ? 'Copiar' : 'Copiar resumen';
-      btn.disabled = true;
-      btn.textContent = '…';
-      let result;
-      try { result = await fetchProtocol(surgery, currentEnc, ticket); } catch { result = null; }
-      if (ticket !== generation || !btn.isConnected || episode !== currentEnc || !onEpisode(currentEnc)) return;
-      btn.disabled = false;
-      if (result?.connected === false) {
-        btn.textContent = restLabel;
-        resetDisconnected({ expired: Boolean(result.expired) });
-        return;
-      }
-      if (!result?.ok || !result.summaryText) {
-        btn.textContent = restLabel;
-        state = { ...state, error: result?.error || 'No se pudo obtener el resumen del protocolo.' };
-        paint();
-        return;
-      }
-      const copied = await copyToClipboard(result.summaryText);
+      const loaded = await loadProtocolAction(surgery, btn, {
+        restLabel, isLive: () => btn.isConnected, field: 'summaryText',
+        fallbackError: 'No se pudo obtener el resumen del protocolo.',
+      });
+      if (!loaded) return;
+      const copied = await copyToClipboard(loaded.result.summaryText);
       btn.textContent = copied ? 'Copiado ✓' : restLabel;
       if (copied) {
         surface?.onReturnFocus?.();
@@ -492,8 +470,7 @@
     };
 
     const insertSummary = async (surgery, btn, surface) => {
-      const currentEnc = episode;
-      if (!currentEnc || !onEpisode(currentEnc) || !surgery.opreId || typeof surface.insertDraft !== 'function') return;
+      if (typeof surface.insertDraft !== 'function') return;
       if (btn._undo) {
         const revert = btn._undo;
         btn._undo = null;
@@ -502,36 +479,19 @@
         const err = revert();
         btn.textContent = 'Insertar';
         btn.title = btn.ariaLabel = 'Insertar protocolo operatorio en evolución';
-        if (err) {
-          state = { ...state, error: err };
-          paint();
-        }
+        if (err) { state = { ...state, error: err }; paint(); }
         return;
       }
-      const ticket = generation;
       const prepared = surface.insertDraft();
       if (!prepared) return;
-      btn.disabled = true;
-      btn.textContent = '…';
-      let result;
-      try { result = await fetchProtocol(surgery, currentEnc, ticket); } catch { result = null; }
-      if (ticket !== generation || !btn.isConnected || episode !== currentEnc || !onEpisode(currentEnc)) return;
-      btn.disabled = false;
-      if (result?.connected === false) {
-        btn.textContent = 'Insertar';
-        resetDisconnected({ expired: Boolean(result.expired) });
-        return;
-      }
-      if (!result?.ok || !result.summaryText) {
-        btn.textContent = 'Insertar';
-        state = { ...state, error: result?.error || 'No se pudo obtener el resumen del protocolo.' };
-        paint();
-        return;
-      }
-      const applied = prepared.apply(result.summaryText, () => {
+      const loaded = await loadProtocolAction(surgery, btn, {
+        restLabel: 'Insertar', isLive: () => btn.isConnected, field: 'summaryText',
+        fallbackError: 'No se pudo obtener el resumen del protocolo.',
+      });
+      if (!loaded) return;
+      const applied = prepared.apply(loaded.result.summaryText, () => {
         if (!btn.isConnected) return;
-        btn._undo = null;
-        btn._cleanup = null;
+        btn._undo = null; btn._cleanup = null;
         btn.textContent = 'Insertar';
         btn.title = btn.ariaLabel = 'Insertar protocolo operatorio en evolución';
       });

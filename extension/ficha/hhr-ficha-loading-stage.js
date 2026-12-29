@@ -20,6 +20,7 @@
     hasWorklistLayoutShell, hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
     syncDashboardView, isThemeAllowedForRoute, syncSplashMarks, readBarMetric,
     linkWarmTarget, pointerWarmTarget, parsePatientHeaderHint,
+    requestWarmBundle, applyChromeState, checkCappedReady,
   } = globalThis.HhrFichaLoadingDom;
   const MAX_TOTAL_MS = 3500;
   const MAX_ROUND_MS = 2500;
@@ -67,27 +68,9 @@
       if (syncTimer) { win.clearTimeout(syncTimer); syncTimer = 0; }
     };
 
-    const warmBundle = (bundle, loadedGlobal) => {
-      if (disposed || requestedBundles.has(bundle) || win[loadedGlobal]) return false;
-      if (themes?.cached?.() === 'off') return false;
-      const loadType = runtimeMessages?.LOAD_CENTER_BUNDLE;
-      const send = chromeApi?.runtime?.sendMessage;
-      if (!loadType || typeof send !== 'function') return false;
-      requestedBundles.add(bundle);
-      const skipPrereqs = bundle === 'ficha-view' && Boolean(
-        root.dataset?.hhrPrescriptionPrintScript && win.HhrSharedUtils && win.HhrClinicalFormatters && win.HhrDomObserverHub
-      );
-      const payload = skipPrereqs ? { type: loadType, bundle, skipPrereqs: true } : { type: loadType, bundle };
-      try {
-        Promise.resolve(send.call(chromeApi.runtime, payload))
-          .then(result => { if (result && result.ok === false) requestedBundles.delete(bundle); })
-          .catch(() => { requestedBundles.delete(bundle); });
-        return true;
-      } catch {
-        requestedBundles.delete(bundle);
-        return false;
-      }
-    };
+    const warmBundle = (bundle, loadedGlobal) => !disposed && requestWarmBundle({
+      bundle, loadedGlobal, requestedBundles, win, root, themes, runtimeMessages, chromeApi,
+    });
     const warmFichaBundle = () => warmBundle('ficha-view', 'HhrNativeFichaPresentation');
     const warmWorklistBundle = () => warmBundle('worklist', 'HhrNativeWorklistPresentation');
 
@@ -133,37 +116,25 @@
 
     const isTopBarReady = (header, hasSplash, isFicha) => {
       if (!header || hasSplash) { headerSeenAt = 0; return false; }
-      const needsPatient = Boolean(isFicha && hasPatientHeaderStack(header) && !header.hasAttribute('data-hhr-patient-header'));
-      const needsOps = Boolean(
-        header.matches?.('header.MuiAppBar-root') && hasNativeAccountBtn(header) &&
-        !header.hasAttribute('data-hhr-ops-header')
+      const needsWait = Boolean(
+        (isFicha && hasPatientHeaderStack(header) && !header.hasAttribute('data-hhr-patient-header')) ||
+        (header.matches?.('header.MuiAppBar-root') && hasNativeAccountBtn(header) && !header.hasAttribute('data-hhr-ops-header'))
       );
-      if (!needsPatient && !needsOps) { headerSeenAt = 0; return true; }
-      if (!headerSeenAt) headerSeenAt = now();
-      if (now() - headerSeenAt >= STYLE_CAP_MS) return true;
-      scheduleStyleCap(headerSeenAt);
-      return false;
+      return checkCappedReady(needsWait, headerSeenAt, v => { headerSeenAt = v; }, now, STYLE_CAP_MS, scheduleStyleCap);
     };
 
     const areTabsStyled = realTab => {
       const muiTabs = realTab?.closest?.('.MuiTabs-root');
-      if (!muiTabs || muiTabs.hasAttribute('data-hhr-ficha-primary')) { tabsSeenAt = 0; return true; }
-      if (!tabsSeenAt) tabsSeenAt = now();
-      if (now() - tabsSeenAt >= STYLE_CAP_MS) return true;
-      scheduleStyleCap(tabsSeenAt);
-      return false;
+      return checkCappedReady(
+        Boolean(muiTabs && !muiTabs.hasAttribute('data-hhr-ficha-primary')),
+        tabsSeenAt, v => { tabsSeenAt = v; }, now, STYLE_CAP_MS, scheduleStyleCap
+      );
     };
 
-    const isWorklistLayoutReady = scope => {
-      if (!hasWorklistLayoutShell(scope) || scope.querySelector('[data-hhr-worklist-layout]')) {
-        worklistStyleSeenAt = 0;
-        return true;
-      }
-      if (!worklistStyleSeenAt) worklistStyleSeenAt = now();
-      if (now() - worklistStyleSeenAt >= STYLE_CAP_MS) return true;
-      scheduleStyleCap(worklistStyleSeenAt);
-      return false;
-    };
+    const isWorklistLayoutReady = scope => checkCappedReady(
+      hasWorklistLayoutShell(scope) && !scope.querySelector('[data-hhr-worklist-layout]'),
+      worklistStyleSeenAt, v => { worklistStyleSeenAt = v; }, now, STYLE_CAP_MS, scheduleStyleCap
+    );
 
     const clearSplashes = () => {
       for (const el of markedSplashes) el.removeAttribute(SPLASH_ATTR);
@@ -246,7 +217,6 @@
     };
 
     const measureBar = (el, cache, min, max, fallback) => readBarMetric(win, el, cache, min, max, fallback);
-
     const setStageSize = (name, value) => {
       const style = stageNode.style;
       if (style.getPropertyValue(name) === value) return;
@@ -254,22 +224,9 @@
       else style.removeProperty(name);
     };
 
-    const applyChrome = ({ mode, header, tabsBar = null, topbarReady, isFicha, fallbackBar = '' }) => {
-      // Read geometry before mutating root attributes/CSS vars to prevent forced reflows (DEC-082).
-      const top = topbarReady ? measureBar(header, cachedTopBar, 44, 88, 64) : 0;
-      const bar = topbarReady ? (isFicha ? measureBar(tabsBar, cachedTabsBar, Math.max(48, top + 1), 140, top + 40) : top) : 0;
-      if (appliedChrome.mode !== mode) {
-        if (root.getAttribute(ROOT_ATTR) !== mode) root.setAttribute(ROOT_ATTR, mode);
-        appliedChrome.mode = mode;
-      }
-      if (appliedChrome.topbar !== topbarReady) {
-        if (topbarReady) root.setAttribute(TOPBAR_ATTR, '');
-        else root.removeAttribute(TOPBAR_ATTR);
-        appliedChrome.topbar = topbarReady;
-      }
-      appliedChrome.topbarSize = topbarReady ? top + 'px' : '';
-      appliedChrome.barSize = topbarReady ? bar + 'px' : fallbackBar;
-    };
+    const applyChrome = opts => applyChromeState({
+      root, win, appliedChrome, cachedTopBar, cachedTabsBar, rootAttr: ROOT_ATTR, topbarAttr: TOPBAR_ATTR, ...opts,
+    });
 
     const needsCover = (main, saved) => saved ? ['loading', 'gap'].includes(readReload(main, false, loadedViewer)) : tabPending(main, loadedViewer);
     const reloadRoute = () => {
