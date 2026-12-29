@@ -42,12 +42,10 @@ it('restores only the matching tab, list entry and episode, including across rei
   expect(await handle(back, sender)).toEqual({});
 });
 
-it('keeps only the opt-in flag for scales in the matching tab', async () => {
+it('ignores retired scales flag in return snapshots (DEC-173)', async () => {
   const { handle } = setup();
-  for (const scales of [undefined, 'true', {date:'2026-12-17'}, true]) {
-    await handle({action:'remember', snapshot:{...snapshot,scales}}, sender);
-    expect((await handle(back,sender)).snapshot.scales).toBe(scales === true);
-  }
+  await handle({ action: 'remember', snapshot: { ...snapshot, scales: true } }, sender);
+  expect((await handle(back, sender)).snapshot).not.toHaveProperty('scales');
 });
 
 it('a delayed confirmation of a previous visit cannot erase a newer return', async () => {

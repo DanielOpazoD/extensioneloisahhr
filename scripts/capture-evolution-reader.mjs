@@ -160,10 +160,19 @@ async function checkNursingScales(browser, assets, directory) {
   await page.route('**/*', route => route.fulfill({body:''}));
   await page.goto('https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse/1#hhr-escalas');
   await page.setContent(summaryPage());
+  await page.evaluate(() => {
+    if (!document.getElementById('invasiveDeviceEntrySection')) {
+      const devices = document.createElement('section');
+      devices.id = 'invasiveDeviceEntrySection';
+      document.querySelector('main')?.append(devices);
+    }
+  });
   await page.clock.setFixedTime(new Date('2026-12-16T18:00:00Z'));
   await mountFicha(page, assets, {notes:{14:[]}});
   const tools = page.locator('.hhr-nursing-scales');
   await tools.locator('button:focus').waitFor({timeout:3000});
+  // DEC-173 (retirado 29-12-2026): en Escalas de la ficha se omiten los Dispositivos invasivos.
+  assert.deepEqual(await tools.locator(':scope > button').allTextContents(), ['Braden', 'Caídas']);
   for (const name of ['Braden','Caídas']) {
     await tools.getByRole('button', { name:'Aplicar escala de ' + name }).click({timeout:3000});
   }

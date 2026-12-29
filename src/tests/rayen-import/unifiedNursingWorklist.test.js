@@ -128,74 +128,10 @@ it('combina las tres fuentes por episodio, filtra, conserva acciones y abre Egre
   expect(rows()).toEqual(['20','23','22','21']);
   expect([...document.querySelectorAll('[data-hhr-rongorongo-link]')].map(link=>link.getAttribute('href')))
     .toEqual(rows().map(episode=>path+'/'+episode));
-  // The same native rows expose a single, opt-in check. It neither loads a chart nor writes a note.
-  Function(readExtensionAsset('listas/hhr-worklist-scales.js'))();
-  const rects = vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}]);
-  const read = vi.fn(async id => id === '22' ? {status:'unavailable'} : {
-    status:'verified', date:'2026-12-16', time:'10:20',
-    braden:{status:'current',date:'2026-12-16',next:'2026-12-17'},
-    falls:id === '20' ? {status:'due',next:'2026-12-16'} : id === '21' ? {status:'due',next:'2026-12-15'} : {status:'empty'},
-  });
-  const scales = globalThis.HhrWorklistScales.create(read);
-  try {
-    scales.refresh();
-    scales.refresh();
-    expect(read).not.toHaveBeenCalled();
-    const tools = document.querySelector('.hhr-scale-tools');
-    tools.querySelector('button').click();
-    expect(read).not.toHaveBeenCalled();
-    await tools.querySelector('button').onclick({isTrusted:true});
-    await vi.waitFor(()=>expect(tools.textContent).toContain('3 registradas hoy'));
-    expect(read.mock.calls.map(call=>call[0])).toEqual(rows());
-    expect(tools.textContent).toContain('2 sin verificar');
-    expect(document.querySelector('.hhr-scale-pair a').getAttribute('href')).toBe(path+'/20#hhr-escalas');
-    const head = document.querySelector('th.hhr-scale-column');
-    expect(head.textContent).toBe('Reevaluación');
-    expect(document.querySelectorAll('td.hhr-scale-column')).toHaveLength(4);
-    expect(document.querySelectorAll('td:nth-child(2) .hhr-scale-pair')).toHaveLength(0);
-    expect([...document.querySelectorAll('tbody tr')].every(row => row.cells[head.cellIndex].matches('.hhr-scale-column'))).toBe(true);
-    expect([...document.querySelectorAll('.hhr-scale-pair [data-status="due"] span')].map(el=>el.textContent)).toEqual(['Hoy','Venció 15/12']);
-    expect(document.querySelector('.hhr-scale-pair [data-status="current"]').title).toContain('LPP (Braden) · Próxima evaluación 17-12-2026');
-    expect(document.querySelectorAll('.hhr-scale-pair [data-status="unknown"]')).toHaveLength(2);
-    let release;
-    read.mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));
-    tools.querySelectorAll('button')[1].onclick({isTrusted:true});
-    tools.querySelector('button').onclick({isTrusted:true});
-    release({status:'unavailable'});
-    await Promise.resolve();
-    expect(read).toHaveBeenCalledTimes(5);
-    expect(document.querySelector('.hhr-scale-pair')).toBeNull();
-    expect(document.querySelector('.hhr-scale-column')).toBeNull();
-    const revisit = document.querySelectorAll('td.hhr-worklist-documents')[2].closest('tr');
-    expect(scales.isOpen(revisit)).toBe(false);
-    read.mockResolvedValueOnce({status:'permission_denied'}).mockResolvedValueOnce({status:'source_unavailable'})
-      .mockResolvedValueOnce({status:'source_timeout'}).mockResolvedValueOnce({status:'verified',date:'2026-12-16',time:'10:25',
-        falls:{status:'empty'},braden:{status:'current',next:'2026-12-19'}});
-    scales.resume(revisit);
-    scales.resume(revisit);
-    await vi.waitFor(()=>expect(document.querySelectorAll('.hhr-scale-pair a')).toHaveLength(8));
-    expect(scales.isOpen(revisit)).toBe(true);
-    expect(read.mock.calls.slice(5).map(call=>call[0])).toEqual(['22','20','23','21']);
-    expect(rows()).toEqual(['20','23','22','21']);
-    expect(revisit.querySelector('.hhr-scale-pair span').textContent).toBe('Sin permiso');
-    expect(tools.textContent).toContain('4 con error de conexión');
-    expect(tools.textContent).toContain('1 sin registro en 14 días');
-    expect(document.querySelector('.hhr-scale-pair [data-status="current"] span').textContent).toBe('19/12');
-    tools.querySelector('button').onclick({isTrusted:true});
-    const cell = document.querySelector('td.hhr-worklist-documents');
-    const episode = cell.dataset.hhrWorklistEpisode;
-    cell.dataset.hhrWorklistEpisode = '999';
-    tools.querySelector('button').onclick({isTrusted:true});
-    scales.refresh();
-    await vi.waitFor(()=>expect(document.querySelectorAll('.hhr-scale-pair a')).toHaveLength(6));
-    expect(cell.closest('tr').textContent).toContain('Sin acceso verificable');
-    cell.dataset.hhrWorklistEpisode = episode;
-    scales.refresh();
-    expect(document.querySelector('.hhr-scale-pair')).toBeNull();
-  } finally {
-    rects.mockRestore();
-    scales.dispose();
-  }
+  // DEC-173 (retirado 29-12-2026): Gestión de cuidados no muestra barra ni columna de Escalas.
+  expect(document.querySelector('.hhr-scale-tools')).toBeNull();
+  expect(document.querySelector('.hhr-scale-column')).toBeNull();
+  expect(globalThis.HhrWorklistScales).toBeUndefined();
   expect(document.querySelector('[data-hhr-rongorongo-link] .hhr-rongorongo-icon')).not.toBeNull();
   // No «Agregar evolución» beside the ficha (the owner took it away, 29-11-2026).
   expect(document.querySelector('[data-hhr-add-evolution], a[href*="#hhr-agregar-evolucion"]')).toBeNull();
@@ -613,39 +549,4 @@ it('salta lecturas de novedades en cola cuando la fila sale de pantalla antes de
   while (gates.length) gates.shift()();
   await Promise.all([p1, p2, p3, p4]);
   expect(fetched).toEqual(['101', '102']);
-});
-
-it('reserva la barra de Escalas durante la carga en Gestión de cuidados para no desplazar la tabla al llegar filas', () => {
-  history.replaceState(null, '', path);
-  Function(readExtensionAsset('contratos/eloisa-map.js'))();
-  Function(readExtensionAsset('listas/hhr-worklist-scales.js'))();
-  const rects = vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}]);
-  const read = vi.fn(async () => ({ status: 'empty' }));
-  const scales = globalThis.HhrWorklistScales.create(read);
-  try {
-    document.body.innerHTML =
-      '<section class="hhr-hospitalized-panel">' +
-      '<div class="hhr-worklist-loading hhr-care-loading" data-hhr-worklist-loading=""><table><tbody><tr><td></td></tr></tbody></table></div>' +
-      '</section>';
-    scales.refresh();
-    const tools = document.querySelector('.hhr-scale-tools');
-    expect(tools).not.toBeNull();
-    expect(tools.nextElementSibling?.hasAttribute('data-hhr-worklist-loading')).toBe(true);
-    const btn = tools.querySelector('button');
-    expect(btn.disabled).toBe(true);
-    btn.onclick({ isTrusted: true });
-    expect(read).not.toHaveBeenCalled();
-
-    // Al llegar las filas reales, conserva el mismo nodo .hhr-scale-tools y habilita el botón sin desplazar la tabla.
-    document.querySelector('[data-hhr-worklist-loading]').outerHTML =
-      '<div class="hhr-care-results"><table><thead><tr><th>Imprimir</th></tr></thead>' +
-      '<tbody><tr><td class="hhr-worklist-documents" data-hhr-worklist-episode="50"><a data-hhr-rongorongo-link="" href="/dashboard/encounter-list-nurse/50"></a></td></tr></tbody></table></div>';
-    scales.refresh();
-    expect(document.querySelector('.hhr-scale-tools')).toBe(tools);
-    expect(tools.nextElementSibling?.className).toBe('hhr-care-results');
-    expect(btn.disabled).toBe(false);
-  } finally {
-    rects.mockRestore();
-    scales.dispose();
-  }
 });

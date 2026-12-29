@@ -439,15 +439,11 @@ it('keeps visit and isolation badges on aligned groups only', () => {
   expect(table.querySelector('[data-hhr-worklist-isolation]')).toBeNull();
 });
 
-it('omite reescanear la tabla cuando solo mutan las escalas inyectadas (.hhr-scale-pair / .hhr-scale-tools)', () => {
-  list('<tr><td data-hhr-worklist-doctor><span role="combobox">Dra. Ana Ejemplo</span></td><td><div class="hhr-scale-pair"></div></td></tr>');
+it('omite reescanear la tabla cuando solo mutan las superposiciones inyectadas (.hhr-novelty-preview)', () => {
+  list('<tr><td data-hhr-worklist-doctor><span role="combobox">Dra. Ana Ejemplo</span></td><td><div class="hhr-novelty-preview"></div></td></tr>');
   const path = '/dashboard/encounter-list-nurse';
   const cell = document.querySelector('td');
-  const scalePair = document.querySelector('.hhr-scale-pair');
-  const toolbar = document.querySelector('#filters');
-  const scaleTools = document.createElement('div');
-  scaleTools.className = 'hhr-scale-tools';
-  toolbar.append(scaleTools);
+  const preview = document.querySelector('.hhr-novelty-preview');
 
   view = globalThis.HhrNativeWorklistPresentation.create();
   view.refresh(path);
@@ -456,12 +452,11 @@ it('omite reescanear la tabla cuando solo mutan las escalas inyectadas (.hhr-sca
   const observer = new MutationObserver(() => {});
   observer.observe(document.body, { childList: true, subtree: true, attributes: true });
   try {
-    scalePair.insertAdjacentHTML('beforeend', '<span class="hhr-scale-chip">Braden 18</span>');
-    scaleTools.insertAdjacentHTML('beforeend', '<button type="button">Actualizar</button>');
+    preview.insertAdjacentHTML('beforeend', '<span>Actualizado</span>');
     view.refresh(path, observer.takeRecords());
     expect(rowScanSpy).not.toHaveBeenCalled();
 
-    // Una mutación real de la fila fuera de .hhr-scale-pair sí sigue refrescando la tabla.
+    // Una mutación real de la fila fuera de .hhr-novelty-preview sí sigue refrescando la tabla.
     cell.firstChild.textContent = 'Sin asignar';
     view.refresh(path, observer.takeRecords());
     expect(cell.firstChild.hasAttribute('data-hhr-doctor-unassigned')).toBe(true);

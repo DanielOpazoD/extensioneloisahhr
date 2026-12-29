@@ -133,11 +133,15 @@
       &[data-hhr-scale] > div, &[data-hhr-scale] > section, &[data-hhr-scale] > header,
       &[data-hhr-scale] > footer, &[data-hhr-scale] > nav { display:none; }
       /* One white card per category, as on the page of the Resumen: a fine line and the corner of a card. */
-      > :is(.hhr-episode-labs, .hhr-vitals-copy, .hhr-scan-history, .hhr-surgical-inline),
+      > :is(.hhr-episode-labs, .hhr-vitals-copy, .hhr-scan-history, .hhr-surgical-inline:not(.hhr-surgical-collapsible), .hhr-surgical-collapsible[data-open]),
       > :is(section.hhr-labs-dialog, .hhr-checklist-dialog) {
         box-sizing:border-box; min-inline-size:0; margin:0; padding:8px 12px 10px;
         background:var(--hhr-ficha-surface); border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
         box-shadow:none;
+      }
+      > .hhr-surgical-collapsible:not([data-open]) {
+        box-sizing:border-box; min-inline-size:0; margin:0; padding:0 2px;
+        background:transparent; border:0; border-radius:0; box-shadow:none;
       }
       > :is(.hhr-episode-labs, .hhr-vitals-copy, .hhr-scan-history, .hhr-surgical-inline) { flex:none; }
       /* A scale opened from Escalas HHR is headed as every reading of the panel: the way back, then its name centred. */

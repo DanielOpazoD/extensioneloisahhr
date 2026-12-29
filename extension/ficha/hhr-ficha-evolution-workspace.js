@@ -456,7 +456,7 @@
       root.append(rail);
       if (options.surgical?.mountInline) {
         active.surgical = options.surgical.mountInline({
-          encId: episode, container: rail, compact: true, insertDraft, draftAction, onReturnFocus: resume,
+          encId: episode, container: rail, compact: true, collapsible: true, insertDraft, draftAction, onReturnFocus: resume,
         });
       }
       void active.signs.load();

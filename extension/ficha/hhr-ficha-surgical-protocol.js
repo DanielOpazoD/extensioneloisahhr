@@ -139,8 +139,13 @@
       }
     };
 
+    const isSurfaceActive = surface => Boolean(
+      surface?.box?.isConnected && (!surface.collapsible || surface.disclosure?.open)
+    );
+    const hasActiveSurface = () => [...surfaces].some(isSurfaceActive);
+
     const onFocus = () => {
-      if (document.hidden || !episode || !surfaces.size || !onEpisode(episode)) return;
+      if (document.hidden || !episode || !hasActiveSurface() || !onEpisode(episode)) return;
       if (state.connected || state.status === 'loading') return;
       const now = Date.now();
       if (now - lastFocusCheckAt < 8_000) return;
@@ -580,16 +585,17 @@
       return row;
     };
 
-    const paintSurface = surface => {
-      const { box, compact } = surface;
-      if (!box) return;
+    const buildBodyNodes = surface => {
+      const { compact, collapsible } = surface;
       const nodes = [];
-      const head = el('div', '', 'hhr-surgical-head');
-      const title = el('strong', 'Protocolo operatorio', 'hhr-surgical-title');
-      if (state.connected && state.surgeries.length) {
-        title.append(el('span', String(state.surgeries.length), 'hhr-surgical-count'));
+      const head = el('div', '', collapsible ? 'hhr-surgical-bar' : 'hhr-surgical-head');
+      if (!collapsible) {
+        const title = el('strong', 'Protocolo operatorio', 'hhr-surgical-title');
+        if (state.connected && state.surgeries.length) {
+          title.append(el('span', String(state.surgeries.length), 'hhr-surgical-count'));
+        }
+        head.append(title);
       }
-      head.append(title);
 
       if (state.status === 'loading') {
         head.append(el('span', 'Consultando…', 'hhr-surgical-caption'));
@@ -646,8 +652,28 @@
           nodes.push(details);
         }
       }
+      return nodes;
+    };
 
-      box.replaceChildren(...nodes);
+    const paintSurface = surface => {
+      const { box, collapsible, disclosure, trigger, body } = surface;
+      if (!box) return;
+      if (collapsible && disclosure && trigger && body) {
+        const label = el('span', 'Protocolo operatorio', 'hhr-surgical-trigger-label');
+        const triggerNodes = [label];
+        if (state.connected && state.surgeries.length) {
+          triggerNodes.push(el('span', String(state.surgeries.length), 'hhr-surgical-count'));
+        }
+        trigger.replaceChildren(...triggerNodes);
+        box.toggleAttribute('data-open', disclosure.open);
+        if (!disclosure.open) {
+          body.replaceChildren();
+          return;
+        }
+        body.replaceChildren(...buildBodyNodes(surface));
+        return;
+      }
+      box.replaceChildren(...buildBodyNodes(surface));
     };
 
     const paint = () => {
@@ -669,6 +695,11 @@
       }
     };
 
+    const ensureLoaded = () => {
+      if (!hasRuntime || !episode || !hasActiveSurface() || !onEpisode(episode)) return;
+      if (state.status !== 'loading' && (state.status === 'idle' || state.error)) void loadList(false);
+    };
+
     const refresh = (encId, main, host) => {
       if (!hasRuntime) return;
       const target = encId && (host || (main && globalThis.HhrEloisaMap?.evolutionCardOf?.(main)));
@@ -683,27 +714,55 @@
         surfaces.add(summarySurface);
         mountHost(target, box);
         bindListeners();
-        void loadList(false);
+        if (box.isConnected) void loadList(false);
+        else paintSurface(summarySurface);
       } else if (summarySurface) {
         mountHost(target, summarySurface.box);
+        if (summarySurface.box.isConnected && (state.status === 'idle' || state.error)) void loadList(false);
       } else {
         const box = el('section', '', 'hhr-surgical-protocols');
         box.setAttribute('aria-label', 'Protocolo operatorio');
         summarySurface = { box, compact: false, keepAlive: true };
         surfaces.add(summarySurface);
         mountHost(target, box);
-        paintSurface(summarySurface);
+        if (box.isConnected && (state.status === 'idle' || state.error)) void loadList(false);
+        else paintSurface(summarySurface);
       }
     };
 
-    const mountInline = ({ encId, container, compact = true, insertDraft, draftAction, onReturnFocus } = {}) => {
+    const mountInline = ({
+      encId, container, compact = true, collapsible = false, insertDraft, draftAction, onReturnFocus,
+    } = {}) => {
       if (!hasRuntime || !encId || !container) return null;
       const id = String(encId);
-      const box = el('div', '', compact ? 'hhr-surgical-protocols hhr-surgical-inline' : 'hhr-surgical-protocols');
+      const cls = ['hhr-surgical-protocols'];
+      if (compact) cls.push('hhr-surgical-inline');
+      if (collapsible) cls.push('hhr-surgical-collapsible');
+      const box = el('div', '', cls.join(' '));
       box.setAttribute('role', 'region');
       box.setAttribute('aria-label', 'Protocolo operatorio');
-      const surface = { box, compact, keepAlive: false, insertDraft, draftAction, onReturnFocus };
-      const needsLoad = episode !== id || state.status === 'idle';
+      const surface = { box, compact, collapsible, keepAlive: false, insertDraft, draftAction, onReturnFocus };
+      if (collapsible) {
+        const disclosure = el('details', '', 'hhr-surgical-disclosure');
+        const trigger = el('summary', '', 'hhr-surgical-trigger');
+        const body = el('div', '', 'hhr-surgical-body');
+        disclosure.append(trigger, body);
+        box.append(disclosure);
+        surface.disclosure = disclosure;
+        surface.trigger = trigger;
+        surface.body = body;
+        disclosure.addEventListener('toggle', () => {
+          const open = disclosure.open;
+          box.toggleAttribute('data-open', open);
+          if (!open) {
+            body.replaceChildren();
+            return;
+          }
+          if (!episode || !box.isConnected || !onEpisode(episode)) return;
+          if (state.status !== 'loading' && (state.status === 'idle' || state.error)) void loadList(false);
+          else paintSurface(surface);
+        });
+      }
       if (episode !== id) {
         clear();
         episode = id;
@@ -711,7 +770,7 @@
       surfaces.add(surface);
       container.append(box);
       bindListeners();
-      if (needsLoad) void loadList(false);
+      if (!collapsible && (state.status === 'idle' || state.error)) void loadList(false);
       else paintSurface(surface);
       return {
         panel: box,
@@ -730,7 +789,7 @@
       return () => countListeners.delete(listener);
     };
 
-    return { refresh, mountInline, onCurrentCount, clear };
+    return { refresh, mountInline, ensureLoaded, onCurrentCount, clear };
   }
 
   globalThis.HhrFichaSurgicalProtocol = Object.freeze({ create });
