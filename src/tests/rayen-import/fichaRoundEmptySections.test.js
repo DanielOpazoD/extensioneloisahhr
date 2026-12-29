@@ -253,6 +253,12 @@ it('reconoce Examen Físico Enfermera y Balance Hídrico con registros en Compac
       '<tbody>' +
         '<tr><td>02-12-2026 16:30:00</td><td>Diuresis</td><td>Registro sintético</td><td>0</td><td>-600</td><td>Profesional Ejemplo</td>' +
         '<td><button class="MuiIconButton-root" aria-label="Editar"></button></td></tr>' +
+        '<tr><td><div class="MuiStack-root"><p>28-12-2026</p><p>22:47:19</p></div></td><td>Diuresis</td><td>Dos líneas</td><td>0</td><td>-250</td><td>Profesional Ejemplo</td>' +
+        '<td><button class="MuiIconButton-root" aria-label="Editar"></button></td></tr>' +
+        '<tr><td>8/12/2026<br>9:05:39</td><td>Suero</td><td>Con salto</td><td>500</td><td>0</td><td>Profesional Ejemplo</td>' +
+        '<td><button class="MuiIconButton-root" aria-label="Editar"></button></td></tr>' +
+        '<tr><td>28-12-2026 22:47:19 (nota)</td><td>Otro</td><td>Texto extra</td><td>0</td><td>0</td><td>Profesional Ejemplo</td>' +
+        '<td><button class="MuiIconButton-root" aria-label="Editar"></button></td></tr>' +
         '<tr><td></td><td></td><td>Total Ingresos y egresos</td><td>0</td><td>-600</td><td>Balance Neto</td><td>-600</td></tr>' +
       '</tbody></table></div></div></div></section></main>';
   const main = document.querySelector('main'), reader = globalThis.HhrFichaReadingSurfaces.create();
@@ -268,7 +274,12 @@ it('reconoce Examen Físico Enfermera y Balance Hídrico con registros en Compac
   expect(balance.querySelector('thead th:nth-child(4)').hasAttribute('data-hhr-balance-num')).toBe(true);
   expect(balance.querySelector('thead th:nth-child(5)').hasAttribute('data-hhr-balance-num')).toBe(true);
   expect(balance.querySelector('thead th:nth-child(7)').hasAttribute('data-hhr-actions-heading')).toBe(true);
-  const [dataRow, totalRow] = balance.querySelector('tbody').rows;
+  const [dataRow, stackedRow, brRow, extraRow, totalRow] = balance.querySelector('tbody').rows;
+  // DEC-184: Balance hídrico omite segundos en texto plano, apilado o con <br>, sin ocultar texto extra.
+  expect(dataRow.cells[0].getAttribute('data-hhr-balance-stamp')).toBe('02-12-2026 16:30');
+  expect(stackedRow.cells[0].getAttribute('data-hhr-balance-stamp')).toBe('28-12-2026 22:47');
+  expect(brRow.cells[0].getAttribute('data-hhr-balance-stamp')).toBe('08-12-2026 09:05');
+  expect(extraRow.cells[0].hasAttribute('data-hhr-balance-stamp')).toBe(false);
   expect(dataRow.cells[5].hasAttribute('data-hhr-balance-staff')).toBe(true);
   expect(totalRow.hasAttribute('data-hhr-balance-total')).toBe(true);
   expect(totalRow.cells[6].hasAttribute('data-hhr-balance-net')).toBe(true);
@@ -287,6 +298,6 @@ it('reconoce Examen Físico Enfermera y Balance Hídrico con registros en Compac
   reader.refresh(main, false);
   expect(exam.hasAttribute('data-hhr-reading')).toBe(false);
   expect(exam.querySelector('[data-hhr-exam-date], [data-hhr-actions-heading]')).toBeNull();
-  expect(balance.querySelector('[data-hhr-balance-total], [data-hhr-balance-net], [data-hhr-balance-num], [data-hhr-actions-heading]')).toBeNull();
+  expect(balance.querySelector('[data-hhr-balance-total], [data-hhr-balance-net], [data-hhr-balance-num], [data-hhr-balance-stamp], [data-hhr-actions-heading]')).toBeNull();
   reader.clear();
 });
