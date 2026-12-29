@@ -245,6 +245,10 @@ curIWqqhGoRqAagWoEqhGoRqBWI/Af3+Q+2VniuvkAAAAASUVORK5CYII=");
 }
 
 @media screen {
+  [data-hhr-worklist-rail] [role="tab"] {
+    border: 0;
+    background: transparent;
+  }
   /* These hooks come from the native React row. The table decorator can arrive several frames later. */
   :root {
     --hhr-patient-icon-width: 20px;

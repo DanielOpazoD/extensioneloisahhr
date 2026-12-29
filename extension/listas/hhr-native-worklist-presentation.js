@@ -219,7 +219,7 @@
         display:flex; align-items:center; background:transparent; box-shadow:none;
         max-inline-size:278px;
       }
-      [data-hhr-worklist-filterbar] .MuiInputBase-root legend { max-width:0 !important; }
+      [data-hhr-worklist-filterbar] .MuiInputBase-root legend { display:none !important; }
       html[data-hhr-worklist-page="layout"] header.MuiAppBar-root {
         background:var(--hhr-worklist-topbar-bg); color:var(--hhr-ficha-surface, #fff); box-shadow:var(--hhr-worklist-topbar-edge);
       }

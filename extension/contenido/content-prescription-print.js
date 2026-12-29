@@ -586,7 +586,14 @@
       }
       if (needsWorklist(pathname)) void ensureWorklistBundle();
       scheduleWorklistRefresh(pathname, relevant, !sameRoute);
-      if (!barPosFrame && !document.hidden) barPosFrame = requestAnimationFrame(flushOperationsBarPosition);
+      if (!document.hidden) {
+        if (hasAccountTrigger() && !document.querySelector('header[data-hhr-ops-header]')) {
+          if (barPosFrame) { cancelAnimationFrame(barPosFrame); barPosFrame = 0; }
+          flushOperationsBarPosition();
+        } else if (!barPosFrame) {
+          barPosFrame = requestAnimationFrame(flushOperationsBarPosition);
+        }
+      }
       if (relevant.some(isRelevantMutation)) scheduleEnsureButton();
     };
     let watchText = () => {}, fullEvents = null, watchMode = '';

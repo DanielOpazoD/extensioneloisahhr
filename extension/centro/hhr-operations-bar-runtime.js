@@ -105,11 +105,18 @@
       throw new Error('No se pudo inicializar el runtime de la barra de operaciones HHR.');
     }
 
+    const HEADER_WAIT_CAP_MS = 900;
     let currentBar = null;
     let replacedTrigger = null;
     let replacedHeader = null;
     let replacedSlot = null;
     let shortcutsBound = false;
+    let headerWaitStart = 0;
+    let headerWaitTimer = 0;
+    const clearHeaderWait = () => {
+      headerWaitStart = 0;
+      if (headerWaitTimer) { windowRef.clearTimeout(headerWaitTimer); headerWaitTimer = 0; }
+    };
 
     const EDITABLE_SELECTOR = 'input,textarea,select,[contenteditable="true"],[contenteditable=""]';
     const OPEN_DIALOG_SELECTOR = 'dialog[open],[role="dialog"],[role="alertdialog"],[data-hhr-patient-switcher]';
@@ -252,6 +259,7 @@
       const nativeHeader = nativeTrigger?.closest('header.MuiAppBar-root') || null;
       const nativeSlot = nativeTrigger?.parentElement || null;
       if (nativeTrigger && nativeHeader && nativeSlot) {
+        clearHeaderWait();
         if (replacedTrigger && replacedTrigger !== nativeTrigger) {
           replacedTrigger.removeAttribute('data-hhr-ops-replaced-account');
         }
@@ -291,7 +299,26 @@
         releaseReplacedAccount(bar);
       }
       const worklistLayout = documentRef.querySelector('[data-hhr-worklist-layout]');
-      const waitingForWorklist = !worklistLayout && isWorklistPath(windowRef.location.pathname);
+      const onWorklist = isWorklistPath(windowRef.location.pathname);
+      const pageHeader = onWorklist ? documentRef.querySelector('header.MuiAppBar-root') : null;
+      const headerUnready = !pageHeader || Boolean(pageHeader.querySelector('.MuiSkeleton-root'));
+      let awaitingHeader = false;
+      if (onWorklist && isHeaderReplacementEnabled() && headerUnready) {
+        if (!headerWaitStart) headerWaitStart = Date.now();
+        const remaining = HEADER_WAIT_CAP_MS - (Date.now() - headerWaitStart);
+        if (remaining > 0) {
+          awaitingHeader = true;
+          if (!headerWaitTimer) {
+            headerWaitTimer = windowRef.setTimeout(() => {
+              headerWaitTimer = 0;
+              if (currentBar && isActive()) updateOperationsBarPosition(currentBar);
+            }, remaining);
+          }
+        }
+      } else {
+        clearHeaderWait();
+      }
+      const waitingForWorklist = onWorklist && (!worklistLayout || awaitingHeader);
       bar.toggleAttribute('data-hhr-ops-awaiting-layout', Boolean(waitingForWorklist));
       if (waitingForWorklist) {
         if (bar.parentElement !== documentRef.body) documentRef.body.append(bar);
@@ -621,6 +648,7 @@
     };
 
     const dispose = ({ keepMarks = false } = {}) => {
+      clearHeaderWait();
       releaseShortcuts();
       cancelPendingAccountAction();
       if (!keepMarks) releaseReplacedAccount(currentBar);

@@ -122,7 +122,8 @@
 @media screen {
   html[data-hhr-ficha-theme="compact"],
   html[data-hhr-ficha-loading="worklist"],
-  html[data-hhr-ficha-loading="worklist-body"] {
+  html[data-hhr-ficha-loading="worklist-body"],
+  html[data-hhr-ficha-loading="worklist-table"] {
     img:is([src*="logo-simple"], [alt*="Espere un momento"]) { display:none; }
     [data-hhr-ficha-splash] { visibility:hidden; opacity:0; pointer-events:none; }
     main header.MuiAppBar-root .MuiSkeleton-root { visibility:hidden; }
@@ -282,6 +283,7 @@
     background-position:0 0, 0 0;
     background-size:100% var(--hhr-loading-topbar, 64px), 100% var(--hhr-loading-topbar, 64px);
     background-repeat:no-repeat;
+    body { background-color:transparent; }
   }
   html[data-hhr-ficha-loading="full"]:not([data-hhr-loading-topbar]) {
     background-image:
@@ -334,7 +336,7 @@
   html[data-hhr-ficha-loading="worklist"] #hhr-ficha-loading-stage,
   #hhr-ficha-loading-stage[data-hhr-loading-fading][data-hhr-stage-mode="worklist"] {
     inset:0; z-index:var(--hhr-layer-veil-full, 10000);
-    padding-block-start:calc(var(--hhr-loading-topbar, 64px) + 14px);
+    padding-block-start:calc(var(--hhr-loading-topbar, 64px) + 4px);
     background-image:
       linear-gradient(to bottom, transparent calc(100% - 1px), rgb(255 255 255 / 14%) 0),
       linear-gradient(105deg, #0f7b6e, #12887b);
@@ -349,7 +351,16 @@
   html[data-hhr-ficha-loading="worklist-body"] #hhr-ficha-loading-stage,
   #hhr-ficha-loading-stage[data-hhr-loading-fading][data-hhr-stage-mode="worklist-body"] {
     inset:var(--hhr-loading-bar, 64px) 0 0 0; z-index:var(--hhr-layer-veil, 950);
-    padding-block-start:14px;
+    padding-block-start:4px;
+  }
+  html[data-hhr-ficha-loading="worklist-table"] #hhr-ficha-loading-stage,
+  #hhr-ficha-loading-stage[data-hhr-loading-fading][data-hhr-stage-mode="worklist-table"] {
+    inset:var(--hhr-loading-bar, 102px) 0 0 0; z-index:var(--hhr-layer-veil, 950);
+    padding-block-start:7px;
+  }
+  html[data-hhr-ficha-loading="worklist-table"] #hhr-ficha-loading-stage .hhr-loading-toolbar,
+  #hhr-ficha-loading-stage[data-hhr-loading-fading][data-hhr-stage-mode="worklist-table"] .hhr-loading-toolbar {
+    display:none;
   }
   html #hhr-ficha-loading-stage[data-hhr-stage-kind="worklist"] {
     padding-inline:32px;

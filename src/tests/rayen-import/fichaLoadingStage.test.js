@@ -1595,3 +1595,91 @@ it.each(['/dashboard/encounter-list', '/dashboard/encounter-list-nurse'])(
     }
   }
 );
+
+describe('armonía de transiciones en listas de trabajo: F5 sin destello gris, worklist-table y SPA sin borrar barra verde (DEC-181)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.replaceChildren();
+    document.documentElement.removeAttribute('data-hhr-ficha-loading');
+    document.documentElement.removeAttribute('data-hhr-loading-topbar');
+    document.documentElement.removeAttribute('data-hhr-ficha-theme');
+  });
+
+  it('mantiene el velo verde en F5 ante shell SSR vacío y cuando filtros montan antes que header, y usa worklist-table durante fetch médico vacío (DEC-181)', async () => {
+    vi.useFakeTimers();
+    const prevPath = location.pathname;
+    history.replaceState({}, '', '/dashboard/encounter-list');
+    let localStage = null;
+    try {
+      // 1. F5 con shell SSR vacío de Next.js (readyState=complete sin header ni texto): no libera a gris vacío.
+      document.body.innerHTML = '<div class="MuiBox-root"></div>';
+      localStage = globalThis.HhrFichaLoadingStage.create({ themes: { cached: () => 'compact' } });
+      expect(localStage.start()).toBe(true);
+      expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('worklist');
+      expect(document.documentElement.hasAttribute('data-hhr-loading-topbar')).toBe(false);
+
+      // 2. Filtros y pestañas montan antes que <header>: sigue reteniendo la barra verde (sin exponer pantalla sin header).
+      document.body.innerHTML =
+        '<main><div class="MuiBox-root" id="wl-box" data-hhr-worklist-layout="medical">' +
+        '<div data-hhr-worklist-rail="" role="tablist"><button role="tab" aria-selected="true">Pacientes sin médico</button></div>' +
+        '<div data-hhr-worklist-filterbar="" class="MuiPaper-root"><input id="search-encounter-list"></div>' +
+        '<div role="tabpanel"></div></div></main>';
+      localStage.sync();
+      expect(localStage.isActive()).toBe(true);
+      expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('worklist');
+
+      // 3. Aparece <header> ya adoptado mientras [role="tabpanel"] sigue vacío -> pasa a worklist-table bajo el riel real.
+      const header = document.createElement('header');
+      header.className = 'MuiAppBar-root';
+      header.setAttribute('data-hhr-ops-header', '');
+      header.innerHTML = '<button aria-controls="menu-appbar">U</button>';
+      document.body.prepend(header);
+      localStage.sync();
+      expect(localStage.isActive()).toBe(true);
+      expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('worklist-table');
+      expect(document.documentElement.hasAttribute('data-hhr-loading-topbar')).toBe(true);
+
+      // 4. Al llegar estado vacío explícito («No hay pacientes asignados»), cede de inmediato sin esperar límite.
+      document.querySelector('[role="tabpanel"]').innerHTML = '<p>No hay pacientes asignados</p>';
+      localStage.sync();
+      expect(localStage.isActive()).toBe(false);
+      expect(document.documentElement.hasAttribute('data-hhr-ficha-loading')).toBe(false);
+      expect(document.getElementById('hhr-ficha-loading-stage')?.dataset.hhrStageMode).toBe('worklist-table');
+    } finally {
+      localStage?.dispose();
+      history.replaceState({}, '', prevPath);
+    }
+  });
+
+  it('no cubre la barra verde viva con velo provisional al navegar por SPA entre lista médica y Gestión de cuidados (DEC-181)', () => {
+    vi.useFakeTimers();
+    const prevPath = location.pathname;
+    history.replaceState({}, '', '/dashboard/encounter-list');
+    let localStage = null;
+    try {
+      document.body.innerHTML =
+        '<header class="MuiAppBar-root" data-hhr-ops-header=""><button aria-controls="menu-appbar">U</button></header>' +
+        '<main><table data-hhr-compact-worklist="results"><tbody><tr><td>R1</td></tr></tbody></table></main>';
+      localStage = globalThis.HhrFichaLoadingStage.create({ themes: { cached: () => 'compact' } });
+      expect(localStage.start()).toBe(false);
+
+      const seenModes = [];
+      const origSet = document.documentElement.setAttribute.bind(document.documentElement);
+      const spy = vi.spyOn(document.documentElement, 'setAttribute').mockImplementation((name, val) => {
+        if (name === 'data-hhr-ficha-loading') seenModes.push(val);
+        return origSet(name, val);
+      });
+      history.replaceState({}, '', '/dashboard/encounter-list-nurse');
+      document.querySelector('main').innerHTML = '<div class="MuiBox-root"></div>';
+      window.dispatchEvent(new Event('hhr:fichamedico-locationchange'));
+      spy.mockRestore();
+
+      expect(seenModes).not.toContain('worklist');
+      expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('worklist-body');
+      expect(document.documentElement.hasAttribute('data-hhr-loading-topbar')).toBe(true);
+    } finally {
+      localStage?.dispose();
+      history.replaceState({}, '', prevPath);
+    }
+  });
+});

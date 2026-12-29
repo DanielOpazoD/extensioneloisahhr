@@ -17,7 +17,8 @@
     STAGE_ID, HOST_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON,
     hasVitalsGrid, replacingVitals, readingRow, summaryRow, sameReadingRow,
     hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
-    hasWorklistLayoutShell, hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
+    hasWorklistLayoutShell, isWorklistShellUnmounted, hasEmptyWorklistBody,
+    hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
     syncDashboardView, isThemeAllowedForRoute, syncSplashMarks, readBarMetric,
     linkWarmTarget, pointerWarmTarget, parsePatientHeaderHint,
     requestWarmBundle, applyChromeState, checkCappedReady,
@@ -45,7 +46,7 @@
     host.style.display = 'contents';
     let measure;
     let active = false, disposed = false, afterSave = false, routeKind = '', tabStageKind = 'tab', episodeKey = '', completedEpisode = '';
-    let startedAt = 0, roundSeenAt = 0, headerSeenAt = 0, tabsSeenAt = 0, worklistStyleSeenAt = 0;
+    let startedAt = 0, roundSeenAt = 0, headerSeenAt = 0, missingHeaderSeenAt = 0, tabsSeenAt = 0, worklistStyleSeenAt = 0;
     let priorFrame = null, progressGap = false, arrivingFrame = null, sawGrid = false;
     let sawNativeLoader = false, fromRouteChange = false;
     let latestHint = null, graceTimer = 0, capTimer = 0, tabTimer = 0, styleTimer = 0, fadeTimer = 0, syncRaf = 0, syncTimer = 0;
@@ -171,6 +172,7 @@
       progressGap = false;
       roundSeenAt = 0;
       headerSeenAt = 0;
+      missingHeaderSeenAt = 0;
       tabsSeenAt = 0;
       worklistStyleSeenAt = 0;
       if (remember && episodeKey && finishedKind !== 'tab') completedEpisode = episodeKey;
@@ -360,31 +362,55 @@
       const realRows = hasRealWorklistRow(scope);
       const visibleAlert = hasVisibleAlert(scope);
       const emptyDoc = doc.readyState === 'loading' || (!main && !hasNonScriptBodyContent(doc));
-      if (hasSplash || linearProgress || tableSkeletons || compactLoading) sawNativeLoader = true;
+      const unmountedShell = isWorklistShellUnmounted(scope, header);
+      const awaitingMissingHeader = !checkCappedReady(
+        Boolean(!header && !hasSplash && !visibleAlert && !realRows && !compactLoading && hasWorklistLayoutShell(scope)),
+        missingHeaderSeenAt, v => { missingHeaderSeenAt = v; }, now, STYLE_CAP_MS, scheduleStyleCap
+      );
 
       const headerLoading = Boolean(header?.querySelector('.MuiSkeleton-root'));
       const topbarReady = !headerLoading && isTopBarReady(header, hasSplash, false);
       const awaitingTopBar = Boolean(header && !hasSplash && !topbarReady);
       const layoutReady = visibleAlert || isWorklistLayoutReady(scope);
+      const emptyBody = Boolean(
+        topbarReady && layoutReady && !linearProgress && !tableSkeletons &&
+        !realRows && !compactLoading && !visibleAlert && hasEmptyWorklistBody(scope)
+      );
+      if (hasSplash || unmountedShell || awaitingMissingHeader || linearProgress || tableSkeletons || compactLoading || emptyBody) {
+        sawNativeLoader = true;
+      }
       const compactReady = Boolean(topbarReady && layoutReady && !linearProgress && !tableSkeletons && compactLoading);
-      const loadingNow = emptyDoc || hasSplash || awaitingTopBar || !layoutReady || linearProgress || tableSkeletons;
+      const loadingNow = emptyDoc || unmountedShell || hasSplash || awaitingMissingHeader ||
+        awaitingTopBar || !layoutReady || linearProgress || tableSkeletons;
       if (loadingNow) {
         if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
         applyChrome({ mode: topbarReady ? 'worklist-body' : 'worklist', header, topbarReady, isFicha: false });
         ensureStageMounted('worklist');
         return;
       }
+      const toolbar = scope?.querySelector('[data-hhr-worklist-filterbar]') || scope?.querySelector('[data-hhr-worklist-rail]') || null;
+      if (emptyBody) {
+        if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
+        applyChrome({ mode: 'worklist-table', header, tabsBar: toolbar, topbarReady: true, isFicha: false });
+        ensureStageMounted('worklist');
+        return;
+      }
 
       const compactWorklistRows = Boolean(realRows && scope?.querySelector('table[data-hhr-compact-worklist] tbody tr'));
       const settlingRoute = Boolean(fromRouteChange && !sawNativeLoader && !compactWorklistRows && (now() - startedAt) < GRACE_MS);
-      if (!settlingRoute && (compactReady || realRows || visibleAlert)) { finish({ remember: true, fade: true }); return; }
       const hasEmptyTable = Boolean(scope?.querySelector('table'));
+      const panelReady = Boolean(topbarReady && layoutReady && !hasEmptyTable && scope?.querySelector('[data-hhr-worklist-layout]'));
+      if (!settlingRoute && (compactReady || realRows || visibleAlert || panelReady)) { finish({ remember: true, fade: true }); return; }
       if (!settlingRoute && !sawNativeLoader && !fromRouteChange && doc.readyState === 'complete' && !hasEmptyTable) {
         finish({ remember: true, fade: true });
         return;
       }
 
-      applyChrome({ mode: topbarReady ? 'worklist-body' : 'worklist', header, topbarReady, isFicha: false });
+      const tableOnly = Boolean(topbarReady && layoutReady && toolbar);
+      applyChrome({
+        mode: tableOnly ? 'worklist-table' : topbarReady ? 'worklist-body' : 'worklist',
+        header, tabsBar: tableOnly ? toolbar : null, topbarReady, isFicha: false,
+      });
       ensureStageMounted('worklist');
       if (!graceTimer) {
         graceTimer = win.setTimeout(() => { graceTimer = 0; if (!disposed && active) finish({ remember: true, fade: true }); }, GRACE_MS);
@@ -523,8 +549,8 @@
           // The layout has measured this row across frames. Recheck the complete
           // summary now so the cover can leave in the same paint as the row.
           if (rec.attributeName === 'data-hhr-ficha-theme' ||
-              (routeKind === 'worklist' &&
-               (rec.attributeName === 'data-hhr-worklist-layout' || rec.attributeName === 'data-hhr-worklist-page')) ||
+              (routeKind === 'worklist' && (rec.attributeName === 'data-hhr-worklist-layout' ||
+                rec.attributeName === 'data-hhr-worklist-page' || rec.attributeName === 'data-hhr-ops-header')) ||
               (bodyOnly && rec.target === arrivingFrame && rec.target.isConnected &&
                rec.attributeName === 'data-hhr-round-arriving' && !rec.target.hasAttribute(rec.attributeName))) {
             sync();
@@ -569,9 +595,9 @@
       if (routeChange && route.kind === 'ficha') priorFrame = doc.querySelector('main [data-hhr-round="frame"]');
       active = true;
       const initialMode = route.kind === 'worklist' ? 'worklist' : 'full';
-      // On a ficha switch sync() measures the mounted bars and covers in the same
-      // task. Painting a provisional full shell first would force two style passes.
-      if (!routeChange || route.kind !== 'ficha') {
+      // On SPA route switches sync() measures mounted bars in the same task.
+      // Painting a provisional full shell first would cover the live topbar for a frame.
+      if (!routeChange) {
         root.setAttribute(ROOT_ATTR, initialMode);
         appliedChrome.mode = initialMode;
         ensureStageMounted(route.kind);
