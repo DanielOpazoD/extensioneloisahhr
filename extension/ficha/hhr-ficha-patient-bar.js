@@ -492,10 +492,11 @@
 
   function refresh(on) {
     lastOn = on;
-    readDetails(on);
     const set = marks.set;
     marks.begin();
     const patient = on ? findPatientStack() : null;
+    if (!on) readDetails(false);
+    else if (patient) readDetails(true);
     if (patient) {
       set(patient, 'data-hhr-bar', 'patient');
       const bar = patient.closest(select.bar);

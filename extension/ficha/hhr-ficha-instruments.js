@@ -692,15 +692,17 @@
           if (lastEpisode) shared.invalidate();
           lastEpisode = encounter;
         }
+        const compact = theme === 'compact' ? encounter : null;
         isolate(instruments, () => instruments?.refresh(theme && theme !== 'off' ? encounter : null, main));
+        // Read author toolbar geometry once right before nativePresentation's read phase (DEC-186).
+        const authorSnapshot = compact ? isolate(authors, () => authors?.measure?.(compact)) : null;
         // Mark the desktop layout once the note is identified, before measuring
         // the columns. Keep the actual note read after authors and vitals.
-        const compact = theme === 'compact' ? encounter : null;
         let prepared;
         isolate(stack, () => layoutSummary?.(() => { prepared = stack?.prepareColumns(compact); }));
         isolate(vitalsRescue, () => vitalsRescue?.refresh(theme && theme !== 'off' ? encounter : null, main));
         isolate(historyAccess, () => historyAccess.refresh(compact, main));
-        isolate(authors, () => authors?.refresh(compact));
+        isolate(authors, () => authors?.refresh(compact, authorSnapshot));
         const surgicalHost = compact && (stack?.otherSlot?.() || globalThis.HhrEloisaMap?.evolutionCardOf?.(main));
         isolate(surgical, () => surgical?.refresh(compact, main, surgicalHost));
         isolate(stack, () => stack?.refresh(compact, prepared));

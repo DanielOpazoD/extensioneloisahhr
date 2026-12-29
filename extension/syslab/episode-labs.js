@@ -209,7 +209,7 @@
         return new URL(tab.url).origin === 'https://fichamedico.rayensalud.cl' &&
           (center ? tab.url === sender.tab.url : encounterOf(tab.url) === encId);
       };
-      const { info, error } = await resolveSession({ sender });
+      const { info, error } = await resolveSession({ sender, ...(action === 'read' ? { maxAgeMs: 4_000 } : {}) });
       if (error || !info?.practitionerId || !info.facId || !info.identityVerified) return unverified();
       const owner = professional(info.professionalRun);
       if (!await current()) return unverified();

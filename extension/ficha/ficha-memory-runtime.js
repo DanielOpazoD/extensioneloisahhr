@@ -35,7 +35,7 @@
     const write = store => chrome.storage.local.set({ [STORE]: store });
 
     async function personOf(sender) {
-      const session = await resolveSession({ sender });
+      const session = await resolveSession({ sender, maxAgeMs: 4_000 });
       const id = session?.info?.practitionerId;
       if (session?.error || id === undefined || id === null || id === '') throw userError('Sin sesión de Eloísa.');
       const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('hhr-ficha-memory:' + id));

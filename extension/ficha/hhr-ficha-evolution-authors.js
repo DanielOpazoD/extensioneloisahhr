@@ -318,27 +318,50 @@
       wasHistory = false;
       focusOnOpen = false;
     }
-    function refresh(encounter) {
+    // Pure read-phase snapshot so instruments.refresh() can measure before nativePresentation writes (DEC-186).
+    function measure(encounter) {
+      if (!encounter) return null;
+      const nextHistoryTab = [...document.querySelectorAll('[role="tablist"] [role="tab"]')].find(el =>
+        text(el) === 'Historial' && el.getClientRects().length) || null;
+      const inHistory = nextHistoryTab?.getAttribute('aria-selected') === 'true';
+      const summary = inHistory ? null : globalThis.HhrEloisaMap.evolutionCardOf(document);
+      const timeline = inHistory ? document.querySelector('[data-hhr-history-timeline]') : null;
+      const entryHost = inHistory
+        ? timeline
+        : summary?.querySelector('.MuiCardHeader-action') || summary?.querySelector('.MuiCardHeader-content') || null;
+      const hostRendered = Boolean(
+        entryHost && nextHistoryTab && !nextHistoryTab.matches(':disabled,[aria-disabled="true"]') && rendered(entryHost)
+      );
+      return { historyTab: nextHistoryTab, inHistory, summary, timeline, entryHost, hostRendered };
+    }
+    function refresh(encounter, snapshot = null) {
       notesReader?.refresh(encounter);
       if (!encounter) { clear(); return; }
       // Only the neutral controls may survive. Reconcile their hosts below.
       if (encounter !== episode) resetEpisode();
       episode = encounter;
-      historyTab = [...document.querySelectorAll('[role="tablist"] [role="tab"]')].find(el =>
-        text(el) === 'Historial' && el.getClientRects().length);
-      const inHistory = historyTab?.getAttribute('aria-selected') === 'true';
-      const summary = inHistory ? null : globalThis.HhrEloisaMap.evolutionCardOf(document);
+      const useSnap = Boolean(snapshot && (!snapshot.historyTab || snapshot.historyTab.isConnected) &&
+        (!snapshot.summary || snapshot.summary.isConnected) && (!snapshot.entryHost || snapshot.entryHost.isConnected));
+      historyTab = useSnap
+        ? snapshot.historyTab
+        : [...document.querySelectorAll('[role="tablist"] [role="tab"]')].find(el =>
+          text(el) === 'Historial' && el.getClientRects().length);
+      const inHistory = useSnap ? snapshot.inHistory : historyTab?.getAttribute('aria-selected') === 'true';
+      const summary = useSnap ? snapshot.summary : (inHistory ? null : globalThis.HhrEloisaMap.evolutionCardOf(document));
       if (wasHistory && !inHistory) {
         viewing = false;
         focusOnOpen = false;
       }
       wasHistory = inHistory;
-      const timeline = document.querySelector('[data-hhr-history-timeline]');
+      const timeline = useSnap ? snapshot.timeline : document.querySelector('[data-hhr-history-timeline]');
       const entryHost = (!viewing || !inHistory)
-        ? (inHistory ? timeline : summary?.querySelector('.MuiCardHeader-action') || summary?.querySelector('.MuiCardHeader-content'))
+        ? (useSnap ? snapshot.entryHost
+          : (inHistory ? timeline : summary?.querySelector('.MuiCardHeader-action') || summary?.querySelector('.MuiCardHeader-content')))
         : null;
       // Measure before markToolbar writes data-hhr-evo-* attributes to avoid an extra style pass.
-      const hostRendered = Boolean(entryHost && historyTab && !historyTab.matches(':disabled,[aria-disabled="true"]') && rendered(entryHost));
+      const hostRendered = useSnap
+        ? Boolean(entryHost && snapshot.hostRendered)
+        : Boolean(entryHost && historyTab && !historyTab.matches(':disabled,[aria-disabled="true"]') && rendered(entryHost));
       watchToolbar(summary);
       markToolbar(summary);
       if (!viewing || !inHistory) {
@@ -462,7 +485,7 @@
       if (superseded) watchToolbar(null);
       else clear();
     };
-    return { refresh, clear, dispose };
+    return { refresh, measure, clear, dispose };
   }
   globalThis.HhrFichaEvolutionAuthors = Object.freeze({ create });
 })();

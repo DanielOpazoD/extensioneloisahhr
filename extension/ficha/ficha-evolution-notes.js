@@ -363,7 +363,10 @@
         return { error: 'Las evoluciones no fueron autorizadas para el episodio de esta pestaña.', errorCode: 'episode_not_authorized' };
       }
       const days = WINDOWS.includes(message.lookbackDays) ? message.lookbackDays : WINDOWS[0];
-      const session = await resolveSession({ sender });
+      const session = await resolveSession({
+        sender,
+        ...(message.verifyEvent != null ? { forceFresh: true } : { maxAgeMs: 4_000 }),
+      });
       if (session.error) return { error: session.error, errorCode: 'session_required' };
       // One fresh read on an ambiguous signature. Never infer success from a different note.
       if (message.verifyEvent != null) {

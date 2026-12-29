@@ -105,12 +105,15 @@
       const held = arrival.round;
       if (!held.isConnected || arrival.page !== location.pathname) return;
       // Measure only after the current column layout, including the narrow fallback.
-      const row = desktop?.matches && globalThis.HhrFichaLoadingDom?.readingRow(held);
+      const row = desktop
+        ? globalThis.HhrFichaLoadingDom?.readingRow(held, held, false, !desktop.matches)
+        : null;
       // Pending placeholders cannot settle. Avoid forcing layout after each new section.
       let loading = !row && Boolean(held.querySelector(LOADING));
       let shape = '';
       if (row) {
-        const boxes = [row.note.getBoundingClientRect(), row.vitals.getBoundingClientRect()];
+        const second = row.vitals.closest('[data-hhr-round="peer"]') ? row.diagnosis : row.vitals;
+        const boxes = [row.note.getBoundingClientRect(), second.getBoundingClientRect()];
         loading = boxes.some(box => !box.width || !box.height);
         if (!loading) shape = boxes.flatMap(b => [b.left, b.top, b.width, b.height]).map(Math.round).join(' ');
       } else if (!loading) {
@@ -271,6 +274,13 @@
       if (pending) { cancelAnimationFrame(pending); pending = 0; }
       if (arrival && arrival.page !== location.pathname) return;
       if (!frame?.isConnected || !desktop?.matches) { clearOverview(); settleArrival(); return; }
+      // While the loading stage veils the page and the reading row is still loading, skip
+      // intermediate column/tile geometry passes until the clinical row is ready to measure.
+      if (arrival && !arrival.done && document.documentElement.hasAttribute('data-hhr-ficha-loading') &&
+          !globalThis.HhrFichaLoadingDom?.readingRow(frame)) {
+        settleArrival();
+        if (!arrival.done) return;
+      }
       // Phase 1 (pure reads): collect peer spans, stack heights, note/alert metrics and visible tiles
       // before touching any attribute or custom property (DEC-087).
       const peerPlans = [];

@@ -15,7 +15,7 @@
       if (!/^\d{1,16}$/.test(encId) || root.HhrEloisaMap.episodeOf(sender?.tab?.url) !== encId || !(await authorize(sender, encId))) {
         return { ok: false, error: 'Esta pestaña no tiene abierta la ficha de ese paciente.' };
       }
-      const session = await client.resolveSession({ sender });
+      const session = await client.resolveSession({ sender, maxAgeMs: 4_000 });
       if (session?.error) return { ok: false, error: 'Sin sesión de Eloísa.' };
       const result = await client.fetchTreatmentValidation(encId, session.info);
       if (result?.error) return { ok: false, error: 'No se pudo leer la validación.' };

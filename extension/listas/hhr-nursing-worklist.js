@@ -444,10 +444,19 @@
       return jsx('div', { hidden: Boolean(tables[index] && tables[index] !== emptySource), className: 'hhr-care-source', children });
     }
     function Hospitalized({ active, loaded, registry, onIncompatible }) {
+      const abortRef = React.useRef(null);
+      React.useEffect(() => {
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        abortRef.current = controller;
+        return () => { controller?.abort(); if (abortRef.current === controller) abortRef.current = null; };
+      }, []);
       const [readNovelty] = React.useState(() => globalThis.HhrNursingNovelty?.createReader(async episode => {
+        const signal = abortRef.current?.signal;
+        if (signal?.aborted) return undefined;
         const response = await request('/encounter/' + episode +
           '/getPatientEncounterHistoryReportServer/false/0/0/-14', {
           method: 'GET', headers: { 'Content-Type': 'application/json' },
+          ...(signal ? { signal } : {}),
         });
         return response?.status === 'error' ? undefined : response?.data;
       }));
@@ -480,6 +489,15 @@
             sx: { textTransform: 'none', paddingX: 0, mr: 2 } }, value)),
       });
     }
+    function DeferredDischargeCount({ registry, children }) {
+      const tables = React.useSyncExternalStore(registry.subscribe, registry.get, registry.get);
+      const [armed, setArmed] = React.useState(false);
+      const settled = Boolean(tables[0] && tables[1] && tables[2]);
+      React.useEffect(() => {
+        if (settled && !armed) setArmed(true);
+      }, [settled, armed]);
+      return armed ? children : null;
+    }
     function Worklists({ type, props, dischargePanel, active, loaded, onChange, onIncompatible }) {
       const [registry] = React.useState(makeRegistry);
       const discharged = active === 3;
@@ -490,7 +508,7 @@
       const hospital = jsx(Hospitalized, { active, loaded, registry, onIncompatible }, 'hospitalized');
       const egresos = discharged
         ? React.cloneElement(dischargePanel, { key:'egresos', id: 'hhr-care-panel-3', 'aria-labelledby': 'hhr-care-tab-3', children: discharge })
-        : jsx('div', { hidden: true, children: discharge }, 'egresos-count');
+        : jsx(DeferredDischargeCount, { registry, children: jsx('div', { hidden: true, children: discharge }) }, 'egresos-count');
       const items = props.children;
       return jsx(Registry.Provider, { value: registry, children: jsx(type, { ...props,
         children: [jsx(WorklistTabs, { registry, discharged, onChange }, 'tabs'), items[1], hospital, egresos, ...items.slice(6)],

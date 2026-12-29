@@ -504,3 +504,40 @@ it('detecta No reanimación en tarjeta directa #alertEntries sin contenedor #ale
     expect(document.querySelector('[data-hhr-bar-dnr]')).toBeNull();
   } finally { bar.clear(); history.replaceState(null, '', '/'); }
 });
+
+it('no dispara readHeader ni readCount mientras la cabecera está en skeleton y aprovecha HHR_PATIENT_HEADER_HINT al montar (DEC-186)', async () => {
+  vi.useFakeTimers({ now: Date.parse('2026-12-02T14:00:00Z'), toFake: ['Date'] });
+  history.replaceState(null, '', '/dashboard/encounter-list/920');
+  document.body.innerHTML = '<header id="menu-app-bar-element"><div class="MuiToolbar-root">' +
+    '<span class="MuiSkeleton-root"></span></div></header>';
+  const readHeader = vi.fn(async () => ({ patient: { age: '99 años', bed: 'FALLBACK' } }));
+  const send = vi.fn(async () => ({ ok: true, count: 4 }));
+  const bar = globalThis.HhrFichaPatientBar;
+  bar.useHeader(readHeader, send);
+  try {
+    // 1. Mientras la barra muestra skeleton (sin stack de paciente), no duplica peticiones.
+    bar.refresh(true);
+    expect(readHeader).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+
+    // 2. Eloísa entrega patientHeaderData (hint) y luego monta la barra real -> 0 readHeader extra, 1 solo count.
+    window.dispatchEvent(new MessageEvent('message', {
+      source: window,
+      origin: window.location.origin,
+      data: { type: 'HHR_PATIENT_HEADER_HINT', encId: '920', bed: 'H1C1', birthDate: '1986-06-15', estimatedAge: 40, ageUnit: 'años' },
+    }));
+    document.body.innerHTML = '<header id="menu-app-bar-element"><div class="MuiToolbar-root"><div class="MuiStack-root">' +
+      '<div class="MuiStack-root"><p class="MuiTypography-root">Paciente Sintético</p></div>' +
+      '<div class="MuiStack-root">' + pair('Ubicación', 'AMQI H1C1') + '</div>' +
+      '<button aria-label="Gestor documental"><svg></svg></button></div></div></header>';
+    bar.refresh(true);
+    expect(readHeader).not.toHaveBeenCalled();
+    expect(document.querySelector('p.MuiTypography-root')?.getAttribute('data-hhr-bar-age')).toBe('(40 años)');
+    await vi.waitFor(() => expect(document.querySelector('[data-hhr-bar-tool="documents"]')?.getAttribute('data-hhr-bar-count')).toBe('4'));
+    expect(send).toHaveBeenCalledTimes(1);
+  } finally {
+    bar.clear();
+    bar.useHeader(null, null);
+    history.replaceState(null, '', '/');
+  }
+});
