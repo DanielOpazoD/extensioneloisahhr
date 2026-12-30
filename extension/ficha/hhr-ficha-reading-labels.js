@@ -458,6 +458,7 @@
         for (const table of main.querySelectorAll('table')) {
           if (table.closest('dialog,[role=dialog],#hhr-prescription-print-modal') || !table.closest('[id$="EntrySection"]')) continue;
           const procedures = table.closest('#procedureEntrySection'), diagnosis = table.closest('#diagnosisEntrySection');
+          const allergy = table.closest('#allergyEntrySection,#ramEntrySection');
           const heads = [...(table.tHead?.rows[0]?.cells || [])];
           const columns = heads.flatMap((cell, at) => /^estado(?: orden)?$/i.test(cell.textContent.trim()) ? [at] : []);
           // Solicitud de examen keeps «Estado Orden» instead of the duplicate «Estado».
@@ -485,8 +486,8 @@
             const figures = leaf.children.length ? '' : leaf.textContent.trim();
             if (!FIGURE_NAME.test(figures)) continue;
             label(leaf, 'data-hhr-figure', '');
-            // DEC-007: diagnoses keep their exact date, once per row.
-            const said = diagnosis ? diagnosisDate(figures) : dateAge(figures);
+            // DEC-007 / DEC-197: diagnoses and allergy/RAM detection dates keep their exact date.
+            const said = diagnosis || allergy ? diagnosisDate(figures) : dateAge(figures);
             if (!said || said === figures) continue;
             label(leaf, 'data-hhr-date-age', said);
             if (!source(leaf, 'title')) label(leaf, 'title', figures);

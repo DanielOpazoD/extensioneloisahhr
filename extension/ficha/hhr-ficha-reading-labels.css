@@ -534,7 +534,7 @@ stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 4v16M4
         padding:4px 8px; border-block-end:1px solid var(--hhr-ficha-line-soft);
         color:var(--hhr-ficha-ink); font:var(--hhr-ficha-font-option); vertical-align:middle;
       }
-      th .MuiTypography-root, td .MuiTypography-root { color:inherit; font:inherit; }
+      th .MuiTypography-root:not([data-hhr-date-age]), td .MuiTypography-root:not([data-hhr-date-age]) { color:inherit; font:inherit; }
       th {
         border-block:1px solid var(--hhr-ficha-line); background:var(--hhr-ficha-band);
         color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-meta); font-weight:var(--hhr-ficha-weight-strong);

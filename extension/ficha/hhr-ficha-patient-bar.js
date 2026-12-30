@@ -97,6 +97,15 @@
   let flashTimer = 0;
   let flashedSection = null;
   let flashedAttr = '';
+  const allergyModal = globalThis.HhrFichaAllergyModal?.create?.({
+    isSectionHidden,
+    plain,
+    unit,
+    getState: () => allergyCache,
+    getChip: () => allergyChip,
+    isActive: () => lastOn,
+    onRefresh: () => refresh(true),
+  }) || null;
 
   function clipLabel(value) {
     const text = String(value || '').replace(/\s+/g, ' ').trim();
@@ -293,6 +302,7 @@
   function syncAllergyState(on, encounter, nativeDnr = false, barSig = '') {
     if (!on) {
       allergyCache = null;
+      allergyModal?.reset();
       return null;
     }
     const key = encounter || location.pathname || '__page__';
@@ -300,8 +310,13 @@
       key, barSig: sig, allergies: { count: 0, items: [] }, rams: { count: 0, items: [] },
       dnr: false, dnrFromNativeOnly: false, unvalidated: false,
     });
-    if (!allergyCache || allergyCache.key !== key) allergyCache = fresh('');
-    else if (barSig && allergyCache.barSig && allergyCache.barSig !== barSig) allergyCache = fresh(barSig);
+    if (!allergyCache || allergyCache.key !== key) {
+      allergyCache = fresh('');
+      allergyModal?.reset();
+    } else if (barSig && allergyCache.barSig && allergyCache.barSig !== barSig) {
+      allergyCache = fresh(barSig);
+      allergyModal?.reset();
+    }
     if (document.documentElement?.hasAttribute('data-hhr-ficha-loading')) return allergyCache;
     if (barSig && !allergyCache.barSig) allergyCache.barSig = barSig;
     const nextAllergies = readAllergySection('allergyEntrySection');
@@ -364,7 +379,8 @@
     pendingJumpTimer = setTimeout(retry, 80);
   }
 
-  function navigateToAllergies() {
+  function openAllergyModal() {
+    if (allergyModal) { allergyModal.open(); return; }
     const ids = allergyCache?.allergies?.count > 0 ? ['allergyEntrySection', 'ramEntrySection'] : ['ramEntrySection', 'allergyEntrySection'];
     navigateToSection(ids, { flashAttr: 'data-hhr-allergy-flash', flashValue: '' });
   }
@@ -387,7 +403,7 @@
     const tipParts = [];
     if (a > 0) tipParts.push('Alergias' + (state.allergies.items.length ? ': ' + state.allergies.items.join(', ') : ''));
     if (r > 0) tipParts.push('RAM' + (state.rams.items.length ? ': ' + state.rams.items.join(', ') : ''));
-    const title = tipParts.join(' | ') + ' — Clic para ir a la sección';
+    const title = tipParts.join(' | ') + ' — Clic para ver detalle';
     return { label, title };
   }
   function applyHeaderHint(data, { silent = false } = {}) {
@@ -423,6 +439,7 @@
     if (disposed) return;
     disposed = true;
     controller?.abort();
+    allergyModal?.reset();
     if (!superseded) refresh(false);
   };
   window.addEventListener('message', event => {
@@ -602,7 +619,9 @@
           allergyChip = document.createElement('button');
           allergyChip.type = 'button';
           allergyChip.setAttribute('data-hhr-bar-allergy', '');
-          allergyChip.addEventListener('click', navigateToAllergies);
+          allergyChip.setAttribute('aria-haspopup', 'dialog');
+          allergyChip.setAttribute('aria-expanded', 'false');
+          allergyChip.addEventListener('click', openAllergyModal);
         }
         const { label, title } = formatAllergyBadge(allergyState);
         if (allergyChip.textContent !== label) allergyChip.textContent = label;
@@ -612,6 +631,8 @@
       } else {
         allergyChip?.remove();
       }
+      const patientName = (name?.textContent || '').replace(/\s+/g, ' ').trim();
+      allergyModal?.sync(allergyState, set, patientName);
       if (allergyState?.dnr) {
         if (!dnrChip) {
           dnrChip = document.createElement('button');

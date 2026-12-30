@@ -121,6 +121,7 @@
     'ficha/hhr-ficha-instruments.js',
     'ficha/hhr-ficha-note-reader.js',
     'ficha/hhr-ficha-patient-switcher.js',
+    'ficha/hhr-ficha-allergy-modal.js',
     'ficha/hhr-ficha-patient-bar.js',
     'ficha/hhr-ficha-transitions.js',
     'ficha/hhr-eloisa-sections.js',

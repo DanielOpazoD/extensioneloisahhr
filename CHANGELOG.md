@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.963
+
+- **Diálogo optimizado de Alergias y RAM desde la barra principal, retirando la tarjeta inline de la ficha (`DEC-197`; 0 archivos eager nuevos en `manifest.json`, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):**
+  - **Ocultamiento limpio en el cuerpo del Resumen y modal centrado (`ficha/hhr-ficha-allergy-modal.js`, `ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-patient-bar.css`, `centro/hhr-prescription-ui-lifecycle.js`, `contratos/center-bundle-contract.js`):** cuando el paciente registra alergias o RAM activas en Compacto, sus tarjetas inline (`#allergyEntrySection` / `#ramEntrySection`) dejan de ocupar espacio en el Resumen sin reparentar nodos de React ni afectar secciones vacías bajo «Sin datos». Al pulsar la píldora roja de la barra principal se abre un diálogo centrado y compacto con toda la información y controles nativos vivos (*Estado*, *Ver*, *Archivar*), acento superior clínico, contexto del paciente y recuento, selector segmentado *Alergias / RAM* cuando ambos existen, cierre por `×`, velo o `Esc` (respetando diálogos MUI nativos encima en `z-index 1300`), apertura directa al volver desde otras pestañas y cierre automático al archivar el último registro o cambiar de episodio.
+  - **Corrección de fecha de detección en tabla de alergias (`ficha/hhr-ficha-reading-labels.js`, `ficha/hhr-ficha-reading-labels.css`):** conserva la fecha exacta (`DD-MM-YYYY`) en tablas de Alergias y RAM y corrige la especificidad de `.MuiTypography-root` para eliminar el texto pegado (`20-12-2026hace 9 d`).
+
 ## 0.48.962
 
 - **Continuidad del estilo Compacto al recargar el Resumen sin Entrega de turno ni Alertas (`DEC-196`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):**
