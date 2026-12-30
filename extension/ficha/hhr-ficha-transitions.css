@@ -23,10 +23,14 @@
     #menu-app-bar-element { view-transition-name:hhr-ficha-bar; }
     main > .MuiAppBar-root { view-transition-name:hhr-ficha-tabs; }
     #hhr-clinical-operations-bar:not([data-hhr-ops-slot="appbar"]) { view-transition-name:hhr-ficha-ops; }
+    #hhr-daily-reports { view-transition-name:hhr-ficha-reports; }
   }
-  html::view-transition-group(hhr-ficha-bar), html::view-transition-group(hhr-ficha-tabs), html::view-transition-group(hhr-ficha-ops) { animation:none; }
-  html::view-transition-old(hhr-ficha-bar), html::view-transition-old(hhr-ficha-tabs), html::view-transition-old(hhr-ficha-ops) { display:none; }
-  html::view-transition-new(hhr-ficha-bar), html::view-transition-new(hhr-ficha-tabs), html::view-transition-new(hhr-ficha-ops) { animation:none; }
+  html::view-transition-group(hhr-ficha-bar), html::view-transition-group(hhr-ficha-tabs),
+  html::view-transition-group(hhr-ficha-ops), html::view-transition-group(hhr-ficha-reports) { animation:none; }
+  html::view-transition-old(hhr-ficha-bar), html::view-transition-old(hhr-ficha-tabs),
+  html::view-transition-old(hhr-ficha-ops), html::view-transition-old(hhr-ficha-reports) { display:none; }
+  html::view-transition-new(hhr-ficha-bar), html::view-transition-new(hhr-ficha-tabs),
+  html::view-transition-new(hhr-ficha-ops), html::view-transition-new(hhr-ficha-reports) { animation:none; }
   /* The rest: the old module fades out, the new one fades in from 4 px below. */
   html::view-transition-old(root) { animation:hhr-ficha-leave var(--hhr-motion-fast) var(--hhr-motion-ease-exit) both; }
   html::view-transition-new(root) { animation:hhr-ficha-arrive var(--hhr-motion-view) var(--hhr-motion-ease) both; }

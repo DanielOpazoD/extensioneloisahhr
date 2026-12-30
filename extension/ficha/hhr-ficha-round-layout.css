@@ -71,7 +71,7 @@
       box-sizing:border-box; min-width:0; height:auto !important; min-height:var(--hhr-note-min,0px) !important; margin-block:0;
     }
     :is(#shiftChangeObservation,#evolution).MuiCard-root { border-radius:var(--hhr-ficha-radius); box-shadow:none; }
-    .MuiCard-root:is(:is([data-hhr-ficha-summary-card], #dilutionEntrySection, #invasiveDeviceEntrySection,
+    .MuiCard-root:is(:is([data-hhr-ficha-summary-card], #dilutionEntrySection, #noPharmaEntrySection, #invasiveDeviceEntrySection,
       #inputOutputHydricBalanceEntrySection) > *, #shiftChangeObservation, #evolution) {
       &:not([data-hhr-reading="status-card"]) {
         background-color:var(--hhr-ficha-surface);
@@ -81,6 +81,14 @@
       .MuiTable-root > thead > tr > th { border-radius:0; border-block-end:1px solid var(--hhr-ficha-line); }
       .MuiTable-root > tfoot > tr > td { font-variant-numeric:tabular-nums; }
       .MuiTable-root > tbody > tr:focus-within > td { box-shadow:inset 0 -1px var(--hhr-ficha-button-line); }
+      [data-hhr-round-bleed] .MuiTable-root > thead > tr > th:first-child { box-shadow:inset 1px 0 var(--hhr-ficha-line); }
+      [data-hhr-round-bleed] .MuiTable-root > thead > tr > th:last-child { box-shadow:inset -1px 0 var(--hhr-ficha-line); }
+      [data-hhr-round-bleed="orders"] .MuiTable-root > tbody > tr:focus-within > td:first-child {
+        box-shadow:inset 2px 0 var(--hhr-ficha-accent), inset 0 -1px var(--hhr-ficha-button-line);
+      }
+      [data-hhr-round-bleed="orders"] .MuiTable-root > tbody > tr:focus-within > td:last-child {
+        box-shadow:inset -2px 0 var(--hhr-ficha-accent), inset 0 -1px var(--hhr-ficha-button-line);
+      }
     }
     :is(#shiftChangeObservation, #evolution, #alertEntrySection > .MuiCard-root, #alertEntries) > .MuiCardHeader-root {
       box-sizing:border-box; min-block-size:var(--hhr-ficha-summary-heading); align-items:center;
@@ -103,7 +111,7 @@
       @supports not (scrollbar-width:none) { &::-webkit-scrollbar { display:none; } }
     }
     #evolution.MuiCard-root {
-      border-inline-start:3px solid var(--hhr-ficha-accent);
+      box-shadow:inset 3px 0 0 var(--hhr-ficha-accent);
       > .MuiCardHeader-root, > .MuiCardContent-root, > .MuiCardActions-root {
         padding:var(--hhr-evo-padding,6px var(--hhr-ficha-inset)) !important;
       }
@@ -273,7 +281,9 @@
          when the other is missing. */
       [data-hhr-round="care"], [data-hhr-round="care-card"], [data-hhr-round="empty-request"] {
         grid-row:var(--hhr-round-care); align-self:stretch; overflow:clip; background:var(--hhr-ficha-surface);
+        outline:1px solid var(--hhr-ficha-line); outline-offset:-1px;
       }
+      [data-hhr-round="care"] .MuiCard-root, [data-hhr-round="care-card"] .MuiCard-root { --hhr-round-card-outline:0; }
       /* A shorter neighbour keeps its text at the middle of the line. Eloísa gives a section the height
          of its item: here it takes its own, so that it can be centred, also through a wrapper that
          only lends its children to the line. */
@@ -632,6 +642,8 @@
         .MuiGrid-container[data-hhr-round-care-grid~="rows"] {
           display:flex !important; flex-flow:row wrap; gap:0 !important; overflow:hidden;
           background:var(--hhr-ficha-surface); border-radius:0 0 var(--hhr-ficha-radius) var(--hhr-ficha-radius);
+          outline:1px solid var(--hhr-ficha-line); outline-offset:-1px;
+          .MuiCard-root { --hhr-round-card-outline:0; }
           > :where(.MuiGrid-item), > :where(.MuiGrid-root:not(.MuiGrid-container)) {
             flex:1 1 auto !important; width:auto; min-width:0;
             margin-inline-start:-1px; border-inline-start:1px solid var(--hhr-ficha-line);

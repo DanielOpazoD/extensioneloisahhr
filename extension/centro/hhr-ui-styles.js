@@ -344,8 +344,9 @@
       position:relative; flex:0 0 auto; display:grid;
     }
     .avatar {
-      width:24px; height:24px; border:2px solid color-mix(in srgb, ${r.flag} 42%, transparent); border-radius:50%; display:grid; place-items:center;
+      width:26px; height:26px; border:1.5px solid color-mix(in srgb, ${r.flag} 42%, transparent); border-radius:50%; display:grid; place-items:center;
       background:${r.actionHover}; color:${r.muted}; font-size:${r.textTag}; font-weight:${r.strong};
+      letter-spacing:-.04em; line-height:1; overflow:hidden;
     }
     .dot {
       position:absolute; right:-1px; bottom:-1px; width:10px; height:10px; border:2px solid ${r.surface}; border-radius:50%; background:${r.disabled};
@@ -610,7 +611,7 @@
       :host(:not([data-hhr-ops-slot="appbar"])) .session-copy { display:none; }
       :host(:not([data-hhr-ops-slot="appbar"])) .session { padding-right:5px; }
     }
-    @media(max-width:1024px) {
+    @media(max-width:1180px) {
       :host([data-hhr-ops-slot="appbar"]) .session-copy { display:none; }
       :host([data-hhr-ops-slot="appbar"]) .session { padding:2px 4px; gap:3px; }
     }

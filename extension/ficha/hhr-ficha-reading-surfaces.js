@@ -41,8 +41,8 @@
     ['diagnóstico','diagnósticos registrados'], ['órdenes de atención','orden de atención solicitada'],
   ]);
   const SECONDARY_TABLE_IDS = [
-    'inputOutputHydricBalanceEntrySection', 'procedureOrderEntrySection', 'procedureEntrySection', 'referralRequestEntrySection',
-    'diagnosisTestEntrySection', 'operationTheaterRequestEntrySection', 'invasiveDeviceEntrySection',
+    'noPharmaEntrySection', 'inputOutputHydricBalanceEntrySection', 'procedureOrderEntrySection', 'procedureEntrySection',
+    'referralRequestEntrySection', 'diagnosisTestEntrySection', 'operationTheaterRequestEntrySection', 'invasiveDeviceEntrySection',
   ];
   const isTopTable = table => !table.parentElement?.closest('dialog,[role=dialog],table');
   const plain = globalThis.HhrSharedUtils.stripAccents;

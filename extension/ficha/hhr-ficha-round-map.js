@@ -471,16 +471,17 @@
     return { placements, panel: { width, height, offset: above ? -gap - height : gap } };
   }
   const ROUND_SECTION_IDS = new Set([
-    'vitalSignsEntry', 'vitalSignEntryForm', 'alertEntrySection', 'medicationEntrySection', 'freeIndicationEntrySection',
-    'diagnosisEntrySection', 'procedureOrderEntrySection', 'inputOutputHydricBalanceEntrySection', 'procedureEntrySection',
-    'referralRequestEntrySection', 'diagnosisTestEntrySection', 'operationTheaterRequestEntrySection', 'invasiveDeviceEntrySection',
+    'vitalSignsEntry', 'vitalSignEntryForm', 'alertEntrySection', 'medicationEntrySection', 'noPharmaEntrySection',
+    'freeIndicationEntrySection', 'diagnosisEntrySection', 'procedureOrderEntrySection', 'inputOutputHydricBalanceEntrySection',
+    'procedureEntrySection', 'referralRequestEntrySection', 'diagnosisTestEntrySection', 'operationTheaterRequestEntrySection',
+    'invasiveDeviceEntrySection',
   ]);
   const ALL_SECTION_IDS = [...ROUND_SECTION_IDS, 'dilutionEntrySection'];
   const ORDER_BLEED_IDS = new Set([
     'medicationEntrySection', 'dilutionEntrySection', 'freeIndicationEntrySection', 'procedureOrderEntrySection',
   ]);
   const TABLE_BLEED_IDS = new Set([
-    'inputOutputHydricBalanceEntrySection', 'procedureEntrySection', 'referralRequestEntrySection',
+    'noPharmaEntrySection', 'inputOutputHydricBalanceEntrySection', 'procedureEntrySection', 'referralRequestEntrySection',
     'diagnosisTestEntrySection', 'operationTheaterRequestEntrySection', 'invasiveDeviceEntrySection',
   ]);
   const isTableNode = el => Boolean(el && (el.matches('table,.MuiTableContainer-root') || (el.matches('.MuiPaper-root') &&

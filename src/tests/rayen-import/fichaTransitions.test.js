@@ -52,6 +52,7 @@ it('levanta el velo solo al cumplirse la espera, e ignora la pestaña ya elegida
   trusted(document.getElementById('encounter-event-tab-care-plan'));
   vi.advanceTimersByTime(globalThis.HhrFichaTransitions.cap);
   expect(document.documentElement.hasAttribute('data-hhr-ficha-settling')).toBe(false);
+  expect(document.documentElement.hasAttribute('data-hhr-ficha-revealing')).toBe(false);
   transitions.refresh(false);
   trusted(document.getElementById('encounter-event-tab-care-plan'));
   expect(document.documentElement.hasAttribute('data-hhr-ficha-settling')).toBe(false);

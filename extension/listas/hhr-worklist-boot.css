@@ -4,6 +4,7 @@
 .hhr-hospitalized-panel {
   box-sizing: border-box;
   background: var(--hhr-ficha-surface, #fff);
+  border: 1px solid var(--hhr-ficha-line, #dce5e2);
   border-radius: var(--hhr-ficha-radius, 8px);
   padding: 10px 12px;
 }

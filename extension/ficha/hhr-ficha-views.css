@@ -10,12 +10,20 @@
       .MuiAppBar-root,.MuiPopover-paper,.MuiMenu-paper
     ) {
       border-radius:var(--hhr-ficha-radius); box-shadow:none;
+      outline:1px solid var(--hhr-ficha-line); outline-offset:-1px;
     }
     /* Fields at the height of a line, their label at the size of what situates. */
     .MuiInputLabel-root { font-size:var(--hhr-ficha-text-meta); }
     .MuiInputLabel-root.MuiInputLabel-outlined { transform:translate(14px, 8px) scale(1); }
     .MuiInputLabel-root.MuiInputLabel-outlined.MuiInputLabel-shrink { transform:translate(14px, -7px) scale(1); }
-    .MuiInputBase-root, .MuiPickersInputBase-root { font-size:var(--hhr-ficha-text-body); }
+    .MuiInputBase-root, .MuiPickersInputBase-root {
+      border-radius:var(--hhr-ficha-button-radius); font-size:var(--hhr-ficha-text-body);
+    }
+    .MuiInputBase-root.Mui-disabled, .MuiPickersInputBase-root.Mui-disabled { background:var(--hhr-ficha-band); }
+    :is(.MuiOutlinedInput-root,.MuiPickersOutlinedInput-root):not(.Mui-error,.Mui-focused,:focus-within,.Mui-disabled) {
+      :is(.MuiOutlinedInput-notchedOutline,.MuiPickersOutlinedInput-notchedOutline) { border-color:var(--hhr-ficha-button-line); }
+      &:hover :is(.MuiOutlinedInput-notchedOutline,.MuiPickersOutlinedInput-notchedOutline) { border-color:var(--hhr-ficha-action); }
+    }
     .MuiInputBase-input:not(textarea), .MuiSelect-select:not(textarea), .MuiPickersInputBase-sectionsContainer:not(textarea) {
       box-sizing:border-box; min-block-size:0; block-size:auto; padding-block:7px;
     }
@@ -25,6 +33,8 @@
       svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
     }
     .MuiSwitch-root { zoom:.75; }
+    .MuiCheckbox-root.Mui-checked, .MuiSwitch-switchBase.Mui-checked { color:var(--hhr-ficha-action); }
+    .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track { background-color:var(--hhr-ficha-action); }
     .MuiFormControlLabel-label { color:var(--hhr-ficha-ink); font:var(--hhr-ficha-font-option); }
     /* The name of a group of fields, as the name of a field. */
     .MuiFormLabel-root:not(.MuiInputLabel-root) { color:var(--hhr-ficha-ink-soft); font:var(--hhr-ficha-font-option); }
@@ -49,7 +59,12 @@
       min-inline-size:0; min-block-size:var(--hhr-ficha-button); padding:0 8px; border-radius:var(--hhr-ficha-button-radius);
       color:var(--hhr-ficha-action); font:var(--hhr-ficha-font-caption); text-transform:none;
     }
-    .MuiButton-root.MuiButton-text:not(:is(dialog,[role=dialog],td,th) *):hover { background:var(--hhr-ficha-action-hover); }
+    .MuiButton-root.MuiButton-text:not(:is(dialog,[role=dialog],td,th) *):hover:not(:disabled, .Mui-disabled) {
+      background:var(--hhr-ficha-action-hover);
+    }
+    .MuiButton-root.MuiButton-text:not(:is(dialog,[role=dialog],td,th) *):is(:disabled, .Mui-disabled) {
+      color:var(--hhr-ficha-disabled);
+    }
     .MuiButton-root.MuiButton-text:not(:is(dialog,[role=dialog],td,th) *):focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
   }
 
@@ -85,15 +100,16 @@
       border-block:1px solid var(--hhr-ficha-line); background:var(--hhr-ficha-band);
       color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-meta);
     }
+    table th:first-child { box-shadow:inset 1px 0 var(--hhr-ficha-line); }
+    table th:last-child { box-shadow:inset -1px 0 var(--hhr-ficha-line); }
     table th:first-child, table td:first-child { padding-inline-start:calc(var(--hhr-ficha-inset) - 5px); }
     table tbody tr:last-child > td { border-block-end:0; }
     table .MuiCheckbox-root { padding:3px; svg { inline-size:18px; block-size:18px; } }
   }
 
-  /* Informes is a sibling of the lists. Keep all five tabs reachable, even when the
-     labels wrap or the window is narrow. The original tab panels still own visibility. */
-  html[data-hhr-dashboard-view="reports"] body,
-  html[data-hhr-dashboard-view="reports"] main { background-color:var(--hhr-ficha-page); }
+  /* Informes and standalone Ejecución de cuidados share the calm page surface of the lists (DEC-199). */
+  html:is([data-hhr-dashboard-view="reports"],[data-hhr-dashboard-view="care-execution"]) body,
+  html:is([data-hhr-dashboard-view="reports"],[data-hhr-dashboard-view="care-execution"]) main { background-color:var(--hhr-ficha-page); }
   html[data-hhr-dashboard-view="reports"] main {
     > .MuiBox-root > .MuiTabs-root {
       box-sizing:border-box; margin-block-start:8px; padding:3px;

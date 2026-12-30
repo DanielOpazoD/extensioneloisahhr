@@ -19,8 +19,9 @@
 }
 [data-hhr-drawer-brand] {
   box-sizing:border-box; display:flex !important; flex:none; align-items:center; justify-content:center; gap:10px;
-  inline-size:100% !important; max-inline-size:none !important; margin-inline:0 !important; min-height:62px;
+  inline-size:100% !important; max-inline-size:none !important; margin-inline:0 !important; min-height:64px;
   padding:8px 12px;
+  @media (max-width:599.95px) { min-height:56px; }
 }
 /* Only the drawer paints the lower rule, including outside narrower native wrappers. */
 [data-hhr-drawer-brand],
@@ -48,7 +49,7 @@ img[data-hhr-drawer-logo] { max-width:114px !important; max-height:38px; height:
 [data-hhr-drawer-enhanced] [data-hhr-menu-icon],
 .hhr-drawer-shortcut {
   box-sizing:border-box; display:flex; align-items:center; gap:9px; min-height:36px;
-  padding:7px 9px; border:0; border-radius:var(--hhr-ficha-radius, 8px); background:transparent;
+  padding:7px 9px; border:0; border-radius:var(--hhr-ficha-button-radius, 6px); background:transparent;
   color:var(--hhr-ficha-ink-soft, #4a4a4a);
   font:400 var(--hhr-ficha-text-body, .8125rem)/1.35 var(--hhr-ficha-sans, Inter, "Inter Fallback", system-ui, sans-serif);
   text-align:start; text-decoration:none; cursor:pointer;
@@ -495,10 +496,8 @@ html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
         font-size:var(--hhr-ficha-text-meta); font-weight:var(--hhr-ficha-weight-strong); font-variant-numeric:tabular-nums;
       }
     }
-    header.MuiAppBar-root .MuiToolbar-root > .MuiIconButton-root:first-child {
-      border-radius:var(--hhr-ficha-radius);
-      &:focus-visible { outline:2px solid currentColor; outline-offset:-2px; }
-      svg { width:20px; height:20px; }
+    header.MuiAppBar-root .MuiToolbar-root > .MuiIconButton-root:first-child:focus-visible {
+      outline:2px solid currentColor; outline-offset:-2px;
     }
     [data-hhr-worklist-filterbar] .MuiInputBase-root:hover:not(:focus-within,.Mui-focused,.Mui-error) .MuiOutlinedInput-notchedOutline {
       border-color:var(--hhr-ficha-button-line-hover);
@@ -536,7 +535,10 @@ html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
       > tbody > tr:is(:hover,:focus-within):not([data-hhr-returned-row]) > td:first-child {
         box-shadow:inset 2px 0 var(--hhr-ficha-accent);
       }
-      .hhr-location-bed { color:var(--hhr-ficha-action); margin-block-start:2px; }
+      > tbody > tr[data-hhr-sector-start]:is(:hover,:focus-within):not([data-hhr-returned-row]) > td:first-child {
+        box-shadow:inset 2px 0 var(--hhr-ficha-accent), inset 0 1px var(--hhr-ficha-button-line);
+      }
+      .hhr-location-bed { margin-block-start:2px; }
       .hhr-location-bed, [data-hhr-stay], [data-hhr-copy-run] { font-variant-numeric:tabular-nums; }
       [data-hhr-worklist-visit], [data-hhr-worklist-isolation], [data-hhr-worklist-print-head] { text-align:center; }
       td:is([data-hhr-worklist-visit],[data-hhr-worklist-isolation]) .MuiBadge-root {

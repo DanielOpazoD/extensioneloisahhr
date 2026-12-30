@@ -431,24 +431,28 @@
         > .MuiInputBase-root.Mui-disabled, > .MuiPickersInputBase-root.Mui-disabled { background:var(--hhr-ficha-band); }
         > .MuiInputLabel-root + :is(.MuiInputBase-root,.MuiPickersInputBase-root) .MuiOutlinedInput-notchedOutline,
         > .MuiInputLabel-root + :is(.MuiInputBase-root,.MuiPickersInputBase-root) .MuiPickersOutlinedInput-notchedOutline {
-          inset-block-start:0; border-color:var(--hhr-ficha-button-line);
+          inset-block-start:0;
           legend { display:none; }
         }
-        > .MuiInputLabel-root + :is(.MuiInputBase-root,.MuiPickersInputBase-root):hover:not(.Mui-disabled,.Mui-focused,.Mui-error)
+        > :is(.MuiInputBase-root,.MuiPickersInputBase-root) .MuiOutlinedInput-notchedOutline,
+        > :is(.MuiInputBase-root,.MuiPickersInputBase-root) .MuiPickersOutlinedInput-notchedOutline {
+          border-color:var(--hhr-ficha-button-line);
+        }
+        > :is(.MuiInputBase-root,.MuiPickersInputBase-root):hover:not(.Mui-disabled,.Mui-focused,.Mui-error)
           .MuiOutlinedInput-notchedOutline,
-        > .MuiInputLabel-root + :is(.MuiInputBase-root,.MuiPickersInputBase-root):hover:not(.Mui-disabled,.Mui-focused,.Mui-error)
+        > :is(.MuiInputBase-root,.MuiPickersInputBase-root):hover:not(.Mui-disabled,.Mui-focused,.Mui-error)
           .MuiPickersOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-action); }
-        > .MuiInputLabel-root + :is(.MuiInputBase-root,.MuiPickersInputBase-root):is(:focus-within,.Mui-focused)
+        > :is(.MuiInputBase-root,.MuiPickersInputBase-root):is(:focus-within,.Mui-focused):not(.Mui-error)
           .MuiOutlinedInput-notchedOutline,
-        > .MuiInputLabel-root + :is(.MuiInputBase-root,.MuiPickersInputBase-root):is(:focus-within,.Mui-focused)
+        > :is(.MuiInputBase-root,.MuiPickersInputBase-root):is(:focus-within,.Mui-focused):not(.Mui-error)
           .MuiPickersOutlinedInput-notchedOutline { border:2px solid var(--hhr-ficha-focus); }
-        > .MuiInputLabel-root + :is(.MuiOutlinedInput-root,.MuiPickersOutlinedInput-root) .MuiInputBase-input:focus-visible,
-        > .MuiInputLabel-root + :is(.MuiOutlinedInput-root,.MuiPickersOutlinedInput-root) .MuiPickersInputBase-sectionsContainer:focus-visible {
+        > :is(.MuiOutlinedInput-root,.MuiPickersOutlinedInput-root) .MuiInputBase-input:focus-visible,
+        > :is(.MuiOutlinedInput-root,.MuiPickersOutlinedInput-root) .MuiPickersInputBase-sectionsContainer:focus-visible {
           outline:none;
         }
-        &:not([data-hhr-rx-empty-pristine="1"]) > .MuiInputLabel-root + :is(.MuiInputBase-root,.MuiPickersInputBase-root).Mui-error
+        &:not([data-hhr-rx-empty-pristine="1"]) > :is(.MuiInputBase-root,.MuiPickersInputBase-root).Mui-error
           .MuiOutlinedInput-notchedOutline,
-        &:not([data-hhr-rx-empty-pristine="1"]) > .MuiInputLabel-root + :is(.MuiInputBase-root,.MuiPickersInputBase-root).Mui-error
+        &:not([data-hhr-rx-empty-pristine="1"]) > :is(.MuiInputBase-root,.MuiPickersInputBase-root).Mui-error
           .MuiPickersOutlinedInput-notchedOutline {
           border-color:var(--hhr-ficha-alarm);
         }

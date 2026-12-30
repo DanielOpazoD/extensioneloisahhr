@@ -18,7 +18,7 @@
       }
     }
     #evolution, #shiftChangeObservation, #alertEntrySection > .MuiCard-root, #alertEntries { --hhr-round-card-outline:0; }
-    #evolution.MuiCard-root { border-inline-start-color:transparent; }
+    #evolution.MuiCard-root { box-shadow:none; }
   }
 
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="note"] #evolution {

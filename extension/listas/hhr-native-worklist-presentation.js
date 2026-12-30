@@ -85,6 +85,10 @@
       table[${marked}] > tbody > tr:is(:hover,:focus-within) > th { background-color:var(--hhr-ficha-action-hover, #e8f2ef) !important; }
       table[${marked}] tr[data-hhr-returned-row] > td:first-child,
       table[${marked}] tr[data-hhr-returned-row] > th:first-child { box-shadow:inset 3px 0 var(--hhr-ficha-accent, #31877c); }
+      table[${marked}] tr[data-hhr-sector-start][data-hhr-returned-row] > td:first-child,
+      table[${marked}] tr[data-hhr-sector-start][data-hhr-returned-row] > th:first-child {
+        box-shadow:inset 3px 0 var(--hhr-ficha-accent, #31877c), inset 0 1px var(--hhr-ficha-button-line, #c4d8d1);
+      }
       .hhr-location-service,.hhr-location-bed { display:block; }
       table[${marked}] td:nth-child(2) .MuiTypography-root { overflow-wrap:anywhere; }
       /* In medical discharges Rayen caps this cell at 150px. Keep status chips
@@ -220,14 +224,10 @@
         flex:0 1 278px; width:auto !important; height:auto !important;
         min-height:var(--hhr-worklist-control-height); padding:0 !important; gap:5px !important; box-sizing:border-box;
         display:flex; align-items:center; background:transparent; box-shadow:none;
-        max-inline-size:278px;
+        max-inline-size:278px; margin-inline-start:auto; margin-inline-end:clamp(0px,calc(20% - 256px),7%);
       }
       [data-hhr-worklist-filterbar] .MuiInputBase-root legend { display:none !important; }
-      html[data-hhr-worklist-page="layout"] header.MuiAppBar-root {
-        background:var(--hhr-worklist-topbar-bg); color:var(--hhr-ficha-surface, #fff); box-shadow:var(--hhr-worklist-topbar-edge);
-      }
     }
-    .hhr-hospitalized-panel { box-sizing:border-box; background:var(--hhr-ficha-surface, #fff); border-radius:var(--hhr-ficha-radius, 8px); padding:10px 12px; }
     .hhr-care-source[hidden] { display:none !important; }
     .hhr-worklist-handoff { text-align:center; }
     .hhr-worklist-handoff button {
