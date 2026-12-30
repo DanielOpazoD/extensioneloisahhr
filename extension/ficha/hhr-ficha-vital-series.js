@@ -165,7 +165,200 @@
     }
     return lines.join('\n');
   }
+  const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[ch]));
+
+  const safeCssColor = (value, fallback) => {
+    const clean = String(value || '').trim();
+    return /^[a-zA-Z0-9#(),.%\s/-]{1,48}$/.test(clean) ? clean : fallback;
+  };
+
+  const safeAssetUrl = url => (/^(?:chrome-extension:|https:|data:image\/)/i.test(String(url || '').trim()) ? String(url).trim() : '');
+
+  function formatStampNow(now = new Date()) {
+    const p = Object.fromEntries(clock.formatToParts(now).map(({ type, value }) => [type, value]));
+    return `${p.day}-${p.month}-${p.year} ${p.hour}:${p.minute}`;
+  }
+
+  function formatCiCell(stat) {
+    if (!stat) return '—';
+    const mean = numeric(stat.mean);
+    if (stat.ci) return `<strong>${escapeHtml(mean)}</strong> <span>(${escapeHtml(numeric(stat.low))}–${escapeHtml(numeric(stat.high))})</span>`;
+    if (stat.min !== stat.max) return `<strong>${escapeHtml(mean)}</strong> <span>[${escapeHtml(stat.range)}]</span>`;
+    return `<strong>${escapeHtml(mean)}</strong>`;
+  }
+
+  function buildPrintDocument({
+    patient, columns, rows, allRows, periodLabel, hours, includeBpSummary = true,
+    emittedAt = formatStampNow(), logoUrl = '', palette = {}, scopeNote = '',
+  } = {}) {
+    const patientName = String(patient?.name || '').replace(/\s+/g, ' ').trim();
+    if (!patientName || !Array.isArray(rows) || !rows.length) return '';
+    const ordered = [...rows].sort((a, b) => b.instant - a.instant);
+    const activeCols = (columns || []).filter(col => ordered.some(r => {
+      const val = String(r.cells?.[col.label] ?? '').trim();
+      return Boolean(val && !/^[-–—]$/.test(val));
+    }));
+    const ink = safeCssColor(palette.ink, 'CanvasText');
+    const soft = safeCssColor(palette.soft, 'CanvasText');
+    const muted = safeCssColor(palette.muted, 'GrayText');
+    const accent = safeCssColor(palette.accent, 'CanvasText');
+    const line = safeCssColor(palette.line, 'GrayText');
+    const band = safeCssColor(palette.band, 'Canvas');
+    const surface = safeCssColor(palette.surface, 'Canvas');
+    const radius = safeCssColor(palette.radius, '0');
+    const safeLogo = safeAssetUrl(logoUrl);
+    const titleLabel = String(periodLabel || 'Signos vitales').trim();
+    const docTitle = `Signos vitales - ${patientName} - ${titleLabel}`;
+
+    const idFields = [];
+    if (patient.idValue) idFields.push([patient.idLabel || 'RUN', patient.idValue]);
+    if (patient.age) idFields.push(['Edad', patient.age]);
+    if (patient.bed || patient.location) idFields.push(['Ubicación', patient.bed && patient.location && !patient.location.includes(patient.bed)
+      ? `${patient.location} · ${patient.bed}` : (patient.location || patient.bed)]);
+    if (patient.admission) idFields.push(['Fecha ingreso', patient.admission + (patient.stay ? ` (${patient.stay})` : '')]);
+    if (patient.episode) idFields.push(['Episodio', `#${patient.episode}`]);
+
+    const summaryMetrics = [
+      ['PAS', 'PA sist.', 'mmHg'], ['PAD', 'PA diast.', 'mmHg'], ['PAM', 'PAM', 'mmHg'],
+      ['FC', 'FC', 'lpm'], ['SatO₂', 'SatO₂', '%'], ['FR', 'FR', 'rpm'],
+      ['Tº oído', 'Tº', '°C'], ['HGT', 'HGT', 'mg/dL'],
+    ];
+    const summaryChips = summaryMetrics.map(([key, label, unit]) => {
+      const s = stats(ordered, key);
+      if (!s) return '';
+      const range = s.min !== s.max ? ` (${s.range})` : '';
+      return `<span class="chip"><b>${escapeHtml(label)}:</b> ${escapeHtml(numeric(s.mean))} ${escapeHtml(unit)}${escapeHtml(range)}</span>`;
+    }).filter(Boolean).join('');
+
+    let bpBlock = '';
+    const bpSource = ordered.filter(hasBp);
+    if (includeBpSummary && bpSource.length) {
+      const allSource = Array.isArray(allRows) && allRows.length ? allRows : ordered;
+      const last24 = interval(allSource, 24).filter(hasBp);
+      const ampm = bpWindows(bpSource, 'ampm', ['06:00', '12:00', '20:00']);
+      const bpRows = [{ label: titleLabel, span: '', rows: bpSource, primary: true }];
+      if (hours !== 24 && last24.length) bpRows.push({ label: 'Últimas 24 h', span: '', rows: last24 });
+      for (const w of ampm) if (w.rows.length) bpRows.push({ label: w.label, span: w.span, rows: w.rows });
+      const trs = bpRows.map(entry => {
+        const pas = confidence(entry.rows, 'PAS');
+        const pad = confidence(entry.rows, 'PAD');
+        const pam = confidence(entry.rows, 'PAM');
+        const spanHtml = entry.span ? ` <small>${escapeHtml(entry.span)}</small>` : '';
+        return `<tr${entry.primary ? ' class="bp-primary"' : ''}>` +
+          `<td><b>${escapeHtml(entry.label)}</b>${spanHtml}</td>` +
+          `<td>${formatCiCell(pas)}</td><td>${formatCiCell(pad)}</td><td>${formatCiCell(pam)}</td></tr>`;
+      }).join('');
+      bpBlock = `<section class="bp-box"><div class="sec-title">Resumen hemodinámico de PA · Promedio e IC 95 % (mmHg)</div>` +
+        `<table class="bp-table"><thead><tr><th>Ventana</th><th>PAS</th><th>PAD</th><th>PAM</th></tr></thead>` +
+        `<tbody>${trs}</tbody></table>` +
+        `<p class="note">IC 95 % calculado por t de Student con ≥ 3 controles; con &lt; 3 controles se informa rango observado [mín.–máx.].</p></section>`;
+    }
+
+    let prevDay = '';
+    const hasEstimated = ordered.some(r => r.estimated && Number.isFinite(r.PAM));
+    const tableHead = `<tr><th class="col-date">Fecha y hora</th>${activeCols.map(c => `<th>${escapeHtml(c.label)}</th>`).join('')}</tr>`;
+    const tableBody = ordered.map(row => {
+      const sameDay = row.day === prevDay;
+      prevDay = row.day;
+      const dayCell = `<td class="col-date">${sameDay ? '<span class="same-day">' + escapeHtml(row.day) + '</span>' : '<b>' + escapeHtml(row.day) + '</b>'} ` +
+        `<span class="time">${escapeHtml(row.time)}</span></td>`;
+      const valueCells = activeCols.map(c => {
+        const raw = String(row.cells?.[c.label] ?? '').trim();
+        const isEst = c.label === 'PAM' && row.estimated && raw && !/^[-–—]$/.test(raw);
+        const text = raw && !/^[-–—]$/.test(raw) ? escapeHtml(raw) + (isEst ? ' <small>est.</small>' : '') : '<span class="dash">—</span>';
+        return `<td>${text}</td>`;
+      }).join('');
+      return `<tr${sameDay ? '' : ' class="day-start"'}>${dayCell}${valueCells}</tr>`;
+    }).join('');
+
+    const spanText = `${date(ordered.at(-1))} – ${date(ordered[0])}`;
+    const countText = `${ordered.length} ${ordered.length === 1 ? 'control' : 'controles'}`;
+    const metaCells = idFields.map(([k, v]) => `<div><span>${escapeHtml(k)}:</span> <b>${escapeHtml(v)}</b></div>`).join('');
+    const diagHtml = patient.diagnosis
+      ? `<div class="diag"><span>Diagnóstico:</span> <b>${escapeHtml(patient.diagnosis)}</b></div>` : '';
+    const footerId = [patientName, patient.idValue].filter(Boolean).join(' · ');
+
+    return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${escapeHtml(docTitle)}</title><style>
+:root{--p-ink:${ink};--p-soft:${soft};--p-muted:${muted};--p-accent:${accent};--p-line:${line};
+  --p-band:${band};--p-surface:${surface};--hhr-ficha-radius-small:${radius}}
+*{box-sizing:border-box}
+body{margin:0;color:var(--p-ink);background:var(--p-surface);font:400 8.8pt/1.35 Inter,system-ui,-apple-system,Arial,sans-serif;
+  font-variant-numeric:tabular-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sheet{padding:1mm 0}
+.doc-head{display:flex;align-items:center;justify-content:space-between;gap:12pt;padding-bottom:6pt;border-bottom:1.5pt solid var(--p-accent)}
+.brand{display:flex;align-items:center;gap:8pt}
+.brand img{width:34pt;height:32pt;object-fit:contain}
+.brand-name{font-size:10.5pt;font-weight:700;letter-spacing:.02em;color:var(--p-ink)}
+.brand-sub{font-size:7.8pt;color:var(--p-soft)}
+.doc-meta{text-align:right}
+.doc-meta h1{margin:0;font-size:12pt;font-weight:700;color:var(--p-accent)}
+.doc-meta .sub{font-size:8pt;color:var(--p-muted);margin-top:2pt}
+.patient-card{margin:7pt 0;padding:7pt 9pt;border:1pt solid var(--p-line);border-left:3pt solid var(--p-accent);
+  border-radius:var(--hhr-ficha-radius-small);background:var(--p-band)}
+.patient-name{font-size:11.8pt;font-weight:700;color:var(--p-ink);margin-bottom:4pt}
+.patient-grid{display:flex;flex-wrap:wrap;gap:3pt 16pt;font-size:8.6pt;color:var(--p-soft)}
+.patient-grid span,.diag span{color:var(--p-muted)}
+.patient-grid b,.diag b{color:var(--p-ink);font-weight:600}
+.diag{margin-top:3pt;font-size:8.4pt;color:var(--p-soft)}
+.period-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4pt 10pt;margin:5pt 0 6pt;font-size:8.3pt;color:var(--p-soft)}
+.period-bar strong{color:var(--p-accent);font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:4pt 10pt;margin-bottom:7pt;padding:4.5pt 8pt;border:0.75pt solid var(--p-line);
+  border-radius:var(--hhr-ficha-radius-small);font-size:8pt}
+.chip b{color:var(--p-accent);font-weight:600}
+.bp-box{margin:0 0 8pt;break-inside:avoid}
+.sec-title{font-size:8.3pt;font-weight:700;color:var(--p-accent);margin-bottom:3pt}
+.bp-table{width:100%;border-collapse:collapse;font-size:8.1pt}
+.bp-table th,.bp-table td{padding:3pt 6pt;border:0.6pt solid var(--p-line);text-align:center}
+.bp-table th:first-child,.bp-table td:first-child{text-align:left}
+.bp-table th{background:var(--p-band);color:var(--p-accent);font-weight:700}
+.bp-table tr.bp-primary td{background:var(--p-band)}
+.bp-table td span,.bp-table td small{color:var(--p-muted);font-size:7.6pt}
+.note{margin:3pt 0 0;font-size:7.4pt;color:var(--p-muted)}
+.vitals-table{width:100%;border-collapse:collapse;font-size:8.3pt}
+.vitals-table thead{display:table-header-group}
+.vitals-table th,.vitals-table td{padding:3.5pt 5pt;border-bottom:0.6pt solid var(--p-line);text-align:center;white-space:nowrap}
+.vitals-table th{background:var(--p-band);color:var(--p-accent);font-weight:700;border-top:1pt solid var(--p-line);border-bottom:1pt solid var(--p-accent)}
+.vitals-table .col-date{text-align:left;padding-left:6pt}
+.vitals-table tr{break-inside:avoid}
+.vitals-table tr.day-start td{border-top:0.9pt solid var(--p-line)}
+.vitals-table tr.day-start td.col-date{background:var(--p-band)}
+.vitals-table .same-day{visibility:hidden}
+.vitals-table .time{color:var(--p-accent);font-weight:600;margin-left:4pt}
+.vitals-table .dash{color:var(--p-muted)}
+.vitals-table small{color:var(--p-muted);font-size:7.2pt}
+.doc-foot{margin-top:8pt;padding-top:4pt;border-top:0.6pt solid var(--p-line);display:flex;justify-content:space-between;
+  font-size:7.4pt;color:var(--p-muted)}
+@page{size:letter landscape;margin:10mm}
+</style></head><body><div class="sheet">
+<header class="doc-head">
+  <div class="brand">${safeLogo ? `<img src="${escapeHtml(safeLogo)}" alt="">` : ''}
+    <div><div class="brand-name">HOSPITAL HANGA ROA</div><div class="brand-sub">Servicio de Hospitalizados · Red Salud Oriente</div></div>
+  </div>
+  <div class="doc-meta">
+    <h1>Registro de Signos Vitales</h1>
+    <div class="sub">${escapeHtml(titleLabel)} · Emitido ${escapeHtml(emittedAt)} (Rapa Nui)</div>
+  </div>
+</header>
+<section class="patient-card">
+  <div class="patient-name">${escapeHtml(patientName)}</div>
+  ${metaCells ? `<div class="patient-grid">${metaCells}</div>` : ''}${diagHtml}
+</section>
+<div class="period-bar">
+  <div><strong>Período impreso:</strong> ${escapeHtml(titleLabel)} (${escapeHtml(spanText)})</div>
+  <div><strong>${escapeHtml(countText)}</strong>${scopeNote ? ` · ${escapeHtml(scopeNote)}` : ''}</div>
+</div>
+${summaryChips ? `<div class="chips">${summaryChips}</div>` : ''}
+${bpBlock}
+<table class="vitals-table"><thead>${tableHead}</thead><tbody>${tableBody}</tbody></table>
+${hasEstimated ? '<p class="note">Nota: «est.» indica presión arterial media (PAM) estimada a partir de PAS y PAD.</p>' : ''}
+<footer class="doc-foot"><span>${escapeHtml(footerId)}</span><span>Hospital Hanga Roa · Ficha Clínica Eloísa · Hora de Rapa Nui</span></footer>
+</div></body></html>`;
+  }
+
   globalThis.HhrFichaVitalSeries = Object.freeze({
     keys, metrics, numeric, number, date, local, instant, parse, stats, confidence, bpWindows, bpDays, shifts, interval, note,
+    buildPrintDocument,
   });
 })();

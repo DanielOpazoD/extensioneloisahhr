@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.971
+
+- **Impresión y exportación a PDF en Historial de signos vitales con identificación completa del paciente y selección de período (`DEC-205`; 0 archivos nuevos, 0 permisos nuevos, 0-PHI en registros/almacenamiento, fail-closed, 100 % reversible en «Eloísa original»):**
+  - **Botón «Imprimir PDF» con selector de período (`ficha/hhr-ficha-vital-history.js`, `ficha/hhr-ficha-vital-history.css`):** disponible en todas las pestañas del Historial de signos vitales (diálogo nativo de Eloísa y lector de Evolución) con selección directa de **Últimas 12 h**, **Último día (24 h)**, **Últimas 48 h**, **Últimas 72 h**, **Últimos 7 días**, **Todo el período** e **Intervalo actual**, más opción para incluir el resumen hemodinámico de PA (promedio e IC 95 %); al seleccionar **Todo el período** consulta a demanda el historial completo de la estadía (`lookbackDays: 365`, validado por episodio y ruta) con respaldo automático a los controles ya cargados.
+  - **Hoja clínica imprimible / PDF (`ficha/hhr-ficha-vital-series.js`):** genera vía `HhrSharedUtils.printHtml()` un documento apaisado (`letter landscape`) con logotipo del **Hospital Hanga Roa**, recuadro destacado de identificación del paciente (**nombre completo**, **RUN o identificación literal sin deformar pasaportes**, **edad**, **ubicación/cama**, **fecha de ingreso/estadía**, **episodio** y **diagnóstico**), franja de promedios y rangos, resumen hemodinámico opcional y tabla cronológica limpia (sin columnas vacías ni botones `Obs.`, conservando anotaciones como `INS`, cabecera repetida por página y fallo cerrado si falta la identidad o cambia el paciente).
+
 ## 0.48.970
 
 - **Rediseño integral de posición, ergonomía, continuidad y rendimiento del modal «Indicaciones - Fármacos» y sus variantes en Resumen y Alta (`DEC-204`; 0 archivos eager nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):**
