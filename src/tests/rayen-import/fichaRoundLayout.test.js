@@ -1592,3 +1592,53 @@ it('falla cerrado sin nota o con un solo par insuficiente, y reconoce tarjetas M
     styleSpy.mockRestore();
   }
 });
+
+it('jamás oculta un contenedor mixto con secciones pobladas, poda tiles obsoletos bajo velo de carga y blinda data-hhr-round-rail (DEC-202)', () => {
+  const realMatch = window.matchMedia, realResize = globalThis.ResizeObserver;
+  let localLayout = null;
+  try {
+    window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+    globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+    localLayout = globalThis.HhrFichaRoundLayout.create();
+
+    const main = realSummary();
+    const frame = main.querySelector('.MuiGrid-container');
+    // 1. Un .MuiGrid-item que comparte una sección vacía con Indicaciones Libres pobladas jamás es data-hhr-round-empty ni tile.
+    frame.insertAdjacentHTML('beforeend',
+      '<div class="MuiGrid-item MuiGrid-grid-xs-12" id="mixed-peer">' +
+        '<section id="ramEntrySection"><div class="MuiCard-root" data-hhr-reading="status-card"><p data-hhr-reading="status-message">Sin registros</p></div></section>' +
+        '<section id="freeIndicationEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><table><tbody><tr><td>Reposo absoluto</td></tr></tbody></table></div></div></section>' +
+      '</div>' +
+      '<div class="MuiGrid-item MuiGrid-grid-xs-12" id="recycled-slot" data-hhr-round-tile="item" data-hhr-round-state="none">' +
+        '<section id="procedureOrderEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><table><tbody><tr><td>Curación diaria</td></tr></tbody></table></div></div></section>' +
+      '</div>'
+    );
+    // 2. Un .MuiGrid-item > .MuiGrid-container clínico antes del frame JAMÁS se clasifica como data-hhr-round-rail.
+    frame.insertAdjacentHTML('beforebegin',
+      '<div class="MuiGrid-item" id="clinical-before"><div class="MuiGrid-container">' +
+        '<section id="medicationEntrySection"><div class="MuiCard-root"><table><tbody><tr><td>Paracetamol</td></tr></tbody></table></div></section>' +
+      '</div></div>'
+    );
+
+    // Simula velo activo de carga durante transición SPA: pack() omite geometría pero DEBE podar tiles obsoletos.
+    document.documentElement.setAttribute('data-hhr-ficha-loading', 'body');
+    const noteBody = main.querySelector('#observationEntrySection .MuiCardContent-root');
+    noteBody.innerHTML = '<span class="MuiSkeleton-root"></span>';
+    localLayout.refresh(main);
+
+    const mixedPeer = document.getElementById('mixed-peer');
+    const recycledSlot = document.getElementById('recycled-slot');
+    const clinicalBefore = document.getElementById('clinical-before');
+    expect(globalThis.HhrFichaRoundMap.isEmptyPeer(mixedPeer)).toBe(false);
+    expect(mixedPeer.hasAttribute('data-hhr-round-empty')).toBe(false);
+    expect(mixedPeer.hasAttribute('data-hhr-round-tile')).toBe(false);
+    expect(recycledSlot.hasAttribute('data-hhr-round-tile')).toBe(false);
+    expect(recycledSlot.hasAttribute('data-hhr-round-empty')).toBe(false);
+    expect(clinicalBefore.hasAttribute('data-hhr-round-rail')).toBe(false);
+  } finally {
+    document.documentElement.removeAttribute('data-hhr-ficha-loading');
+    localLayout?.clear();
+    window.matchMedia = realMatch;
+    globalThis.ResizeObserver = realResize;
+  }
+});

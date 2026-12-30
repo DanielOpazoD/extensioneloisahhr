@@ -1847,4 +1847,37 @@ describe('armonía de transiciones en listas de trabajo: F5 sin destello gris, w
       history.replaceState({}, '', prevPath);
     }
   });
+
+  it('emite hhr:ficha-stage-settled al asentarse la apertura o cambio SPA de ficha, pero no al abortar en OFF (DEC-202)', () => {
+    const prevPath = location.pathname;
+    history.replaceState({}, '', '/dashboard/encounter-list/881');
+    let localStage = null;
+    const events = [];
+    const onSettled = event => events.push(event.detail?.kind);
+    document.addEventListener('hhr:ficha-stage-settled', onSettled);
+    try {
+      document.documentElement.dataset.hhrFichaTheme = 'compact';
+      document.body.innerHTML =
+        '<header id="menu-app-bar-element" data-hhr-patient-header="" data-hhr-ops-header="">' +
+        '<div class="MuiToolbar-root"><div class="MuiStack-root"><p>Paciente Sintético</p></div></div></header>' +
+        '<main><header class="MuiAppBar-root"><div class="MuiTabs-root" data-hhr-ficha-primary="">' +
+        '<button role="tab" id="encounter-event-tab-summary" aria-selected="true">Resumen</button></div></header>' +
+        '<div data-hhr-round="frame"><section id="observationEntrySection"><div class="MuiCard-root">Nota</div></section></div></main>';
+      localStage = globalThis.HhrFichaLoadingStage.create({ themes: { cached: () => 'compact' } });
+      localStage.start({ force: true, routeChange: false });
+      expect(events).toEqual(['ficha']);
+
+      // Al interrumpir en OFF no debe emitir hhr:ficha-stage-settled espurio.
+      events.length = 0;
+      document.querySelector('#observationEntrySection .MuiCard-root').innerHTML = '<span class="MuiSkeleton-root"></span>';
+      localStage.start({ force: true, routeChange: true });
+      expect(localStage.isActive()).toBe(true);
+      localStage.syncDashboard('off');
+      expect(events).toEqual([]);
+    } finally {
+      document.removeEventListener('hhr:ficha-stage-settled', onSettled);
+      localStage?.dispose();
+      history.replaceState({}, '', prevPath);
+    }
+  });
 });

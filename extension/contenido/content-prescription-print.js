@@ -578,6 +578,9 @@
         document, signal: modeSignal, load: ensureTabBundle,
         bundleFor: tab => active && uiLifecycle.owns() && fichaView && tabBundleFor(tab),
       });
+      document.addEventListener('hhr:ficha-stage-settled', () => {
+        if (active && uiLifecycle.owns() && fichaTheme !== 'off') schedulePresentation();
+      }, { signal: modeSignal });
       window.addEventListener('message', onWarmupSignal, { signal: modeSignal });
     };
     syncWatchMode(fichaTheme === 'off');

@@ -176,7 +176,7 @@
       tabsSeenAt = 0;
       worklistStyleSeenAt = 0;
       if (remember && episodeKey && finishedKind !== 'tab') completedEpisode = episodeKey;
-      if (finishedKind === 'reload' || finishedKind === 'tab') {
+      if ((finishedKind === 'ficha' && remember) || finishedKind === 'reload' || finishedKind === 'tab') {
         try { doc.dispatchEvent(new CustomEvent('hhr:ficha-stage-settled', { detail: { kind: finishedKind } })); } catch {}
       }
       root.removeAttribute(ROOT_ATTR); root.removeAttribute(TOPBAR_ATTR);

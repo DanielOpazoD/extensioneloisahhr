@@ -3,8 +3,8 @@
   'use strict';
   const attribute = 'data-hhr-round';
   const {
-    EMPTY_CARD, GRID_ITEM, HOLDS, FRAME_HOLDS, FRAME_ROLES, RAIL, PAGE,
-    byId, cardOf, gridSpan, planTiles, computeSurfaceMarks, layout,
+    GRID_ITEM, HOLDS, FRAME_HOLDS, FRAME_ROLES, RAIL, PAGE,
+    byId, isEmptyPeer, cardOf, gridSpan, planTiles, computeSurfaceMarks, layout,
   } = globalThis.HhrFichaRoundMap;
 
   // Sibling cards belong to React. Keep them in place on the lines of a shared CSS grid: the
@@ -247,8 +247,7 @@
       if (el.getAttribute(name) === value) return false;
       el.setAttribute(name, value); return true;
     };
-    const collectTiles = () => [...requests, ...peers.filter(([, role]) => role === 'peer').map(([el]) => el).filter(el =>
-      !el.hasAttribute('data-hhr-round-medication') && !byId(el, 'medicationEntrySection') && el.querySelector(EMPTY_CARD))]
+    const collectTiles = () => [...requests, ...peers.filter(([, role]) => role === 'peer').map(([el]) => el).filter(isEmptyPeer)]
       .sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
     const orderTiles = list => {
       const deniedSet = new Set();
@@ -269,6 +268,16 @@
       for (const name of ['data-hhr-round-tile', 'data-hhr-round-state', 'data-hhr-round-wrap']) tile.removeAttribute(name);
       for (const name of ['--hhr-round-tile', '--hhr-round-tile-x']) tile.style.removeProperty(name);
     };
+    const pruneStaleTiles = () => {
+      if (!frame) return;
+      const valid = new Set(collectTiles());
+      const nextPlaced = [];
+      for (const tile of new Set([...placed, ...frame.querySelectorAll('[data-hhr-round-tile]')])) {
+        if (!valid.has(tile)) release(tile);
+        else nextPlaced.push(tile);
+      }
+      placed = nextPlaced;
+    };
     function pack() {
       // A synchronous refresh or resize supersedes a queued fallback measurement.
       if (pending) { cancelAnimationFrame(pending); pending = 0; }
@@ -278,6 +287,7 @@
       // intermediate column/tile geometry passes until the clinical row is ready to measure.
       if (arrival && !arrival.done && document.documentElement.hasAttribute('data-hhr-ficha-loading') &&
           !globalThis.HhrFichaLoadingDom?.readingRow(frame)) {
+        pruneStaleTiles();
         settleArrival();
         if (!arrival.done) return;
       }
@@ -474,7 +484,9 @@
       if (page && page !== paged) page.setAttribute(PAGE, '');
       paged = page;
       const before = round?.previousElementSibling;
-      const rail = before?.matches(GRID_ITEM) && before.childElementCount === 1 && before.firstElementChild.matches('.MuiGrid-container') ? before : null;
+      const rail = before?.matches(GRID_ITEM) && before.childElementCount === 1 &&
+        before.firstElementChild.matches('.MuiGrid-container') &&
+        !before.querySelector('section[id],.MuiCard-root,.MuiPaper-root,table,form') ? before : null;
       if (railed && railed !== rail) railed.removeAttribute(RAIL);
       if (rail && rail !== railed) rail.setAttribute(RAIL, '');
       railed = rail;

@@ -185,14 +185,27 @@
   const SYNC_ENC_PATH_RE = /^\/api\/encounter\/sync\/([1-9]\d{0,15})$/i;
   const CARE_PLAN_ENC_RE = /^\/api\/carePlan(?:Medication|Procedure|AssignedCare|FreeIndication)\/([1-9]\d{0,15})(?:\/|$)/i;
   const POST_SYNC_PATH_RES = [
-    /^\/api\/encounter\/entrySummary\/[a-zA-Z]+\/([1-9]\d{0,15})(?:\/|$)/i,
+    /^\/api\/encounter\/entrySummary\/[a-zA-Z0-9_-]+\/([1-9]\d{0,15})(?:\/|$)/i,
     CARE_PLAN_ENC_RE,
     /^\/api\/encounter\/([1-9]\d{0,15})\/(?:encounterEvent\/(?:unsigned|\d+\/getFinishRegister)|getPatientEncounterHistoryReportServer\/)/i,
     /^\/api\/encounter\/(?:lastEncounterEvent|validateTreatment|hospitalAdmissionOrder\/getEstimatedDischarge)\/([1-9]\d{0,15})(?:\/|$)/i,
   ];
+  const TARGET_ENC_PATH_RES = [
+    /^\/api\/encounter\/patientHeaderData\/([1-9]\d{0,15})(?:\/|$)/i,
+    /^\/api\/encounter\/dischargeStatus\/([1-9]\d{0,15})(?:\/|$)/i,
+    /^\/api\/encounter\/([1-9]\d{0,15})\/isolationEncounter\//i,
+    /^\/api\/encounter\/(?:RolesHistoryEntry|categoryEntryListHistory)\/([1-9]\d{0,15})(?:\/|$)/i,
+  ];
   const MED_PROBLEM_RE = /^\/api\/facility\/\d+\/patient\/getPatientMedicalProblem$/i;
-  const EMPTY_SUMMARY_WRAP_RE =
-    /^\{\s*"(?:data|result|items|entries|medications|procedures|assignedCares|freeIndications)"\s*:\s*(?:\[\]|null)\s*\}$/i;
+  const SUMMARY_META_KEYS = new Set([
+    'ok', 'isSuccess', 'success', 'status', 'statusCode', 'code', 'message', 'msg',
+    'total', 'totalCount', 'count', 'totalItems', 'totalElements', 'totalPages',
+    'page', 'pageNumber', 'pageSize', 'limit', 'size', 'offset', 'hasMore', 'hasNext',
+  ]);
+  const SUMMARY_EMPTY_WRAPPER_KEYS = new Set([
+    'data', 'result', 'results', 'items', 'entries', 'rows', 'list', 'records', 'content',
+    'medications', 'procedures', 'assignedCares', 'freeIndications', 'indications',
+  ]);
   const STATIC_METADATA_PATHS = Object.freeze([
     /^\/api\/core\/setting$/i,
     /^\/api\/login\/claim\/getAllInApp$/i,
@@ -219,11 +232,67 @@
     }
     return '';
   };
+  const targetEncOf = url => {
+    const post = postSyncEncOf(url);
+    if (post) return post;
+    if (!url || url.hostname !== BACK_HOST) return '';
+    const path = url.pathname || '';
+    for (const re of TARGET_ENC_PATH_RES) { const m = re.exec(path); if (m) return m[1]; }
+    return '';
+  };
+  const pathEpisodeOf = pathname => {
+    const cur = String(pathname || '');
+    const mapped = episodeOf({ pathname: cur });
+    if (mapped) return mapped;
+    const seg = cur.replace(/\/+$/, '').split('/').pop() || '';
+    return POSITIVE_ID_RE.test(seg) ? seg : '';
+  };
+  const routeStillMatches = (initialPath, targetEnc, nextPath) => {
+    const cur = String(nextPath || '');
+    if (AUTH_ROUTE_RE.test(cur)) return false;
+    if (cur === String(initialPath || '')) return true;
+    if (!targetEnc) return false;
+    const nextEnc = pathEpisodeOf(cur);
+    return Boolean(nextEnc && nextEnc === String(targetEnc));
+  };
+  const isSummaryWarmPath = pathname =>
+    POST_SYNC_PATH_RES[0].test(pathname || '') || CARE_PLAN_ENC_RE.test(pathname || '');
+  function isEmptySummaryPayload(parsed, depth = 0) {
+    if (parsed == null) return true;
+    if (Array.isArray(parsed)) return parsed.length === 0;
+    if (typeof parsed !== 'object') return false;
+    const keys = Object.keys(parsed);
+    if (!keys.length) return true;
+    let hasEmptyContainer = false, hasMeaningfulValue = false;
+    for (const key of keys) {
+      const val = parsed[key];
+      if (Array.isArray(val)) {
+        if (val.length > 0) return false;
+        hasEmptyContainer = true;
+        continue;
+      }
+      if (val == null || val === '') {
+        if (SUMMARY_EMPTY_WRAPPER_KEYS.has(key)) hasEmptyContainer = true;
+        continue;
+      }
+      if (typeof val === 'object') {
+        if (depth < 2 && SUMMARY_EMPTY_WRAPPER_KEYS.has(key) && isEmptySummaryPayload(val, depth + 1)) {
+          hasEmptyContainer = true;
+          continue;
+        }
+        if (Object.keys(val).length > 0) return false;
+        if (SUMMARY_EMPTY_WRAPPER_KEYS.has(key)) hasEmptyContainer = true;
+        continue;
+      }
+      if (!SUMMARY_META_KEYS.has(key)) hasMeaningfulValue = true;
+    }
+    return hasEmptyContainer && !hasMeaningfulValue;
+  }
   const isEmptySummaryWarm = (pathname, text) => {
-    if (!POST_SYNC_PATH_RES[0].test(pathname || '') && !CARE_PLAN_ENC_RE.test(pathname || '')) return false;
+    if (!isSummaryWarmPath(pathname)) return false;
     const trimmed = String(text || '').trim();
-    return !trimmed || trimmed === '[]' || trimmed === '{}' || trimmed === 'null' ||
-      (trimmed.length <= 80 && EMPTY_SUMMARY_WRAP_RE.test(trimmed));
+    if (!trimmed) return true;
+    try { return isEmptySummaryPayload(JSON.parse(trimmed)); } catch { return true; }
   };
   function abortError(signal) {
     if (signal && signal.reason !== undefined) return signal.reason;
@@ -556,6 +625,7 @@
     }
     return null;
   }
+  let spaNavGen = 0;
   function attemptSpaNavigate({ href, eloisaMap: mapRef, router, locationObj, onWarm, onWarmWorklist } = {}) {
     const cleanHref = typeof href === 'string' ? href.trim() : '';
     const dest = mapRef?.chartDestination?.(cleanHref);
@@ -567,12 +637,15 @@
     if (encId && typeof onWarm === 'function') { try { onWarm(encId); } catch { /* ignore */ } }
     else if (listKind && typeof onWarmWorklist === 'function') { try { onWarmWorklist(listKind); } catch { /* ignore */ } }
     if (typeof router?.push !== 'function') return { handled: false, encId };
+    const navGen = ++spaNavGen;
+    const startPath = typeof locationObj?.pathname === 'string' ? locationObj.pathname : null;
+    const canFallback = () => navGen === spaNavGen && (startPath === null || locationObj?.pathname === startPath);
     try {
       const pushed = router.push(cleanHref);
       if (pushed && typeof pushed.then === 'function') {
         pushed
-          .then(ok => { if (ok === false) locationObj?.assign?.(cleanHref); })
-          .catch(() => { locationObj?.assign?.(cleanHref); });
+          .then(ok => { if (ok === false && canFallback()) locationObj?.assign?.(cleanHref); })
+          .catch(() => { if (canFallback()) locationObj?.assign?.(cleanHref); });
       }
       return { handled: true, encId };
     } catch { return { handled: false, encId }; }
@@ -582,10 +655,10 @@
     start, waitForBody,
     net: Object.freeze({
       RAYEN_HOST_RE, FRONT_HOST, BACK_HOST, AUTH_ROUTE_RE, SYNC_ENC_PATH_RE, SYNC_WAIT_CAP_MS, STATIC_TTL_MS,
-      postSyncEncOf, isEmptySummaryWarm, waitSync, hashScope, readHeader, clonePlainHeaders, pickOption,
-      isJsonAccept, normalizeAcceptKey, normalizeCredsKey, isJsonContentType, ensureBackendPreconnect,
-      safeClone, buildCachedResponse, abortError, classifyRequest, buildSharedFetchArgs, buildJsonMeta,
-      emptyMetrics, addListener, createStaticStorage,
+      postSyncEncOf, targetEncOf, routeStillMatches, isSummaryWarmPath, isEmptySummaryWarm, waitSync, hashScope,
+      readHeader, clonePlainHeaders, pickOption, isJsonAccept, normalizeAcceptKey, normalizeCredsKey,
+      isJsonContentType, ensureBackendPreconnect, safeClone, buildCachedResponse, abortError, classifyRequest,
+      buildSharedFetchArgs, buildJsonMeta, emptyMetrics, addListener, createStaticStorage,
     }),
     warmup: Object.freeze({
       BACK_ORIGIN, BACK_HOST, FRONT_HOST, POSITIVE_ID_RE, DIGIT_PARAM_RE, AUTH_ROUTE_RE,

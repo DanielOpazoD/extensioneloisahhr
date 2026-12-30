@@ -418,7 +418,7 @@
             const wrapper = wrappedEmpty(child);
             if (wrapper) marks.set(wrapper, 'bridge');
             const placeholder = pendingInstruments && child.childElementCount === 1 && child.firstElementChild === pendingInstruments;
-            const above = leading && !placeholder && !wrapper && !child.contains(instruments) && !child.querySelector(EMPTY_CARD);
+            const above = leading && !placeholder && !wrapper && !child.contains(instruments) && !isEmptyPeer(child);
             marks.set(child, above ? 'before' : 'peer');
           }
         }
@@ -432,6 +432,21 @@
     const el = root.isConnected ? document.getElementById(id) : null;
     return el && root.contains(el) ? el : (el || !root.isConnected ? root.querySelector('#' + id) : null);
   };
+  const POPULATED_EMPTY_BLOCKER =
+    'table,tbody tr,.MuiSkeleton-root,[role="progressbar"],[aria-busy="true"],.MuiCard-root:not([data-hhr-reading="status-card"])';
+  function isEmptyPeer(item) {
+    if (!item || item.hasAttribute('data-hhr-round-medication') || byId(item, 'medicationEntrySection')) return false;
+    if (item.querySelector(POPULATED_EMPTY_BLOCKER)) return false;
+    let node = item;
+    for (let depth = 0; depth < 3; depth += 1) {
+      if (node.childElementCount !== 1 || hasOwnText(node)) return false;
+      const only = node.firstElementChild;
+      if (only.matches('[data-hhr-reading="status-card"]')) return true;
+      if (!only.matches('section,[data-hhr-round="bridge"]')) return false;
+      node = only;
+    }
+    return false;
+  }
   const cardOf = el => el?.matches('.MuiCard-root') ? el : el?.querySelector('.MuiCard-root');
   const breakpoints = { xs: 0, sm: 600, md: 900, lg: 1200, xl: 1536 };
   function gridSpan(peer) {
@@ -519,9 +534,6 @@
         setSurfaceAttr(attrs, child, 'data-hhr-round-before', 'daily-form');
       }
       if (role === 'peer') {
-        if (!byId(child, 'medicationEntrySection') && child.querySelector(EMPTY_CARD)) {
-          setSurfaceAttr(attrs, child, 'data-hhr-round-empty', child.querySelector('label') ? 'filtered' : '');
-        }
         for (const kid of child.children) {
           const cards = (kid.id === 'restEntrySection' || kid.id === 'nutritionOrderEntrySection')
             ? [...kid.children] : (kid.id === 'rest' || kid.id === 'nutritionOrder') ? [kid] : [];
@@ -542,6 +554,16 @@
         }
       }
     }
+    const markFlowEmptyPeers = parent => {
+      for (const child of parent.children) {
+        const role = child.getAttribute(attribute);
+        if (role === 'bridge') markFlowEmptyPeers(child);
+        else if (role === 'peer' && isEmptyPeer(child)) {
+          setSurfaceAttr(attrs, child, 'data-hhr-round-empty', child.querySelector('label') ? 'filtered' : '');
+        }
+      }
+    };
+    markFlowEmptyPeers(round);
     for (const req of round.querySelectorAll('[data-hhr-round="empty-request"]')) {
       setSurfaceAttr(attrs, req, 'data-hhr-round-empty', req.querySelector('label') ? 'filtered' : '');
     }
@@ -680,6 +702,7 @@
     RAIL,
     PAGE,
     byId,
+    isEmptyPeer,
     cardOf,
     gridSpan,
     planTiles,
