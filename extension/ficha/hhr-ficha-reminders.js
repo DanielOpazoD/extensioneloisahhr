@@ -122,8 +122,8 @@
         if (!item) return el('li', { className: 'hhr-reminder-empty', textContent: 'Sin recordatorios pendientes en este turno.' });
         return buildRow(item, {
           showBed: true, showOpen: true, showSnooze: true,
-          onChanged: () => { status.textContent = ''; void refreshAll(); void check(); },
-          onError: msg => { status.textContent = msg; },
+          onChanged: () => { status.textContent = ''; delete status.dataset.tone; void refreshAll(); void check(); },
+          onError: msg => { status.textContent = msg; status.dataset.tone = 'error'; },
         });
       }));
       const refreshAll = async () => {
@@ -209,8 +209,8 @@
     const drawPatient = items => list.replaceChildren(...(items.length ? items : [null]).map(item => {
       if (!item) return el('li', { className: 'hhr-reminder-empty', textContent: 'Ninguno.' });
       return buildRow(item, {
-        onChanged: () => { void refresh(); void check(); },
-        onError: msg => { status.textContent = msg; },
+        onChanged: () => { status.textContent = ''; delete status.dataset.tone; void refresh(); void check(); },
+        onError: msg => { status.textContent = msg; status.dataset.tone = 'error'; },
       });
     }));
     const drawOthers = items => {
@@ -219,8 +219,8 @@
       shiftList.replaceChildren(...items.map(item =>
         buildRow(item, {
           showBed: true, showOpen: true,
-          onChanged: () => { void refresh(); void check(); },
-          onError: msg => { status.textContent = msg; },
+          onChanged: () => { status.textContent = ''; delete status.dataset.tone; void refresh(); void check(); },
+          onError: msg => { status.textContent = msg; status.dataset.tone = 'error'; },
         })));
     };
     const refresh = async () => {
@@ -252,11 +252,20 @@
       event.preventDefault();
       if (save.disabled) return;
       const at = when(chosen, hour.value);
-      if (!text.value.trim() || !Number.isFinite(at)) { status.textContent = 'Escribe qué recordar y elige cuándo.'; return; }
+      if (!text.value.trim() || !Number.isFinite(at)) {
+        status.textContent = 'Escribe qué recordar y elige cuándo.';
+        status.dataset.tone = 'error';
+        return;
+      }
       save.disabled = true;
       try {
         const answer = await ask({ action: 'remind', encId, text: text.value, at, bed });
-        if (!answer?.ok) { status.textContent = answer?.error || 'No se pudo guardar el recordatorio.'; return; }
+        if (!answer?.ok) {
+          status.textContent = answer?.error || 'No se pudo guardar el recordatorio.';
+          status.dataset.tone = 'error';
+          return;
+        }
+        delete status.dataset.tone;
         status.textContent = 'Guardado para ' + clock(at) + '.';
         text.value = '';
         void refresh();
@@ -355,6 +364,7 @@
           if (!res || res.ok === false || res.error) {
             for (const btn of buttons) btn.disabled = false;
             cardStatus.textContent = res?.error || fallbackMessage;
+            cardStatus.dataset.tone = 'error';
             cardStatus.hidden = false;
             return;
           }

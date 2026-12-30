@@ -6,7 +6,9 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-nutrition] {
 }
 html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
   /* Eloísa gives a solo card 100% of the slot. Here it shares that slot with the score table. */
+  box-sizing:border-box;
   block-size:auto;
+  margin-block-end:0;
   border:1px solid var(--hhr-ficha-line);
   border-block-end:0;
   border-radius:var(--hhr-ficha-radius) var(--hhr-ficha-radius) 0 0;
@@ -33,13 +35,14 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
       border-block-end:1px solid var(--hhr-ficha-line); color:var(--hhr-ficha-ink-soft);
       font-size:var(--hhr-ficha-text-meta); font-weight:var(--hhr-ficha-weight-strong);
     }
-    tbody tr:last-child > td { border-block-end:0; }
+    tbody tr:last-child > :is(th, td) { border-block-end:0; }
     time { white-space:nowrap; }
     th:last-child, td:last-child { text-align:end; }
     .hhr-score-note-link {
-      padding:0; border:0; background:transparent; color:var(--hhr-ficha-action);
+      padding:0; border:0; border-radius:var(--hhr-ficha-radius-small); background:transparent; color:var(--hhr-ficha-action);
       font:inherit; font-weight:600; text-align:start; text-decoration:underline; cursor:pointer;
     }
+    .hhr-score-note-link:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     .hhr-score-flag { display:block; color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); }
     .hhr-score-today {
       display:inline-block; padding-inline:6px; border-radius:var(--hhr-ficha-radius-small);
@@ -52,7 +55,10 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
     border:1px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius);
     color:var(--hhr-ficha-action); background:transparent; font:inherit; font-weight:600; cursor:pointer;
   }
-  > button:hover, .hhr-score-apply:hover { background:var(--hhr-ficha-action-hover); }
+  > button:hover, .hhr-score-apply:hover {
+    background:var(--hhr-ficha-action-hover); border-color:var(--hhr-ficha-button-line-hover);
+  }
+  > button:focus-visible, .hhr-score-apply:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
   > button { margin-block-start:8px; }
   > p { margin:0; padding-block-start:8px; color:var(--hhr-ficha-attention-ink); }
 }
@@ -65,6 +71,7 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
       display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
       gap:2px 8px; padding-block:6px; border-block-end:1px solid var(--hhr-ficha-line-soft);
     }
+    tbody tr:last-child { border-block-end:0; }
     tbody th, tbody td { padding:0; border:0; overflow-wrap:anywhere; }
     tbody td:last-child { grid-column:1 / -1; }
     tbody td:last-child::before { content:none; }
@@ -491,9 +498,10 @@ m4-3a5 5 0 1 0 10 0 5 5 0 1 0-10 0'/%3E%3C/svg%3E");
     font:inherit; color:var(--hhr-ficha-action); cursor:pointer; background:var(--hhr-ficha-surface);
     border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius-small); padding:3px 8px;
   }
-  button:hover { background:var(--hhr-ficha-action-hover); }
+  button:hover { background:var(--hhr-ficha-action-hover); border-color:var(--hhr-ficha-button-line-hover); }
+  :is(button, summary):focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
   details { flex-basis:100%; min-inline-size:0; }
-  summary { cursor:pointer; color:var(--hhr-ficha-action); }
+  summary { cursor:pointer; color:var(--hhr-ficha-action); border-radius:var(--hhr-ficha-radius-small); }
 }
 .hhr-scale-plot {
   display:flex; align-items:end; flex-wrap:wrap; gap:4px; padding-block:6px;

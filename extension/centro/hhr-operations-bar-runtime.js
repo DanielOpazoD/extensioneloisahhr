@@ -102,7 +102,7 @@
       isOriginalMode = () => fichaThemes?.cached?.() === 'off',
       reloadPage = () => windowRef.location?.reload?.(),
       shortName = value => globalThis.HhrConnectionLabels?.shortName?.(value) || cleanLine(value),
-      initials = value => globalThis.HhrConnectionLabels?.initials?.(value) || 'HHR',
+      initials = value => globalThis.HhrConnectionLabels?.initials?.(value) || 'HR',
       onAccountActionError = null,
     } = dependencies || {};
     if (
@@ -470,7 +470,7 @@
           <div class="account-wrap">
             <button class="session hhr-ops-session is-degraded" type="button" aria-label="Abrir conexiones">
               <span class="avatar-wrap" aria-hidden="true">
-                <span class="avatar hhr-ops-avatar">HHR</span>
+                <span class="avatar hhr-ops-avatar">HR</span>
                 <span class="dot hhr-ops-connection-dot"></span>
               </span>
               <span class="session-copy" aria-hidden="true">

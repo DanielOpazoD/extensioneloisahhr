@@ -99,6 +99,9 @@
         p, span, em, .MuiTypography-root { margin:0; font:inherit; white-space:normal; }
         &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
       }
+      [data-hhr-crd="field"] .MuiOutlinedInput-root :is(.MuiSelect-select, [role="combobox"]:not(input)):focus-visible {
+        outline:none;
+      }
       .MuiSelect-icon { width:18px; height:18px; top:calc(50% - 9px); }
       :is([data-hhr-crd="three"],[data-hhr-crd="columns"]) > [data-hhr-crd="patient"], [data-hhr-crd="patient"] {
         box-sizing:border-box; min-width:0; padding:12px; border-radius:var(--hhr-ficha-radius);
@@ -144,7 +147,13 @@
         button {
           border:1px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius);
           background:var(--hhr-ficha-surface); padding:2px 7px; cursor:pointer;
-          &:hover { background:var(--hhr-ficha-action-pressed); }
+          &:hover:not(:disabled) {
+            background:var(--hhr-ficha-action-hover); border-color:var(--hhr-ficha-button-line-hover);
+          }
+          &:disabled {
+            cursor:default; border-color:var(--hhr-ficha-line-soft);
+            background:var(--hhr-ficha-band); color:var(--hhr-ficha-disabled);
+          }
         }
       }
       .MuiDialogActions-root {

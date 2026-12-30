@@ -200,11 +200,17 @@
       state.matches = model.search(items, state.query, view?.usage).slice(0, state.simple ? items.length : MAX_SHOWN);
       state.selected = Math.min(state.selected, Math.max(0, state.matches.length - 1));
       const account = shadow.querySelector('.account'), link = account.querySelector('button');
+      const accountText = account.querySelector('span');
+      const tone = view?.error ? 'error' : view?.expired ? 'warn' : '';
       account.hidden = !state.simple;
-      account.querySelector('span').textContent = state.simple ? status() : '';
+      accountText.textContent = state.simple ? status() : '';
+      if (state.simple && tone) accountText.dataset.tone = tone;
+      else delete accountText.dataset.tone;
       link.hidden = !view || !Array.isArray(view.items) || (view.linked && !view.expired);
       link.textContent = view?.expired ? 'Reconectar' : 'Vincular HHR';
       head.textContent = state.simple ? '' : status();
+      if (!state.simple && tone) head.dataset.tone = tone;
+      else delete head.dataset.tone;
       list.replaceChildren(...state.matches.map((item, index) => {
         const row = documentRef.createElement('li');
         row.setAttribute('role', 'option');

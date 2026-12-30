@@ -318,13 +318,20 @@ html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
         var(--hhr-ficha-sans, Inter, system-ui, sans-serif);
       color:var(--hhr-ficha-ink, #212121);
     }
-    :is(.MuiInputBase-root, .MuiPickersInputBase-root):hover .MuiOutlinedInput-notchedOutline,
-    :is(.MuiInputBase-root, .MuiPickersInputBase-root):hover .MuiPickersOutlinedInput-notchedOutline {
-      border-color:var(--hhr-ficha-action);
+    :is(.MuiInputBase-root, .MuiPickersInputBase-root):hover:not(.Mui-disabled, .Mui-error, .Mui-focused, :focus-within) {
+      :is(.MuiOutlinedInput-notchedOutline, .MuiPickersOutlinedInput-notchedOutline) {
+        border-color:var(--hhr-ficha-button-line-hover, #9dbfb5);
+      }
     }
-    :is(.MuiInputBase-root, .MuiPickersInputBase-root):is(.Mui-focused, :focus-within) .MuiOutlinedInput-notchedOutline,
-    :is(.MuiInputBase-root, .MuiPickersInputBase-root):is(.Mui-focused, :focus-within) .MuiPickersOutlinedInput-notchedOutline {
-      border:2px solid var(--hhr-ficha-focus);
+    :is(.MuiInputBase-root, .MuiPickersInputBase-root):is(.Mui-focused, :focus-within):not(.Mui-error) {
+      :is(.MuiOutlinedInput-notchedOutline, .MuiPickersOutlinedInput-notchedOutline) {
+        border:2px solid var(--hhr-ficha-focus);
+      }
+    }
+    :is(.MuiInputBase-root, .MuiPickersInputBase-root).Mui-error {
+      :is(.MuiOutlinedInput-notchedOutline, .MuiPickersOutlinedInput-notchedOutline) {
+        border-color:var(--hhr-ficha-alarm, #c62828);
+      }
     }
     .MuiInputBase-input:not(textarea),
     .MuiSelect-select:not(textarea),

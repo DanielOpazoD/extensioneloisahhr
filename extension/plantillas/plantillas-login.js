@@ -17,16 +17,19 @@
     const rut = form.elements.rut.value.trim(), password = form.elements.password.value;
     if (!rut || !password) return;
     form.querySelectorAll('input, button').forEach(control => { control.disabled = true; });
+    delete status.dataset.tone;
     status.textContent = 'Ingresando…';
     chrome.runtime.sendMessage({ type: TYPE, action: 'signIn', rut, password }, response => {
       form.elements.password.value = '';
       form.querySelectorAll('input, button').forEach(control => { control.disabled = false; });
       const failure = chrome.runtime.lastError?.message || (response?.ok === false ? response.error : '');
       if (failure || !response) {
+        status.dataset.tone = 'error';
         status.textContent = failure || 'No se pudo ingresar. Inténtalo de nuevo.';
         form.elements.password.focus();
         return;
       }
+      delete status.dataset.tone;
       status.textContent = 'Cuenta vinculada. Comprobando sincronización…';
       tell('signed-in');
     });
