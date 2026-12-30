@@ -617,7 +617,7 @@ it('says on the frame, on the line before it and on main what the sheet of the r
     'vitals': '[data-hhr-round="vitals"]', 'alerts': '[data-hhr-round="alerts"]',
     'care': ':is([data-hhr-round="care"],[data-hhr-round="care-card"])', 'empty-request': '[data-hhr-round="empty-request"]',
   };
-  expect(holds()).toEqual(['alerts', 'care', 'care-item', 'care-rows', 'diagnosis', 'lead-first', 'print', 'vitals']);
+  expect(holds()).toEqual(['alerts', 'care', 'care-item', 'care-rows', 'diagnosis', 'handoff', 'lead-first', 'print', 'vitals']);
   for (const [name, selector] of Object.entries(asked)) expect(holds().includes(name)).toBe(Boolean(frame.querySelector(selector)));
   expect(document.getElementById('links').hasAttribute('data-hhr-round-rail')).toBe(true);
   expect(main.hasAttribute('data-hhr-round-page')).toBe(true);
@@ -1472,5 +1472,123 @@ it('asienta llegada en 32 ms en viewport estrecho y omite pack() intermedio mien
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  }
+});
+
+it('mantiene la ronda Compacta si faltan Entrega de turno y Alertas tras recargar con diagnóstico descartado (DEC-196)', () => {
+  const observed = [];
+  vi.stubGlobal('ResizeObserver', class {
+    observe(el) { observed.push(el); }
+    disconnect() {}
+  });
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{ width: 320, height: 120 }]);
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+    left: 0, top: 0, right: 320, bottom: 120, width: 320, height: 120,
+  });
+  const desktop = globalThis.HhrFichaRoundLayout.create();
+  try {
+    document.body.innerHTML = '<main><div class="MuiStack-root">' +
+      '<div class="MuiGrid-item" id="rail"><div class="MuiGrid-container"><span>Evolución</span></div></div>' +
+      '<div class="MuiGrid-container">' +
+        '<div class="MuiGrid-item"><div class="MuiGrid-container">' +
+          slot('estimatedDischargeSection', '<div id="estimatedDischarge">Alta</div>') +
+          slot('observationEntrySection', '<div id="evolution" class="MuiCard-root"><div class="MuiCardHeader-root">' +
+            '<span class="MuiCardHeader-title">Evolución</span></div><div class="MuiCardContent-root"><p>Nota</p></div></div>') +
+        '</div></div>' +
+        slot('vitalSignEntryForm', '<div class="MuiCard-root"><div class="MuiCardHeader-root">' +
+          '<span class="MuiCardHeader-title">Signos vitales</span></div><div class="MuiCardContent-root"><p>PA 110/70</p></div></div>') +
+        '<div class="MuiGrid-item"><div class="MuiGrid-container">' +
+          slot('restEntrySection', '<div class="MuiCard-root"><div class="MuiCardContent-root"><p>Relativo</p></div></div>') +
+          slot('nutritionOrderEntrySection', '<div class="MuiCard-root"><div class="MuiCardContent-root"><p>Común</p></div></div>') +
+        '</div></div>' +
+        slot('diagnosisEntrySection', '<div id="diagnosisEntry" class="MuiPaper-root" data-hhr-reading="status-card" data-hhr-diagnosis-empty="">' +
+          '<div class="MuiCardHeader-root"><span class="MuiCardHeader-title">Diagnóstico</span></div>' +
+          '<div class="MuiCardContent-root"><p>Sin registros</p></div></div>') +
+      '</div></div></main>';
+    const main = document.querySelector('main');
+    const original = main.innerHTML;
+    desktop.refresh(main);
+
+    const frame = main.querySelector('[data-hhr-round="frame"]');
+    expect(frame).not.toBeNull();
+    expect(frame.hasAttribute('data-hhr-round-columns')).toBe(true);
+    const holds = frame.getAttribute('data-hhr-round-holds').split(' ');
+    expect(holds).toContain('vitals');
+    expect(holds).toContain('diagnosis');
+    expect(holds).not.toContain('handoff');
+    expect(holds).not.toContain('alerts');
+    expect(document.getElementById('rail').hasAttribute('data-hhr-round-rail')).toBe(true);
+    expect(observed.every(Boolean)).toBe(true);
+    expect(document.getElementById('evolution').style.getPropertyValue('--hhr-round-floor')).not.toContain('NaN');
+
+    // Llegada tardía de Alertas (aún sin Entrega) coloca Alertas en el tope derecho (offset vacío).
+    frame.insertAdjacentHTML('beforeend', slot('alertEntrySection',
+      '<div id="alertEntries" class="MuiCard-root"><div class="MuiCardHeader-root"><span class="MuiCardHeader-title">Alertas</span></div>' +
+      '<div class="MuiCardContent-root"><div class="MuiBox-root"><div>Alerta</div></div></div></div>'));
+    desktop.refresh(main);
+    expect(frame.getAttribute('data-hhr-round-holds').split(' ')).toContain('alerts');
+    expect(frame.getAttribute('data-hhr-round-holds').split(' ')).not.toContain('handoff');
+    expect(main.querySelector('[data-hhr-round="alerts"]').style.getPropertyValue('--hhr-round-offset')).toBe('');
+
+    // Llegada tardía de Entrega completa la ronda normal con handoff.
+    frame.insertAdjacentHTML('beforeend', slot('shiftChangeEntrySection',
+      '<div id="shiftChangeObservation" class="MuiCard-root"><div class="MuiCardHeader-root">' +
+      '<span class="MuiCardHeader-title">Observaciones de entrega de turno</span></div>' +
+      '<div class="MuiCardContent-root"><textarea></textarea></div></div>'));
+    desktop.refresh(main);
+    expect(frame.getAttribute('data-hhr-round-holds').split(' ')).toContain('handoff');
+    expect(main.querySelector('[data-hhr-round="handoff"] #shiftChangeObservation')).not.toBeNull();
+
+    // Limpieza total al volver a Eloísa original.
+    main.querySelector('#alertEntrySection').parentElement.remove();
+    main.querySelector('#shiftChangeEntrySection').parentElement.remove();
+    desktop.clear();
+    for (const el of main.querySelectorAll('[style=""]')) el.removeAttribute('style');
+    expect(main.innerHTML).toBe(original);
+  } finally {
+    desktop.clear();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  }
+});
+
+it('falla cerrado sin nota o con un solo par insuficiente, y reconoce tarjetas MuiPaper-root sin lecturas extra (DEC-196)', () => {
+  // Sin Evolución sigue sin reconocer la ronda.
+  document.body.innerHTML = '<main><div class="MuiGrid-container">' +
+    slot('vitalSignEntryForm', '<div class="MuiCard-root">Signos</div>') +
+    slot('alertEntrySection', '<div class="MuiCard-root">Alertas</div>') +
+    slot('restEntrySection', '<div class="MuiCard-root">Reposo</div>') + '</div></main>';
+  expect(globalThis.HhrFichaRoundMap.layout(document.querySelector('main')).size).toBe(0);
+
+  // Nota acompañada de una sola sección (sin Entrega) no basta para inferir el marco.
+  document.body.innerHTML = '<main><div class="MuiGrid-container">' +
+    slot('observationEntrySection', '<div id="evolution" class="MuiCard-root">Nota</div>') +
+    slot('vitalSignEntryForm', '<div class="MuiCard-root">Signos</div>') + '</div></main>';
+  expect(globalThis.HhrFichaRoundMap.layout(document.querySelector('main')).size).toBe(0);
+
+  // Tarjetas MuiPaper-root sin clase MuiCard-root (MUI 7/9) se reconocen por título con 0 lecturas de layout.
+  const paperCard = (title, body) => '<div class="MuiGrid-root MuiGrid-grid-xs-12">' +
+    '<section class="MuiBox-root"><div class="MuiPaper-root MuiPaper-elevation0">' +
+    '<div class="MuiCardHeader-root"><div class="MuiCardHeader-content"><span class="MuiCardHeader-title">' + title +
+    '</span></div></div><div class="MuiCardContent-root">' + body + '</div></div></section></div>';
+  document.body.innerHTML = '<main><div class="MuiGrid-root MuiGrid-container">' +
+    paperCard('Evolución', '<p>Nota sin MuiCard-root</p>') +
+    paperCard('Signos vitales', '<p>PA 120/80</p>') +
+    paperCard('Reposo', '<p><strong>Reposo:</strong> Relativo</p>') +
+    paperCard('Régimen', '<p><strong>Régimen:</strong> Común</p>') + '</div></main>';
+  const main = document.querySelector('main');
+  const visibility = globalThis.HhrFichaRoundMap.measureVisibility(main);
+  const rectSpy = vi.spyOn(Element.prototype, 'getClientRects');
+  const styleSpy = vi.spyOn(globalThis, 'getComputedStyle');
+  try {
+    const marks = globalThis.HhrFichaRoundMap.layout(main, visibility);
+    expect(rectSpy).not.toHaveBeenCalled();
+    expect(styleSpy).not.toHaveBeenCalled();
+    expect(marks.get(main.querySelector('.MuiGrid-container'))).toBe('frame');
+    expect([...marks.values()]).toEqual(expect.arrayContaining(['note', 'vitals', 'care']));
+  } finally {
+    rectSpy.mockRestore();
+    styleSpy.mockRestore();
   }
 });

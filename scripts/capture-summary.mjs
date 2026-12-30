@@ -49,7 +49,51 @@ async function verifyShapes(browser, assets, directory) {
   assert.ok(shown.look.gaps.every(gap => gap === 12) && shown.look.edges.length === 1, 'Los bloques conservan su separación y sus bordes: ' + shown.look.gaps + ' ' + shown.look.edges);
   assert.equal(await page.locator('[data-hhr-ficha-folded] #diagnosisEntry, [data-hhr-ficha-folded]#diagnosisEntry').count(), 0, 'Un diagnóstico ausente no se pliega con las secciones vacías');
   await page.close();
-  // A summary the view recognizes says nothing. One it does not, here without Observaciones de entrega, says so once,
+  // A summary without Observaciones de entrega (and even without Alertas, e.g. partial reload after discarding diagnoses)
+  // keeps its compact round frame cleanly without a blank void or false unrecognized toast (DEC-196).
+  page = await open({diagnoses:[]});
+  const partialRound = await page.evaluate(() => {
+    document.querySelector('#shiftChangeEntrySection').closest('.MuiGrid-item').remove();
+    document.dispatchEvent(new Event('fixture-refresh'));
+    const frame = document.querySelector('[data-hhr-round="frame"]');
+    const alerts = document.querySelector('#alertEntries');
+    const note = document.querySelector('#evolution');
+    const withAlertsOnly = {
+      frame: Boolean(frame && frame.hasAttribute('data-hhr-round-columns')),
+      holdsHandoff: frame?.getAttribute('data-hhr-round-holds')?.split(' ').includes('handoff'),
+      alertsTopBorder: alerts && getComputedStyle(alerts).borderTopWidth,
+      alignedTop: alerts && note && Math.abs(alerts.getBoundingClientRect().top - note.getBoundingClientRect().top) <= 2,
+    };
+    document.querySelector('#alertEntrySection').closest('.MuiGrid-item').remove();
+    document.dispatchEvent(new Event('fixture-refresh'));
+    const frameRect = frame.getBoundingClientRect();
+    const noteRect = note.getBoundingClientRect();
+    const withoutBoth = {
+      frame: Boolean(document.querySelector('[data-hhr-round="frame"][data-hhr-round-columns]')),
+      railHidden: getComputedStyle(document.querySelector('[data-hhr-ficha-sections]')).display === 'none',
+      noteFillsRow: Math.abs(noteRect.left - frameRect.left) <= 2 && Math.abs(noteRect.right - frameRect.right) <= 2,
+      seamHidden: getComputedStyle(document.querySelector('[data-hhr-round="note"]'), '::before').display === 'none',
+      dxTop: Math.round(document.querySelector('#diagnosisEntry').getBoundingClientRect().bottom - noteRect.top),
+    };
+    frame.setAttribute('data-hhr-round-clinical', '');
+    document.dispatchEvent(new Event('fixture-refresh'));
+    const clinNote = note.getBoundingClientRect();
+    const clinVitals = document.querySelector('#vitalSignsEntry > .MuiCard-root').getBoundingClientRect();
+    const clinicalTwoCol = {
+      sameRow: Math.abs(clinNote.top - clinVitals.top) <= 2 && Math.abs(clinNote.bottom - clinVitals.bottom) <= 2,
+      fillsFrame: Math.abs(clinNote.left - frameRect.left) <= 2 && Math.abs(clinVitals.right - frameRect.right) <= 2,
+      noDoubleRightBorder: getComputedStyle(document.querySelector('[data-hhr-round="vitals"]')).borderRightWidth === '0px',
+    };
+    return {withAlertsOnly, withoutBoth, clinicalTwoCol};
+  });
+  assert.deepEqual(partialRound.withAlertsOnly, {frame:true, holdsHandoff:false, alertsTopBorder:'0px', alignedTop:true},
+    'Sin Entrega de turno, Alertas ocupa el tope derecho sin borde superior doble (DEC-196): ' + JSON.stringify(partialRound.withAlertsOnly));
+  assert.deepEqual(partialRound.withoutBoth, {frame:true, railHidden:true, noteFillsRow:true, seamHidden:true, dxTop:-12},
+    'Sin Entrega ni Alertas, el Resumen conserva la ronda Compacta sin hueco derecho (DEC-196): ' + JSON.stringify(partialRound.withoutBoth));
+  assert.deepEqual(partialRound.clinicalTwoCol, {sameRow:true, fillsFrame:true, noDoubleRightBorder:true},
+    'En modo clínico sin Entrega ni Alertas, Evolución y Signos vitales cubren las 12 columnas (DEC-196): ' + JSON.stringify(partialRound.clinicalTwoCol));
+  await page.close();
+  // A summary the view recognizes says nothing. One it does not, here without Evolución, says so once,
   // after the page has been still, and is shown as Eloísa draws it.
   page = await open({});
   const quiet = await page.evaluate(() => new Promise(resolve => setTimeout(() => resolve(document.documentElement.getAttribute('data-hhr-view-unrecognized')), 4500)));
@@ -57,7 +101,7 @@ async function verifyShapes(browser, assets, directory) {
   const unknown = await page.evaluate(() => new Promise(resolve => {
     let count = 0;
     document.addEventListener('hhr-view-unrecognized', event => { count += event.detail === 'Resumen' ? 1 : 100; });
-    document.querySelector('#shiftChangeEntrySection').closest('.MuiGrid-item').remove();
+    document.querySelector('#observationEntrySection').closest('.MuiGrid-item').remove();
     document.dispatchEvent(new Event('fixture-refresh'));
     setTimeout(() => resolve({count, view:document.documentElement.getAttribute('data-hhr-view-unrecognized'), frame:Boolean(document.querySelector('[data-hhr-round="frame"]'))}), 5500);
   }));

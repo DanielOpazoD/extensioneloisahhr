@@ -307,15 +307,18 @@
       const list = cardOf(fill)?.querySelector(':scope > .MuiCardContent-root > .MuiBox-root:first-child');
       const listed = list?.childElementCount ? list.lastElementChild.getBoundingClientRect().bottom - list.firstElementChild.getBoundingClientRect().top : 0;
       const nextNeed = list ? Math.ceil(heights.get(fill) - list.getBoundingClientRect().height + listed) + 'px' : null;
+      // Only the traditional second row reserves space below the vital signs for the care orders.
+      const signsBox = signs ? signs.getBoundingClientRect() : null;
+      const signsBeside = Boolean(signsBox && signsBox.height > 0 && getComputedStyle(signs).getPropertyValue('--hhr-signs-beside'));
       // Alerts are last in the handoff stack. Their offset already includes every preceding item.
-      const beside = fill ? offsets.get(fill) : heights.get(stacks[1][0]);
+      const beside = fill
+        ? (offsets.get(fill) ?? 0)
+        : (heights.get(stacks[1][0]) ?? (signsBeside ? signsBox.height : 0));
       const leadHeight = heights.get(lead);
       const evoCard = lead ? byId(lead, 'evolution') : null;
       const card = evoCard?.getClientRects().length ? evoCard : (lead && [...lead.querySelectorAll('.MuiCard-root')].find(el => el.getClientRects().length));
       const around = card ? leadHeight - card.getBoundingClientRect().height : 0;
-      // Only the traditional second row reserves space below the vital signs for the care orders.
-      const signsBox = signs ? signs.getBoundingClientRect() : null;
-      const hasSigns = Boolean(signsBox && signsBox.height > 0 && !getComputedStyle(signs).getPropertyValue('--hhr-signs-beside'));
+      const hasSigns = Boolean(signsBox && signsBox.height > 0 && !signsBeside);
       const hasCare = stacks[2].some(el => (heights.get(el) ?? 0) > 0);
       const tileRects = new Map(), leadOffsets = new Map();
       const tiles = collectTiles().filter(el => { const r = el.getBoundingClientRect(); return r.height > 0 && (tileRects.set(el, r), true); });
@@ -527,7 +530,7 @@
       // The signs and the requests take a line of the grid each. The handoff and the alerts share the
       // line of the note, and two care instructions drawn apart share theirs.
       const alerts = items('alerts');
-      stacks = [[note], [handoff, ...alerts], items('care', 'care-card')];
+      stacks = [[note], [...(handoff ? [handoff] : []), ...alerts], items('care', 'care-card')];
       lead = note; fill = alerts.at(-1) || null;
       if (lead && fill) fill.setAttribute('data-hhr-alert-fill', '');
       const initial = !frame.hasAttribute('data-hhr-round-columns');

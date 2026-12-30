@@ -38,6 +38,19 @@
         --hhr-round-care:var(--hhr-round-signs);
         [data-hhr-round="note"] { grid-column:1 / 7; }
         [data-hhr-round="handoff"], [data-hhr-round="alerts"] { grid-column:10 / -1; }
+        &:not([data-hhr-round-holds~="handoff"],[data-hhr-round-holds~="alerts"]) {
+          [data-hhr-round="note"] {
+            grid-column:1 / 9;
+            #evolution { border-radius:var(--hhr-ficha-radius) 0 0 var(--hhr-ficha-radius); }
+          }
+          [data-hhr-round="vitals"] {
+            grid-column:9 / -1; border-inline-end:0;
+            border-radius:0 var(--hhr-ficha-radius) var(--hhr-ficha-radius) 0;
+            section:is(#vitalSignsEntry,#vitalSignEntryForm) > .MuiCard-root {
+              --hhr-signs-radius:0 var(--hhr-ficha-radius) var(--hhr-ficha-radius) 0;
+            }
+          }
+        }
         [data-hhr-round="vitals"] {
           --hhr-signs-beside:1;
           grid-row:var(--hhr-round-top); grid-column:7 / 10;

@@ -247,6 +247,10 @@
         [data-hhr-round="note"] { grid-column:1 / 8; }
         [data-hhr-round="handoff"], [data-hhr-round="alerts"] { grid-column:8 / -1; }
       }
+      &:not([data-hhr-round-holds~="handoff"],[data-hhr-round-holds~="alerts"]) [data-hhr-round="note"] {
+        grid-column:1 / -1;
+        #evolution { border-radius:var(--hhr-ficha-radius); }
+      }
       [data-hhr-round="vitals"] { grid-row:var(--hhr-round-signs); grid-column:1 / -1; }
       &[data-hhr-round-holds~="exam"] {
         --hhr-first-exam:calc(var(--hhr-round-signs) + 1);
@@ -441,6 +445,11 @@
       [data-hhr-round="alerts"] #alertEntrySection > .MuiCard-root,
       [data-hhr-round="alerts"] > #alertEntries {
         border-block-start:1px solid var(--hhr-round-edge); border-radius:0 0 var(--hhr-ficha-radius) 0;
+      }
+      &:not([data-hhr-round-holds~="handoff"]) [data-hhr-round="alerts"] {
+        #alertEntrySection > .MuiCard-root, > #alertEntries {
+          border-block-start:0; border-radius:0 var(--hhr-ficha-radius) var(--hhr-ficha-radius) 0;
+        }
       }
       [data-hhr-round="vitals"] section:is(#vitalSignsEntry,#vitalSignEntryForm) > .MuiCard-root {
         border-radius:var(--hhr-signs-radius,var(--hhr-ficha-radius));
