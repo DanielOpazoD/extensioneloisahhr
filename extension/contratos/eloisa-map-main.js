@@ -8,7 +8,7 @@
  */
 (function (root) {
   'use strict';
-  if (root.HhrEloisaMap) return;
+  if (root.HhrEloisaMap?.isMinimizedDialog && root.HhrEloisaMap?.select?.referencePreloadTriggers) return;
   const ORIGIN = 'https://fichamedico.rayensalud.cl';
   const BACKEND = 'https://fichamedicoback.rayensalud.cl';
   const SIGNATURE_RESULT = 'hhr:fichamedico-signature-result';
@@ -73,6 +73,11 @@
     dialogPaper: '.MuiDialog-paper',
     dialogTitle: '#form-dialog-title, .MuiDialogTitle-root, h2',
     dialogText: 'textarea:not([aria-hidden="true"])',
+    dialogMinimized: '[aria-label="minimize-form"]:disabled',
+    referencePreloadTriggers: '[data-hhr-reading="vital-history"], #hhr-summary-new-evolution, .hhr-evo-entry,' +
+      ' #summarybuttonform, .MuiSpeedDial-fab, .MuiSpeedDial-actions button,' +
+      ' #medicationEntrySection button, #dilutionEntrySection button, #freeIndicationEntrySection button,' +
+      ' [data-hhr-discharge="prescriptions"] button, [data-hhr-discharge="actions"] button',
     // The signature confirmation and the pending-changes snackbar (saved ficha, 30-11-2026).
     signatureTitle: ':scope > .MuiStack-root:first-child > h6.MuiTypography-root',
     signatureContent: ':scope > .MuiDialogContent-root',
@@ -246,6 +251,8 @@
     },
     /** The rows of a table's body. */
     rowsOf: table => [...(table?.tBodies?.[0]?.rows || [])],
+    /** Whether an Eloísa floating form dialog is currently minimized into its bottom dock bar. */
+    isMinimizedDialog: paper => Boolean(paper?.querySelector?.(select.dialogMinimized)),
     words,
   });
 })(globalThis);

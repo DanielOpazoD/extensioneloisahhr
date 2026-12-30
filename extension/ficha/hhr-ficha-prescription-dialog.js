@@ -14,8 +14,8 @@
   const previous = globalThis.HhrFichaPrescriptionDialog?.dispose?.();
   const {
     BAR_ATTR, FOREIGN, TITLE_RE, AGREGAR_RE, EDIT_SAVE_RE, CLOSE_RE, ANTHRO_SEL,
-    isPrescriptionDialog, isEditDialog, findOpenRxDialog, findCloseButton,
-    activeTabOf, readItemLabel, focusPrimaryField, markDialogStructure,
+    isPrescriptionDialog, isStructuralRxDialog, isMinimizedPaper, isEditDialog, findOpenRxDialog, findCloseButton,
+    activeTabOf, readItemLabel, focusPrimaryField, isEmptyControl, listMissingRequired, markDialogStructure,
   } = globalThis.HhrFichaPrescriptionLayout;
   const VEIL_ID = 'hhr-rx-reopen-veil';
   const PREF_KEY = 'hhr-rx-keep-open-v1';
@@ -66,7 +66,10 @@
   const trackedPapers = new Set();
   const expandedAnthro = new WeakSet();
   const attemptedForms = new WeakSet();
+  const lastFocusedTab = new WeakMap();
   const dialogWaiters = new Set();
+  let sessionPaper = null;
+  let openedSpeedDialFab = null;
 
   function removeVeil() {
     clearTimeout(veilTimer);
@@ -84,12 +87,22 @@
     veilTimer = setTimeout(removeVeil, 2400);
   }
 
-  function resetSession() { Object.assign(session, { episode: '', path: '', count: 0, lastLabel: '' }); }
+  function resetSession() {
+    sessionPaper = null;
+    Object.assign(session, { episode: '', path: '', count: 0, lastLabel: '' });
+  }
+
+  function closeOwnSpeedDial() {
+    const fab = openedSpeedDialFab;
+    openedSpeedDialFab = null;
+    if (fab?.isConnected && fab.getAttribute('aria-expanded') === 'true') fab.click();
+  }
 
   function disarm() {
     armed = pendingSelect = null;
     reopenSeq += 1;
     reopening = false;
+    closeOwnSpeedDial();
     removeVeil();
     if (dialogWaiters.size) for (const check of [...dialogWaiters]) check();
   }
@@ -163,6 +176,14 @@
     });
   }
 
+  function renderBarHint(bar, paper) {
+    const hint = bar?.querySelector('.hhr-rx-hint');
+    if (!hint) return;
+    const text = listMissingRequired(paper, attemptedForms);
+    hint.textContent = text;
+    hint.hidden = !text;
+  }
+
   function renderBarState(bar, paper) {
     const input = bar.querySelector('.hhr-rx-keep-input');
     const status = bar.querySelector('.hhr-rx-status');
@@ -179,6 +200,7 @@
       delete status.dataset.hhrRxAdded;
       status.textContent = keepOpen ? 'Queda abierto tras agregar' : 'Se cerrará al agregar';
     }
+    renderBarHint(bar, paper);
     if (doneBtn) {
       const closeBtn = findCloseButton(paper);
       doneBtn.hidden = !sameSession || !closeBtn;
@@ -202,9 +224,10 @@
       const status = Object.assign(document.createElement('span'), { className: 'hhr-rx-status' });
       status.setAttribute('role', 'status');
       status.setAttribute('aria-live', 'polite');
+      const hint = Object.assign(document.createElement('span'), { className: 'hhr-rx-hint', hidden: true });
       const doneBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'hhr-rx-done', textContent: 'Listo' });
       doneBtn.addEventListener('click', () => { disarm(); resetSession(); findCloseButton(paper)?.click(); });
-      bar.append(label, status, doneBtn);
+      bar.append(label, status, hint, doneBtn);
       paper.append(bar);
     }
     renderBarState(bar, paper);
@@ -221,14 +244,24 @@
     }
     const fab = document.querySelector(FAB_SEL);
     if (fab && !fab.disabled) {
-      if (fab.getAttribute('aria-expanded') !== 'true') { fab.click(); await waitMs(120); }
-      if (seq !== reopenSeq) return null;
-      if ((opened = findOpenRxDialog(state.paper))) return opened;
-      if ((action = findSummaryPrescriptionAction())) {
-        action.click();
-        if ((opened = await waitForDialog(state.paper, 1600, seq))) return opened;
+      let openedByUs = false;
+      try {
+        if (fab.getAttribute('aria-expanded') !== 'true') {
+          fab.click();
+          openedByUs = true;
+          openedSpeedDialFab = fab;
+          await waitMs(120);
+        }
+        if (seq !== reopenSeq) return null;
+        if ((opened = findOpenRxDialog(state.paper))) return opened;
+        if ((action = findSummaryPrescriptionAction())) {
+          action.click();
+          if ((opened = await waitForDialog(state.paper, 1600, seq))) return opened;
+        }
+        return null;
+      } finally {
+        if (openedByUs && openedSpeedDialFab === fab) closeOwnSpeedDial();
       }
-      if (fab.isConnected && fab.getAttribute('aria-expanded') === 'true') fab.click();
     } else if (action) {
       action.click();
       return waitForDialog(state.paper, timeoutMs, seq);
@@ -269,6 +302,7 @@
       if (fresh.isConnected && seq === reopenSeq) {
         const bar = fresh.querySelector(`:scope > [${BAR_ATTR}]`);
         if (bar) renderBarState(bar, fresh);
+        lastFocusedTab.set(fresh, activeTabOf(fresh).index);
         focusPrimaryField(fresh);
       }
     } finally {
@@ -276,12 +310,27 @@
     }
   }
 
+  function scheduleFocusPrimary(paper, tabIndex) {
+    if (typeof requestAnimationFrame !== 'function') return;
+    requestAnimationFrame(() => {
+      if (!compact() || !trackedPapers.has(paper) || !paper.isConnected ||
+          isMinimizedPaper(paper) || !isPrescriptionDialog(paper)) return;
+      if (activeTabOf(paper).index !== tabIndex || findVisibleSelectListbox()) return;
+      if (document.querySelector('.MuiAutocomplete-popper')) return;
+      const ae = document.activeElement;
+      if (ae && ae !== document.body && paper.contains(ae) &&
+          ae.matches('input,textarea,select,[role="combobox"],[contenteditable="true"]')) return;
+      if (!focusPrimaryField(paper)) lastFocusedTab.delete(paper);
+    });
+  }
+
   function checkArmedClose(activePapers) {
     if (!armed) return;
     if (Date.now() - armed.at > ARMED_MAX_MS || !compact() || episodeOf(location) !== armed.episode || location.pathname !== armed.path) {
       armed = null; return;
     }
-    if (activePapers.has(armed.paper) && armed.paper.isConnected && !armed.paper.closest(FOREIGN)) return;
+    if (isMinimizedPaper(armed.paper)) { armed = null; return; }
+    if (activePapers.has(armed.paper)) return;
     const state = armed;
     armed = null;
     void reopenAfterSubmit(state);
@@ -291,12 +340,30 @@
     marks.begin();
     const active = new Set();
     const barOwners = new Set();
+    let hasAliveMinimized = false;
     if (compact()) {
       for (const paper of papers || []) {
+        if (isMinimizedPaper(paper) && isStructuralRxDialog(paper)) {
+          hasAliveMinimized = true;
+          if (armed?.paper === paper) armed = null;
+          continue;
+        }
         if (!isPrescriptionDialog(paper)) continue;
         active.add(paper); trackedPapers.add(paper);
         markDialogStructure(marks, expandedAnthro, attemptedForms, paper);
-        if (!isEditDialog(paper)) { barOwners.add(paper); ensureBar(paper); }
+        const edit = isEditDialog(paper);
+        const tabIndex = activeTabOf(paper).index;
+        if (!edit) {
+          sessionPaper = paper;
+          barOwners.add(paper);
+          ensureBar(paper);
+          if (!lastFocusedTab.has(paper) || lastFocusedTab.get(paper) !== tabIndex) {
+            lastFocusedTab.set(paper, tabIndex);
+            if (!reopening) scheduleFocusPrimary(paper, tabIndex);
+          }
+        } else if (!lastFocusedTab.has(paper)) {
+          lastFocusedTab.set(paper, tabIndex);
+        }
       }
     }
     for (const bar of document.querySelectorAll(`[${BAR_ATTR}]`)) if (!barOwners.has(bar.parentElement)) bar.remove();
@@ -304,7 +371,9 @@
     marks.end();
     if (dialogWaiters.size) for (const check of [...dialogWaiters]) check();
     checkArmedClose(active);
-    if (!active.size && !armed && !reopening) resetSession();
+    const keepAlive = hasAliveMinimized || (sessionPaper?.isConnected && !sessionPaper.closest('.MuiModal-hidden,[hidden]') &&
+      episodeOf(location) === session.episode && location.pathname === session.path && isStructuralRxDialog(sessionPaper));
+    if (!active.size && !keepAlive && !armed && !reopening) resetSession();
   }
 
   function clearAll() {
@@ -439,7 +508,10 @@
     if (btn.closest(`[${BAR_ATTR}]`)) return;
     const btnText = plain(btn.textContent);
     const btnLabel = plain(btn.getAttribute('aria-label') || btn.title || btnText);
-    if (CLOSE_RE.test(btnLabel) || btnLabel === 'close' || btnLabel === 'x' || /^[\u00d7\u2715]$/.test(btnLabel)) {
+    if (btnLabel === 'minimize-form' || btnLabel === 'minimizar') {
+      armed = null; return;
+    }
+    if (CLOSE_RE.test(btnLabel)) {
       disarm(); resetSession(); return;
     }
     if (btn && (AGREGAR_RE.test(btnText) || EDIT_SAVE_RE.test(btnText))) {
@@ -452,7 +524,16 @@
   document.addEventListener('input', event => {
     if (!trackedPapers.size || !compact()) return;
     const ctrl = event.target?.closest?.('[data-hhr-rx-dialog] .MuiFormControl-root');
-    if (ctrl) globalThis.HhrFichaDialogs?.scan?.();
+    if (!ctrl) return;
+    const paper = ctrl.closest('[data-hhr-rx-dialog]');
+    const form = ctrl.closest('form');
+    if (!paper || !form || ctrl.closest(ANTHRO_SEL)) return;
+    const attr = 'data-hhr-rx-empty-pristine';
+    const nextPristine = !attemptedForms.has(form) && isEmptyControl(ctrl);
+    if (ctrl.hasAttribute(attr) !== nextPristine) {
+      marks.update(ctrl, attr, nextPristine ? '1' : null);
+      renderBarHint(paper.querySelector(`:scope > [${BAR_ATTR}]`), paper);
+    }
   }, sig(true));
 
   document.addEventListener('submit', event => {

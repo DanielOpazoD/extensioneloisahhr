@@ -1,6 +1,7 @@
 /* Presentation of the native discharge form and every dialog opened from the Alta section. */
 (() => {
   'use strict';
+  globalThis.HhrFichaDischarge?.dispose?.();
   const marks = globalThis.HhrFichaMarks.owner('discharge');
   const dialogs = globalThis.HhrFichaMarks.owner('discharge-prescriptions');
   const { select: { dialogPaper }, words } = globalThis.HhrEloisaMap;
@@ -185,7 +186,11 @@
   globalThis.__hhrDischargeCaretGuard = { dispose: detachCaretGuard };
 
   function isForeignPaper(paper) {
-    if (paper.closest('[data-hhr-templates-ui],#hhr-prescription-print-modal,.hhr-checklist-dialog,.MuiModal-hidden,[hidden],[aria-hidden="true"]')) {
+    const isRxAlive = Boolean(globalThis.HhrFichaPrescriptionDialog?.isPrescriptionDialog?.(paper));
+    const hiddenSel = isRxAlive
+      ? '[data-hhr-templates-ui],#hhr-prescription-print-modal,.hhr-checklist-dialog,.MuiModal-hidden,[hidden]'
+      : '[data-hhr-templates-ui],#hhr-prescription-print-modal,.hhr-checklist-dialog,.MuiModal-hidden,[hidden],[aria-hidden="true"]';
+    if (paper.closest(hiddenSel)) {
       return true;
     }
     if (paper.hasAttribute('data-hhr-patient-details') || paper.hasAttribute('data-hhr-signature') || paper.hasAttribute('data-hhr-plan-dialog')) {
@@ -205,10 +210,14 @@
     dialogs.begin();
     if (onDischarge()) {
       for (const paper of document.querySelectorAll(dialogPaper)) {
-        if (isForeignPaper(paper)) continue;
+        if (isForeignPaper(paper) || globalThis.HhrEloisaMap?.isMinimizedDialog?.(paper)) continue;
         const dialogRoot = paper.closest('.MuiDialog-root');
         const tabs = [...paper.querySelectorAll('.MuiTabs-root [role="tab"]')].map(fieldName);
-        const isPrescription = tabs.join('|') === 'medicamento|dilucion|indicaciones libres';
+        const rxTitle = fieldName(paper.querySelector('#form-dialog-title, .MuiDialogTitle-root, h2'));
+        const isRxFallback = tabs.join('|') === 'medicamento|dilucion|indicaciones libres' ||
+          (/^(?:modificar|editar)\s+(?:indicacion(?:es)?|medicamento|farmaco|dilucion)\b/.test(rxTitle) &&
+            Boolean(paper.querySelector('form')));
+        const isPrescription = globalThis.HhrFichaPrescriptionLayout?.isPrescriptionDialog?.(paper) ?? isRxFallback;
         const isConfirm = !isPrescription &&
           Boolean(paper.querySelector(':scope > .MuiDialogActions-root, :scope > form > .MuiDialogActions-root')) &&
           !paper.querySelector(`${formFields}, [contenteditable="true"], table`);
