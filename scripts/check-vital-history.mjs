@@ -179,6 +179,40 @@ export async function checkVitalHistory(browser, assets, directory) {
     await dialog.locator('.vh-matrix button').first().click();
     assert.ok(await dialog.locator('.vh-values span').count() > 0);
     await dialog.screenshot({path:path.join(directory,'historial-hgt.png')});
+    // DEC-205. Printable PDF option: fails closed without patient bar, then prints identified PDF for chosen period.
+    await action('Imprimir signos vitales en PDF').click();
+    const printBox = dialog.locator('.vh-print-box');
+    await printBox.waitFor();
+    await printBox.getByRole('button',{name:'Últimas 48 h',exact:true}).click();
+    await printBox.locator('.vh-primary').click();
+    await printBox.getByText(/No se pudo comprobar la identidad/).waitFor();
+    const printedHtml = await page.evaluate(async () => {
+      const bar = document.getElementById('menu-app-bar-element');
+      const prevBar = bar.innerHTML;
+      bar.innerHTML = '<div class="MuiToolbar-root"><div class="MuiStack-root">' +
+        '<div class="MuiStack-root"><p class="MuiTypography-root" data-hhr-bar-age="(70 años)">Paciente Sintético Demo</p></div>' +
+        '<div class="MuiStack-root"><span class="MuiTypography-root">RUN</span><span>: 12.345.678-5</span></div>' +
+        '<div class="MuiStack-root"><span class="MuiTypography-root">Ubicación</span><span>: AMQI H2C1</span></div>' +
+        '</div></div>';
+      let captured = '';
+      const orig = window.HhrSharedUtils;
+      window.HhrSharedUtils = Object.freeze({ ...orig, printHtml: async h => { captured = h; } });
+      try {
+        document.querySelector('.vh-print-box .vh-primary').click();
+        await new Promise(resolve => setTimeout(resolve, 40));
+        return captured;
+      } finally {
+        window.HhrSharedUtils = orig;
+        bar.innerHTML = prevBar;
+      }
+    });
+    assert.match(printedHtml,/HOSPITAL HANGA ROA/);
+    assert.match(printedHtml,/Registro de Signos Vitales/);
+    assert.match(printedHtml,/Paciente Sintético Demo/);
+    assert.match(printedHtml,/12\.345\.678-5/);
+    assert.match(printedHtml,/Últimas 48 h/);
+    assert.match(printedHtml,/Resumen hemodinámico de PA/);
+    assert.equal(await printBox.isVisible(),false);
     await dialog.locator('input[type=time]').first().fill('14:00');
     await dialog.getByText(/Ordena los horarios/).waitFor();
     await dialog.locator('input[type=time]').first().fill('07:00');

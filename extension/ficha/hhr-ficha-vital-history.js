@@ -33,13 +33,17 @@
       const source = controls?.[rows.length];
       const instant = source?.instant ?? S.instant(day,time);
       if (!Number.isFinite(instant)) return;
-      const row = { tr,first,day,time,instant,estimated:source?.values.some(v => v.key === 'PA' && v.estimated) };
+      const row = { tr,first,day,time,instant,estimated:source?.values.some(v => v.key === 'PA' && v.estimated),cells:{} };
       row.paired = false;
       row.extras = [];
       row.excluded = [];
       for (const c of columns) {
-        const raw = words(tr.cells[c.i]);
-        if (/^[-–—]?$/.test(raw)) continue;
+        const cell = tr.cells[c.i];
+        const pamAlias = cell?.dataset?.hhrControlPam;
+        const hasOnlyAction = !pamAlias && (Boolean(cell?.querySelector('button')) || (Boolean(cell?.querySelector('svg')) && !words(cell)));
+        const raw = pamAlias || (hasOnlyAction ? '' : words(cell));
+        if (raw && !/^[-–—]?$/.test(raw)) row.cells[c.label] = raw;
+        if (!raw || /^[-–—]?$/.test(raw)) continue;
         const values = S.parse(c.label,raw);
         if (c.label === 'PA' && Number.isFinite(values.PAS)) row.paired = true;
         if (source && c.label === 'Sup. O₂') row.extras.push(c.label + ' ' + raw);
@@ -152,8 +156,88 @@
     };
   }
 
+  const PRINT_LABELS = { PA:'PA',PAM:'PAM',PAS:'PAS',PAD:'PAD',FC:'FC',SatO2:'SatO₂',FR:'FR',
+    HGT:'HGT',Glasgow:'Glasgow',O2:'Sup. O₂',EVA:'EVA',Peso:'Peso',Talla:'Talla',IMC:'IMC' };
+
+  function readPatientIdentity() {
+    const map = globalThis.HhrEloisaMap;
+    const bar = map?.select?.bar ? document.querySelector(map.select.bar) : null;
+    if (!bar) return null;
+    const nameEl = map.select.barName ? bar.querySelector(map.select.barName) : null;
+    const name = String(nameEl?.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!name) return null;
+    const fold = s => (globalThis.HhrSharedUtils?.foldLower
+      ? globalThis.HhrSharedUtils.foldLower(s)
+      : String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()).replace(/[:*]/g, '').trim();
+    const cleanVal = el => String(el?.textContent || '').replace(/^\s*:\s*/, '').replace(/\s+/g, ' ').trim();
+    const info = {
+      name,
+      age: String(nameEl?.dataset?.hhrBarAge || '').replace(/^[(\s]+|[)\s]+$/g, ''),
+      idLabel: 'RUN', idValue: '', bed: '', location: '', admission: '', stay: '', diagnosis: '',
+      episode: map.episodeOf?.(location) || '',
+    };
+    const labelSel = map.select.barLabels;
+    for (const lbl of labelSel ? bar.querySelectorAll(labelSel) : []) {
+      const key = fold(lbl.textContent);
+      const val = cleanVal(lbl.nextElementSibling);
+      if (!val) continue;
+      if (key === 'run') { info.idLabel = 'RUN'; info.idValue = val; }
+      else if (key === 'numero de identificacion') { info.idLabel = 'Identificación'; info.idValue = val; }
+      else if (key === 'edad' && !info.age) info.age = val;
+      else if (key === 'ubicacion') {
+        info.location = val;
+        const cap = lbl.parentElement?.dataset?.hhrBedCaption || '';
+        if (cap) info.bed = cap.replace(/^Cama:\s*/i, '').trim();
+      } else if (key === 'fecha de ingreso') info.admission = val;
+      else if (key === 'dias' || key === 'horas') info.stay = `${key === 'dias' ? 'Días' : 'Horas'}: ${val}`;
+      else if (key === 'diagnostico') info.diagnosis = val;
+    }
+    return info;
+  }
+
+  function readPrintPalette() {
+    if (typeof getComputedStyle !== 'function') return {};
+    const cs = getComputedStyle(document.documentElement);
+    const tok = name => cs.getPropertyValue(name).trim();
+    return {
+      ink: tok('--hhr-ficha-ink'), soft: tok('--hhr-ficha-ink-soft'), muted: tok('--hhr-ficha-muted'),
+      accent: tok('--hhr-ficha-action'), line: tok('--hhr-ficha-line'), band: tok('--hhr-ficha-band'),
+      surface: tok('--hhr-ficha-surface'), radius: tok('--hhr-ficha-radius-small'),
+    };
+  }
+
+  function projectFetchedControls(controls) {
+    const usedKeys = Object.keys(PRINT_LABELS).filter(k =>
+      controls.some(c => c.values.some(v => v.key === k || (k === 'PAM' && v.key === 'PA' && Number.isFinite(v.pam))))
+    );
+    const columns = usedKeys.map(k => ({ label: PRINT_LABELS[k], keys: S.keys(PRINT_LABELS[k]) }));
+    const rows = controls.map(c => {
+      const instant = Number.isFinite(c.instant) ? c.instant : S.instant(c.day, c.time);
+      const row = {
+        day: c.day, time: c.time, instant,
+        estimated: c.values.some(v => v.key === 'PA' && v.estimated),
+        paired: false, cells: {},
+      };
+      for (const v of c.values) {
+        if (Object.hasOwn(PRINT_LABELS, v.key)) {
+          const lbl = PRINT_LABELS[v.key];
+          row.cells[lbl] = v.value;
+          Object.assign(row, S.parse(lbl, v.value));
+          if (v.key === 'PA' && Number.isFinite(row.PAS)) row.paired = true;
+        }
+        if (v.key === 'PA' && Number.isFinite(v.pam)) {
+          row.cells.PAM = String(v.pam);
+          row.PAM = v.pam;
+        }
+      }
+      return row;
+    }).filter(r => Number.isFinite(r.instant));
+    return { columns, rows };
+  }
+
   function mount(table,source,insert) {
     const { columns,rows } = source;
+    const originPath = location.pathname;
     const scroller = table.parentElement;
     const marks = globalThis.HhrFichaMarks.owner('vital-history');
     const set = (node,key,value) => marks.update(node,'data-vh-' + key,value);
@@ -163,7 +247,8 @@
     tip.setAttribute('role','tooltip');
     tip.hidden = true;
     let hours = 168, view = 'Tabla', stats = true, reveal = false, bpMode = 'ampm', bpDaily = false;
-    let visible = [], compare = [];
+    let visible = [], compare = [], emptyCount = 0;
+    let printHours = 168, printIncludeBp = true, fullStayCache = null, fullStayPromise = null, printBusy = false, disposed = false;
     const starts = ['06:00','12:00','20:00'];
     const ordered = [...rows].sort((a,b) => b.instant - a.instant);
     const tabs = ['Tabla','Tendencias','Hemodinámica','HGT'];
@@ -188,15 +273,182 @@
     const info = ui('vh-tools'), period = el('span'), extras = ui('vh-choices');
     const summary = button('Promedio y rango',() => { stats = !stats; headings(); });
     const empty = button('Columnas vacías',() => { reveal = !reveal; collapse(); });
-    extras.append(summary,empty);
+    const printBox = ui('vh-print-box');
+    printBox.hidden = true;
+    const printTrigger = button('Imprimir PDF',() => togglePrintBox(),'Imprimir signos vitales en PDF');
+    printTrigger.className = 'vh-print-trigger';
+    printTrigger.setAttribute('aria-expanded','false');
+    extras.append(summary,empty,printTrigger);
     info.append(period,extras);
     toolbar.append(switches,times);
-    top.append(toolbar,dates,info);
+    top.append(toolbar,dates,info,printBox);
     scroller.before(top);
     scroller.after(chart,tip);
     set(scroller,'scroll','');
     set(table,'table','');
     const selection = insert ? draftSelection(table,rows,set,insert) : null;
+
+    const printOptions = [
+      [12, 'Últimas 12 h'], [24, 'Último día (24 h)'], [48, 'Últimas 48 h'],
+      [72, 'Últimas 72 h'], [168, 'Últimos 7 días'], [Infinity, 'Todo el período'],
+    ];
+    const printHead = ui('vh-tools'), printRanges = ui('vh-choices'), printFoot = ui('vh-tools');
+    const printStatus = el('span','','vh-print-status');
+    printStatus.setAttribute('role','status');
+    const printCustomBtn = button('Intervalo actual',() => { printHours = 0; refreshPrintBox(); });
+    for (const [h, lbl] of printOptions) {
+      printRanges.append(button(lbl,() => {
+        printHours = h;
+        refreshPrintBox();
+        if (h === Infinity) void ensureFullStay();
+      }));
+    }
+    printRanges.append(printCustomBtn);
+    const bpToggleLabel = el('label','','vh-select');
+    const bpToggle = el('input','','vh-print-check');
+    bpToggle.type = 'checkbox';
+    bpToggle.setAttribute('aria-label','Incluir resumen de PA en el PDF');
+    bpToggle.checked = true;
+    bpToggle.addEventListener('change',() => { printIncludeBp = bpToggle.checked; });
+    bpToggleLabel.append(bpToggle, el('span','Incluir resumen de PA (promedio e IC 95 %)'));
+    const printGo = button('Imprimir / Guardar PDF',() => void runPrint(),'Imprimir o guardar PDF de signos vitales');
+    printGo.className = 'vh-primary';
+    const printClose = button('Cerrar',() => togglePrintBox(false),'Cerrar opciones de impresión');
+    const printActions = ui('vh-choices');
+    printActions.append(printClose,printGo);
+    printHead.append(el('strong','Imprimir signos vitales (PDF)'), printRanges);
+    printFoot.append(bpToggleLabel, printStatus, printActions);
+    printBox.append(printHead, printFoot);
+
+    async function ensureFullStay() {
+      if (fullStayCache || fullStayPromise || disposed) return fullStayCache;
+      const encId = globalThis.HhrEloisaMap?.episodeOf?.(location);
+      const reqType = globalThis.HhrRayenMessageContract?.types?.EVOLUTION_NOTES_REQUEST;
+      if (!encId || !reqType || typeof chrome?.runtime?.sendMessage !== 'function') return null;
+      fullStayPromise = chrome.runtime.sendMessage({ type: reqType, encId, lookbackDays: 365, vitalControls: true })
+        .then(res => {
+          if (disposed || location.pathname !== originPath) return null;
+          if (!res?.ok || String(res.encId) !== String(encId) || !Array.isArray(res.controls) || !res.controls.length) return null;
+          const projected = projectFetchedControls(res.controls);
+          if (projected.rows.length > rows.length) fullStayCache = projected;
+          return fullStayCache;
+        })
+        .catch(() => null)
+        .finally(() => {
+          fullStayPromise = null;
+          if (!disposed && !printBox.hidden) refreshPrintBox();
+        });
+      refreshPrintBox();
+      return fullStayPromise;
+    }
+
+    function activePrintDataset() {
+      const useFull = printHours === Infinity && fullStayCache && fullStayCache.rows.length > rows.length;
+      const baseCols = useFull ? fullStayCache.columns : columns;
+      const baseRows = useFull ? fullStayCache.rows : rows;
+      const filtered = S.interval(baseRows, printHours, from.value, to.value);
+      return { baseCols, baseRows, filtered, usedFull: useFull };
+    }
+
+    function printPeriodTitle(h) {
+      if (h === Infinity) return 'Todo el período';
+      if (h === 168) return 'Últimos 7 días';
+      if (h === 24) return 'Último día (24 h)';
+      if (h) return 'Últimas ' + h + ' h';
+      return periodLabel();
+    }
+
+    function refreshPrintBox() {
+      const { filtered, usedFull } = activePrintDataset();
+      printCustomBtn.hidden = hours !== 0;
+      const btns = [...printRanges.children];
+      printOptions.forEach(([h], i) => pressed(btns[i], printHours === h));
+      pressed(printCustomBtn, printHours === 0);
+      const hasAnyBp = filtered.some(r => Number.isFinite(r.PAS) || Number.isFinite(r.PAD) || Number.isFinite(r.PAM));
+      bpToggleLabel.hidden = !hasAnyBp;
+      if (printBusy) {
+        printGo.disabled = true;
+        return;
+      }
+      if (printHours === Infinity && fullStayPromise) {
+        printStatus.textContent = 'Consultando historial completo de la estadía…';
+      } else if (!filtered.length) {
+        printStatus.textContent = 'Sin controles en el período elegido.';
+      } else {
+        const sorted = [...filtered].sort((a, b) => b.instant - a.instant);
+        const countStr = `${sorted.length} ${sorted.length === 1 ? 'control' : 'controles'}`;
+        printStatus.textContent = `${countStr} · ${S.date(sorted.at(-1))} – ${S.date(sorted[0])}` +
+          (usedFull ? ' · Estadía completa' : '');
+      }
+      printGo.disabled = !filtered.length;
+    }
+
+    function togglePrintBox(force) {
+      const open = typeof force === 'boolean' ? force : printBox.hidden;
+      printBox.hidden = !open;
+      printTrigger.setAttribute('aria-expanded', String(open));
+      if (open) {
+        printHours = hours;
+        refreshPrintBox();
+        if (printHours === Infinity) void ensureFullStay();
+      }
+    }
+
+    async function runPrint() {
+      if (printBusy || disposed) return;
+      if (location.pathname !== originPath) {
+        printStatus.textContent = 'La ficha cambió de paciente. Vuelve a abrir el historial.';
+        return;
+      }
+      const patient = readPatientIdentity();
+      if (!patient) {
+        printStatus.textContent = 'No se pudo comprobar la identidad del paciente en la barra superior.';
+        return;
+      }
+      printBusy = true;
+      refreshPrintBox();
+      try {
+        if (printHours === Infinity && !fullStayCache) {
+          printStatus.textContent = 'Consultando historial completo de la estadía…';
+          await ensureFullStay();
+        }
+        if (disposed || location.pathname !== originPath) return;
+        const { baseCols, baseRows, filtered, usedFull } = activePrintDataset();
+        if (!filtered.length) {
+          printStatus.textContent = 'Sin controles en el período elegido.';
+          return;
+        }
+        let logoUrl = '';
+        try { logoUrl = chrome?.runtime?.getURL?.('icons/hhr-logo.svg') || ''; } catch { /* Non-extension test context. */ }
+        const scopeNote = printHours === Infinity && !usedFull ? 'Según controles cargados en el historial' : '';
+        const html = S.buildPrintDocument({
+          patient, columns: baseCols, rows: filtered, allRows: baseRows,
+          periodLabel: printPeriodTitle(printHours), hours: printHours,
+          includeBpSummary: printIncludeBp, logoUrl, palette: readPrintPalette(), scopeNote,
+        });
+        if (!html || typeof globalThis.HhrSharedUtils?.printHtml !== 'function') {
+          printStatus.textContent = 'No se pudo preparar la vista de impresión.';
+          return;
+        }
+        await globalThis.HhrSharedUtils.printHtml(html);
+        if (!disposed) togglePrintBox(false);
+      } catch {
+        if (!disposed) printStatus.textContent = 'No se pudo abrir el diálogo de impresión. Vuelve a intentarlo.';
+      } finally {
+        printBusy = false;
+        if (!disposed && !printBox.hidden) refreshPrintBox();
+      }
+    }
+
+    const onPrintKey = e => {
+      if (e.key === 'Escape' && !printBox.hidden) {
+        e.stopPropagation();
+        togglePrintBox(false);
+        printTrigger.focus({ preventScroll: true });
+      }
+    };
+    top.addEventListener('keydown', onPrintKey);
+
     function collapse() {
       let total = 0;
       for (const c of columns) {
@@ -209,7 +461,8 @@
         set(c.head,'empty',hide);
         for (const r of rows) set(r.tr.cells[c.i],'empty',hide);
       }
-      empty.hidden = !total;
+      emptyCount = total;
+      empty.hidden = view !== 'Tabla' || !total;
       empty.textContent = 'Vacías (' + total + ')';
       empty.title = reveal ? 'Ocultar columnas vacías' : 'Mostrar columnas vacías';
       pressed(empty,reveal);
@@ -263,6 +516,8 @@
             (hours ? 'Hasta el último control · ' + S.date(ordered[0]) + ' · ' : '') + 'Rapa Nui';
       tablePending = true;
       selection?.reset(visible);
+      printTrigger.disabled = !rows.length;
+      if (!printBox.hidden) refreshPrintBox();
       show(view);
     }
     let tablePending = false;
@@ -294,7 +549,8 @@
       const list = view === 'Tabla';
       set(scroller,'closed',list ? null : '');
       chart.hidden = list;
-      extras.hidden = !list;
+      summary.hidden = !list;
+      empty.hidden = !list || !emptyCount;
       if (selection) selection.foot.hidden = !list;
       chart.replaceChildren();
       if (list) {
@@ -330,6 +586,8 @@
     }
     filter();
     return () => {
+      disposed = true;
+      top.removeEventListener('keydown',onPrintKey);
       scroller.removeEventListener('scroll',scroll);
       selection?.dispose();
       for (const c of columns) c.spark?.remove();

@@ -216,3 +216,57 @@ it('supports full-period filtering and AM/PM, circadian, shift and daily BP grou
     ['15-04-2026', 5], ['14-04-2026', 2],
   ]);
 });
+
+// DEC-205: Printable PDF document for vital signs with verified patient identification and selectable period.
+it('DEC-205 builds a self-contained escaped print HTML with patient identity, active columns, BP CI and fail-closed checks', () => {
+  const cols = [{ label: 'PA' }, { label: 'PAM' }, { label: 'FC' }, { label: 'INS' }, { label: 'Peso' }];
+  const printRows = [
+    { ...sample('30-12-2026', '12:00', { PAS: 142, PAD: 71, PAM: 95, FC: 68 }), cells: { PA: '142/71', PAM: '95', FC: '68' } },
+    { ...sample('30-12-2026', '06:00', { PAS: 136, PAD: 74, PAM: 95, FC: 64 }), estimated: true, cells: { PA: '136/74', PAM: '95', FC: '64' } },
+    { ...sample('29-12-2026', '18:00', { PAS: 150, PAD: 80, PAM: 103, FC: 72 }), cells: { PA: '150/80', PAM: '103', FC: '72', INS: '4/UIC <BD>' } },
+  ];
+  const patient = {
+    name: 'Paciente <Sintético> Demo',
+    idLabel: 'Identificación',
+    idValue: 'PAS-998877',
+    age: '72 años',
+    location: 'AMQI Hab. 2',
+    bed: 'H2C1',
+    admission: '26-12-2026',
+    stay: 'Días: 04',
+    diagnosis: 'HTA & DM2',
+    episode: '141121',
+  };
+  // Fail-closed: missing patient name or empty rows returns ''.
+  expect(series.buildPrintDocument({ patient: { name: '' }, columns: cols, rows: printRows })).toBe('');
+  expect(series.buildPrintDocument({ patient, columns: cols, rows: [] })).toBe('');
+
+  const html = series.buildPrintDocument({
+    patient, columns: cols, rows: printRows, allRows: printRows,
+    periodLabel: 'Últimas 48 h', hours: 48, includeBpSummary: true,
+    emittedAt: '30-12-2026 14:00', logoUrl: 'chrome-extension://id/icons/hhr-logo.svg',
+  });
+  expect(html).toContain('HOSPITAL HANGA ROA');
+  expect(html).toContain('Registro de Signos Vitales');
+  expect(html).toContain('Paciente &lt;Sintético&gt; Demo');
+  expect(html).toContain('Identificación:');
+  expect(html).toContain('PAS-998877');
+  expect(html).toContain('72 años');
+  expect(html).toContain('AMQI Hab. 2 · H2C1');
+  expect(html).toContain('#141121');
+  expect(html).toContain('HTA &amp; DM2');
+  expect(html).toContain('Últimas 48 h');
+  expect(html).toContain('3 controles');
+  expect(html).toContain('4/UIC &lt;BD&gt;');
+  expect(html).toContain('Resumen hemodinámico de PA');
+  expect(html).toContain('est.');
+  // Empty column (Peso) omitted from printed table headers.
+  expect(html).not.toContain('<th>Peso</th>');
+  // Unsafe javascript: logo URL rejected fail-closed.
+  const noBadLogo = series.buildPrintDocument({
+    patient, columns: cols, rows: printRows, periodLabel: 'Todo el período',
+    hours: Infinity, includeBpSummary: false, logoUrl: 'javascript:alert(1)',
+  });
+  expect(noBadLogo).not.toContain('javascript:');
+  expect(noBadLogo).not.toContain('Resumen hemodinámico de PA');
+});
