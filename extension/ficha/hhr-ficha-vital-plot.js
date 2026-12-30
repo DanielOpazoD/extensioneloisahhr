@@ -1,7 +1,7 @@
 // Shared time axis, separate scales. The cursor reads a control, never an interpolated value.
 (() => {
   'use strict';
-  const { number, numeric, date, stats, shifts } = globalThis.HhrFichaVitalSeries;
+  const { number, numeric, date, stats, confidence, bpWindows, bpDays, shifts, interval } = globalThis.HhrFichaVitalSeries;
   const el = (tag,text = '',cls = '') => {
     const item = document.createElement(tag);
     if (text) item.textContent = text;
@@ -148,6 +148,170 @@
     parent.append(el('small','Promedio [mín.–máx.] · Recorre los controles con el puntero o las flechas.'));
   }
 
+  const bpMetrics = ['PAS','PAD','PAM'];
+  const sameRows = (a,b) => a.length === b.length && a.every((r,i) => r === b[i]);
+  const validStarts = starts => starts.every((v,i) => v && v > (starts[i-1] || '00:00'));
+
+  function formatBpCell(subset,key) {
+    const cell = el('div','','vh-bp-cell');
+    cell.setAttribute('role','cell');
+    const s = confidence(subset,key);
+    if (!s) {
+      cell.classList.add('vh-bp-empty');
+      cell.textContent = '—';
+      return { cell, text:key + ' sin datos' };
+    }
+    cell.append(el('strong',numeric(s.mean)));
+    if (s.ci) {
+      const bounds = numeric(s.low) + '–' + numeric(s.high);
+      cell.append(el('span','(' + bounds + ')','vh-bp-ci'));
+      return { cell, text:key + ' ' + numeric(s.mean) + ', IC 95 % ' + bounds };
+    }
+    if (s.min !== s.max) {
+      cell.append(el('span','[' + s.range + ']','vh-bp-ci'));
+      return { cell, text:key + ' ' + numeric(s.mean) + ', rango ' + s.range };
+    }
+    return { cell, text:key + ' ' + numeric(s.mean) };
+  }
+
+  function describeBpControl(row) {
+    const parts = [];
+    if (has(row,'PAS') && has(row,'PAD')) parts.push('PA ' + number('PAS',row.PAS) + '/' + number('PAD',row.PAD));
+    else {
+      if (has(row,'PAS')) parts.push('PAS ' + number('PAS',row.PAS));
+      if (has(row,'PAD')) parts.push('PAD ' + number('PAD',row.PAD));
+    }
+    if (has(row,'PAM')) parts.push('PAM' + (row.estimated ? ' est.' : '') + ' ' + number('PAM',row.PAM));
+    return parts.join(' · ');
+  }
+
+  function hemodynamics(parent,{ rows, allRows, hours, periodLabel, starts, mode, onMode, dailyOpen, onDaily }) {
+    charts(parent,rows,[['PAS','PAD','PAM'],['FC']]);
+    const bpVisible = rows.filter(r => bpMetrics.some(k => has(r,k)));
+    if (!bpVisible.length) return;
+    const bpAll = (allRows || rows).filter(r => bpMetrics.some(k => has(r,k)));
+    const bp24 = interval(allRows || rows,24).filter(r => bpMetrics.some(k => has(r,k)));
+    const section = el('section','','vh-bp-summary');
+    section.setAttribute('aria-label','Promedio e intervalo de confianza de presión arterial');
+    const head = el('div','','vh-tools vh-bp-head');
+    const modes = el('div','','vh-choices');
+    const modeDefs = [['ampm','AM / PM'],['circadian','Diurno / Nocturno'],['shifts','Turnos']];
+    let activeMode = modeDefs.some(([id]) => id === mode) ? mode : 'ampm';
+    const shiftNames = ['Madrugada','Mañana','Tarde','Noche'];
+    const fields = el('div','','vh-slots');
+    fields.append(el('span','Madrugada 00:00'));
+    const output = el('div');
+    const detail = el('div','','vh-values');
+    detail.setAttribute('aria-live','polite');
+    const buttons = [];
+
+    function selectRow(trigger,rowNode,title,subset) {
+      const closing = trigger.getAttribute('aria-pressed') === 'true';
+      for (const node of section.querySelectorAll('.vh-bp-pick')) node.setAttribute('aria-pressed','false');
+      for (const node of section.querySelectorAll('.vh-bp-row[data-vh-selected]')) node.removeAttribute('data-vh-selected');
+      if (closing) { detail.replaceChildren(); return; }
+      trigger.setAttribute('aria-pressed','true');
+      rowNode.dataset.vhSelected = '1';
+      const ordered = [...subset].sort((a,b) => b.instant - a.instant);
+      detail.replaceChildren(el('strong',title),...ordered.map(r => el('span',date(r) + ' · ' + describeBpControl(r))));
+    }
+
+    function buildGrid(rowDefs,firstHead) {
+      const grid = el('div','','vh-bp-grid');
+      grid.setAttribute('role','table');
+      const header = el('div','','vh-bp-row vh-bp-header');
+      header.setAttribute('role','row');
+      for (const title of [firstHead,...bpMetrics]) {
+        const th = el('div',title,'vh-bp-col');
+        th.setAttribute('role','columnheader');
+        header.append(th);
+      }
+      grid.append(header);
+      for (const item of rowDefs) {
+        const tr = el('div','','vh-bp-row' + (item.primary ? ' vh-bp-primary' : item.band ? ' vh-bp-band' : '') +
+          (item.separator ? ' vh-bp-sep' : ''));
+        tr.setAttribute('role','row');
+        const labelCell = el('div','','vh-bp-label');
+        labelCell.setAttribute('role','rowheader');
+        const cells = bpMetrics.map(k => formatBpCell(item.rows,k));
+        const title = item.label + (item.span ? ' · ' + item.span : '');
+        if (item.rows.length) {
+          const pick = button('',() => selectRow(pick,tr,title,item.rows),title + ' · ' + cells.map(c => c.text).join(' · '));
+          pick.className = 'vh-bp-pick';
+          pick.setAttribute('aria-pressed','false');
+          pick.append(el('strong',item.label));
+          if (item.span) pick.append(el('span',item.span,'vh-bp-span'));
+          labelCell.append(pick);
+        } else {
+          labelCell.classList.add('vh-bp-empty');
+          labelCell.append(el('span',item.label));
+          if (item.span) labelCell.append(el('span',item.span,'vh-bp-span'));
+        }
+        tr.append(labelCell,...cells.map(c => c.cell));
+        grid.append(tr);
+      }
+      return grid;
+    }
+
+    function update() {
+      detail.replaceChildren();
+      fields.hidden = activeMode !== 'shifts';
+      buttons.forEach(([id,b]) => b.setAttribute('aria-pressed',String(id === activeMode)));
+      const periodRows = [{ label:periodLabel, span:'', rows:bpVisible, primary:true }];
+      if (hours !== 24 && bp24.length && !sameRows(bp24,bpVisible)) {
+        periodRows.push({ label:'Últimas 24 h', span:'', rows:bp24, band:true });
+      }
+      if (hours !== Infinity && bpAll.length && !sameRows(bpAll,bpVisible) && !sameRows(bpAll,bp24)) {
+        periodRows.push({ label:'Todo el período', span:'', rows:bpAll, band:true });
+      }
+      const nodes = [];
+      if (activeMode === 'shifts' && !validStarts(starts)) {
+        nodes.push(buildGrid(periodRows,'Período'));
+        nodes.push(el('p','Ordena los horarios de inicio después de las 00:00.'));
+      } else {
+        const windows = bpWindows(bpVisible,activeMode,starts).map((w,i) => ({ ...w, separator:i === 0 }));
+        nodes.push(buildGrid([...periodRows,...windows],'Período / Franja'));
+      }
+      output.replaceChildren(...nodes);
+    }
+
+    for (const [id,label] of modeDefs) {
+      const b = button(label,() => {
+        if (activeMode === id) return;
+        activeMode = id;
+        onMode?.(id);
+        update();
+      });
+      buttons.push([id,b]);
+      modes.append(b);
+    }
+    starts.forEach((v,i) => {
+      const label = el('label',shiftNames[i+1]);
+      const input = el('input');
+      input.type = 'time';
+      input.value = v;
+      input.addEventListener('change',() => { starts[i] = input.value; update(); });
+      label.append(input);
+      fields.append(label);
+    });
+    head.append(el('strong','Presión arterial · Promedio (IC 95 %)'),modes);
+    section.append(head,fields,output,detail);
+    const days = bpDays(bpVisible);
+    if (days.length > 1) {
+      const daily = el('details','','vh-bp-daily');
+      daily.open = Boolean(dailyOpen);
+      daily.addEventListener('toggle',() => onDaily?.(daily.open));
+      daily.append(el('summary','Por día'),buildGrid(days,'Fecha'));
+      section.append(daily);
+    }
+    const estimated = bpAll.some(r => r.estimated && has(r,'PAM'));
+    const footText = 'mmHg · Promedio (IC 95 %, t de Student con ≥ 3 controles) · [mín.–máx.] con 2 controles. ' +
+      'Selecciona una fila para ver los controles.' + (estimated ? ' La PAM incluye valores estimados.' : '');
+    section.append(el('small',footText,'vh-bp-note'));
+    parent.append(section);
+    update();
+  }
+
   function glucose(parent,rows,starts) {
     const samples = rows.filter(r => has(r,'HGT'));
     const skipped = rows.filter(r => r.excluded.includes('HGT')).length;
@@ -195,5 +359,5 @@
     parent.append(fields,output,detail);
     update();
   }
-  globalThis.HhrFichaVitalPlot = Object.freeze({ el, button, mini, charts, glucose });
+  globalThis.HhrFichaVitalPlot = Object.freeze({ el, button, mini, charts, hemodynamics, glucose });
 })();
