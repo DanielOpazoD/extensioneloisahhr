@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.967
+
+- **Promedio e intervalo de confianza al 95 % de presión arterial (PAS / PAD / PAM) y filtro «Todo» en Historial de signos vitales (`DEC-201`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):**
+  - **Filtro «Todo» en la barra de períodos (`ficha/hhr-ficha-vital-series.js`, `ficha/hhr-ficha-vital-history.js`):** suma la opción **Todo** junto a `12 h`, `24 h`, `48 h`, `72 h`, `7 días` e `Intervalo` (para rangos personalizados de días), mostrando el rango completo cargado con fechas en hora Rapa Nui.
+  - **Resumen estadístico en Hemodinámica (`ficha/hhr-ficha-vital-series.js`, `ficha/hhr-ficha-vital-plot.js`, `ficha/hhr-ficha-vital-history.css`):** agrega bajo los gráficos de `Hemodinámica` (compartido por el diálogo nativo de la ficha y el lector de Evolución) una grilla compacta con promedio e **IC 95 %** por $t$ de Student ($t_{0,975,n-1}$ exacto con $\ge 3$ controles; respaldo a rango observado `[mín.–máx.]` con 2 controles, respetando `DEC-169`) para **PAS**, **PAD** y **PAM** en el período seleccionado, **Últimas 24 h**, **Todo el período** (deduplicados si coinciden), franjas **AM / PM** (`00:00–11:59` / `12:00–23:59`), **Diurno / Nocturno** (`07:00–21:59` / `22:00–06:59`), **Turnos** configurables compartidos con HGT y un desplegable **Por día**, con inspección directa de los controles incluidos al pulsar cada fila.
+
 ## 0.48.966
 
 - **Ola 3 acotada de Semiología de Interfaz — cierre de micro-detalles y homogeneización de los 5 diálogos secundarios restantes (`DEC-200`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):**

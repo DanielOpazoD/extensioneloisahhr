@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const S = globalThis.HhrFichaVitalSeries;
-  const { el, button, mini, charts, glucose } = globalThis.HhrFichaVitalPlot;
+  const { el, button, mini, charts, hemodynamics, glucose } = globalThis.HhrFichaVitalPlot;
   const active = new Map(), origins = new WeakMap();
   const pressed = (b,value) => b.setAttribute('aria-pressed',String(value));
   const words = node => node.textContent.trim();
@@ -162,14 +162,15 @@
     const tip = ui('vh-tip');
     tip.setAttribute('role','tooltip');
     tip.hidden = true;
-    let hours = 168, view = 'Tabla', stats = true, reveal = false;
+    let hours = 168, view = 'Tabla', stats = true, reveal = false, bpMode = 'ampm', bpDaily = false;
     let visible = [], compare = [];
     const starts = ['06:00','12:00','20:00'];
     const ordered = [...rows].sort((a,b) => b.instant - a.instant);
     const tabs = ['Tabla','Tendencias','Hemodinámica','HGT'];
     for (const tab of tabs) switches.append(button(tab,() => { if (view !== tab) show(tab); }));
-    const ranges = [12,24,48,72,168,0];
-    for (const n of ranges) times.append(button(n === 168 ? '7 días' : n ? n + ' h' : 'Intervalo',() => {
+    const ranges = [12,24,48,72,168,Infinity,0];
+    const rangeLabel = n => n === Infinity ? 'Todo' : n === 168 ? '7 días' : n ? n + ' h' : 'Intervalo';
+    for (const n of ranges) times.append(button(rangeLabel(n),() => {
       if (hours === n) return;
       hours = n;
       filter();
@@ -241,13 +242,25 @@
         first?.tr.hasAttribute('data-vh-repeat') ? first.day : null);
     }
     scroller.addEventListener('scroll',scroll,{passive:true});
+    function periodLabel() {
+      if (hours === Infinity) return 'Todo el período';
+      if (hours === 168) return 'Últimos 7 días';
+      if (hours) return 'Últimas ' + hours + ' h';
+      if (from.value && to.value && from.value <= to.value) {
+        const short = stamp => stamp.slice(8,10) + '-' + stamp.slice(5,7);
+        const start = short(from.value), end = short(to.value);
+        return 'Intervalo · ' + (start === end ? start : start + ' – ' + end);
+      }
+      return 'Intervalo seleccionado';
+    }
     function filter() {
       visible = S.interval(rows,hours,from.value,to.value);
       dates.hidden = !!hours;
       [...times.children].forEach((b,i) => pressed(b,hours === ranges[i]));
       period.textContent = !hours && (!from.value || !to.value || from.value > to.value) ? 'Revisa el intervalo.' :
         !visible.length ? 'Sin controles en este intervalo.' :
-          (hours ? 'Hasta el último control · ' + S.date(ordered[0]) + ' · ' : '') + 'Rapa Nui';
+          hours === Infinity ? 'Todo el período · ' + S.date(ordered.at(-1)) + ' – ' + S.date(ordered[0]) + ' · Rapa Nui' :
+            (hours ? 'Hasta el último control · ' + S.date(ordered[0]) + ' · ' : '') + 'Rapa Nui';
       tablePending = true;
       selection?.reset(visible);
       show(view);
@@ -290,7 +303,13 @@
       }
       chart.scrollTop = 0;
       if (view === 'HGT') return glucose(chart,visible,starts);
-      if (view === 'Hemodinámica') return charts(chart,visible,[['PAS','PAD','PAM'],['FC']]);
+      if (view === 'Hemodinámica') {
+        return hemodynamics(chart,{
+          rows:visible, allRows:rows, hours, periodLabel:periodLabel(), starts,
+          mode:bpMode, onMode:nextMode => { bpMode = nextMode; },
+          dailyOpen:bpDaily, onDaily:opened => { bpDaily = opened; },
+        });
+      }
       const available = S.metrics.filter(k => visible.some(r => Number.isFinite(r[k])));
       compare = compare.filter(k => available.includes(k));
       if (!compare.length) compare = available.slice(0,1);

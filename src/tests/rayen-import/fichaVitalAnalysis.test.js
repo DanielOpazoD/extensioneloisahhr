@@ -159,3 +159,60 @@ it('rejects episode mismatches before projecting or asking for another source', 
   const worker = create({authorize:async()=>true,resolveSession:async()=>({info:{}}),encounterOf:()=> '42',readJson});
   expect(await worker.handle({encId:'42',vitalControls:true},sender)).toHaveProperty('error');
 });
+
+// DEC-201: Student-t 95% CI, full-period filter and circadian BP groupings (AM/PM, Diurno/Nocturno, Turnos, Por día).
+it('computes Student-t 95% confidence intervals for BP and falls back to range below 3 controls', () => {
+  expect(series.confidence([], 'PAS')).toBeNull();
+  expect(series.confidence([sample('15-04-2026', '08:00', { HGT: 100 })], 'PAS')).toBeNull();
+  expect(series.confidence([sample('15-04-2026', '08:00', { PAS: 133 })], 'PAS')).toEqual({
+    mean: 133, min: 133, max: 133, range: '133–133', count: 1, ci: false, low: null, high: null, margin: null, sd: null,
+  });
+  expect(series.confidence([
+    sample('15-04-2026', '08:00', { PAS: 120 }),
+    sample('15-04-2026', '12:00', { PAS: 130 }),
+  ], 'PAS')).toEqual({
+    mean: 125, min: 120, max: 130, range: '120–130', count: 2, ci: false, low: null, high: null, margin: null, sd: null,
+  });
+  // n = 3 (df = 2, t = 4.3027): [110, 120, 130] -> mean 120, sd 10, margin 24.84 -> [95, 145].
+  expect(series.confidence([110, 120, 130].map((PAS, i) => sample('15-04-2026', `0${i}:00`, { PAS })), 'PAS')).toMatchObject({
+    mean: 120, ci: true, low: 95, high: 145, margin: 25, sd: 10, count: 3,
+  });
+  // n = 5 (df = 4, t = 2.7764): [120, 126, 130, 134, 140] -> mean 130, sd 7.55, margin 9.37 -> [121, 139].
+  expect(series.confidence([120, 126, 130, 134, 140].map((PAS, i) => sample('15-04-2026', `0${i}:00`, { PAS })), 'PAS')).toMatchObject({
+    mean: 130, ci: true, low: 121, high: 139, margin: 9, count: 5,
+  });
+  // n = 40 (df = 39 > 30, Cornish-Fisher branch): 20x 120 and 20x 130 -> mean 125, margin 1.62 -> [123, 127].
+  const large = Array.from({ length: 40 }, (_, i) => sample('15-04-2026', '08:00', { PAS: i % 2 ? 130 : 120 }));
+  expect(series.confidence(large, 'PAS')).toMatchObject({ mean: 125, ci: true, low: 123, high: 127, margin: 2, count: 40 });
+  // Zero dispersion with n >= 3 stays finite and exact.
+  expect(series.confidence([120, 120, 120].map((PAS, i) => sample('15-04-2026', `0${i}:00`, { PAS })), 'PAS')).toMatchObject({
+    mean: 120, ci: true, low: 120, high: 120, margin: 0, sd: 0,
+  });
+});
+
+it('supports full-period filtering and AM/PM, circadian, shift and daily BP groupings', () => {
+  const timed = [
+    sample('15-04-2026', '00:00', { PAS: 118, PAD: 70, PAM: 86 }),
+    sample('15-04-2026', '06:59', { PAS: 122, PAD: 74, PAM: 90 }),
+    sample('15-04-2026', '07:00', { PAS: 128, PAD: 78, PAM: 95 }),
+    sample('15-04-2026', '11:59', { PAS: 132, PAD: 80, PAM: 97 }),
+    sample('15-04-2026', '12:00', { PAS: 136, PAD: 82, PAM: 100 }),
+    sample('14-04-2026', '21:59', { PAS: 126, PAD: 76, PAM: 93 }),
+    sample('14-04-2026', '22:00', { PAS: 114, PAD: 68, PAM: 83 }),
+    sample('14-04-2026', '18:00', { HGT: 112 }),
+  ];
+  expect(series.interval(timed, Infinity)).toEqual(timed);
+  expect(series.interval(timed, Infinity)).not.toBe(timed);
+  expect(series.bpWindows(timed, 'ampm', starts).map(w => [w.label, w.rows.length])).toEqual([
+    ['AM', 4], ['PM', 3],
+  ]);
+  expect(series.bpWindows(timed, 'circadian', starts).map(w => [w.label, w.rows.length])).toEqual([
+    ['Diurno', 4], ['Nocturno', 3],
+  ]);
+  expect(series.bpWindows(timed, 'shifts', starts).map(w => [w.label, w.rows.length])).toEqual([
+    ['Madrugada', 1], ['Mañana', 3], ['Tarde', 1], ['Noche', 2],
+  ]);
+  expect(series.bpDays(timed).map(d => [d.label, d.rows.length])).toEqual([
+    ['15-04-2026', 5], ['14-04-2026', 2],
+  ]);
+});
