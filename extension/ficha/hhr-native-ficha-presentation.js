@@ -237,7 +237,7 @@
         }
         [data-hhr-reading="vital-label"] { font-size:.75rem !important; }
         [data-hhr-reading="vital-value"] { font-size:var(--hhr-ficha-value,.9375rem) !important; font-weight:600; }
-        [data-hhr-reading="vital-pam"], [data-hhr-reading="vital-time"] { font-size:.6875rem !important; }
+        [data-hhr-reading="vital-pam"]:not([data-hhr-vital-rounded]), [data-hhr-reading="vital-time"] { font-size:.6875rem !important; }
       }
       [data-hhr-reading="vital-pam"] b, [data-hhr-reading="vital-pam"] strong { font-size:inherit !important; }
       @media(max-width:30rem) {

@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.964
+
+- **Ola 1 de Semiología de Interfaz — cierre de colisiones activas de datos, bordes de error, foco y recortes de Centro HHR (`DEC-198`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):**
+  - **Cero colisiones de especificidad y textos pegados/desaparecidos en Resumen (`ficha/hhr-ficha-reading-labels.css`, `ficha/hhr-ficha-reading-labels.js`, `ficha/hhr-ficha-patient-bar.css`, `ficha/hhr-ficha-themes.css`, `ficha/hhr-native-ficha-presentation.js`, `ficha/hhr-ficha-controls.css`):** aísla la tarjeta inline de Alergias/RAM del modal abierto (`:not([data-hhr-allergy-modal="open"])`) y restaura las insignias rojas `Activa`/`Grave`, rebaja la especificidad de los resets de las 7 tablas secundarias con `:where(...)` para proteger `[data-hhr-date-age]`, `[data-hhr-state]` y `[data-hhr-expiry-dash]`, preserva la fecha exacta en *Dispositivos invasivos*, corrige autores duplicados en *Alertas* `< 1024 px`, PAM redondeada de un nodo, `Ver más` con `white-space: nowrap` y validación vacía con espacios.
+  - **Errores visibles y anillo de foco único (`ficha/hhr-ficha-dialogs.css`, `ficha/hhr-ficha-care-plan.css`, `ficha/hhr-ficha-chrome.css`, `listas/hhr-nursing-worklist.css`):** restaura borde y texto rojo `.Mui-error` en formularios del Resumen y *Plan de tratamiento* (con altura flexible, estados `:disabled` y `position: absolute` en `×`), elimina el doble anillo verde en `<Select>` y buscador de listas, cambia `:focus-within` a `:focus-visible` en botones/filtros clicables y elimina el bisel en `[data-hhr-signature="modified"]`.
+  - **Correcciones de recorte y solape en Centro HHR y Modificar medicamento (`centro/hhr-center-workspace-styles.js`, `centro/hhr-center-styles.js`, `centro/hhr-center-modules-styles.js`, `ficha/hhr-ficha-evolution-workspace.css`):** fija `left: 0; right: auto` en `.MuiAppBar-root` con Panel lateral acoplado, evita el recorte de *Sesión*/*Ajustes* en *Inicio* y el choque con `×` en `.hhr-center-toolbar`, añade fallbacks para *Antecedentes* en modo OFF y preserva `padding-inline-end: 48px` en encabezados de *Modificar medicamento*.
+
 ## 0.48.963
 
 - **Diálogo optimizado de Alergias y RAM desde la barra principal, retirando la tarjeta inline de la ficha (`DEC-197`; 0 archivos eager nuevos en `manifest.json`, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):**

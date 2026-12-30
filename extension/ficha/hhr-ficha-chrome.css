@@ -2,12 +2,11 @@
    Eager on Ficha Médico; ficha-only rules live in ficha/hhr-ficha-themes.css and ficha/hhr-ficha-controls.css
    inside the deferred ficha-view bundle. */
 @media screen {
-  /* Single clean focus ring on MUI outlined inputs across all compact views (DEC-078). */
-  html:is([data-hhr-ficha-theme="compact"], [data-hhr-care-owns-view], [data-hhr-dashboard-view]:not([data-hhr-dashboard-view="worklist"])) main {
-    .MuiOutlinedInput-root > input.MuiOutlinedInput-input:focus-visible,
-    .MuiOutlinedInput-root > textarea.MuiOutlinedInput-input:focus-visible,
-    .MuiPickersOutlinedInput-root > input.MuiOutlinedInput-input:focus-visible,
-    .MuiPickersOutlinedInput-root > textarea.MuiOutlinedInput-input:focus-visible,
+  /* Single clean focus ring on MUI outlined inputs and selects across all compact views (DEC-078, DEC-198). */
+  html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view], [data-hhr-dashboard-view]) main {
+    .MuiOutlinedInput-root > .MuiOutlinedInput-input:focus-visible,
+    .MuiOutlinedInput-root > .MuiSelect-select:focus-visible,
+    .MuiPickersOutlinedInput-root > .MuiOutlinedInput-input:focus-visible,
     .MuiOutlinedInput-root > .MuiPickersInputBase-sectionsContainer:focus-visible,
     .MuiPickersOutlinedInput-root > .MuiPickersInputBase-sectionsContainer:focus-visible { outline:none; }
     .MuiOutlinedInput-root:not(.Mui-error):focus-within,
