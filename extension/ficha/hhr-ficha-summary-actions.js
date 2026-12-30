@@ -306,10 +306,12 @@
       else if (!stopFormWatch && globalThis.HhrFichaDialogs?.observeForms) {
         stopFormWatch = globalThis.HhrFichaDialogs.observeForms(() => syncNewEvolutionLabel());
       }
-      const nextMenu = main?.querySelector(select.summaryActionsMenu);
+      const nextMenu = main?.querySelector(select.summaryActionsMenu) ||
+        main?.querySelector('.MuiSpeedDial-root > .MuiSpeedDial-actions[role="menu"]');
       const nextTrigger = nextMenu?.previousElementSibling;
       const shade = nextMenu?.parentElement.previousElementSibling;
-      const valid = nextTrigger?.matches('button[aria-expanded]') && nextTrigger.getAttribute('aria-controls') === nextMenu.id;
+      const valid = nextTrigger?.matches('button[aria-expanded]') &&
+        (!nextMenu.id || !nextTrigger.getAttribute('aria-controls') || nextTrigger.getAttribute('aria-controls') === nextMenu.id);
       const nextBackdrop = valid && shade?.matches('.MuiBackdrop-root') ? shade : null;
       if (menu !== (valid ? nextMenu : null) || trigger !== (valid ? nextTrigger : null) || backdrop !== nextBackdrop) {
         clearControlWatches();

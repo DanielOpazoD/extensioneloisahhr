@@ -117,6 +117,70 @@
     return [...days.entries()].map(([day,list]) => ({ key:'day-' + day, label:day, span:'', rows:list }));
   }
 
+  const sameBpRows = (a, b) => a.length === b.length && a.every((r, i) => r === b[i]);
+  const validBpStarts = list => Array.isArray(list) && list.every((v, i) => v && v > (list[i - 1] || '00:00'));
+
+  function formatCiText(stat) {
+    if (!stat) return '';
+    if (stat.ci) return `${numeric(stat.mean)} (${numeric(stat.low)}–${numeric(stat.high)})`;
+    if (stat.min !== stat.max) return `${numeric(stat.mean)} [${stat.range}]`;
+    return numeric(stat.mean);
+  }
+
+  function bpRowText(label, span, rows) {
+    const bp = (rows || []).filter(hasBp);
+    if (!bp.length) return '';
+    const statsList = bpKeys.map(k => [k, confidence(bp, k)]).filter(([, s]) => Boolean(s));
+    if (!statsList.length) return '';
+    const metricsText = statsList.map(([k, s]) => `${k} ${formatCiText(s)}`).join(' · ');
+    const meta = [span, `n=${bp.length}`].filter(Boolean).join(', ');
+    return `${label} (${meta}): ${metricsText}`;
+  }
+
+  function bpSummaryText({
+    periodLabel = 'Presión arterial', rows = [], allRows, hours, mode = 'ampm',
+    starts = ['06:00', '12:00', '20:00'], includeDaily = false,
+  } = {}) {
+    const bpVisible = (rows || []).filter(hasBp);
+    if (!bpVisible.length) return '';
+    const sourceAll = Array.isArray(allRows) && allRows.length ? allRows : rows;
+    const bpAll = sourceAll.filter(hasBp);
+    const bp24 = interval(sourceAll, 24).filter(hasBp);
+    const entries = [{ label: periodLabel, span: '', rows: bpVisible }];
+    if (hours !== 24 && bp24.length && !sameBpRows(bp24, bpVisible)) {
+      entries.push({ label: 'Últimas 24 h', span: '', rows: bp24 });
+    }
+    if (hours !== Infinity && bpAll.length && !sameBpRows(bpAll, bpVisible) && !sameBpRows(bpAll, bp24)) {
+      entries.push({ label: 'Todo el período', span: '', rows: bpAll });
+    }
+    if (mode !== 'shifts' || validBpStarts(starts)) {
+      for (const w of bpWindows(bpVisible, mode, starts)) {
+        if (w.rows.length) entries.push({ label: w.label, span: w.span, rows: w.rows });
+      }
+    }
+    const lines = [`Presión arterial · Promedio (IC 95 %, mmHg) — ${periodLabel}:`];
+    let hasRangeOnly = false;
+    const pushEntry = entry => {
+      const line = bpRowText(entry.label, entry.span, entry.rows);
+      if (!line) return;
+      if (bpKeys.some(k => { const s = confidence(entry.rows, k); return s && !s.ci && s.min !== s.max; })) hasRangeOnly = true;
+      lines.push(`- ${line}`);
+    };
+    for (const entry of entries) pushEntry(entry);
+    if (includeDaily) {
+      const days = bpDays(bpVisible);
+      if (days.length > 1) {
+        lines.push('Por día:');
+        for (const day of days) pushEntry(day);
+      }
+    }
+    const notes = [];
+    if (hasRangeOnly) notes.push('[mín.–máx.] con 2 controles');
+    if (bpAll.some(r => r.estimated && Number.isFinite(r.PAM))) notes.push('PAM incluye valores estimados');
+    if (notes.length) lines.push(`Nota: ${notes.join(' · ')}.`);
+    return lines.join('\n');
+  }
+
   function shifts(rows,starts) {
     const days = new Map();
     for (const r of rows) {
@@ -358,7 +422,7 @@ ${hasEstimated ? '<p class="note">Nota: «est.» indica presión arterial media 
   }
 
   globalThis.HhrFichaVitalSeries = Object.freeze({
-    keys, metrics, numeric, number, date, local, instant, parse, stats, confidence, bpWindows, bpDays, shifts, interval, note,
-    buildPrintDocument,
+    keys, metrics, numeric, number, date, local, instant, parse, stats, confidence, bpWindows, bpDays,
+    bpRowText, bpSummaryText, shifts, interval, note, buildPrintDocument,
   });
 })();

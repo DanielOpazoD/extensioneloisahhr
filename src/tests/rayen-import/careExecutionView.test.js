@@ -48,4 +48,30 @@ describe('Ejecución de cuidados como la dibuja Eloísa', () => {
     care.create().refresh(main, {pathname: '/dashboard/care-plan-execute', compact: true});
     expect(document.querySelector('[data-hhr-care-slot],[data-hhr-care-slots],[data-hhr-care-jump]')).toBeNull();
   });
+
+  it('oculta el distintivo ANTIMIC (chip o etiqueta) en Ejecución de cuidados sin tocar el fármaco y lo restaura en OFF (DEC-208)', () => {
+    const main = page();
+    const tbody = main.querySelector('tbody');
+    tbody.innerHTML = `<tr><td>
+      <div class="MuiStack-root">
+        <span>Ampicilina 1000 mg/Sulbactam 500 mg EV</span>
+        <div class="MuiChip-root" id="chip-atb"><span class="MuiChip-label">ANTIMIC</span></div>
+      </div>
+    </td></tr>
+    <tr><td>
+      <div class="MuiStack-root">
+        <span>Ceftriaxona 2 g EV</span>
+        <div class="MuiBox-root" id="box-atb"><span>Antimic.</span></div>
+      </div>
+    </td></tr>`;
+    const view = care.create();
+    view.refresh(main, {pathname: '/dashboard/care-plan-execute', compact: true});
+    expect(document.getElementById('chip-atb').getAttribute('data-hhr-care-hide')).toBe('antimic');
+    expect(document.getElementById('box-atb').getAttribute('data-hhr-care-hide')).toBe('antimic');
+    expect(tbody.querySelector('span').hasAttribute('data-hhr-care-hide')).toBe(false);
+
+    // En modo OFF / clear se restituyen intactos.
+    view.refresh(main, {pathname: '/dashboard/care-plan-execute', compact: false});
+    expect(document.querySelectorAll('[data-hhr-care-hide]')).toHaveLength(0);
+  });
 });

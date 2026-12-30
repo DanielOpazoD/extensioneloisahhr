@@ -1,7 +1,17 @@
 // Shared time axis, separate scales. The cursor reads a control, never an interpolated value.
 (() => {
   'use strict';
-  const { number, numeric, date, stats, confidence, bpWindows, bpDays, shifts, interval } = globalThis.HhrFichaVitalSeries;
+  const { number, numeric, date, stats, confidence, bpWindows, bpDays, bpRowText, bpSummaryText, shifts, interval } = globalThis.HhrFichaVitalSeries;
+  async function copyPlainText(text) {
+    if (!text) return false;
+    if (typeof globalThis.HhrSharedUtils?.copyText === 'function') {
+      try { return Boolean(await globalThis.HhrSharedUtils.copyText(text)); } catch { /* Fall back below. */ }
+    }
+    if (typeof navigator?.clipboard?.writeText === 'function') {
+      try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+    }
+    return false;
+  }
   const el = (tag,text = '',cls = '') => {
     const item = document.createElement(tag);
     if (text) item.textContent = text;
@@ -204,16 +214,36 @@
     const detail = el('div','','vh-values');
     detail.setAttribute('aria-live','polite');
     const buttons = [];
+    let dailyEl = null;
 
-    function selectRow(trigger,rowNode,title,subset) {
+    function flashCopied(btn, idleLabel, statusEl) {
+      clearTimeout(btn._vhCopyTimer);
+      btn.textContent = 'Copiado';
+      btn.dataset.vhCopied = '1';
+      if (statusEl) statusEl.textContent = 'Datos de presión arterial copiados.';
+      btn._vhCopyTimer = setTimeout(() => {
+        if (!btn.isConnected) return;
+        btn.textContent = idleLabel;
+        delete btn.dataset.vhCopied;
+        if (statusEl) statusEl.textContent = '';
+      }, 1800);
+    }
+
+    function selectRow(trigger,rowNode,item) {
       const closing = trigger.getAttribute('aria-pressed') === 'true';
       for (const node of section.querySelectorAll('.vh-bp-pick')) node.setAttribute('aria-pressed','false');
       for (const node of section.querySelectorAll('.vh-bp-row[data-vh-selected]')) node.removeAttribute('data-vh-selected');
       if (closing) { detail.replaceChildren(); return; }
       trigger.setAttribute('aria-pressed','true');
       rowNode.dataset.vhSelected = '1';
-      const ordered = [...subset].sort((a,b) => b.instant - a.instant);
-      detail.replaceChildren(el('strong',title),...ordered.map(r => el('span',date(r) + ' · ' + describeBpControl(r))));
+      const title = item.label + (item.span ? ' · ' + item.span : '');
+      const ordered = [...item.rows].sort((a,b) => b.instant - a.instant);
+      const copyRowBtn = button('Copiar fila', async () => {
+        const line = bpRowText(item.label, item.span, item.rows);
+        if (line && await copyPlainText(`PA ${line} mmHg`)) flashCopied(copyRowBtn, 'Copiar fila', copyStatus);
+      }, `Copiar presión arterial de ${title}`);
+      copyRowBtn.className = 'vh-bp-copy vh-bp-copy-row';
+      detail.replaceChildren(el('strong',title), copyRowBtn, ...ordered.map(r => el('span',date(r) + ' · ' + describeBpControl(r))));
     }
 
     function buildGrid(rowDefs,firstHead) {
@@ -236,7 +266,7 @@
         const cells = bpMetrics.map(k => formatBpCell(item.rows,k));
         const title = item.label + (item.span ? ' · ' + item.span : '');
         if (item.rows.length) {
-          const pick = button('',() => selectRow(pick,tr,title,item.rows),title + ' · ' + cells.map(c => c.text).join(' · '));
+          const pick = button('',() => selectRow(pick,tr,item),title + ' · ' + cells.map(c => c.text).join(' · '));
           pick.className = 'vh-bp-pick';
           pick.setAttribute('aria-pressed','false');
           pick.append(el('strong',item.label));
@@ -294,15 +324,27 @@
       label.append(input);
       fields.append(label);
     });
-    head.append(el('strong','Presión arterial · Promedio (IC 95 %)'),modes);
-    section.append(head,fields,output,detail);
+    const copyStatus = el('span','','vh-bp-copy-status');
+    copyStatus.setAttribute('role','status');
+    const copyAllBtn = button('Copiar', async () => {
+      const text = bpSummaryText({
+        periodLabel, rows, allRows, hours, mode: activeMode, starts,
+        includeDaily: Boolean(dailyEl?.open),
+      });
+      if (text && await copyPlainText(text)) flashCopied(copyAllBtn, 'Copiar', copyStatus);
+    }, 'Copiar promedio e intervalo de confianza de presión arterial como texto');
+    copyAllBtn.className = 'vh-bp-copy';
+    const headActions = el('div','','vh-bp-head-actions');
+    headActions.append(modes, copyAllBtn);
+    head.append(el('strong','Presión arterial · Promedio (IC 95 %)'), headActions);
+    section.append(head, copyStatus, fields, output, detail);
     const days = bpDays(bpVisible);
     if (days.length > 1) {
-      const daily = el('details','','vh-bp-daily');
-      daily.open = Boolean(dailyOpen);
-      daily.addEventListener('toggle',() => onDaily?.(daily.open));
-      daily.append(el('summary','Por día'),buildGrid(days,'Fecha'));
-      section.append(daily);
+      dailyEl = el('details','','vh-bp-daily');
+      dailyEl.open = Boolean(dailyOpen);
+      dailyEl.addEventListener('toggle',() => onDaily?.(dailyEl.open));
+      dailyEl.append(el('summary','Por día'),buildGrid(days,'Fecha'));
+      section.append(dailyEl);
     }
     const estimated = bpAll.some(r => r.estimated && has(r,'PAM'));
     const footText = 'mmHg · Promedio (IC 95 %, t de Student con ≥ 3 controles) · [mín.–máx.] con 2 controles. ' +

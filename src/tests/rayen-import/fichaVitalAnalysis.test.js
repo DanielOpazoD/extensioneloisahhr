@@ -270,3 +270,40 @@ it('DEC-205 builds a self-contained escaped print HTML with patient identity, ac
   expect(noBadLogo).not.toContain('javascript:');
   expect(noBadLogo).not.toContain('Resumen hemodinámico de PA');
 });
+
+// DEC-208: Copy blood pressure mean + 95% CI summary (and individual row) as clean clinical plain text.
+it('DEC-208 formats BP mean and 95% CI summary text across periods, AM/PM, circadian, shifts and daily rows', () => {
+  const timed = [
+    sample('14-04-2026', '08:00', { PAS: 120, PAD: 76, PAM: 91 }),
+    sample('14-04-2026', '16:00', { PAS: 132, PAD: 82, PAM: 99 }),
+    sample('15-04-2026', '06:00', { PAS: 124, PAD: 78, PAM: 93 }),
+    sample('15-04-2026', '10:00', { PAS: 128, PAD: 80, PAM: 96 }),
+    { ...sample('15-04-2026', '14:00', { PAS: 140, PAD: 86, PAM: 104 }), estimated: true },
+    sample('15-04-2026', '20:00', { PAS: 144, PAD: 88, PAM: 107 }),
+  ];
+
+  expect(series.bpSummaryText({ periodLabel: 'Últimos 7 días', rows: [] })).toBe('');
+
+  const ampmText = series.bpSummaryText({
+    periodLabel: 'Últimos 7 días', rows: timed, allRows: timed, hours: 168, mode: 'ampm', starts, includeDaily: false,
+  });
+  expect(ampmText).toContain('Presión arterial · Promedio (IC 95 %, mmHg) — Últimos 7 días:');
+  expect(ampmText).toContain('- Últimos 7 días (n=6): PAS 131 (122–141) · PAD 82 (77–87) · PAM 98 (92–105)');
+  expect(ampmText).toContain('- Últimas 24 h (n=4):');
+  expect(ampmText).toContain('- AM (00:00–11:59, n=3):');
+  expect(ampmText).toContain('- PM (12:00–23:59, n=3):');
+  expect(ampmText).toContain('PAM incluye valores estimados');
+  expect(ampmText).not.toContain('Por día:');
+
+  const withDaily = series.bpSummaryText({
+    periodLabel: 'Últimos 7 días', rows: timed, allRows: timed, hours: 168, mode: 'circadian', starts, includeDaily: true,
+  });
+  expect(withDaily).toContain('- Diurno (07:00–21:59,');
+  expect(withDaily).toContain('Por día:');
+  expect(withDaily).toContain('- 15-04-2026 (n=4):');
+  expect(withDaily).toContain('- 14-04-2026 (n=2):');
+  expect(withDaily).toContain('[mín.–máx.] con 2 controles');
+
+  const rowLine = series.bpRowText('Últimas 24 h', '', timed.slice(2));
+  expect(rowLine).toMatch(/^Últimas 24 h \(n=4\): PAS \d+ \(\d+–\d+\) · PAD \d+ \(\d+–\d+\) · PAM \d+ \(\d+–\d+\)$/);
+});

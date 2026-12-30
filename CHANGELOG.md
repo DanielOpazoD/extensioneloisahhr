@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.974
+
+- **Botón de Acciones (lápiz) siempre despejado y modernizado, copia de PA con IC 95 % como texto y limpieza de `ANTIMIC` en Ejecución de cuidados (`DEC-208`; 0 archivos nuevos, 0 permisos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):**
+  - **Despeje real y modernización del botón flotante de lápiz (`ficha/hhr-ficha-windows.js`, `ficha/hhr-ficha-windows.css`, `ficha/hhr-ficha-summary-actions.js`, `ficha/hhr-ficha-summary-actions.css`):** detecta el botón real de MUI 9 (`button[aria-expanded]` / `button.MuiFab-root`, no solo `.MuiSpeedDial-fab`), garantiza siempre una reserva lateral mínima `--hhr-pencil-safe` (`≥ 88 px`) para cápsulas minimizadas y modales flotantes `.custom-dialog-paper` abiertos no movidos (apilados limpiamente sobre la bandeja y *Cambios pendientes*) con `z-index` sobre ventanas flotantes respetando confirmaciones, firma y pantalla completa, y moderniza la estética del botón (borde sutil, elevación limpia, ícono lineal `--hhr-icon-edit`/`--hhr-icon-close` y micro-transición) conservando el color naranja característico de Eloísa.
+  - **Copia de presión arterial con IC 95 % como texto plano (`ficha/hhr-ficha-vital-series.js`, `ficha/hhr-ficha-vital-plot.js`, `ficha/hhr-ficha-vital-history.css`):** añade en *Historial de signos vitales → Hemodinámica* el botón **Copiar** (copia `PAS`, `PAD`, `PAM` con IC 95 % / rango `[mín.–máx.]` del período activo, `Últimas 24 h`, franja activa `AM / PM` · `Diurno / Nocturno` · `Turnos` y desglose `Por día` si está desplegado) más **Copiar fila** al seleccionar una fila puntual, listo para pegar en Evolución o Epicrisis.
+  - **Ocultación reversible del distintivo `ANTIMIC` en Ejecución de cuidados (`ficha/hhr-care-execution.js`, `ficha/hhr-native-ficha-presentation.js`, `ficha/hhr-ficha-views.css`):** retira visualmente el distintivo `ANTIMIC` (`.MuiChip-root` o etiqueta) en la vista independiente (`/dashboard/care-plan-execute`) y en la pestaña de ficha de enfermería sin alterar el fármaco ni dejar rastros en «Eloísa original».
+
 ## 0.48.973
 
 - **Ergonomía multiventana avanzada (Ola 2, `DEC-207`; 0 archivos eager nuevos, 0 permisos nuevos, 0-PHI estricto con etiquetas estáticas, fail-closed, 100 % reversible en «Eloísa original»):**

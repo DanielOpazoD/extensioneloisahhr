@@ -371,7 +371,40 @@
       summaryGrid = next || null;
       if (summaryGrid && !summaryGrid.hasAttribute('data-hhr-summary-grid')) summaryGrid.setAttribute('data-hhr-summary-grid', '');
     };
-    const setView = (main, name) => { viewMain = applyFichaViewAttr(viewMain, main, name); };
+    const ANTIMIC_RE = /^(?:antimic\.?|antimicrobiano)$/i;
+    const ANTIMIC_CTRL = 'button,a,input,select,textarea,table,.MuiChip-root';
+    let antimicHost = null;
+    const syncCareAntimic = (host, active) => {
+      if (antimicHost && (!active || antimicHost !== host)) {
+        antimicHost.querySelectorAll('[data-hhr-care-hide="antimic"]').forEach(el => el.removeAttribute('data-hhr-care-hide'));
+        antimicHost = null;
+      }
+      if (!active || !host?.isConnected) return;
+      antimicHost = host;
+      const keep = new Set();
+      for (const td of host.querySelectorAll('table td')) {
+        for (const chip of td.querySelectorAll('.MuiChip-root')) {
+          const txt = (chip.querySelector(':scope > .MuiChip-label') || chip).textContent.replace(/\s+/g, ' ').trim();
+          if (ANTIMIC_RE.test(txt)) { chip.setAttribute('data-hhr-care-hide', 'antimic'); keep.add(chip); }
+        }
+        for (const node of td.querySelectorAll('span,div,p')) {
+          if (keep.has(node) || node.closest('[data-hhr-care-hide="antimic"]') || node.matches('.MuiChip-root')) continue;
+          if (node.children.length > 1 || node.querySelector(ANTIMIC_CTRL)) continue;
+          if (node.firstElementChild && !node.firstElementChild.matches('span,p,div')) continue;
+          if (ANTIMIC_RE.test(node.textContent.replace(/\s+/g, ' ').trim())) {
+            node.setAttribute('data-hhr-care-hide', 'antimic');
+            keep.add(node);
+          }
+        }
+      }
+      for (const stale of host.querySelectorAll('[data-hhr-care-hide="antimic"]')) {
+        if (!keep.has(stale)) stale.removeAttribute('data-hhr-care-hide');
+      }
+    };
+    const setView = (main, name) => {
+      viewMain = applyFichaViewAttr(viewMain, main, name);
+      syncCareAntimic(main, name === 'care-execution');
+    };
     // Eloísa's green bar says the diagnosis again, cut; the summary opens with it (27-11-2026).
     let barDiagnosis = null;
     const setBarDiagnosis = on => { barDiagnosis = syncBarDiagnosisMark(barDiagnosis, on); };

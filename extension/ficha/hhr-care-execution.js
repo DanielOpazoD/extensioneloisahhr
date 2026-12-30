@@ -10,6 +10,31 @@
 (() => {
   'use strict';
 
+  const ANTIMIC_RE = /^(?:antimic\.?|antimicrobiano)$/i;
+  const INTERACTIVE = 'button,a,input,select,textarea,table,.MuiChip-root';
+
+  function markAntimic(root) {
+    const keep = new Set();
+    for (const td of root.querySelectorAll('table td')) {
+      for (const chip of td.querySelectorAll('.MuiChip-root')) {
+        const txt = (chip.querySelector(':scope > .MuiChip-label') || chip).textContent.replace(/\s+/g, ' ').trim();
+        if (ANTIMIC_RE.test(txt)) { chip.setAttribute('data-hhr-care-hide', 'antimic'); keep.add(chip); }
+      }
+      for (const node of td.querySelectorAll('span,div,p')) {
+        if (keep.has(node) || node.closest('[data-hhr-care-hide="antimic"]') || node.matches('.MuiChip-root')) continue;
+        if (node.children.length > 1 || node.querySelector(INTERACTIVE)) continue;
+        if (node.firstElementChild && !node.firstElementChild.matches('span,p,div')) continue;
+        if (ANTIMIC_RE.test(node.textContent.replace(/\s+/g, ' ').trim())) {
+          node.setAttribute('data-hhr-care-hide', 'antimic');
+          keep.add(node);
+        }
+      }
+    }
+    for (const stale of root.querySelectorAll('[data-hhr-care-hide="antimic"]')) {
+      if (!keep.has(stale)) stale.removeAttribute('data-hhr-care-hide');
+    }
+  }
+
   function create({documentRef = document} = {}) {
     let main = null;
     let cleaned = false;
@@ -24,6 +49,7 @@
     const clear = () => {
       if (main) {
         main.querySelectorAll('[data-hhr-care-form]').forEach(el => el.removeAttribute('data-hhr-care-form'));
+        main.querySelectorAll('[data-hhr-care-hide="antimic"]').forEach(el => el.removeAttribute('data-hhr-care-hide'));
       }
       if (main?.hasAttribute('data-hhr-care-owns-view')) {
         main.removeAttribute('data-hhr-ficha-view');
@@ -48,6 +74,7 @@
       for (const form of page.querySelectorAll('form.MuiStack-root')) {
         form.toggleAttribute('data-hhr-care-form', Boolean(form.querySelector(':scope > h6')));
       }
+      markAntimic(page);
     }
 
     return {refresh, clear};

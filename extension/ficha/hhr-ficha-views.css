@@ -105,6 +105,7 @@
     table th:first-child, table td:first-child { padding-inline-start:calc(var(--hhr-ficha-inset) - 5px); }
     table tbody tr:last-child > td { border-block-end:0; }
     table .MuiCheckbox-root { padding:3px; svg { inline-size:18px; block-size:18px; } }
+    table td :is(.MuiChip-root, span, div, p)[data-hhr-care-hide="antimic"] { display:none; }
   }
 
   /* Informes and standalone Ejecución de cuidados share the calm page surface of the lists (DEC-199). */
