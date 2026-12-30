@@ -577,4 +577,43 @@ describe('HhrFichaWindows & multi-window clinical guards (DEC-206)', () => {
 
     window.history.replaceState(null, '', '/');
   });
+
+  it('keeps >= 88px right clearance for MUI 9 pencil FAB (even without .MuiSpeedDial-fab) and open floating modals, and tracks fullscreen state (DEC-208)', () => {
+    window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+    // Real MUI 9 SpeedDial without .MuiSpeedDial-fab class.
+    const sd = document.createElement('div');
+    sd.className = 'MuiSpeedDial-root MuiSpeedDial-directionUp';
+    const fab = document.createElement('button');
+    fab.className = 'MuiButtonBase-root MuiFab-root MuiFab-circular MuiFab-sizeSmall';
+    fab.setAttribute('aria-expanded', 'false');
+    sd.append(fab);
+    document.body.append(sd);
+    mockBox(fab, 1212, 742, 46, 46);
+
+    // 1. Even with 0 minimized pills, --hhr-pencil-safe reserves room so open .custom-dialog-paper clears the pencil FAB.
+    const openDisp = makeFormDialog('Dispositivos invasivos', { minimized: false });
+    globalThis.HhrFichaWindows.sync(document.querySelectorAll('.MuiDialog-paper'), 'compact');
+    expect(parseFloat(document.documentElement.style.getPropertyValue('--hhr-pencil-safe'))).toBeGreaterThanOrEqual(88);
+
+    // 2. Minimized pill sits strictly to the left of the MUI 9 FAB (1280 - 1212 + 16 = 84 -> floor 88px).
+    openDisp.minBtn.disabled = true;
+    globalThis.HhrFichaWindows.sync(document.querySelectorAll('.MuiDialog-paper'), 'compact');
+    expect(parseFloat(openDisp.paper.style.getPropertyValue('--hhr-dock-right'))).toBeGreaterThanOrEqual(88);
+
+    // 3. Even if the SpeedDial FAB temporarily disappears mid-render on a ficha, rightSafe stays >= 88px (never drops to 16px).
+    sd.remove();
+    globalThis.HhrFichaWindows.sync(document.querySelectorAll('.MuiDialog-paper'), 'compact');
+    expect(parseFloat(openDisp.paper.style.getPropertyValue('--hhr-dock-right'))).toBeGreaterThanOrEqual(88);
+
+    // 4. Fullscreen modal marks data-hhr-win-fullscreen="1" and cleans up on OFF.
+    const full = makeFormDialog('Evolución', { minimized: false });
+    full.paper.classList.add('MuiDialog-paperFullScreen');
+    globalThis.HhrFichaWindows.sync(document.querySelectorAll('.MuiDialog-paper'), 'compact');
+    expect(document.documentElement.getAttribute('data-hhr-win-fullscreen')).toBe('1');
+
+    globalThis.HhrFichaWindows.sync([], 'off');
+    expect(document.documentElement.hasAttribute('data-hhr-win-fullscreen')).toBe(false);
+    expect(document.documentElement.style.getPropertyValue('--hhr-pencil-safe')).toBe('');
+    window.history.replaceState(null, '', '/');
+  });
 });

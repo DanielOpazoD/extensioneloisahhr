@@ -12,6 +12,47 @@
     }
   }
 
+  /* Modernized SpeedDial pencil FAB preserving Eloísa's signature warm orange palette (DEC-208). */
+  html[data-hhr-ficha-theme="compact"] [data-hhr-summary-pencil] > button[aria-expanded] {
+    position:relative; display:inline-grid; place-items:center; box-sizing:border-box; pointer-events:auto;
+    inline-size:46px; block-size:46px; min-inline-size:46px; min-block-size:46px; padding:0;
+    border:1px solid color-mix(in srgb, var(--hhr-ficha-surface) 28%, transparent);
+    border-radius:var(--hhr-ficha-radius-pill);
+    background-image:linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--hhr-ficha-surface) 18%, transparent),
+      color-mix(in srgb, var(--hhr-ficha-ink) 8%, transparent)
+    );
+    box-shadow:var(--hhr-ficha-floating-shadow);
+    font-size:0; line-height:0;
+    @media (pointer:coarse) { inline-size:48px; block-size:48px; min-inline-size:48px; min-block-size:48px; }
+    @media (prefers-reduced-motion:no-preference) {
+      transition:transform var(--hhr-motion-fast) var(--hhr-motion-ease),
+        box-shadow var(--hhr-motion-fast) var(--hhr-motion-ease),
+        filter var(--hhr-motion-fast) var(--hhr-motion-ease);
+    }
+    > .MuiSpeedDialIcon-root { display:none; }
+    > .MuiTouchRipple-root { opacity:.22; }
+    &::before {
+      content:""; display:block; inline-size:20px; block-size:20px;
+      background:currentColor; mask:var(--hhr-icon-edit) center / contain no-repeat;
+      @media (prefers-reduced-motion:no-preference) {
+        transition:transform var(--hhr-motion-fast) var(--hhr-motion-ease);
+      }
+      @media (forced-colors:active) { forced-color-adjust:none; background:ButtonText; }
+    }
+    &:hover {
+      transform:translateY(-1px); filter:brightness(1.06);
+      box-shadow:0 0 0 3px color-mix(in srgb, var(--hhr-ficha-surface) 60%, transparent), var(--hhr-ficha-floating-shadow);
+    }
+    &:active { transform:scale(.96); }
+    &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:2px; }
+    &[aria-expanded="true"] {
+      box-shadow:0 0 0 3px color-mix(in srgb, var(--hhr-ficha-surface) 78%, transparent), var(--hhr-ficha-floating-shadow);
+      &::before { mask-image:var(--hhr-icon-close); transform:rotate(90deg); }
+    }
+  }
+
   /* MUI staggers the native buttons and labels with inline delays. Animate only the surface. */
   html[data-hhr-ficha-theme="compact"] [data-hhr-summary-actions].MuiSpeedDial-actions {
     &[data-hhr-summary-actions="closed"] { visibility:hidden; pointer-events:none; }

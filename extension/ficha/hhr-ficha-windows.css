@@ -93,9 +93,31 @@
       inset-inline-end:auto; inset-block-end:auto;
     }
 
-    /* SpeedDial Actions button & expanded menu ALWAYS sit cleanly above minimized dock pills. */
-    [data-hhr-summary-pencil] { z-index:calc(var(--hhr-layer-menu) + 2); }
-    [data-hhr-summary-pencil] > [data-hhr-summary-actions="open"] { z-index:calc(var(--hhr-layer-menu) + 3); }
+    /* SpeedDial Actions button & expanded menu ALWAYS stay clear of floating modals and minimized pills
+       (unless a mandatory confirmation, signature review or fullscreen modal owns the viewport). */
+    [data-hhr-summary-pencil], main .MuiSpeedDial-root { z-index:calc(var(--hhr-layer-menu) + 2); }
+    [data-hhr-summary-pencil] > [data-hhr-summary-actions="open"],
+    main .MuiSpeedDial-root > .MuiSpeedDial-actions:not(.MuiSpeedDial-actionsClosed) {
+      z-index:calc(var(--hhr-layer-menu) + 3);
+    }
+    &:not([data-hhr-win-modal-lock="1"], [data-hhr-signature-active], [data-hhr-win-fullscreen="1"]) {
+      [data-hhr-summary-pencil], main .MuiSpeedDial-root { z-index:calc(var(--hhr-layer-notice) + 36); }
+      [data-hhr-summary-pencil] > [data-hhr-summary-actions="open"],
+      main .MuiSpeedDial-root > .MuiSpeedDial-actions:not(.MuiSpeedDial-actionsClosed) {
+        z-index:calc(var(--hhr-layer-notice) + 37);
+      }
+    }
+
+    /* Unmoved bottom-right floating forms (Dispositivos, Signos vitales, Diagnóstico, etc.) clear the pencil FAB
+       and sit cleanly above any minimized dock pills and Cambios pendientes (DEC-208). */
+    .MuiDialog-root > .MuiDialog-container:not([data-hhr-writing]) > .MuiDialog-paper.custom-dialog-paper[data-hhr-win-draggable="1"]:not(
+      [data-hhr-win-moved="1"], [data-hhr-win-snap], [data-hhr-win-minimized="1"], .MuiDialog-paperFullScreen, [data-hhr-rx-dialog]
+    ) {
+      inset-inline-end:var(--hhr-pencil-safe, 5.5rem);
+      inset-block-end:calc(12px + var(--hhr-pending-room, 0px) + var(--hhr-dock-height, 0px));
+      max-inline-size:calc(100vw - var(--hhr-pencil-safe, 5.5rem) - 16px);
+      margin:0;
+    }
 
     /* Minimized MUI dialogs: pass-through root strictly below SpeedDial when browsing,
        dimmed under SpeedDial shade when menu opens, and clickable above open floating forms
@@ -121,7 +143,7 @@
     }
     .MuiDialog-root[data-hhr-win-minimized-root="1"] .MuiDialog-paper[data-hhr-win-minimized="1"] {
       position:fixed; inset-inline-start:auto; inset-block-start:auto;
-      inset-inline-end:var(--hhr-dock-right, 5rem); inset-block-end:var(--hhr-dock-bottom, 0.75rem);
+      inset-inline-end:var(--hhr-dock-right, var(--hhr-pencil-safe, 5.5rem)); inset-block-end:var(--hhr-dock-bottom, 0.75rem);
       inline-size:var(--hhr-dock-width, 15rem); min-inline-size:0; max-inline-size:calc(100vw - 6rem);
       block-size:auto; min-block-size:2.75rem; max-block-size:3rem;
       margin:0; padding:0; overflow:hidden; pointer-events:auto; cursor:pointer;
