@@ -3,6 +3,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import '../../../extension/contratos/message-contract.js';
 import '../../../extension/clinico/clinical-assessment-clock.js';
+import '../../../extension/ficha/hhr-ficha-allergy-modal.js';
 import '../../../extension/ficha/hhr-ficha-patient-bar.js';
 
 const pair = (label, value) => `<div class="MuiStack-root"><span class="MuiTypography-caption">${label}</span><span class="MuiTypography-caption">: ${value}</span></div>`;
@@ -141,7 +142,7 @@ it('reutiliza la pista cosmética HHR_PATIENT_HEADER_HINT para edad y cama sin d
   history.replaceState(null, '', '/');
 });
 
-it('proyecta Alergias y RAM activas junto a la cama en la barra verde, persiste entre pestañas del mismo episodio y navega al hacer clic (DEC-063)', () => {
+it('oculta Alergias y RAM pobladas del flujo inline, abre modal optimizado desde la barra verde, soporta pestañas/Escape/diálogo nativo y revierte en original (DEC-063, DEC-197)', () => {
   vi.useFakeTimers();
   const bar = globalThis.HhrFichaPatientBar;
   const headerHtml = '<header id="menu-app-bar-element"><div class="MuiToolbar-root"><div class="MuiStack-root">' +
@@ -150,44 +151,92 @@ it('proyecta Alergias y RAM activas junto a la cama en la barra verde, persiste 
     '<div class="MuiStack-root">' + pair('Ubicación', 'AMQI R1') + pair('Fecha de Ingreso', '01-12-2026') + '</div></div></div></header>';
   history.replaceState(null, '', '/dashboard/encounter-list/501');
 
-  // 1. Estados vacíos, negativos o en skeleton no muestran etiqueta.
+  // 1. Estados vacíos, negativos o en skeleton no muestran etiqueta ni ocultan la tarjeta inline.
   document.body.innerHTML = headerHtml + '<main>' +
-    '<section id="allergyEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><p>No presenta alergias registradas</p></div></div></section>' +
-    '<section id="ramEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><span class="MuiSkeleton-root"></span></div></div></section>' +
+    '<div class="MuiGrid-item" id="slot-allergy"><section id="allergyEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><p>No presenta alergias registradas</p></div></div></section></div>' +
+    '<div class="MuiGrid-item" id="slot-ram"><section id="ramEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><span class="MuiSkeleton-root"></span></div></div></section></div>' +
     '</main>';
   bar.refresh(true);
   expect(document.querySelector('[data-hhr-bar-allergy]')).toBeNull();
+  expect(document.getElementById('slot-allergy')?.hasAttribute('data-hhr-allergy-dock')).toBe(false);
+  expect(document.getElementById('allergyEntrySection')?.hasAttribute('data-hhr-allergy-modal')).toBe(false);
 
-  // 2. Con Alergias y RAM en tabla, proyecta la píldora justo junto a la cama con resumen en tooltip.
-  document.body.innerHTML = headerHtml + '<main>' +
-    '<button role="tab" id="encounter-event-tab-summary">Resumen</button>' +
-    '<section id="allergyEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root">' +
+  // 2. Con Alergias y RAM en tabla, proyecta la píldora en la barra verde y oculta ambas tarjetas del flujo inline.
+  const summaryHtml = '<button role="tab" id="encounter-event-tab-summary">Resumen</button>' +
+    '<div class="MuiGrid-item" id="slot-allergy"><section id="allergyEntrySection"><div class="MuiCard-root">' +
+    '<div class="MuiCardHeader-root"><div class="MuiCardHeader-content"><span class="MuiCardHeader-title">Alergias</span></div></div>' +
+    '<div class="MuiCardContent-root">' +
     '<table><tbody><tr><td>01-12-2026</td><td>Penicilina</td><td>Rash cutáneo</td></tr>' +
-    '<tr><td>01-12-2026</td><td>AINEs</td><td>Broncoespasmo</td></tr></tbody></table></div></div></section>' +
-    '<section id="ramEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root">' +
-    '<table><tbody><tr><td>Dipirona</td><td>Hipotensión</td></tr></tbody></table></div></div></section>' +
-    '</main>';
+    '<tr><td>01-12-2026</td><td>AINEs</td><td>Broncoespasmo</td></tr></tbody></table></div></div></section></div>' +
+    '<div class="MuiGrid-item" id="slot-ram"><section id="ramEntrySection"><div class="MuiCard-root">' +
+    '<div class="MuiCardHeader-root"><div class="MuiCardHeader-content"><span class="MuiCardHeader-title">RAM</span></div></div>' +
+    '<div class="MuiCardContent-root">' +
+    '<table><tbody><tr><td>Dipirona</td><td>Hipotensión</td></tr></tbody></table></div></div></section></div>';
+  document.body.innerHTML = headerHtml + '<main>' + summaryHtml + '</main>';
   bar.refresh(true);
   const pill = document.querySelector('[data-hhr-bar-allergy]');
   expect(pill).not.toBeNull();
   expect(pill.textContent).toBe('Alergias (2) · RAM');
   expect(pill.title).toContain('Penicilina, AINEs');
   expect(pill.title).toContain('Dipirona');
-  // Anclada tras el último bloque de metadatos para que RUN · Cama · FI · Días no se desplacen al llegar el Resumen (DEC-095).
+  expect(pill.getAttribute('aria-haspopup')).toBe('dialog');
+  expect(pill.getAttribute('aria-expanded')).toBe('false');
   expect(pill.parentElement?.getAttribute('data-hhr-bar')).toBe('patient');
   expect(pill.previousElementSibling?.matches('div.MuiStack-root')).toBe(true);
-
-  // 3. Clic en Resumen desplaza a la sección y aplica realce temporal.
+  const allergySlot = document.getElementById('slot-allergy');
   const allergySection = document.getElementById('allergyEntrySection');
-  allergySection.scrollIntoView = vi.fn();
-  pill.click();
-  expect(allergySection.scrollIntoView).toHaveBeenCalledTimes(1);
-  expect(allergySection.hasAttribute('data-hhr-allergy-flash')).toBe(true);
-  vi.advanceTimersByTime(1600);
-  expect(allergySection.hasAttribute('data-hhr-allergy-flash')).toBe(false);
+  const ramSlot = document.getElementById('slot-ram');
+  const ramSection = document.getElementById('ramEntrySection');
+  expect(allergySlot?.getAttribute('data-hhr-allergy-dock')).toBe('closed');
+  expect(allergySection?.getAttribute('data-hhr-allergy-modal')).toBe('closed');
+  expect(ramSlot?.getAttribute('data-hhr-allergy-dock')).toBe('closed');
+  expect(ramSection?.getAttribute('data-hhr-allergy-modal')).toBe('closed');
+  expect(document.querySelector('[data-hhr-allergy-backdrop]')).toBeNull();
 
-  // 4. Al cambiar a Plan de tratamiento (sin #allergyEntrySection en DOM) en el mismo episodio, persiste la etiqueta.
-  const tabClicks = vi.fn();
+  // 3. Clic en la píldora abre el modal con contexto del paciente, selector Alergias/RAM y foco en cerrar.
+  pill.click();
+  expect(pill.getAttribute('aria-expanded')).toBe('true');
+  expect(allergySlot?.getAttribute('data-hhr-allergy-dock')).toBe('open');
+  expect(allergySection?.getAttribute('data-hhr-allergy-modal')).toBe('open');
+  expect(allergySection?.hasAttribute('data-hhr-allergy-modal-tabs')).toBe(true);
+  expect(allergySection?.querySelector('[data-hhr-allergy-context]')?.getAttribute('data-hhr-allergy-context'))
+    .toBe('Paciente Sintético · 2 registros');
+  expect(ramSection?.getAttribute('data-hhr-allergy-modal')).toBe('closed');
+  expect(document.querySelector('[data-hhr-allergy-backdrop]')).not.toBeNull();
+  const closeBtn = document.querySelector('[data-hhr-allergy-close]');
+  expect(document.activeElement).toBe(closeBtn);
+
+  // 3b. Con ambos presentes, el selector en el encabezado cambia entre Alergias y RAM sin reparentar nodos.
+  const ramTab = document.querySelector('[data-hhr-allergy-tab="ramEntrySection"]');
+  expect(ramTab?.textContent).toBe('RAM');
+  ramTab.click();
+  expect(ramSection?.getAttribute('data-hhr-allergy-modal')).toBe('open');
+  expect(ramSection?.querySelector('[data-hhr-allergy-context]')?.getAttribute('data-hhr-allergy-context'))
+    .toBe('Paciente Sintético · 1 registro');
+  expect(allergySection?.getAttribute('data-hhr-allergy-modal')).toBe('closed');
+
+  // 3c. Mientras haya un diálogo nativo de Eloísa encima (Ver/Archivar), Escape y el velo no cierran el modal de alergias.
+  const muiDialog = document.createElement('div');
+  muiDialog.className = 'MuiModal-root';
+  muiDialog.setAttribute('role', 'dialog');
+  document.body.append(muiDialog);
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  document.querySelector('[data-hhr-allergy-backdrop]').click();
+  expect(ramSection?.getAttribute('data-hhr-allergy-modal')).toBe('open');
+  muiDialog.remove();
+
+  // 3d. Sin diálogo encima, Escape cierra el modal y devuelve el foco a la píldora roja.
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  expect(ramSection?.getAttribute('data-hhr-allergy-modal')).toBe('closed');
+  expect(document.querySelector('[data-hhr-allergy-backdrop]')).toBeNull();
+  expect(pill.getAttribute('aria-expanded')).toBe('false');
+  expect(document.activeElement).toBe(pill);
+
+  // 4. Al cambiar a Plan de tratamiento (sin #allergyEntrySection en DOM) en el mismo episodio, persiste la píldora;
+  //    al hacer clic vuelve a Resumen y abre automáticamente el modal en cuanto se monta la sección.
+  const tabClicks = vi.fn(() => {
+    document.querySelector('main').innerHTML = summaryHtml;
+  });
   document.querySelector('main').innerHTML = '<button role="tab" id="encounter-event-tab-summary">Resumen</button><div id="plan">Plan</div>';
   document.getElementById('encounter-event-tab-summary').addEventListener('click', tabClicks);
   bar.refresh(true);
@@ -195,19 +244,42 @@ it('proyecta Alergias y RAM activas junto a la cama en la barra verde, persiste 
   expect(persisted?.textContent).toBe('Alergias (2) · RAM');
   persisted.click();
   expect(tabClicks).toHaveBeenCalledTimes(1);
+  vi.advanceTimersByTime(100);
+  expect(document.getElementById('allergyEntrySection')?.getAttribute('data-hhr-allergy-modal')).toBe('open');
+  expect(document.querySelector('[data-hhr-allergy-backdrop]')).not.toBeNull();
 
-  // 5. Al navegar a otro episodio sin alergias, se limpia de inmediato (sin arrastrar el episodio previo).
+  // 5. Al navegar a otro episodio sin alergias, se cierra el modal y se limpia la píldora de inmediato.
   history.replaceState(null, '', '/dashboard/encounter-list/502');
+  document.querySelector('main').innerHTML = '<div id="plan">Plan nuevo</div>';
   bar.refresh(true);
   expect(document.querySelector('[data-hhr-bar-allergy]')).toBeNull();
+  expect(document.querySelector('[data-hhr-allergy-backdrop],[data-hhr-allergy-chrome]')).toBeNull();
 
-  // 6. Al salir a Eloísa original se retira sin dejar residuos.
+  // 6. Al salir a Eloísa original se retira la píldora, el velo y los atributos de ocultamiento inline sin residuos.
   document.querySelector('main').innerHTML =
-    '<section id="allergyEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><p>Látex</p></div></div></section>';
+    '<div class="MuiGrid-item" id="slot-latex"><section id="allergyEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><p>Látex</p></div></div></section></div>';
   bar.refresh(true);
   expect(document.querySelector('[data-hhr-bar-allergy]')?.textContent).toBe('Alergias');
+  expect(document.getElementById('slot-latex')?.getAttribute('data-hhr-allergy-dock')).toBe('closed');
+  document.querySelector('[data-hhr-bar-allergy]').click();
+  expect(document.getElementById('allergyEntrySection')?.getAttribute('data-hhr-allergy-modal')).toBe('open');
+
+  // 7. Si el usuario archiva la última alergia mientras el modal está abierto, el modal se cierra y la sección vuelve a su flujo vacío.
+  document.querySelector('#allergyEntrySection .MuiCardContent-root').innerHTML = '<p>No presenta alergias registradas</p>';
+  bar.refresh(true);
+  expect(document.querySelector('[data-hhr-bar-allergy],[data-hhr-allergy-backdrop],[data-hhr-allergy-chrome]')).toBeNull();
+  expect(document.getElementById('slot-latex')?.hasAttribute('data-hhr-allergy-dock')).toBe(false);
+  expect(document.getElementById('allergyEntrySection')?.hasAttribute('data-hhr-allergy-modal')).toBe(false);
+
+  // 8. Reversión completa en Eloísa original cuando el modal está abierto.
+  document.querySelector('#allergyEntrySection .MuiCardContent-root').innerHTML = '<p>Látex</p>';
+  bar.refresh(true);
+  document.querySelector('[data-hhr-bar-allergy]').click();
+  expect(document.getElementById('allergyEntrySection')?.getAttribute('data-hhr-allergy-modal')).toBe('open');
   bar.clear();
-  expect(document.querySelector('[data-hhr-bar-allergy]')).toBeNull();
+  expect(document.querySelector('[data-hhr-bar-allergy],[data-hhr-allergy-backdrop],[data-hhr-allergy-chrome]')).toBeNull();
+  expect(document.getElementById('slot-latex')?.hasAttribute('data-hhr-allergy-dock')).toBe(false);
+  expect(document.getElementById('allergyEntrySection')?.hasAttribute('data-hhr-allergy-modal')).toBe(false);
   history.replaceState(null, '', '/');
 });
 

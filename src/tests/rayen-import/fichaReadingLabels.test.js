@@ -731,14 +731,19 @@ it('una fecha de una tabla dice hace cuánto, con la fecha al pasar el mouse; le
   const main = document.createElement('main');
   const dates = ['29-11-2026', '28-11-2026', '13-11-2026', '01-12-2026', '30-11-2026', '15-04-2026'];
   main.innerHTML = '<section id="diagnosisTestEntrySection"><table><thead><tr><th>Fecha solicitud</th></tr></thead><tbody>' +
-    dates.map(date => '<tr><td><span>' + date + '</span></td></tr>').join('') + '</tbody></table></section>';
+    dates.map(date => '<tr><td><span>' + date + '</span></td></tr>').join('') + '</tbody></table></section>' +
+    '<section id="allergyEntrySection"><table><thead><tr><th>Fecha detección</th></tr></thead><tbody>' +
+    '<tr><td><p class="MuiTypography-root">20-11-2026</p></td></tr></tbody></table></section>';
   document.body.append(main);
   const labels = globalThis.HhrFichaReadingLabels.create();
   try {
     labels.refresh(main);
-    const spans = [...main.querySelectorAll('tbody span')];
+    const spans = [...main.querySelectorAll('#diagnosisTestEntrySection tbody span')];
     expect(spans.map(span => span.getAttribute('data-hhr-date-age'))).toEqual(['hoy', 'ayer', 'hace 16 d', 'en 2 d', 'mañana', null]);
     expect(spans.map(span => span.title)).toEqual([...dates.slice(0, 5), '']);
+    const allergyDate = main.querySelector('#allergyEntrySection tbody p');
+    expect(allergyDate.hasAttribute('data-hhr-figure')).toBe(true);
+    expect(allergyDate.getAttribute('data-hhr-date-age')).toBeNull();
     labels.clear();
     expect(main.querySelector('[data-hhr-date-age],[title]')).toBeNull();
   } finally {
