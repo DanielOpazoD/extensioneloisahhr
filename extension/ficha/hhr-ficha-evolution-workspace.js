@@ -1,13 +1,13 @@
 /* Keep Eloísa's editor, handlers and focus trap. Only the extension's own laboratory panel changes parent. */
 (() => {
   'use strict';
-  const { select, episodeOf } = globalThis.HhrEloisaMap;
+  const { select, episodeOf, isMinimizedDialog } = globalThis.HhrEloisaMap;
   const { keepScrollable, quietWritingExtras, measurements, vitalGrid, verifiedControls } = globalThis.HhrFichaEvolutionReferences;
   const titles = /^(?:(?:nueva|agregar|registrar|editar|enmendar) )?(?:evolucion|valoracion)(?: clinica| medica| de enfermeria)?$/;
-  const episodes = new WeakMap();
+  const episodes = new WeakMap(), savedCarets = new WeakMap();
 
   function editor(paper, episode, currentField) {
-    if (!paper.parentElement?.matches('.MuiDialog-container') || paper.querySelector('[aria-label="minimize-form"]:disabled') ||
+    if (!paper.parentElement?.matches('.MuiDialog-container') || isMinimizedDialog?.(paper) ||
         paper.matches('.MuiDialog-paperFullScreen,[data-hhr-plan-dialog],[data-hhr-discharge]') ||
         paper.closest('[hidden],.MuiModal-hidden,[data-hhr-templates-ui]')) return;
     if (!titles.test(globalThis.HhrChecklistEvolution.dialogTitle(paper))) return;
@@ -431,6 +431,14 @@
     }
     function release() {
       if (!active) return;
+      if (active.field instanceof HTMLTextAreaElement && active.paper.isConnected && isMinimizedDialog?.(active.paper)) {
+        savedCarets.set(active.paper, {
+          episode,
+          start: active.field.selectionStart,
+          end: active.field.selectionEnd,
+          scrollTop: active.field.scrollTop,
+        });
+      }
       active.tools?.remove(); active.unwatch?.(); active.surgical?.unmount?.();
       const { rail, root, observer, restoreScroll, restoreHints } = active;
       restoreHints?.(); active = null; close();
@@ -495,6 +503,16 @@
         marks.set(paper, 'aria-owns', [previous, rail.id].filter(Boolean).join(' '));
         if (field) {
           marks.set(field, 'data-hhr-writing-field', '');
+          const savedCaret = savedCarets.get(paper);
+          if (savedCaret && savedCaret.episode === episode && field instanceof HTMLTextAreaElement) {
+            savedCarets.delete(paper);
+            requestAnimationFrame(() => {
+              if (!current() || active?.field !== field || !field.isConnected) return;
+              const max = field.value.length;
+              try { field.setSelectionRange(Math.min(savedCaret.start, max), Math.min(savedCaret.end, max)); } catch {}
+              field.scrollTop = savedCaret.scrollTop;
+            });
+          }
           const form = field.closest('form');
           const controls = form?.firstElementChild;
           const tools = controls?.lastElementChild;

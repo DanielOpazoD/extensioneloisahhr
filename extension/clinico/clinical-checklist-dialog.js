@@ -396,7 +396,7 @@
         if (!owned()) { retire(); return; }
         if (activeEnabled()) refresh();
       }, {
-        attributes: ['open', 'hidden', 'aria-hidden', 'inert'],
+        attributes: ['open', 'hidden', 'aria-hidden', 'inert', 'disabled'],
         coalesce: 'raf',
         ignoreNoise: true,
       });

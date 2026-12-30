@@ -7,7 +7,7 @@
  */
 (() => {
   'use strict';
-  if (globalThis.HhrFichaPrescriptionLayout?.isMinimizedPaper &&
+  if (globalThis.HhrFichaPrescriptionLayout?.isMountedRxDialog &&
       globalThis.HhrFichaPrescriptionLayout?.listMissingRequired) return;
 
   const BAR_ATTR = 'data-hhr-rx-bar';
@@ -57,8 +57,7 @@
     return labels.length === 1 && countControls(el) === 0 && !el.querySelector('button.MuiButton-root, [data-hhr-form-footer]');
   };
 
-  function isStructuralRxDialog(paper) {
-    if (isHiddenDialog(paper)) return false;
+  function matchesRxStructure(paper) {
     if (paper.hasAttribute('data-hhr-patient-details') || paper.hasAttribute('data-hhr-signature') ||
         paper.hasAttribute('data-hhr-plan-dialog') || paper.hasAttribute('data-hhr-vital-history')) return false;
     const tabs = [...paper.querySelectorAll('.MuiTabs-root [role="tab"]')].map(el => plain(el.textContent));
@@ -69,6 +68,14 @@
     if (!MODIFY_TITLE_RE.test(title) || !paper.querySelector('form')) return false;
     return [...paper.querySelectorAll('.MuiDialogContent-root form label, .MuiDialogContent-root form .MuiInputLabel-root')]
       .some(el => RX_FIELD_RE.test(plain(el.textContent)));
+  }
+
+  function isMountedRxDialog(paper) {
+    return Boolean(paper?.isConnected && !paper.closest(HARD_HIDDEN) && matchesRxStructure(paper));
+  }
+
+  function isStructuralRxDialog(paper) {
+    return !isHiddenDialog(paper) && matchesRxStructure(paper);
   }
 
   const isPrescriptionDialog = paper => !isMinimizedPaper(paper) && isStructuralRxDialog(paper);
@@ -463,7 +470,7 @@
 
   globalThis.HhrFichaPrescriptionLayout = Object.freeze({
     BAR_ATTR, FOREIGN, TITLE_RE, AGREGAR_RE, EDIT_SAVE_RE, CLOSE_RE, ANTHRO_SEL,
-    isPrescriptionDialog, isStructuralRxDialog, isMinimizedPaper, isEditDialog, findOpenRxDialog, findCloseButton,
+    isPrescriptionDialog, isStructuralRxDialog, isMountedRxDialog, isMinimizedPaper, isEditDialog, findOpenRxDialog, findCloseButton,
     activeTabOf, readItemLabel, focusPrimaryField, isEmptyControl, listMissingRequired, markDialogStructure,
   });
 })();

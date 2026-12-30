@@ -14,7 +14,7 @@
   const previous = globalThis.HhrFichaPrescriptionDialog?.dispose?.();
   const {
     BAR_ATTR, FOREIGN, TITLE_RE, AGREGAR_RE, EDIT_SAVE_RE, CLOSE_RE, ANTHRO_SEL,
-    isPrescriptionDialog, isStructuralRxDialog, isMinimizedPaper, isEditDialog, findOpenRxDialog, findCloseButton,
+    isPrescriptionDialog, isStructuralRxDialog, isMountedRxDialog, isMinimizedPaper, isEditDialog, findOpenRxDialog, findCloseButton,
     activeTabOf, readItemLabel, focusPrimaryField, isEmptyControl, listMissingRequired, markDialogStructure,
   } = globalThis.HhrFichaPrescriptionLayout;
   const VEIL_ID = 'hhr-rx-reopen-veil';
@@ -331,6 +331,9 @@
     }
     if (isMinimizedPaper(armed.paper)) { armed = null; return; }
     if (activePapers.has(armed.paper)) return;
+    // If the form is merely covered by another modal/confirmation (aria-hidden), do not mistake it for closed.
+    if ((isMountedRxDialog ? isMountedRxDialog(armed.paper) : (armed.paper.isConnected && !armed.paper.closest('.MuiModal-hidden,[hidden]'))) &&
+        !isMinimizedPaper(armed.paper)) return;
     const state = armed;
     armed = null;
     void reopenAfterSubmit(state);
@@ -371,8 +374,8 @@
     marks.end();
     if (dialogWaiters.size) for (const check of [...dialogWaiters]) check();
     checkArmedClose(active);
-    const keepAlive = hasAliveMinimized || (sessionPaper?.isConnected && !sessionPaper.closest('.MuiModal-hidden,[hidden]') &&
-      episodeOf(location) === session.episode && location.pathname === session.path && isStructuralRxDialog(sessionPaper));
+    const keepAlive = hasAliveMinimized || (sessionPaper && episodeOf(location) === session.episode &&
+      location.pathname === session.path && (isMountedRxDialog ? isMountedRxDialog(sessionPaper) : isStructuralRxDialog(sessionPaper)));
     if (!active.size && !keepAlive && !armed && !reopening) resetSession();
   }
 
@@ -496,9 +499,10 @@
       if (/^generar receta de alta$/.test(plain(btn.textContent))) lastTrigger = btn;
     }
     if (!paper) {
-      const onDialogBackdrop = target?.matches?.('.MuiBackdrop-root, .MuiDialog-container') &&
-        Boolean(target.closest('.MuiDialog-root')) && !target.closest('.MuiPopover-root, .MuiMenu-root');
-      if (onDialogBackdrop && findOpenRxDialog()) {
+      const dialogRoot = target?.matches?.('.MuiBackdrop-root, .MuiDialog-container') &&
+        !target.closest('.MuiPopover-root, .MuiMenu-root') ? target.closest('.MuiDialog-root') : null;
+      const openRx = dialogRoot && findOpenRxDialog();
+      if (openRx && dialogRoot.contains(openRx)) {
         disarm();
         resetSession();
       }

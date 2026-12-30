@@ -1,0 +1,151 @@
+/* Universal window drag, bottom multi-window dock and SpeedDial protection (DEC-206).
+   Uses left/top CSS custom properties (never transform/translate) so position:fixed descendants
+   such as vital-history tooltips keep viewport coordinates. Fully inert when theme="off". */
+@media screen {
+  html[data-hhr-win-dragging="1"] { user-select:none; cursor:grabbing; }
+
+  html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view]) {
+    [data-hhr-win-handle="1"] { cursor:grab; touch-action:none; }
+    [data-hhr-win-handle="1"] :is(button, a[href], input, select, textarea, label, [role="button"], [role="tab"]) {
+      cursor:auto;
+    }
+    [data-hhr-win-handle="1"] :is(button, a[href], [role="button"], [role="tab"]) { cursor:pointer; }
+    [data-hhr-win-grabbing="1"] { cursor:grabbing; }
+
+    /* Dragged standard MUI dialogs (including Fármacos & Vital History) & floating Centro HHR (zero transform). */
+    .MuiDialog-root > .MuiDialog-container > .MuiDialog-paper[data-hhr-win-draggable="1"][data-hhr-win-moved="1"]:not(
+      .MuiDialog-paperFullScreen, [data-hhr-win-minimized="1"]
+    ),
+    #hhr-prescription-print-modal:not([data-panel-mode="docked"], [data-minimized="true"], [data-expanded="true"])
+      .hhr-rx-dialog[data-hhr-win-moved="1"] {
+      position:fixed; inset-inline-start:var(--hhr-win-x); inset-block-start:var(--hhr-win-y);
+      inset-inline-end:auto; inset-block-end:auto;
+      inline-size:var(--hhr-win-w, auto); max-inline-size:calc(100vw - 16px);
+      margin:0;
+    }
+
+    /* Dragged Evolución workspace moves both editor and side reference rail as one unit. */
+    .MuiDialog-container[data-hhr-writing][data-hhr-win-moved="1"] {
+      position:relative; inset-inline-start:var(--hhr-win-dx, 0px); inset-block-start:var(--hhr-win-dy, 0px);
+    }
+
+    /* Dragged extension <dialog open> modals in top layer. */
+    dialog[open][data-hhr-win-moved="1"] {
+      margin:0;
+      inset-inline-start:var(--hhr-win-x); inset-block-start:var(--hhr-win-y);
+      inset-inline-end:auto; inset-block-end:auto;
+    }
+  }
+
+  html[data-hhr-ficha-theme="compact"] {
+    /* Dragged Allergies / RAM modal + floating tabs/close chrome in lockstep. */
+    :is(#allergyEntrySection, #ramEntrySection)[data-hhr-allergy-modal="open"][data-hhr-win-moved="1"] {
+      inset-inline-start:var(--hhr-win-x); inset-block-start:var(--hhr-win-y);
+      inset-inline-end:auto; inset-block-end:auto; translate:none;
+    }
+    [data-hhr-allergy-chrome][data-hhr-win-moved="1"] {
+      inset-inline-start:var(--hhr-win-chrome-x); inset-block-start:var(--hhr-win-chrome-y);
+      inset-inline-end:auto; inset-block-end:auto;
+    }
+
+    /* SpeedDial Actions button & expanded menu ALWAYS sit cleanly above minimized dock pills. */
+    [data-hhr-summary-pencil] { z-index:calc(var(--hhr-layer-menu) + 2); }
+    [data-hhr-summary-pencil] > [data-hhr-summary-actions="open"] { z-index:calc(var(--hhr-layer-menu) + 3); }
+
+    /* Minimized MUI dialogs: pass-through root strictly below SpeedDial when browsing,
+       dimmed under SpeedDial shade when menu opens, and clickable above open floating forms
+       unless a mandatory confirmation or signature modal is active. */
+    .MuiDialog-root[data-hhr-win-minimized-root="1"] {
+      z-index:calc(var(--hhr-layer-menu) - 2); pointer-events:none;
+      > .MuiBackdrop-root { display:none; pointer-events:none; }
+    }
+    &[data-hhr-win-dock-interactive="1"]:not([data-hhr-summary-actions-cover], [data-hhr-signature-active], [data-hhr-win-modal-lock="1"]) {
+      .MuiDialog-root[data-hhr-win-minimized-root="1"],
+      #hhr-prescription-print-modal[data-hhr-win-minimized-center="1"] {
+        z-index:calc(var(--hhr-layer-notice) + 35);
+      }
+    }
+    &[data-hhr-summary-actions-cover] {
+      .MuiDialog-root[data-hhr-win-minimized-root="1"],
+      #hhr-prescription-print-modal[data-hhr-win-minimized-center="1"] {
+        z-index:calc(var(--hhr-layer-veil) + 50);
+      }
+    }
+    .MuiDialog-root[data-hhr-win-minimized-root="1"] > .MuiDialog-container[data-hhr-win-minimized-container="1"] {
+      pointer-events:none;
+    }
+    .MuiDialog-root[data-hhr-win-minimized-root="1"] .MuiDialog-paper[data-hhr-win-minimized="1"] {
+      position:fixed; inset-inline-start:auto; inset-block-start:auto;
+      inset-inline-end:var(--hhr-dock-right, 5rem); inset-block-end:var(--hhr-dock-bottom, 0.75rem);
+      inline-size:var(--hhr-dock-width, 15rem); min-inline-size:0; max-inline-size:calc(100vw - 6rem);
+      block-size:auto; min-block-size:2.75rem; max-block-size:3rem;
+      margin:0; padding:0; overflow:hidden; pointer-events:auto; cursor:pointer;
+      border:1px solid var(--hhr-ficha-button-line); border-inline-start-width:3px; border-inline-start-color:var(--hhr-ficha-accent);
+      border-radius:var(--hhr-ficha-radius); background:var(--hhr-ficha-surface);
+      box-shadow:var(--hhr-ficha-floating-shadow);
+      @media (prefers-reduced-motion:no-preference) {
+        transition:border-color var(--hhr-motion-fast) var(--hhr-motion-ease),
+          background-color var(--hhr-motion-fast) var(--hhr-motion-ease);
+      }
+      &:hover { border-color:var(--hhr-ficha-action); border-inline-start-color:var(--hhr-ficha-action); background:var(--hhr-ficha-rail); }
+      &[data-hhr-win-attention="1"] { border-inline-start-color:var(--hhr-ficha-alarm); }
+      > .MuiDialogContent-root, > form, > [data-hhr-rx-bar], > .MuiDivider-root { display:none; }
+      > .MuiStack-root:first-child, > .MuiDialogTitle-root, [data-hhr-dialog-part="header"] {
+        display:flex; flex-direction:row; align-items:center; justify-content:space-between; gap:6px;
+        min-block-size:2.75rem; box-sizing:border-box; padding:4px 8px 4px 10px;
+        border-block-end:0; background:transparent; cursor:pointer;
+      }
+      [data-hhr-form-context], > .MuiStack-root:first-child > :is(h1, h2, h3, h4, h5, h6, p, .MuiDialogTitle-root) {
+        flex:1 1 auto; min-inline-size:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+        font:var(--hhr-ficha-font-action); color:var(--hhr-ficha-ink);
+      }
+      [data-hhr-form-context]::after { display:none; }
+      &[data-hhr-win-attention="1"] [data-hhr-form-context]::before {
+        content:"Revisar · "; color:var(--hhr-ficha-alarm); font-weight:var(--hhr-ficha-weight-strong);
+      }
+      > .MuiStack-root:first-child button.MuiIconButton-root[aria-label="minimize-form"],
+      .hhr-checklist-launcher { display:none; }
+      > .MuiStack-root:first-child > .MuiStack-root { flex:none; gap:2px; }
+    }
+
+    /* Minimized Centro HHR joins the same bottom dock below SpeedDial. */
+    #hhr-prescription-print-modal[data-hhr-win-minimized-center="1"] {
+      z-index:calc(var(--hhr-layer-menu) - 2); pointer-events:none;
+      .hhr-center-restore[data-hhr-win-dock-center="1"] {
+        inset-inline-start:auto; inset-block-start:auto;
+        inset-inline-end:var(--hhr-dock-right, 5rem); inset-block-end:var(--hhr-dock-bottom, 0.75rem);
+        inline-size:var(--hhr-dock-width, 15rem); max-inline-size:calc(100vw - 6rem);
+        min-block-size:2.75rem; box-sizing:border-box; padding:8px 12px;
+        border-inline-start:3px solid var(--hhr-ficha-accent); border-radius:var(--hhr-ficha-radius);
+        box-shadow:var(--hhr-ficha-floating-shadow);
+      }
+    }
+
+    /* Lift bottom-left reminders only when viewport width cannot share the bottom row with the dock. */
+    &[data-hhr-win-dock] .hhr-reminder-shelf {
+      inset-block-end:calc(16px + var(--hhr-pending-room, 0px) + var(--hhr-dock-room, 0px));
+    }
+
+    /* Multi-window open stacking: bring active dialog to front, keep dropdowns above stacked dialogs
+       and above the interactive dock, and let upper floating roots pass clicks through to lower windows. */
+    .MuiDialog-root[data-hhr-win-stacked-root="1"] {
+      z-index:calc(var(--hhr-layer-notice) + var(--hhr-win-stack, 1));
+      > .MuiBackdrop-root[data-hhr-win-quiet-backdrop="1"] { background-color:transparent; pointer-events:none; }
+    }
+    .MuiDialog-root[data-hhr-win-stack-upper="1"] {
+      pointer-events:none;
+      > .MuiDialog-container { pointer-events:none; }
+      > .MuiDialog-container > :is(.MuiDialog-paper, #hhr-evolution-reference) { pointer-events:auto; }
+    }
+    &:is([data-hhr-win-stacked="1"], [data-hhr-win-dock-interactive="1"]) :is(
+      .MuiPopover-root, .MuiMenu-root, .MuiAutocomplete-popper
+    ) {
+      z-index:calc(var(--hhr-layer-notice) + 40);
+    }
+
+    /* Subtle visual indicator on '+' Evolución shortcut when resuming a minimized draft. */
+    #hhr-summary-new-evolution[data-hhr-resume-evolution]:not([hidden]) {
+      border-color:var(--hhr-ficha-action); background:var(--hhr-ficha-action-hover);
+    }
+  }
+}

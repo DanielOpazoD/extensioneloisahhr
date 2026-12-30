@@ -224,11 +224,12 @@
   }
   /* Frame-0 native portal styling & micro-tells across ficha, worklists and Ejecución de cuidados (DEC-117). */
   html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view], [data-hhr-dashboard-view]) {
-    .MuiDialog-root:not(#hhr-prescription-print-modal, .hhr-checklist-dialog, [data-hhr-templates-ui]) > .MuiBackdrop-root {
+    .MuiDialog-root:not(#hhr-prescription-print-modal, .hhr-checklist-dialog, [data-hhr-templates-ui], [data-hhr-win-minimized-root="1"])
+      > .MuiBackdrop-root:not([data-hhr-win-quiet-backdrop="1"]) {
       background-color:var(--hhr-ficha-veil);
     }
     .MuiDialog-root:not(#hhr-prescription-print-modal, .hhr-checklist-dialog, [data-hhr-templates-ui]) .MuiDialog-paper:not(
-      [data-hhr-plan-dialog], .hhr-nursing-handoff-dialog, [data-hhr-daily-births-dialog]
+      [data-hhr-plan-dialog], .hhr-nursing-handoff-dialog, [data-hhr-daily-births-dialog], [data-hhr-win-minimized="1"]
     ) {
       border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
       background-color:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);

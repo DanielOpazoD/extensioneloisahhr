@@ -32,10 +32,12 @@
     el.getAttribute('tabindex') === '-1' &&
     (el.getAttribute('aria-hidden') === 'true' || el.readOnly);
 
+  const isMinimized = el => Boolean(globalThis.HhrEloisaMap?.isMinimizedDialog?.(el));
+
   const dialogs = () => {
     const raw = Array.from(
       document.querySelectorAll('dialog[open],[role="dialog"],.MuiDialog-paper,.MuiDrawer-paper,.MuiModal-root > .MuiPaper-root')
-    ).filter(visible);
+    ).filter(el => visible(el) && !isMinimized(el));
     return raw.filter(el => !raw.some(other => other !== el && other.contains(el)));
   };
 
@@ -45,10 +47,20 @@
     if (node.nodeType === Node.TEXT_NODE) return node.data;
     return Array.from(node.childNodes, nativeText).join('');
   };
+  const resolveLabelNode = (dialog, id) => {
+    if (!id) return null;
+    for (const node of dialog.querySelectorAll('[id]')) {
+      if (node.id === id) return node;
+    }
+    const localTitle = dialog.querySelector('.MuiDialogTitle-root');
+    if (localTitle) return localTitle;
+    const globalNode = document.getElementById(id);
+    return globalNode && !globalNode.closest('.MuiDialog-paper,[role="dialog"]') ? globalNode : null;
+  };
   const dialogTitle = dialog => {
     const labelledBy = String(dialog.getAttribute('aria-labelledby') || '')
       .split(/\s+/)
-      .map(id => nativeText(document.getElementById(id)))
+      .map(id => nativeText(resolveLabelNode(dialog, id)))
       .filter(Boolean)
       .join(' ');
     const label = labelledBy || dialog.getAttribute('aria-label') || nativeText(dialog.querySelector('.MuiDialogTitle-root'));
@@ -63,6 +75,9 @@
     const title = dialogTitle(dialog);
     return /\b(?:evolucion(?:es)?|valoracion)\b/.test(title) && !/\bhistorial\b/.test(title) && !isTemplateTitle(title);
   };
+  const minimizedEvolutionDialog = () => Array.from(
+    document.querySelectorAll('.MuiDialog-paper, [role="dialog"]')
+  ).find(el => visible(el) && isMinimized(el) && evolutionDialog(el)) || null;
 
   const evolutionSection = () => {
     const section = document.getElementById('observationEntrySection');
@@ -124,7 +139,7 @@
   // Mount the checklist trigger only inside an active editor (native dialog or inline editable field), never on the
   // read-only Evolución summary card (owner, 09-12-2026, DEC-133).
   function resolveTriggerHost(nativeDialog) {
-    if (nativeDialog && visible(nativeDialog)) {
+    if (nativeDialog && visible(nativeDialog) && !isMinimized(nativeDialog)) {
       const tools = nativeDialog.querySelector('.hhr-writing-actions');
       if (tools) return tools;
       const titleBar = nativeDialog.querySelector('.MuiDialogTitle-root');
@@ -408,6 +423,7 @@
     insert,
     insertStandalone,
     evolutionDialog,
+    minimizedEvolutionDialog,
     dialogTitle,
     templateDialog,
     dialogs,

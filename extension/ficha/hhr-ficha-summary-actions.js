@@ -161,10 +161,26 @@
     let card = null, episode = '', shortcut = null, round = null, tabsBottom = 0;
     const anchored = globalThis.CSS?.supports('position-anchor: --hhr-note-corner');
 
+    function syncNewEvolutionLabel() {
+      if (!shortcut) return;
+      const minimized = Boolean(globalThis.HhrChecklistEvolution?.minimizedEvolutionDialog?.());
+      const label = minimized ? 'Retomar evolución' : 'Nueva evolución';
+      if (shortcut.title !== label) {
+        shortcut.title = label;
+        shortcut.setAttribute('aria-label', label);
+      }
+      shortcut.toggleAttribute('data-hhr-resume-evolution', minimized);
+    }
+
     function openNewEvolution() {
       if (shortcut?.hidden || !card?.isConnected || episodeOf(location) !== episode ||
           document.documentElement.matches('[data-hhr-summary-actions-cover],[data-hhr-ficha-settling]')) return;
       const evolution = globalThis.HhrChecklistEvolution;
+      const minimized = evolution?.minimizedEvolutionDialog?.();
+      if (minimized) {
+        minimized.querySelector(select.dialogMaximizeBtn)?.click();
+        return;
+      }
       if (!evolution?.dialogs().length) evolution?.summaryNewNoteAction(card, menu)?.click();
     }
 
@@ -251,6 +267,8 @@
       }
       if (card) marks.set(card, 'data-hhr-new-evolution', '');
       marks.end();
+      syncNewEvolutionLabel();
+      globalThis.HhrFichaWindows?.relayoutDock?.();
       if (covered && !root.hasAttribute('data-hhr-summary-actions-cover')) placeNewEvolution(tabsBottom);
     }
 
@@ -281,8 +299,13 @@
 
     let stopControlWatches = [];
     const clearControlWatches = () => { while (stopControlWatches.length) stopControlWatches.pop()(); };
+    let stopFormWatch = null;
     function refresh(main, isCompact = false) {
       compact = isCompact;
+      if (!main) { stopFormWatch?.(); stopFormWatch = null; }
+      else if (!stopFormWatch && globalThis.HhrFichaDialogs?.observeForms) {
+        stopFormWatch = globalThis.HhrFichaDialogs.observeForms(() => syncNewEvolutionLabel());
+      }
       const nextMenu = main?.querySelector(select.summaryActionsMenu);
       const nextTrigger = nextMenu?.previousElementSibling;
       const shade = nextMenu?.parentElement.previousElementSibling;
@@ -345,7 +368,7 @@
       return card;
     }
 
-    return { refresh, setNewEvolution, placeNewEvolution, measureNewEvolution, applyNewEvolution, setIndex };
+    return { refresh, setNewEvolution, placeNewEvolution, measureNewEvolution, applyNewEvolution, setIndex, syncNewEvolutionLabel };
   }
 
   globalThis.HhrFichaSummaryActions = Object.freeze({ create });

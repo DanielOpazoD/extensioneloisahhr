@@ -903,4 +903,23 @@ describe('rediseño compacto y modo continuo de «Indicaciones - Fármacos» (DE
     globalThis.HhrFichaDialogs.scan();
     expect(fab.getAttribute('aria-expanded')).toBe('false');
   });
+
+  it('no dispara reapertura cuando Fármacos solo queda cubierto con aria-hidden por otra confirmación (DEC-206)', async () => {
+    document.body.insertAdjacentHTML('beforeend', buildRxModal({ drug: 'Paracetamol 500 mg' }));
+    const root = document.querySelector('.MuiDialog-root');
+    const fab = document.createElement('button');
+    fab.className = 'MuiSpeedDial-fab';
+    fab.setAttribute('aria-expanded', 'false');
+    const fabClicks = vi.fn();
+    fab.addEventListener('click', fabClicks);
+    document.body.append(fab);
+    globalThis.HhrFichaDialogs.scan();
+
+    // Arma envío, pero el formulario sigue conectado y solo recibe aria-hidden al cubrirse por una confirmación.
+    root.querySelectorAll('form')[1].dispatchEvent(new Event('submit', { bubbles: true }));
+    root.setAttribute('aria-hidden', 'true');
+    globalThis.HhrFichaDialogs.scan();
+    await vi.advanceTimersByTimeAsync(250);
+    expect(fabClicks).not.toHaveBeenCalled();
+  });
 });

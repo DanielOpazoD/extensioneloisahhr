@@ -312,7 +312,15 @@
       patientPane.replaceChildren(back, inner);
       void globalThis.HhrNurseTemplatesPatient?.render(inner, { ask, encId, documentRef });
     }
-    const close = () => { removeEventListener('focus', checkLogin); dialog.close(); host.remove(); onClose(); anchor?.focus?.(); };
+    const stopDrag = globalThis.HhrFichaWindows?.attachDialogDrag?.(dialog, $('header'));
+    const close = () => {
+      stopDrag?.();
+      removeEventListener('focus', checkLogin);
+      dialog.close();
+      host.remove();
+      onClose();
+      anchor?.focus?.();
+    };
     const requestClose = async () => {
       if (busy || shadow.querySelector('dialog.confirm')) return;
       if (await confirmDiscard()) close();
