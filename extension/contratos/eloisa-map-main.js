@@ -115,7 +115,7 @@
     evolutionCardOf(scope) { return uniqueCard(scope, select.evolutionCard); },
     // Only this shape has room for the two-part diagnosis in the second column.
     diagnosisTableOf(section) {
-      const card = section?.querySelector(':scope > .MuiCard-root:only-child');
+      const card = section?.querySelector(':scope > :is(.MuiCard-root,.MuiPaper-root):only-child');
       if (card?.children.length !== 2 || !card.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-title')) return null;
       const tables = card.querySelectorAll(':scope > .MuiCardContent-root table');
       const table = tables.length === 1 ? tables[0] : null;

@@ -31,7 +31,8 @@
   ];
   // Marks the round reads anywhere inside it: every one of them is a mark of the layout, inside the frame.
   const FRAME_ROLES = [
-    ['vitals', ['vitals']], ['alerts', ['alerts']], ['exam', ['physical-exam','nurse-exam']],
+    ['handoff', ['handoff']], ['vitals', ['vitals']], ['alerts', ['alerts']],
+    ['exam', ['physical-exam', 'nurse-exam']],
     ['nurse-exam', ['nurse-exam']], ['physical-exam', ['physical-exam']],
     ['care', ['care', 'care-card']], ['empty-request', ['empty-request']],
   ];
@@ -60,6 +61,10 @@
     for (const node of main.querySelectorAll(selector)) {
       states.set(node, surfaceState(node, main));
     }
+    for (const title of main.querySelectorAll('.MuiCardHeader-root .MuiCardHeader-title')) {
+      const card = title.closest('.MuiCardHeader-root')?.parentElement;
+      if (card?.matches('.MuiPaper-root') && !states.has(card)) states.set(card, surfaceState(card, main));
+    }
     return states;
   }
   // A hidden part of the summary is not a section of the round. The whole page hidden from a screen reader is
@@ -84,11 +89,13 @@
   // While a section loads, Eloísa draws a card in its place: its title and grey bars (read 26-11-2026).
   // It stands for the section in the round, so the page is laid out before its data arrives and
   // each section then appears where it is read.
+  const CARD_SURFACE = '.MuiCard-root,.MuiPaper-root';
   const plain = globalThis.HhrSharedUtils.plain;
   function buildStandIndex(scope, visibility) {
     const map = new Map();
     if (!scope?.getElementsByClassName('MuiSkeleton-root')[0]) return map;
-    for (const bar of scope.querySelectorAll('.MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child')) {
+    const standSel = ':is(.MuiCard-root,.MuiPaper-root) > .MuiCardContent-root > .MuiSkeleton-root:first-child';
+    for (const bar of scope.querySelectorAll(standSel)) {
       const body = bar.parentElement, card = body.parentElement;
       const painted = visibility?.has(card) ? visibility.get(card) === 2 : card.getClientRects().length > 0;
       if ([...body.children].some(el => !el.matches('.MuiSkeleton-root')) || !painted ||
@@ -102,12 +109,12 @@
   }
   function buildTitledIndex(main, visibility) {
     const map = new Map();
-    for (const card of main.querySelectorAll('.MuiCard-root')) {
-      if (card.parentElement?.closest('.MuiCard-root')) continue;
+    for (const title of main.querySelectorAll('.MuiCardHeader-root .MuiCardHeader-title')) {
+      const header = title.closest('.MuiCardHeader-root');
+      const card = header?.parentElement;
+      if (!card?.matches(CARD_SURFACE) || card.parentElement?.closest('.MuiCard-root') || card.closest('table')) continue;
       const state = visibility?.has(card) ? visibility.get(card) : surfaceState(card, main);
       if (state <= 0 || card.closest(EXCLUDED + ',#hhr-prescription-print-modal,[data-hhr-instrument-scores]')) continue;
-      const title = card.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-title');
-      if (!title) continue;
       const key = plain(title.textContent);
       if (!key) continue;
       map.set(key, map.has(key) ? false : card);
@@ -269,7 +276,9 @@
     const handoff = surface(main, '#shiftChangeEntrySection', visibility) ||
       surface(main, '#shiftChangeObservation.MuiCard-root,#shiftChangeObservation.MuiPaper-root', visibility) ||
       stand(main, 'observaciones de entrega de turno') || titledCard('observaciones de entrega de turno');
-    if (!note || !handoff) return marks;
+    // Keep duplicate/ambiguous titled handoff cards fail-closed; recover only when handoff is genuinely absent.
+    const handoffAmbiguous = !handoff && mainTitled?.get('observaciones de entrega de turno') === false;
+    if (!note || handoffAmbiguous) return marks;
     const vitals = surface(main, '#vitalSignsEntry,section#vitalSignEntryForm,#vitalSignEntryForm', visibility) ||
       stand(main, 'signos vitales') || titledCard('signos vitales');
     const alerts = surface(main, '#alertEntrySection', visibility) ||
@@ -283,16 +292,46 @@
       surface(main, '#nutritionOrder.MuiCard-root,#nutritionOrder.MuiPaper-root', visibility) ||
       stand(main, 'regimen') || titledCard('regimen');
     const requests = ['exam', 'surgery'].map(kind => surface(main, '[data-hhr-empty-request="' + kind + '"]', visibility)).filter(Boolean);
-    const nodes = [note, handoff, vitals, alerts, rest, diet, ...requests].filter(Boolean);
+    const diagnosisSection = surface(main, '#diagnosisEntrySection', visibility);
+    // An explicit empty message keeps the diagnosis slot. Never infer it from a missing table.
+    const diagnosis = diagnosisSection && globalThis.HhrEloisaMap.diagnosisTableOf(diagnosisSection) ? diagnosisSection :
+      surface(main, '[data-hhr-diagnosis-empty]', visibility) || (!diagnosisSection && stand(main, 'diagnostico'));
+    // Signs without a measurement are an empty section: they read under «Sin datos», not as the band of signs.
+    const signsEmpty = Boolean(vitals && (vitals.matches('[data-hhr-reading="status-card"]') ||
+      vitals.querySelector(':scope > [data-hhr-reading="status-card"]')));
+    const activeVitals = signsEmpty ? null : vitals;
+    if (!handoff && !activeVitals && !alerts) return marks;
+    const fallbackPeers = [alerts, vitals, rest, diet, diagnosis, ...requests].filter(Boolean);
+    const nodes = [note, handoff, ...fallbackPeers].filter(Boolean);
+    const topSlot = slot => (slot.bridges.length ? slot.bridges.at(-1) : slot.item);
     // Find the smallest shared native grid that can expose these cards. An
     // optional section inside a different view cannot invalidate a usable grid.
     let frame, left, right, score = 0;
     for (let grid = note.parentElement.closest('.MuiGrid-container'); grid && main.contains(grid);
          grid = grid.parentElement.closest('.MuiGrid-container')) {
-      if (!grid.contains(handoff)) continue;
-      const noteSlot = placement(note, grid, hidden), handoffSlot = placement(handoff, grid, hidden);
-      if (!noteSlot || !handoffSlot || noteSlot.item === handoffSlot.item) continue;
       if (grid.querySelector('[data-hhr-ficha-sections],[role=tablist]:not(.hhr-evo-tabs)')) continue;
+      const noteSlot = placement(note, grid, hidden);
+      if (!noteSlot) continue;
+      let handoffSlot = null;
+      if (handoff) {
+        if (!grid.contains(handoff)) continue;
+        handoffSlot = placement(handoff, grid, hidden);
+        if (!handoffSlot || noteSlot.item === handoffSlot.item) continue;
+      } else {
+        const noteTop = topSlot(noteSlot);
+        const sideAnchor = [activeVitals, alerts].some(anchor => {
+          const slot = anchor && grid.contains(anchor) ? placement(anchor, grid, hidden) : null;
+          return Boolean(slot && topSlot(slot) !== noteTop);
+        });
+        if (!sideAnchor) continue;
+        const distinctPeers = new Set();
+        for (const peer of fallbackPeers) {
+          if (!grid.contains(peer)) continue;
+          const slot = placement(peer, grid, hidden);
+          if (slot && topSlot(slot) !== noteTop) distinctPeers.add(topSlot(slot));
+        }
+        if (distinctPeers.size < 2) continue;
+      }
       const count = nodes.filter(node => grid.contains(node)).length;
       if (count > score) {
         frame = grid; left = noteSlot; right = handoffSlot; score = count;
@@ -306,10 +345,9 @@
       marks.set(slot.item, role);
     }
     marks.set(frame, 'frame');
-    markSlot(left, 'note'); markSlot(right, 'handoff');
-    // Signs without a measurement are an empty section: they read under «Sin datos», not as the band of signs.
-    const signsEmpty = vitals?.matches('[data-hhr-reading="status-card"]') || vitals?.querySelector(':scope > [data-hhr-reading="status-card"]');
-    const signs = !signsEmpty && placement(vitals, frame, hidden), notices = placement(alerts, frame, hidden);
+    markSlot(left, 'note');
+    if (right) markSlot(right, 'handoff');
+    const signs = activeVitals && placement(activeVitals, frame, hidden), notices = placement(alerts, frame, hidden);
     if (signs) markSlot(signs, 'vitals');
     if (notices) markSlot(notices, 'alerts');
     if (signs || notices) {
@@ -358,11 +396,7 @@
       if (slot) markSlot(slot, 'empty-request');
     }
     if (signs || notices) {
-      // An explicit empty message keeps the diagnosis slot. Never infer it from a missing table.
-      const diagnosis = surface(main, '#diagnosisEntrySection', visibility);
-      const reason = diagnosis && globalThis.HhrEloisaMap.diagnosisTableOf(diagnosis) ? diagnosis :
-        surface(main, '[data-hhr-diagnosis-empty]', visibility) || (!diagnosis && stand(main, 'diagnostico'));
-      const slot = placement(reason, frame, hidden);
+      const slot = placement(diagnosis, frame, hidden);
       if (slot && !slot.bridges.length) markSlot(slot, 'diagnosis');
       const printing = printLine(frame, marks, visibility);
       if (printing) marks.set(printing, 'print');
@@ -471,7 +505,7 @@
     const directChildren = [...round.children];
     const noteIdx = directChildren.findIndex(el => el.getAttribute(attribute) === 'note');
     const handoffIdx = directChildren.findIndex(el => el.getAttribute(attribute) === 'handoff');
-    const leadStop = noteIdx >= 0 && handoffIdx >= 0 ? Math.min(noteIdx, handoffIdx) : -1;
+    const leadStop = noteIdx >= 0 && handoffIdx >= 0 ? Math.min(noteIdx, handoffIdx) : noteIdx;
     for (let i = 0; i < directChildren.length; i += 1) {
       const child = directChildren[i];
       const role = child.getAttribute(attribute);

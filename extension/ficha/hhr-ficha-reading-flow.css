@@ -11,6 +11,12 @@
       content:''; position:absolute; inset-block:0; inset-inline-end:-1px;
       border-inline-end:1px solid var(--hhr-round-edge); pointer-events:none;
     }
+    &:not([data-hhr-round-holds~="handoff"],[data-hhr-round-holds~="alerts"]) {
+      &:not([data-hhr-round-clinical][data-hhr-round-holds~="vitals"]) > [data-hhr-round="note"]::before { display:none; }
+      @media (max-width:1151.98px) {
+        > [data-hhr-round="note"]::before { display:none; }
+      }
+    }
     #evolution, #shiftChangeObservation, #alertEntrySection > .MuiCard-root, #alertEntries { --hhr-round-card-outline:0; }
     #evolution.MuiCard-root { border-inline-start-color:transparent; }
   }

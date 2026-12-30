@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.962
+
+- **Continuidad del estilo Compacto al recargar el Resumen sin Entrega de turno ni Alertas (`DEC-196`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):**
+  - **Reconocimiento resiliente del marco de ronda (`ficha/hhr-ficha-round-map.js`, `ficha/hhr-ficha-round-layout.js`, `contratos/eloisa-map.js`, `contratos/eloisa-map-main.js`):** cuando Eloísa recarga un Resumen (p. ej. tras actualizar un diagnóstico a *Descartado* y confirmar) sin montar `Observaciones de entrega de turno` y/o `Alertas`, el mapeo conserva `[data-hhr-round="frame"]` siempre que `Evolución` comparta la grilla nativa con un ancla de escritorio (`Signos vitales` o `Alertas`) y al menos dos secciones reconocidas distintas — manteniendo fallo cerrado si falta `Evolución` o existen duplicados ambiguos —, reconoce tarjetas `.MuiPaper-root` de MUI 7/9 sin `.MuiCard-root` con cero lecturas extra de layout y protege `stacks`/`beside` para evitar `undefined`/`NaNpx` mientras permite incorporar tardíamente `Alertas` o `Entrega de turno`.
+  - **Reequilibrio visual de columnas y bordes sin huecos (`ficha/hhr-ficha-round-layout.css`, `ficha/hhr-ficha-evolution-stack.css`, `ficha/hhr-ficha-reading-flow.css`):** agrega `handoff` a `data-hhr-round-holds`; sin `Entrega de turno`, `Alertas` sube al tope derecho sin doble borde superior; sin `Entrega de turno` ni `Alertas`, el modo clínico cubre las 12 columnas con `Evolución (8/12) | Signos vitales (4/12)` (sin hueco derecho ni borde doble) y el modo tradicional expande `Evolución` a ancho completo sin costura residual ni el aviso falso «La vista Compacta no reconoció el Resumen».
+
 ## 0.48.961
 
 - **Botón discreto `←` en la cabecera de ficha para volver a la lista de origen (`DEC-195`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):**
