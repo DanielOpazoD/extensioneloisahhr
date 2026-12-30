@@ -159,9 +159,17 @@
         inset-block-start:0; border-color:var(--hhr-ficha-button-line);
         legend { display:none; }
       }
+      > .MuiInputLabel-root ~ :is(.MuiInputBase-root,.MuiPickersInputBase-root).Mui-error .MuiOutlinedInput-notchedOutline,
+      > .MuiInputLabel-root ~ :is(.MuiInputBase-root,.MuiPickersInputBase-root).Mui-error .MuiPickersOutlinedInput-notchedOutline {
+        border-color:var(--hhr-ficha-alarm);
+      }
     }
     .MuiOutlinedInput-notchedOutline, .MuiPickersOutlinedInput-notchedOutline {
       border-color:var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius);
+    }
+    :is(.MuiInputBase-root,.MuiPickersInputBase-root).Mui-error .MuiOutlinedInput-notchedOutline,
+    :is(.MuiInputBase-root,.MuiPickersInputBase-root).Mui-error .MuiPickersOutlinedInput-notchedOutline {
+      border-color:var(--hhr-ficha-alarm);
     }
     .MuiInputBase-root, .MuiPickersInputBase-root {
       min-inline-size:0; border-radius:var(--hhr-ficha-button-radius); color:var(--hhr-ficha-ink); font-family:var(--hhr-ficha-sans);
@@ -183,9 +191,15 @@
     [data-hhr-dialog-part="anthropometry"] .MuiFormControl-root > .MuiInputBase-root.Mui-disabled {
       background:var(--hhr-ficha-surface);
     }
+    .MuiOutlinedInput-root:focus-within, .MuiPickersOutlinedInput-root:focus-within {
+      > .MuiOutlinedInput-input:focus-visible, > .MuiSelect-select:focus-visible,
+      > .MuiPickersInputBase-sectionsContainer:focus-visible { outline:none; }
+    }
     .MuiOutlinedInput-root:not(.Mui-error):focus-within, .MuiPickersOutlinedInput-root:not(.Mui-error):focus-within {
       .MuiOutlinedInput-notchedOutline, .MuiPickersOutlinedInput-notchedOutline { border:2px solid var(--hhr-ficha-focus); }
-      > .MuiOutlinedInput-input:focus-visible, > .MuiPickersInputBase-sectionsContainer:focus-visible { outline:none; }
+    }
+    .MuiOutlinedInput-root.Mui-error:focus-within, .MuiPickersOutlinedInput-root.Mui-error:focus-within {
+      .MuiOutlinedInput-notchedOutline, .MuiPickersOutlinedInput-notchedOutline { border:2px solid var(--hhr-ficha-alarm); }
     }
     .MuiInputLabel-root { color:var(--hhr-ficha-ink-soft); font-family:var(--hhr-ficha-sans); &.Mui-focused { color:var(--hhr-ficha-action); } }
     .MuiFormLabel-root:not(.MuiInputLabel-root) {
@@ -455,8 +469,9 @@
     [data-hhr-signature="modified"] + [data-hhr-signature="unchanged"] { margin-block-start:8px; }
     [data-hhr-signature="content"] > [data-hhr-signature="empty"] { display:none; }
     [data-hhr-signature="modified"] {
-      box-sizing:border-box; padding:8px 10px; border-inline-start:3px solid var(--hhr-ficha-accent);
-      border-radius:var(--hhr-ficha-button-radius); background:var(--hhr-ficha-band);
+      box-sizing:border-box; padding:8px 10px 8px 13px;
+      border-radius:2px var(--hhr-ficha-button-radius) var(--hhr-ficha-button-radius) 2px;
+      background:var(--hhr-ficha-band); box-shadow:inset 3px 0 0 var(--hhr-ficha-accent);
     }
     [data-hhr-signature="label"] {
       inline-size:auto; max-inline-size:none; color:var(--hhr-ficha-action);

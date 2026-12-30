@@ -733,7 +733,11 @@ it('una fecha de una tabla dice hace cuánto, con la fecha al pasar el mouse; le
   main.innerHTML = '<section id="diagnosisTestEntrySection"><table><thead><tr><th>Fecha solicitud</th></tr></thead><tbody>' +
     dates.map(date => '<tr><td><span>' + date + '</span></td></tr>').join('') + '</tbody></table></section>' +
     '<section id="allergyEntrySection"><table><thead><tr><th>Fecha detección</th></tr></thead><tbody>' +
-    '<tr><td><p class="MuiTypography-root">20-11-2026</p></td></tr></tbody></table></section>';
+    '<tr><td><p class="MuiTypography-root">20-11-2026</p></td></tr></tbody></table></section>' +
+    '<section id="invasiveDeviceEntrySection"><table><thead><tr><th>Fecha caducidad</th></tr></thead><tbody>' +
+    '<tr><td><span class="MuiTypography-caption">29-11-2026</span></td></tr></tbody></table></section>' +
+    '<div data-hhr-reading="order-validator"><span class="MuiTypography-root">Médico validador:</span>' +
+    '<span class="MuiTypography-root">   </span></div>';
   document.body.append(main);
   const labels = globalThis.HhrFichaReadingLabels.create();
   try {
@@ -744,6 +748,13 @@ it('una fecha de una tabla dice hace cuánto, con la fecha al pasar el mouse; le
     const allergyDate = main.querySelector('#allergyEntrySection tbody p');
     expect(allergyDate.hasAttribute('data-hhr-figure')).toBe(true);
     expect(allergyDate.getAttribute('data-hhr-date-age')).toBeNull();
+    // DEC-198: Dispositivos invasivos conserva fecha exacta y el validador solo-espacios marca estado vacío.
+    const deviceDate = main.querySelector('#invasiveDeviceEntrySection tbody span');
+    expect(deviceDate.hasAttribute('data-hhr-figure')).toBe(true);
+    expect(deviceDate.getAttribute('data-hhr-date-age')).toBeNull();
+    const validator = main.querySelector('[data-hhr-reading="order-validator"]');
+    expect(validator.hasAttribute('data-hhr-validator-empty')).toBe(true);
+    expect(validator.getAttribute('data-hhr-state')).toBe('attention');
     labels.clear();
     expect(main.querySelector('[data-hhr-date-age],[title]')).toBeNull();
   } finally {

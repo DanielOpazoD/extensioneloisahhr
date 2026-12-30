@@ -458,7 +458,7 @@
         for (const table of main.querySelectorAll('table')) {
           if (table.closest('dialog,[role=dialog],#hhr-prescription-print-modal') || !table.closest('[id$="EntrySection"]')) continue;
           const procedures = table.closest('#procedureEntrySection'), diagnosis = table.closest('#diagnosisEntrySection');
-          const allergy = table.closest('#allergyEntrySection,#ramEntrySection');
+          const exactDates = table.closest('#allergyEntrySection,#ramEntrySection,#invasiveDeviceEntrySection');
           const heads = [...(table.tHead?.rows[0]?.cells || [])];
           const columns = heads.flatMap((cell, at) => /^estado(?: orden)?$/i.test(cell.textContent.trim()) ? [at] : []);
           // Solicitud de examen keeps «Estado Orden» instead of the duplicate «Estado».
@@ -486,8 +486,8 @@
             const figures = leaf.children.length ? '' : leaf.textContent.trim();
             if (!FIGURE_NAME.test(figures)) continue;
             label(leaf, 'data-hhr-figure', '');
-            // DEC-007 / DEC-197: diagnoses and allergy/RAM detection dates keep their exact date.
-            const said = diagnosis || allergy ? diagnosisDate(figures) : dateAge(figures);
+            // DEC-007 / DEC-197 / DEC-198: diagnoses, allergies/RAM and invasive devices keep their exact date.
+            const said = diagnosis || exactDates ? diagnosisDate(figures) : dateAge(figures);
             if (!said || said === figures) continue;
             label(leaf, 'data-hhr-date-age', said);
             if (!source(leaf, 'title')) label(leaf, 'title', figures);
@@ -514,7 +514,7 @@
         // Fármacos without a validation says «Tratamiento sin validar» (hhr-ficha-themes.css): a state that asks for attention.
         for (const line of main.querySelectorAll('[data-hhr-reading="order-validator"]')) {
           const value = line.lastElementChild;
-          if (value?.matches('.MuiTypography-root:empty')) label(line, 'data-hhr-validator-empty', '');
+          if (value?.matches('.MuiTypography-root') && !value.textContent.trim()) label(line, 'data-hhr-validator-empty', '');
           if (line.children.length <= 1 || !value || value.textContent.trim()) continue;
           label(line, 'data-hhr-state', 'attention');
           const validate = line.closest('[data-hhr-reading="orders"]')?.querySelector('[data-hhr-reading="order-validate"]');

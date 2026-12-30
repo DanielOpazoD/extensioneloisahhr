@@ -500,8 +500,8 @@ html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
       &:focus-visible { outline:2px solid currentColor; outline-offset:-2px; }
       svg { width:20px; height:20px; }
     }
-    [data-hhr-worklist-filterbar] .MuiInputBase-root:is(:hover,.Mui-focused) .MuiOutlinedInput-notchedOutline {
-      border-color:var(--hhr-ficha-accent);
+    [data-hhr-worklist-filterbar] .MuiInputBase-root:hover:not(:focus-within,.Mui-focused,.Mui-error) .MuiOutlinedInput-notchedOutline {
+      border-color:var(--hhr-ficha-button-line-hover);
     }
     [data-hhr-worklist-surface], [data-hhr-worklist-empty] {
       box-sizing:border-box; background:var(--hhr-ficha-surface); border:1px solid var(--hhr-ficha-line);

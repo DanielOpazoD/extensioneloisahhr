@@ -455,7 +455,7 @@
     tbody tr > td { padding-block:5px; color:var(--hhr-ficha-ink); }
     tbody tr:not([data-hhr-balance-total]):is(:hover,:focus-within) > td { background-color:var(--hhr-ficha-rail); }
     th[data-hhr-balance-num], td[data-hhr-balance-num] { text-align:end; white-space:nowrap; font-variant-numeric:tabular-nums; }
-    th[data-hhr-balance-date], td[data-hhr-balance-date] {
+    th[data-hhr-balance-date], td[data-hhr-balance-date]:not([data-hhr-date-age],[data-hhr-balance-stamp]) {
       font-variant-numeric:tabular-nums;
       color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-meta); white-space:nowrap;
     }

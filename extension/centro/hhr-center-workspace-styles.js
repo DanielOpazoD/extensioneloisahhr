@@ -3,7 +3,7 @@
   'use strict';
   const css = `
     html[data-hhr-center-docked] { padding-right: var(--hhr-center-reserved); box-sizing: border-box; }
-    html[data-hhr-center-docked] .MuiAppBar-root { width: calc(100% - var(--hhr-center-reserved)); }
+    html[data-hhr-center-docked] .MuiAppBar-root { left: 0; right: auto; width: calc(100% - var(--hhr-center-reserved)); }
     #hhr-prescription-print-modal[data-panel-mode] { pointer-events: none; }
     #hhr-prescription-print-modal[data-panel-mode] .hhr-center-dialog,
     #hhr-prescription-print-modal[data-panel-mode] .hhr-rx-backdrop { pointer-events: auto; }
@@ -431,7 +431,7 @@
     /* The shell and main retain their event/DOM scopes. Their children share the layout grid
        so every module's own toolbar sits between the logo and the window controls. */
     #hhr-prescription-print-modal .hhr-center-layout {
-      flex: 1; min-height: 0; display: grid; grid-template-columns: 34px 58px minmax(0,1fr) auto;
+      flex: 1; min-height: 0; display: grid; grid-template-columns: 34px 58px minmax(0,1fr) minmax(44px, auto);
       grid-template-rows: [toolbar] auto [patient] auto [navigation] auto [format] auto [content] minmax(0,1fr) [footer] auto;
     }
     #hhr-prescription-print-modal .hhr-center-layout :is(.hhr-center-shell,.hhr-center-main) { display: contents; }
@@ -454,7 +454,7 @@
     }
     #hhr-prescription-print-modal[data-route-stale="true"] .hhr-center-layout .hhr-center-toolbar { visibility: hidden; }
     @container hhr-center (max-width: 760px) {
-      #hhr-prescription-print-modal .hhr-center-layout { grid-template-columns: 34px auto minmax(0,1fr) auto; }
+      #hhr-prescription-print-modal .hhr-center-layout { grid-template-columns: 34px auto minmax(0,1fr) minmax(44px, auto); }
       #hhr-prescription-print-modal .hhr-center-header { background: var(--hhr-surface); }
       #hhr-prescription-print-modal .hhr-center-header img { grid-column: 1; justify-self: end; }
       #hhr-prescription-print-modal .hhr-center-layout .hhr-center-main > .hhr-center-toolbar {

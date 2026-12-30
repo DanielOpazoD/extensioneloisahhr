@@ -266,7 +266,7 @@
         max-height: calc(100vh - 28px); margin: 14px auto; border-radius: 8px;
       }
       #hhr-prescription-print-modal[data-active-module="home"] .hhr-center-dialog {
-        width: min(980px, calc(100vw - 28px)); height: min(410px, calc(100vh - 28px));
+        width: min(980px, calc(100vw - 28px)); height: min(510px, calc(100vh - 28px));
       }
       #hhr-prescription-print-modal .hhr-center-layout { display: flex; flex: 1; flex-direction: column; min-height: 0; }
       #hhr-prescription-print-modal .hhr-center-header {
@@ -398,7 +398,7 @@
       #hhr-prescription-print-modal .hhr-center-shell { display: grid; grid-template-columns: 92px minmax(0,1fr); min-height: 0; flex: 1; }
       #hhr-prescription-print-modal .hhr-center-nav {
         padding: 8px 6px; border-right: 1px solid ${r.lineSoft}; background: ${r.rail}; display: flex;
-        flex-direction: column; gap: 2px;
+        flex-direction: column; gap: 2px; overflow-y: auto; scrollbar-width: thin;
       }
       #hhr-prescription-print-modal .hhr-center-nav-session {
         margin-top: auto; min-height: 50px; border-top: 1px solid ${r.lineSoft}; border-radius: 0;
@@ -426,7 +426,7 @@
       }
       #hhr-prescription-print-modal .hhr-center-toolbar {
         display: flex; flex-wrap: wrap; flex-shrink: 0; box-sizing: border-box; align-items: center; gap: 12px 16px; min-height: 64px;
-        padding: 12px clamp(20px,1.8vw,28px); border-bottom: 1px solid ${r.lineSoft};
+        padding: 12px 48px 12px clamp(20px,1.8vw,28px); border-bottom: 1px solid ${r.lineSoft};
       }
       #hhr-prescription-print-modal .hhr-center-toolbar-actions {
         display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 12px; margin-left: auto;
