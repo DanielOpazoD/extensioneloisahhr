@@ -56,11 +56,15 @@
     return name && name !== 'resumen' ? name : '';
   };
   const clearRememberedTab = () => { try { sessionStorage.removeItem(TAB_KEY); } catch { /* ignore */ } };
-  const rememberActiveChartTab = fromEnc => {
+  const targetEncOfHref = href => String(globalThis.HhrEloisaMap?.positiveEpisodeOf?.(href) || '');
+  const rememberActiveChartTab = (fromEnc, toEnc = '') => {
     const tab = readActiveChartTab();
     if (!tab) { clearRememberedTab(); return ''; }
-    try { sessionStorage.setItem(TAB_KEY, JSON.stringify({ tab, fromEnc: String(fromEnc || ''), at: Date.now() })); }
-    catch { /* ignore */ }
+    try {
+      sessionStorage.setItem(TAB_KEY, JSON.stringify({
+        tab, fromEnc: String(fromEnc || ''), toEnc: String(toEnc || ''), at: Date.now(),
+      }));
+    } catch { /* ignore */ }
     return tab;
   };
   const peekRememberedTab = encId => {
@@ -72,7 +76,10 @@
         clearRememberedTab();
         return null;
       }
-      return String(parsed.fromEnc || '') === String(encId || '') ? null : parsed;
+      const target = String(encId || '');
+      if (String(parsed.fromEnc || '') === target) return null;
+      if (parsed.toEnc && String(parsed.toEnc) !== target) return null;
+      return parsed;
     } catch { clearRememberedTab(); return null; }
   };
 
@@ -162,15 +169,19 @@
         return true;
       };
       if (trySelect()) return;
+      const stops = [];
       const scope = document.body || document.documentElement;
       const hub = globalThis.HhrDomObserverHub;
       if (scope && hub?.watchElement) {
-        tabWatchStop = hub.watchElement(scope, trySelect, { childList: true, subtree: true, coalesce: 'microtask' });
+        stops.push(hub.watchElement(scope, trySelect, { childList: true, subtree: true, coalesce: 'microtask' }));
+        if (hub.watchRootAttribute) stops.push(hub.watchRootAttribute('data-hhr-ficha-loading', trySelect));
       } else if (scope && typeof MutationObserver === 'function') {
         const obs = new MutationObserver(() => { trySelect(); });
         obs.observe(scope, { childList: true, subtree: true });
-        tabWatchStop = () => obs.disconnect();
+        obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-hhr-ficha-loading'] });
+        stops.push(() => obs.disconnect());
       }
+      if (stops.length) tabWatchStop = () => { while (stops.length) stops.pop()(); };
       tabRestoreTimer = setTimeout(() => {
         tabRestoreTimer = 0;
         clearRememberedTab();
@@ -275,7 +286,7 @@
           navigate(href);
           return;
         }
-        const tab = rememberActiveChartTab(current);
+        const tab = rememberActiveChartTab(current, targetEncOfHref(href));
         if (tab) navigate(href, { tab });
         else navigate(href);
       });
@@ -302,7 +313,7 @@
         navigate(href);
         return true;
       }
-      const tab = rememberActiveChartTab(current);
+      const tab = rememberActiveChartTab(current, targetEncOfHref(href));
       if (tab) navigate(href, { tab });
       else navigate(href);
       return true;

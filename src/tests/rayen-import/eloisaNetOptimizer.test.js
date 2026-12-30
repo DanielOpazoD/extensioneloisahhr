@@ -623,4 +623,138 @@ describe('serialización sync -> entrySummary y guarda anti-vacío en warm-up (D
     await writePromise;
     expect(opt.stats().warmEntries).toBe(0);
   });
+
+  it('valida respuestas warm promovidas en vuelo y reintenta en vivo ante vacíos, 204, 500 o error especulativo (DEC-202)', async () => {
+    const authHeaders = { Authorization: 'HSP tok-dec202-warm', Accept: 'application/json' };
+    const medUrl = `${BACK}/api/encounter/entrySummary/medicationRequestEntry/501/2/20`;
+    const freeUrl = `${BACK}/api/encounter/entrySummary/freeIndicationEntry/501/2/20`;
+
+    // 1. Warm en vuelo devuelve {"data":[],"total":0} mientras React ya espera: debe caer a lectura autoritativa.
+    const emptyGate = deferred();
+    let medCalls = 0;
+    const nativeFetch = vi.fn(url => {
+      const s = String(url);
+      if (s.includes('/patientHeaderData/')) return Promise.resolve(jsonResponse({ patID: 1 }));
+      if (s === medUrl) {
+        medCalls += 1;
+        return medCalls === 1 ? emptyGate.promise : Promise.resolve(jsonResponse([{ id: 10, drug: 'Omeprazol' }]));
+      }
+      if (s === freeUrl) {
+        return Promise.resolve(jsonResponse([{ id: 20, text: 'Régimen liviano' }]));
+      }
+      return Promise.resolve(jsonResponse({ ok: true }));
+    });
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname: '/dashboard/encounter-list/501' }),
+    });
+    await opt.fetch(`${BACK}/api/encounter/patientHeaderData/501/false`, { headers: authHeaders });
+
+    expect(opt.warm(medUrl, { tag: '501' })).toBe(true);
+    const medPromise = opt.fetch(medUrl, { headers: authHeaders });
+    emptyGate.resolve(jsonResponse({ data: [], total: 0 }));
+    const medRes = await medPromise;
+    expect(medCalls).toBe(2);
+    expect(await medRes.json()).toEqual([{ id: 10, drug: 'Omeprazol' }]);
+    expect(opt.stats().warmedHits).toBe(0);
+
+    // 2. Casos adicionales de warm en vuelo degradado: [ ], JSON malformado, 204, 500 y rechazo especulativo.
+    const badPayloads = [
+      () => new Response('[ ]', { status: 200, headers: { 'content-type': 'application/json' } }),
+      () => new Response('{"isSuccess":true,"medications":[],"totalCount":0}', { status: 200, headers: { 'content-type': 'application/json' } }),
+      () => new Response('{truncado', { status: 200, headers: { 'content-type': 'application/json' } }),
+      () => new Response(null, { status: 204 }),
+      () => new Response('error', { status: 500 }),
+      () => Promise.reject(new DOMException('Abortado', 'AbortError')),
+    ];
+    for (const makeBad of badPayloads) {
+      const gate = deferred();
+      let calls = 0;
+      nativeFetch.mockImplementation(url => {
+        if (String(url) === freeUrl) {
+          calls += 1;
+          return calls === 1 ? gate.promise : Promise.resolve(jsonResponse([{ id: 21, text: 'Control signos' }]));
+        }
+        return Promise.resolve(jsonResponse({ ok: true }));
+      });
+      expect(opt.warm(freeUrl, { tag: '501' })).toBe(true);
+      const reader = opt.fetch(freeUrl, { headers: authHeaders });
+      const bad = makeBad();
+      if (typeof bad?.then === 'function') bad.catch(err => gate.reject(err));
+      else gate.resolve(bad);
+      const okRes = await reader;
+      expect(calls).toBe(2);
+      expect(await okRes.json()).toEqual([{ id: 21, text: 'Control signos' }]);
+    }
+  });
+
+  it('cede prioridad a GET reales esperando sync, separa pre-sync de post-sync y no aborta transición válida A -> B (DEC-202)', async () => {
+    const authHeaders = { Authorization: 'HSP tok-dec202-sync', Accept: 'application/json' };
+    let pathname = '/dashboard/encounter-list/100';
+    const syncGate = deferred();
+    const preSyncMedGate = deferred();
+    const headerBody = deferred();
+    let medCalls = 0;
+    const medUrl = `${BACK}/api/encounter/entrySummary/medicationRequestEntry/200/2/20`;
+    const headerUrl = `${BACK}/api/encounter/patientHeaderData/200/false`;
+    const nativeFetch = vi.fn(url => {
+      const s = String(url);
+      if (s.includes('/sync/200')) return syncGate.promise;
+      if (s === medUrl) {
+        medCalls += 1;
+        if (medCalls === 1) return preSyncMedGate.promise;
+        return Promise.resolve(jsonResponse([{ id: 99, drug: 'Amoxicilina' }]));
+      }
+      if (s === headerUrl) {
+        return Promise.resolve(Object.assign(jsonResponse({ ok: true }), { text: () => headerBody.promise }));
+      }
+      return Promise.resolve(jsonResponse({ ok: true }));
+    });
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname }),
+    });
+    await opt.fetch(`${BACK}/api/encounter/patientHeaderData/100/false`, { headers: authHeaders });
+
+    // 1. Streaming warm de B (200) reclamado mientras pathname aún está en A (100) NO debe abortarse al confirmar B (200).
+    expect(opt.warm(headerUrl, { tag: '200' })).toBe(true);
+    await Promise.resolve();
+    const headerRead = opt.fetch(headerUrl, { headers: authHeaders });
+    pathname = '/dashboard/encounter-list/200';
+    headerBody.resolve(JSON.stringify({ bedShortName: 'H2C1' }));
+    expect(await (await headerRead).json()).toEqual({ bedShortName: 'H2C1' });
+
+    // 2. GET pre-sync en vuelo se desacopla al iniciar sync/200; el GET post-sync espera y bloquea warm duplicado.
+    const stalePreSync = opt.fetch(medUrl, { headers: authHeaders });
+    expect(medCalls).toBe(1);
+    const syncReq = opt.fetch(`${BACK}/api/encounter/sync/200`, { headers: authHeaders });
+    const postSyncRead = opt.fetch(medUrl, { headers: authHeaders });
+    expect(opt.warm(medUrl, { tag: '200' })).toBe(false);
+    // Mientras postSyncRead espera al liberar sync, un warm disparado justo en el tick de sync ok también se bloquea.
+    let warmDuringSyncOk = null;
+    opt.onRequestEvent(ev => {
+      if (ev.phase === 'ok' && ev.kind === 'bypass' && ev.url?.pathname?.includes('/sync/200')) {
+        warmDuringSyncOk = opt.warm(medUrl, { tag: '200' });
+      }
+    });
+    syncGate.resolve(jsonResponse({ synced: true }));
+    await syncReq;
+    expect(warmDuringSyncOk).toBe(false);
+    const freshRes = await postSyncRead;
+    expect(medCalls).toBe(2);
+    expect(await freshRes.json()).toEqual([{ id: 99, drug: 'Amoxicilina' }]);
+    preSyncMedGate.resolve(jsonResponse([]));
+    expect(await (await stalePreSync).json()).toEqual([]);
+
+    // 3. Si el clínico navega A -> B -> C mientras una lectura de B espera sync/B, se aborta limpiamente al despertar.
+    const syncGateC = deferred();
+    nativeFetch.mockImplementation(url => String(url).includes('/sync/205') ? syncGateC.promise : Promise.resolve(jsonResponse([{ id: 1 }])));
+    pathname = '/dashboard/encounter-list/205';
+    const sync205 = opt.fetch(`${BACK}/api/encounter/sync/205`, { headers: authHeaders });
+    const doomedRead = opt.fetch(`${BACK}/api/encounter/entrySummary/freeIndicationEntry/205/2/20`, { headers: authHeaders });
+    pathname = '/dashboard/encounter-list/305';
+    syncGateC.resolve(jsonResponse({ synced: true }));
+    await sync205;
+    await expect(doomedRead).rejects.toMatchObject({ name: 'AbortError' });
+  });
 });

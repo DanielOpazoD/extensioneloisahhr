@@ -574,3 +574,54 @@ it('spaNavigate permite listas canónicas y rechaza orígenes externos fail-clos
   expect(bad).toBe(false);
   expect(posted).toHaveLength(1);
 });
+
+it('vincula la pestaña recordada al episodio destino y reacciona al levantarse data-hhr-ficha-loading (DEC-202)', async () => {
+  window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+  document.body.innerHTML = bar +
+    '<div role="tablist" id="reused-tabs"><button role="tab" aria-selected="false">Resumen</button><button role="tab" aria-selected="true">Historial</button></div>';
+  let onRootAttr = null;
+  const stopRoot = vi.fn(), stopEl = vi.fn();
+  vi.stubGlobal('HhrDomObserverHub', {
+    watchRootAttribute: (attr, cb) => {
+      if (attr === 'data-hhr-ficha-loading') { onRootAttr = cb; return stopRoot; }
+      return () => {};
+    },
+    watchBodyChildren: () => () => {},
+    watchElement: () => stopEl,
+  });
+  const navigate = vi.fn();
+  const picker = globalThis.HhrFichaPatientSwitcher.create({
+    readRoster: async () => ({ ok: true, patients: [{ encounterId: '101', name: 'A' }, { encounterId: '102', name: 'B' }] }),
+    navigate,
+  });
+  try {
+    picker.refresh('101');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, shiftKey: true, bubbles: true }));
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/dashboard/encounter-list/102', { tab: 'historial' }));
+
+    // Llegar a otro episodio no destinado (103) NO debe disparar cambio de pestaña.
+    window.history.replaceState(null, '', '/dashboard/encounter-list/103');
+    const otherClick = vi.fn();
+    document.querySelectorAll('[role="tab"]')[1].setAttribute('aria-selected', 'false');
+    document.querySelectorAll('[role="tab"]')[1].addEventListener('click', otherClick);
+    picker.refresh('103');
+    expect(otherClick).not.toHaveBeenCalled();
+
+    // Llegar al episodio destino (102) con tablist reutilizado y velo activo espera al retiro de data-hhr-ficha-loading.
+    window.history.replaceState(null, '', '/dashboard/encounter-list/102');
+    document.documentElement.setAttribute('data-hhr-ficha-loading', 'body');
+    picker.refresh('102');
+    expect(otherClick).not.toHaveBeenCalled();
+    expect(typeof onRootAttr).toBe('function');
+    document.documentElement.removeAttribute('data-hhr-ficha-loading');
+    onRootAttr();
+    expect(otherClick).toHaveBeenCalledOnce();
+    expect(stopRoot).toHaveBeenCalledOnce();
+    expect(stopEl).toHaveBeenCalledOnce();
+  } finally {
+    document.documentElement.removeAttribute('data-hhr-ficha-loading');
+    picker.clear();
+    sessionStorage.clear();
+    vi.unstubAllGlobals();
+  }
+});

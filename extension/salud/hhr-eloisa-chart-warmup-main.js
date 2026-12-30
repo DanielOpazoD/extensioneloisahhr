@@ -333,7 +333,9 @@
       const target = place ?? getLocation();
       const nextEnc = String(eloisaMap?.positiveEpisodeOf?.(target) || '');
       if (nextEnc) {
-        if (lastRouteKey !== 'chart:' + nextEnc) optimizer.armSyncGate?.(nextEnc);
+        if (lastRouteKey !== 'chart:' + nextEnc && syncCompletedForEnc !== nextEnc) {
+          optimizer.armSyncGate?.(nextEnc);
+        }
         lastRouteKey = 'chart:' + nextEnc;
         warmPreSync(nextEnc, { includeHeader: true });
         return;

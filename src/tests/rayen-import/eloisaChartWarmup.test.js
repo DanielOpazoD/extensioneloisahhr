@@ -821,4 +821,52 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
     })).toEqual({ handled: false, encId: '' });
     expect(push).not.toHaveBeenCalled();
   });
+
+  it('no re-arma syncGate si sync(B) ya completó antes de onRouteChange y bloquea fallback tardío tras A -> B -> C (DEC-202)', async () => {
+    let pathname = '/dashboard/encounter-list/100';
+    const authHeaders = { Authorization: 'HSP tok-dec202-route', Accept: 'application/json' };
+    const armSpy = vi.fn();
+    const nativeFetch = vi.fn(() => Promise.resolve(jsonResponse([{ id: 1 }])));
+    const baseOpt = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname }),
+    });
+    const opt = { ...baseOpt, armSyncGate: enc => { armSpy(enc); return baseOpt.armSyncGate(enc); } };
+    const warmup = warmupApi.createWarmup({
+      optimizer: opt,
+      eloisaMap,
+      getLocation: () => ({ origin: FRONT, pathname }),
+    });
+    await baseOpt.fetch(`${BACK}/api/encounter/patientHeaderData/100/false`, { headers: authHeaders });
+
+    // Precalentamiento por selector antes del commit SPA y sync/200 completando antes de onRouteChange.
+    warmup.warmPreSync('200', { includeHeader: true });
+    await baseOpt.fetch(`${BACK}/api/encounter/sync/200`, { headers: authHeaders });
+    expect(warmup.isSyncComplete('200')).toBe(true);
+    armSpy.mockClear();
+    pathname = '/dashboard/encounter-list/200';
+    warmup.onRouteChange('/dashboard/encounter-list/200');
+    expect(armSpy).not.toHaveBeenCalled();
+
+    // Cambio rápido A -> B -> C: un rechazo tardío de router.push(B) jamás debe llamar a location.assign(B).
+    const firstNav = deferred();
+    const assign = vi.fn();
+    const loc = { pathname: '/dashboard/encounter-list/100', assign };
+    warmupApi.attemptSpaNavigate({
+      href: '/dashboard/encounter-list/200',
+      eloisaMap,
+      router: { push: () => firstNav.promise },
+      locationObj: loc,
+    });
+    warmupApi.attemptSpaNavigate({
+      href: '/dashboard/encounter-list/300',
+      eloisaMap,
+      router: { push: () => Promise.resolve(true) },
+      locationObj: loc,
+    });
+    firstNav.reject(new Error('cancelled'));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(assign).not.toHaveBeenCalled();
+    warmup.stop();
+  });
 });

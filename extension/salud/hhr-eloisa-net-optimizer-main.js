@@ -10,10 +10,10 @@
 
   const {
     RAYEN_HOST_RE, FRONT_HOST, BACK_HOST, AUTH_ROUTE_RE, SYNC_ENC_PATH_RE, SYNC_WAIT_CAP_MS, STATIC_TTL_MS,
-    postSyncEncOf, isEmptySummaryWarm, waitSync, hashScope, readHeader, clonePlainHeaders, pickOption,
-    isJsonAccept, normalizeAcceptKey, normalizeCredsKey, isJsonContentType, ensureBackendPreconnect,
-    safeClone, buildCachedResponse, abortError, classifyRequest, buildSharedFetchArgs, buildJsonMeta,
-    emptyMetrics, addListener, createStaticStorage,
+    postSyncEncOf, targetEncOf, routeStillMatches, isSummaryWarmPath, isEmptySummaryWarm, waitSync, hashScope,
+    readHeader, clonePlainHeaders, pickOption, isJsonAccept, normalizeAcceptKey, normalizeCredsKey,
+    isJsonContentType, ensureBackendPreconnect, safeClone, buildCachedResponse, abortError, classifyRequest,
+    buildSharedFetchArgs, buildJsonMeta, emptyMetrics, addListener, createStaticStorage,
   } = globalThis.HhrSummaryRead.net;
   const ORIGINAL_FLAG = 'hhr-eloisa-original';
   const SESSION_TTL_MS = 4_000;
@@ -35,10 +35,15 @@
     AbortControllerCtor = globalThis.AbortController, isDisabled = null,
   }) {
     const inFlight = new Map(), memoryStatic = new Map(), memoryQuota = new Map(), warmBuffer = new Map(), inFlightSync = new Map();
-    const writeListeners = new Set(), requestListeners = new Set();
+    const waitingOnSync = new Map(), writeListeners = new Set(), requestListeners = new Set();
     let sessionCache = null, currentAuthScope = '', lastBackRequest = null;
     let sessionEpoch = 0, cacheEpoch = 0, quotaEpoch = 0;
     const metrics = emptyMetrics();
+    const trackSyncWaiter = (flightKey, delta) => {
+      const next = (waitingOnSync.get(flightKey) || 0) + delta;
+      if (next > 0) waitingOnSync.set(flightKey, next);
+      else waitingOnSync.delete(flightKey);
+    };
 
     const emitRequestEvent = event => { for (const fn of requestListeners) { try { fn(event); } catch { /* ignore */ } } };
     const checkDisabled = () => (typeof isDisabled === 'function' ? Boolean(isDisabled()) : (() => {
@@ -79,28 +84,46 @@
       }
       quotaEpoch += 1; memoryQuota.clear(); clearWarm();
     };
-    const releaseSyncGates = () => { for (const gate of inFlightSync.values()) gate.release(); inFlightSync.clear(); };
-    const abortWarmForEnc = encId => {
+    const releaseSyncGates = () => { for (const gate of inFlightSync.values()) gate.forceRelease(); inFlightSync.clear(); };
+    const detachPreSyncForEnc = encId => {
       for (const [key, item] of [...warmBuffer.entries()]) if (item.postSyncEnc === encId) deleteWarmSlot(key, true);
-      for (const [key, entry] of inFlight.entries()) {
-        if (entry.warmOnly && entry.postSyncEnc === encId) { inFlight.delete(key); try { entry.controller?.abort(); } catch { /* ignore */ } }
+      for (const [key, entry] of [...inFlight.entries()]) {
+        if (entry.postSyncEnc !== encId) continue;
+        if (entry.warmOnly) { inFlight.delete(key); try { entry.controller?.abort(); } catch { /* ignore */ } }
+        else if (!entry.afterSync) inFlight.delete(key);
       }
     };
     const openSyncGate = (encId, started) => {
-      abortWarmForEnc(encId);
+      detachPreSyncForEnc(encId);
       const existing = inFlightSync.get(encId);
       if (existing) {
-        if (!existing.started) {
-          if (started) existing.started = true;
+        if (started) {
+          existing.started = true;
+          existing.activeCount += 1;
           clearTimeout(existing.timer);
-          existing.timer = setTimeout(existing.release, started ? SYNC_WAIT_CAP_MS : SYNC_ARM_CAP_MS);
+          existing.timer = setTimeout(existing.forceRelease, SYNC_WAIT_CAP_MS);
+        } else if (!existing.started) {
+          clearTimeout(existing.timer);
+          existing.timer = setTimeout(existing.forceRelease, SYNC_ARM_CAP_MS);
         }
         return existing;
       }
       let resolveGate;
-      const gate = { promise: new Promise(r => { resolveGate = r; }), started, timer: 0, release: () => {} };
-      gate.release = () => { clearTimeout(gate.timer); if (inFlightSync.get(encId) === gate) inFlightSync.delete(encId); resolveGate(); };
-      gate.timer = setTimeout(gate.release, started ? SYNC_WAIT_CAP_MS : SYNC_ARM_CAP_MS);
+      const gate = {
+        promise: new Promise(r => { resolveGate = r; }),
+        started, activeCount: started ? 1 : 0, timer: 0, forceRelease: () => {}, release: () => {},
+      };
+      gate.forceRelease = () => {
+        clearTimeout(gate.timer);
+        gate.activeCount = 0;
+        if (inFlightSync.get(encId) === gate) inFlightSync.delete(encId);
+        resolveGate();
+      };
+      gate.release = () => {
+        if (gate.activeCount > 1) { gate.activeCount -= 1; return; }
+        gate.forceRelease();
+      };
+      gate.timer = setTimeout(gate.forceRelease, started ? SYNC_WAIT_CAP_MS : SYNC_ARM_CAP_MS);
       inFlightSync.set(encId, gate);
       return gate;
     };
@@ -221,9 +244,12 @@
       const sameSession = () => epoch === sessionEpoch && auth === currentAuthScope;
       const start = () => reader.start(nativeFetch, args, entry, current, getLocation, metrics, sameSession);
       if (!slot) return start();
-      const path = getLocation()?.pathname, expires = slot.savedAt + WARM_TTL_MS;
+      const path = String(getLocation()?.pathname || ''), expires = slot.savedAt + WARM_TTL_MS;
+      const slotTargetEnc = slot.targetEnc || slot.postSyncEnc || entry.targetEnc || '';
       return reader.waitForBody(slot, entry, expires - now()).then(text => {
-        if (!current() || !sameSession() || path !== getLocation()?.pathname) throw new DOMException('Lectura sustituida', 'AbortError');
+        if (!current() || !sameSession() || !routeStillMatches(path, slotTargetEnc, String(getLocation()?.pathname || ''))) {
+          throw new DOMException('Lectura sustituida', 'AbortError');
+        }
         entry.pendingWarm = false;
         if (!text || text.length > MAX_WARM_BYTES || now() >= expires || isEmptySummaryWarm(slot.pathname, text)) return start();
         entry.fromWarm = true;
@@ -232,7 +258,8 @@
       });
     };
     const denied = res => res?.status === 401 || res?.status === 403;
-    const coalesce = (flightKey, input, init, callerSignal, onFreshResponse, slot) => {
+    const permanentClientError = res => res?.status === 400 || res?.status === 404 || denied(res);
+    const coalesce = (flightKey, input, init, callerSignal, onFreshResponse, slot, meta = null) => {
       if (callerSignal?.aborted) return Promise.reject(abortError(callerSignal));
 
       let entry = inFlight.get(flightKey);
@@ -240,7 +267,10 @@
       if (!entry) {
         const sharedController = typeof AbortControllerCtor === 'function' ? new AbortControllerCtor() : null;
         const fetchArgs = buildSharedFetchArgs(input, init, sharedController?.signal || null, RequestCtor);
-        entry = { waiters: [], controller: sharedController };
+        entry = {
+          waiters: [], controller: sharedController,
+          postSyncEnc: meta?.postSyncEnc || '', afterSync: Boolean(meta?.afterSync), targetEnc: meta?.targetEnc || '',
+        };
         inFlight.set(flightKey, entry);
 
         const epoch = sessionEpoch;
@@ -264,14 +294,21 @@
             rejectWaiters(entry, error);
           }
         );
-      } else if (entry.warmOnly) {
+      } else if (entry.warmOnly || (entry.speculativeWarm && !entry.realReq)) {
         entry.warmOnly = false;
+        if (!entry.realReq) {
+          entry.realReq = {
+            input, init, onFreshResponse, epoch: sessionEpoch, scope: currentAuthScope,
+            path: String(getLocation()?.pathname || ''),
+            targetEnc: meta?.targetEnc || entry.targetEnc || entry.postSyncEnc || '',
+          };
+        }
       } else {
         metrics.coalesced += 1;
       }
 
       return new Promise((resolve, reject) => {
-        const waiter = { resolve, reject, settled: false, cleanup: () => {} };
+        const waiter = { resolve, reject, signal: callerSignal || null, settled: false, cleanup: () => {} };
         if (callerSignal && typeof callerSignal.addEventListener === 'function') {
           const onAbort = () => {
             if (waiter.settled) return;
@@ -288,6 +325,35 @@
         }
         entry.waiters.push(waiter);
       });
+    };
+
+    const fallbackSpeculativeWaiters = (flightKey, entry, fallbackError = null) => {
+      const activeWaiters = entry.waiters.filter(w => !w.settled);
+      if (!activeWaiters.length) return;
+      const req = entry.realReq;
+      const curPath = String(getLocation()?.pathname || '');
+      const canRetry = Boolean(
+        req && req.epoch === sessionEpoch && (!req.scope || !currentAuthScope || req.scope === currentAuthScope) &&
+        !AUTH_ROUTE_RE.test(curPath) && routeStillMatches(req.path, req.targetEnc, curPath)
+      );
+      if (!canRetry) {
+        rejectWaiters(entry, fallbackError || abortError(null));
+        return;
+      }
+      if (checkDisabled()) {
+        Promise.resolve(nativeFetch(req.input, req.init)).then(
+          res => settleWaiters(entry, res),
+          err => rejectWaiters(entry, err)
+        );
+        return;
+      }
+      const meta = { postSyncEnc: entry.postSyncEnc, afterSync: entry.afterSync, targetEnc: req.targetEnc };
+      for (const w of activeWaiters) {
+        w.settled = true;
+        w.cleanup();
+        if (w.signal?.aborted) { w.reject(abortError(w.signal)); continue; }
+        coalesce(flightKey, req.input, req.init, w.signal, req.onFreshResponse, null, meta).then(w.resolve, w.reject);
+      }
     };
 
     const setWarmBufferEntry = (flightKey, entry) => {
@@ -313,7 +379,7 @@
 
       const template = lastBackRequest;
       const flightKey = `get|${template.scope}|${classified.key}|${template.accept}|${template.creds}`;
-      if (inFlight.has(flightKey)) return false;
+      if (inFlight.has(flightKey) || waitingOnSync.has(flightKey)) return false;
       const existingWarm = warmBuffer.get(flightKey);
       if (existingWarm && now() - existingWarm.savedAt < WARM_TTL_MS) return false;
       if (existingWarm) deleteWarmSlot(flightKey, true);
@@ -324,7 +390,12 @@
       if (sharedController) init.signal = sharedController.signal;
 
       const epoch = sessionEpoch;
-      const entry = { waiters: [], controller: sharedController, warmOnly: true, tag, postSyncEnc, speculative: Boolean(speculative) };
+      const targetEnc = targetEncOf(classified.url) || postSyncEnc;
+      const isSummaryPath = isSummaryWarmPath(classified.url.pathname);
+      const entry = {
+        waiters: [], controller: sharedController, warmOnly: true, speculativeWarm: true,
+        tag, postSyncEnc, targetEnc, afterSync: Boolean(postSyncEnc), speculative: Boolean(speculative), realReq: null,
+      };
       inFlight.set(flightKey, entry);
       metrics.warmedLaunched += 1;
 
@@ -339,8 +410,32 @@
           const active = inFlight.get(flightKey) === entry;
           if (active) inFlight.delete(flightKey);
           if (epoch === sessionEpoch && denied(response)) clearAll();
-          if (settleWaiters(entry, response) > 0) {
-            if (epoch === sessionEpoch && response?.ok) {
+          if (entry.waiters.some(w => !w.settled)) {
+            if (permanentClientError(response)) { settleWaiters(entry, response); return; }
+            if (!response || !response.ok || response.status === 204 ||
+                (isSummaryPath && !isJsonContentType(response.headers))) {
+              fallbackSpeculativeWaiters(flightKey, entry);
+              return;
+            }
+            if (isSummaryPath && typeof response.text === 'function') {
+              const meta = buildJsonMeta(response, now());
+              response.text().then(
+                text => {
+                  if (isEmptySummaryWarm(classified.url.pathname, text)) {
+                    fallbackSpeculativeWaiters(flightKey, entry);
+                    return;
+                  }
+                  const verified = buildCachedResponse({ ...meta, body: text }, ResponseCtor);
+                  if (settleWaiters(entry, verified) > 0 && epoch === sessionEpoch) {
+                    metrics.warmedHits += 1;
+                    emitOkReadText(classified.url, verified, true);
+                  }
+                },
+                err => fallbackSpeculativeWaiters(flightKey, entry, err)
+              );
+              return;
+            }
+            if (settleWaiters(entry, response) > 0 && epoch === sessionEpoch && response?.ok) {
               metrics.warmedHits += 1;
               emitOkReadText(classified.url, response, true);
             }
@@ -348,7 +443,9 @@
           }
           if (!active || !response || !response.ok || response.status !== 200 ||
               !isJsonContentType(response.headers)) return;
-          const meta = buildJsonMeta(response, now(), { tag, postSyncEnc, speculative: entry.speculative, pathname: classified.url.pathname });
+          const meta = buildJsonMeta(response, now(), {
+            tag, postSyncEnc, targetEnc, speculative: entry.speculative, pathname: classified.url.pathname,
+          });
           const bodyPromise = typeof response.text === 'function' ? response.text() : null;
           if (!bodyPromise) return;
           const slot = { ...meta, pending: bodyPromise, controller: sharedController };
@@ -366,7 +463,7 @@
         },
         error => {
           if (inFlight.get(flightKey) === entry) inFlight.delete(flightKey);
-          rejectWaiters(entry, error);
+          fallbackSpeculativeWaiters(flightKey, entry, error);
         }
       );
       return true;
@@ -433,11 +530,18 @@
         const syncEnc = classified.url.hostname === BACK_HOST ? SYNC_ENC_PATH_RE.exec(classified.url.pathname)?.[1] : '';
         if (syncEnc) {
           const gate = openSyncGate(syncEnc, true);
-          Promise.resolve(pending).then(gate.release, gate.release);
+          Promise.resolve(pending).then(
+            res => {
+              gate.release();
+              if (epoch === sessionEpoch && res?.ok) emitRequestEvent({ phase: 'ok', kind: 'bypass', url: classified.url });
+            },
+            () => { gate.release(); }
+          );
+        } else {
+          Promise.resolve(pending).then(res => {
+            if (epoch === sessionEpoch && res?.ok) emitRequestEvent({ phase: 'ok', kind: 'bypass', url: classified.url });
+          }, () => {});
         }
-        Promise.resolve(pending).then(res => {
-          if (epoch === sessionEpoch && res?.ok) emitRequestEvent({ phase: 'ok', kind: 'bypass', url: classified.url });
-        }, () => {});
         return pending;
       }
 
@@ -486,11 +590,28 @@
       emitRequestEvent({ phase: 'start', kind: 'coalesce', url: classified.url });
       if (callerSignal?.aborted) return Promise.reject(abortError(callerSignal));
       const summaryEnc = postSyncEncOf(classified.url);
+      const targetEnc = targetEncOf(classified.url) || summaryEnc;
       const activeSync = summaryEnc ? inFlightSync.get(summaryEnc) : null;
       const onFreshCoalesce = (res, fromWarm = false) => { if (res?.ok) emitOkReadText(classified.url, res, fromWarm); };
       if (activeSync) {
         deleteWarmSlot(flightKey, true);
-        return waitSync(activeSync.promise, callerSignal).then(() => coalesce(flightKey, input, init, callerSignal, onFreshCoalesce, null));
+        const waitEpoch = sessionEpoch, waitScope = currentAuthScope;
+        const waitPath = String(getLocation()?.pathname || '');
+        trackSyncWaiter(flightKey, 1);
+        return waitSync(activeSync.promise, callerSignal)
+          .finally(() => trackSyncWaiter(flightKey, -1))
+          .then(() => {
+            if (callerSignal?.aborted) throw abortError(callerSignal);
+            const curPath = String(getLocation()?.pathname || '');
+            if (waitEpoch !== sessionEpoch || (waitScope && currentAuthScope && waitScope !== currentAuthScope) ||
+                !routeStillMatches(waitPath, summaryEnc, curPath)) {
+              throw abortError(callerSignal);
+            }
+            if (checkDisabled()) return nativeFetch(input, init);
+            return coalesce(flightKey, input, init, callerSignal, onFreshCoalesce, null, {
+              postSyncEnc: summaryEnc, afterSync: true, targetEnc: summaryEnc,
+            });
+          });
       }
       let slot = deleteWarmSlot(flightKey, false);
       if (slot) {
@@ -504,7 +625,9 @@
           return Promise.resolve(buildCachedResponse(slot, ResponseCtor));
         }
       }
-      return coalesce(flightKey, input, init, callerSignal, onFreshCoalesce, slot);
+      return coalesce(flightKey, input, init, callerSignal, onFreshCoalesce, slot, {
+        postSyncEnc: summaryEnc, afterSync: false, targetEnc,
+      });
     };
 
     const onWrite = addListener(writeListeners), onRequestEvent = addListener(requestListeners);
