@@ -8,6 +8,29 @@
     &:hover { text-decoration-style:solid; text-decoration-color:currentColor; }
     &:focus-visible { outline:2px solid #fff; outline-offset:2px; }
   }
+  html[data-hhr-ficha-theme="compact"] #menu-app-bar-element[data-hhr-patient-header]
+    > .MuiToolbar-root > a[data-hhr-worklist-back] {
+    display:inline-flex; align-items:center; justify-content:center; flex:none;
+    box-sizing:border-box; inline-size:var(--hhr-ficha-control-large, 32px);
+    block-size:var(--hhr-ficha-control-large, 32px);
+    margin:0 4px 0 -4px; padding:0; border-radius:var(--hhr-ficha-radius, 8px);
+    color:inherit; text-decoration:none; opacity:.92;
+    > svg { inline-size:1.125rem; block-size:1.125rem; }
+    &:hover { opacity:1; background:color-mix(in srgb, currentColor 16%, transparent); }
+    &:active { background:color-mix(in srgb, currentColor 24%, transparent); }
+    &:focus-visible { opacity:1; outline:2px solid currentColor; outline-offset:1px; }
+    @media (max-width:1120px) { align-self:start; margin-block-start:4px; }
+    @media (max-width:600px) {
+      inline-size:var(--hhr-ficha-control, 28px); block-size:var(--hhr-ficha-control, 28px);
+      margin:0;
+    }
+  }
+  @media (max-width:600px) {
+    html[data-hhr-ficha-theme="compact"] #menu-app-bar-element[data-hhr-patient-header]
+      > .MuiToolbar-root[data-hhr-has-worklist-back] {
+      grid-template-columns:auto auto minmax(0,1fr);
+    }
+  }
   html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-round-nav-host] {
     display:flex; flex-direction:row; align-items:center; gap:8px; min-inline-size:0; margin:0; padding:0;
     > p, > span, > div, > button { margin:0; }

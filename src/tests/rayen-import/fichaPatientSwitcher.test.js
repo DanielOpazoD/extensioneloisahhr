@@ -501,3 +501,76 @@ it('restaura la pestaña recordada reactivamente vía HhrDomObserverHub sin poll
     vi.unstubAllGlobals();
   }
 });
+
+it('muestra flecha volver a Lista médica o Gestión de cuidados según origen, respeta cambios sin firmar y se retira al salir (DEC-195)', () => {
+  window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+  document.body.innerHTML = bar;
+  const navigate = vi.fn();
+  const switcher = globalThis.HhrFichaPatientSwitcher.create({ readRoster: async () => ({ ok: true, patients: roster }), navigate });
+  try {
+    switcher.refresh('101', true);
+    const back = document.querySelector('#menu-app-bar-element .MuiToolbar-root > a[data-hhr-worklist-back]');
+    expect(back).not.toBeNull();
+    expect(back.getAttribute('href')).toBe('/dashboard/encounter-list');
+    expect(back.getAttribute('title')).toBe('Volver a Lista de trabajo médico');
+    expect(back.getAttribute('aria-label')).toBe('Volver a Lista de trabajo médico');
+    expect(back.nextElementSibling).toBe(document.querySelector('#menu-app-bar-element .MuiToolbar-root > .MuiStack-root'));
+
+    // Clic primario navega vía SPA a la lista médica y no memoriza pestaña de ficha.
+    back.click();
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith('/dashboard/encounter-list');
+
+    // Clic con modificador (⌘/Ctrl) delega en el navegador para abrir en nueva pestaña sin interceptar.
+    navigate.mockClear();
+    const metaClick = new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true, button: 0 });
+    back.dispatchEvent(metaClick);
+    expect(metaClick.defaultPrevented).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
+
+    // En ficha de Gestión de cuidados actualiza destino y etiqueta al vuelo.
+    window.history.replaceState(null, '', '/dashboard/encounter-list-nurse/202');
+    switcher.refresh('202', true);
+    expect(document.querySelectorAll('a[data-hhr-worklist-back]')).toHaveLength(1);
+    expect(back.getAttribute('href')).toBe('/dashboard/encounter-list-nurse');
+    expect(back.getAttribute('title')).toBe('Volver a Gestión de cuidados');
+
+    // Con cambios sin firmar abre la guarda de confirmación con etiqueta de retorno.
+    document.documentElement.setAttribute('data-hhr-pending-room', '1');
+    back.click();
+    expect(navigate).not.toHaveBeenCalled();
+    const guard = document.querySelector('[data-hhr-pending-guard]');
+    expect(guard).not.toBeNull();
+    expect(guard.querySelector('.hhr-guard-body').textContent).toContain('Si vuelves a Gestión de cuidados sin firmar');
+    const leaveBtn = guard.querySelector('[data-hhr-guard-action="leave"]');
+    expect(leaveBtn.textContent).toBe('Volver igual');
+    leaveBtn.click();
+    expect(navigate).toHaveBeenCalledWith('/dashboard/encounter-list-nurse');
+
+    // Modo OFF / clear retira completamente el botón sin dejar rastros.
+    switcher.refresh('202', false);
+    expect(document.querySelector('a[data-hhr-worklist-back]')).toBeNull();
+  } finally {
+    document.documentElement.removeAttribute('data-hhr-pending-room');
+    switcher.clear();
+  }
+});
+
+it('spaNavigate permite listas canónicas y rechaza orígenes externos fail-closed (DEC-195)', () => {
+  const posted = [];
+  const fallback = vi.fn();
+  const ok = globalThis.HhrFichaPatientSwitcher.spaNavigate('/dashboard/encounter-list-nurse', {
+    post: payload => posted.push(payload),
+    fallback,
+    timeoutMs: 5000,
+  });
+  expect(ok).toBe(true);
+  expect(posted[0]).toMatchObject({ type: 'HHR_SPA_NAVIGATE', href: '/dashboard/encounter-list-nurse' });
+
+  const bad = globalThis.HhrFichaPatientSwitcher.spaNavigate('https://evil.example/dashboard/encounter-list', {
+    post: payload => posted.push(payload),
+    fallback,
+  });
+  expect(bad).toBe(false);
+  expect(posted).toHaveLength(1);
+});

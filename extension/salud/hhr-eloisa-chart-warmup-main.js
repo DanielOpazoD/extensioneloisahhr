@@ -568,6 +568,7 @@
                 if (tabKey) activeController.setPendingTab(encId, tabKey);
                 activeController.warmPreSync(encId, { includeHeader: true });
               },
+              onWarmWorklist: listKind => activeController.warmWorklist(listKind),
             })
           : { handled: false };
         try {
