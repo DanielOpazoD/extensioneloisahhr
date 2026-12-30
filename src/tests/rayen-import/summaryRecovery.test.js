@@ -564,3 +564,43 @@ it.each([
   expect(fetch).toHaveBeenCalledTimes(3);
   expect(opt.stats()).toMatchObject({ retries: 1, recovered: 1, inFlight: 0 });
 });
+
+it.each([
+  'freeIndicationEntry/7/2/20',
+  'freeIndicationEntry/7/false/2/20',
+  'freeIndicationEntry/7/20',
+  'medicationRequestEntry/7/false/2/20',
+  'noPharmaEntry/7/2/20',
+])('recupera 503 transitorio en Indicaciones libres, Fármacos con filtro de suspendidos y no farmacológicos (DEC-203: %s)', async path => {
+  const {fetch,opt} = setup();
+  fetch.mockResolvedValueOnce(fail());
+  const pending = opt.fetch(base + path, init);
+  await vi.advanceTimersByTimeAsync(700);
+  expect((await pending).ok).toBe(true);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(opt.stats()).toMatchObject({ retries: 1, recovered: 1, inFlight: 0 });
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('protege lecturas reales pre-commit del episodio destino en transición SPA sin tocar episodios ajenos (DEC-203)', async () => {
+  const {fetch,opt,loc} = setup(); // loc.pathname === '/dashboard/encounter-list/7'
+  opt.armSyncGate('8');
+
+  // Una lectura real de cabecera para el destino 8 iniciada antes del commit de pathname SÍ recupera un 503.
+  const header8 = 'https://fichamedicoback.rayensalud.cl/api/encounter/patientHeaderData/8/false';
+  fetch.mockResolvedValueOnce(fail());
+  const pending8 = opt.fetch(header8, init);
+  loc.pathname = '/dashboard/encounter-list/8';
+  await vi.advanceTimersByTimeAsync(700);
+  expect((await pending8).ok).toBe(true);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(opt.stats()).toMatchObject({ retries: 1, recovered: 1 });
+
+  // Una lectura ajena de otro episodio (9) sin transición armada NO se reintenta.
+  fetch.mockResolvedValueOnce(fail());
+  const foreign9 = opt.fetch('https://fichamedicoback.rayensalud.cl/api/encounter/patientHeaderData/9/false', init);
+  await vi.advanceTimersByTimeAsync(13000);
+  expect((await foreign9).status).toBe(503);
+  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(vi.getTimerCount()).toBe(0);
+});
