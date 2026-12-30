@@ -537,10 +537,156 @@
     closeModal(true);
   };
 
+  /** Syncs the theme selector inside an open Centro HHR settings modal. */
+  const syncSettingsModalTheme = (modalId, theme) => {
+    const rootEl = document.getElementById(modalId);
+    if (!rootEl) return;
+    rootEl.dataset.fichaTheme = theme;
+    const picker = rootEl.querySelector('#hhr-setting-ficha-theme');
+    const visualsOff = theme === 'off';
+    if (picker) { if (!visualsOff) picker.value = theme; picker.disabled = visualsOff; }
+    const status = rootEl.querySelector('[data-ficha-theme-status]');
+    if (status) {
+      status.textContent = visualsOff ? 'Cambios visuales apagados desde el botón ON/OFF de la barra principal.' : '';
+    }
+  };
+
+  /** Creates lazy singleton accessors for clinical write, discharge, medication, and connection runtimes. */
+  const createLazyRuntimeAdapters = ({
+    documentRef, windowRef, chromeApi, helper, runtimeMessages, sendMessage, normalizedText,
+    currentRouteEncounterId, requestPageConfirmation, showPageNotice, setRouteChangeState,
+    setLiveRegion, createFeedbackModal, operationsBarId,
+  }) => {
+    let clinicalWriteClientRuntime = null, dischargeActions = null, medicationActions = null, connectionCenterRuntime = null;
+    let initialDischargeRun = '';
+    const ensureClinicalWriteClient = () => {
+      if (clinicalWriteClientRuntime) return clinicalWriteClientRuntime;
+      const owner = globalThis.HhrClinicalWriteClientRuntime;
+      if (typeof owner?.create !== 'function') {
+        throw new Error('No se pudo inicializar el coordinador de escrituras clínicas HHR.');
+      }
+      clinicalWriteClientRuntime = owner.create({
+        chromeApi, windowRef, helper, runtimeMessages, sendMessage,
+        requestPageConfirmation, showPageNotice, setRouteChangeState,
+      });
+      return clinicalWriteClientRuntime;
+    };
+    const ensureDischargeActions = () => (dischargeActions ||= globalThis.HhrDischargeActionsRuntime?.create({
+      documentRef, windowRef, cryptoApi: typeof crypto !== 'undefined' ? crypto : null,
+      normalizedText, resolveEncounterId: value => helper.resolveEncounterId(value),
+      showPageNotice, sendMessage, runtimeMessages, initialPatientRun: initialDischargeRun,
+    }) || null);
+    const ensureMedicationActions = () => (medicationActions ||= globalThis.HhrMedicationActionsRuntime?.create({
+      documentRef, normalizedText, currentRouteEncounterId, createFeedbackModal, sendMessage, runtimeMessages,
+    }) || null);
+    const ensureConnectionCenter = () => {
+      if (connectionCenterRuntime) return connectionCenterRuntime;
+      const owner = globalThis.HhrConnectionCenterRuntime;
+      if (typeof owner?.create !== 'function') {
+        throw new Error('No se pudo inicializar el runtime de conexiones HHR.');
+      }
+      connectionCenterRuntime = owner.create({
+        documentRef, windowRef, runtimeMessages, sendMessage, setLiveRegion,
+        connectionInitials: globalThis.HhrConnectionLabels.initials,
+        connectionTimeLabel: globalThis.HhrConnectionLabels.timeLabel,
+        operationsBarId,
+      });
+      return connectionCenterRuntime;
+    };
+    return {
+      ensureClinicalWriteClient,
+      getClinicalGuard: modal => clinicalWriteClientRuntime?.getClinicalGuard(modal) || { pending: new Set(), dirty: new Set() },
+      freezeModal: node => clinicalWriteClientRuntime?.freezeClinicalModalForEncounterChange(node),
+      ensureDischargeActions,
+      ensureMedicationActions,
+      ensureConnectionCenter,
+      hasDischargeActions: () => Boolean(dischargeActions),
+      setInitialDischargeRun: run => { initialDischargeRun = run; },
+      invalidateConnectionCenter: rootEl => connectionCenterRuntime?.invalidateConnectionState(rootEl),
+      disposeMenuActions: () => { medicationActions = null; dischargeActions?.dispose?.(); dischargeActions = null; },
+      disposeConnectionCenter: () => connectionCenterRuntime?.dispose(),
+    };
+  };
+
+  /** Single-flight lazy loader and opener for the Centro HHR modal bundle. */
+  const createCenterBundleGate = ({
+    centerBundleContract, sendMessage, runtimeMessages, isOwned,
+    initCenterBundle, currentRouteEncounterId, showPageNotice,
+  }) => {
+    let bundlePromise = null;
+    let pendingOpenSeq = 0;
+    const ensureCenterBundle = () => {
+      if (centerBundleContract.isLoaded(globalThis)) return Promise.resolve(initCenterBundle());
+      if (!bundlePromise) {
+        bundlePromise = sendMessage({ type: runtimeMessages.LOAD_CENTER_BUNDLE })
+          .then(result => {
+            if (!result?.ok || !centerBundleContract.isLoaded(globalThis)) {
+              throw new Error(result?.error || 'No se pudo cargar Centro HHR. Recarga la pestaña.');
+            }
+            if (!isOwned()) return null;
+            return initCenterBundle();
+          })
+          .catch(error => { bundlePromise = null; throw error; });
+      }
+      return bundlePromise;
+    };
+    const openCenterModule = (module, encId, trigger, flow) => {
+      const seq = ++pendingOpenSeq;
+      if (centerBundleContract.isLoaded(globalThis)) {
+        initCenterBundle().centerShellRuntime.openCenterModule(module, encId, trigger, flow);
+        return;
+      }
+      void ensureCenterBundle()
+        .then(bundle => {
+          if (!isOwned() || seq !== pendingOpenSeq || !bundle) return;
+          if (/^\/auth(?:\/|$)/i.test(window.location.pathname) || (encId && encId !== currentRouteEncounterId())) return;
+          bundle.centerShellRuntime.openCenterModule(module, encId, trigger, flow);
+        })
+        .catch(error => {
+          if (!isOwned() || seq !== pendingOpenSeq) return;
+          showPageNotice(error?.message || 'No se pudo cargar Centro HHR.', { title: 'Centro HHR', error: true });
+        });
+    };
+    return { ensureCenterBundle, openCenterModule };
+  };
+
+  /** Batches worklist DOM mutation records on a microtask per route. */
+  const createWorklistRefreshQueue = ({ isOwned, isAuthRoute, needsWorklist, ensureWorklistBundle, getPresentation }) => {
+    let queued = false, pendingRecords = [], pendingPath = '';
+    const flush = (pathname = window.location.pathname) => {
+      queued = false;
+      const batch = pendingRecords;
+      const samePath = pendingPath === pathname;
+      pendingRecords = [];
+      pendingPath = pathname;
+      if (!isOwned() || isAuthRoute(pathname)) return;
+      if (needsWorklist(pathname)) void ensureWorklistBundle();
+      getPresentation()?.refresh(pathname, samePath ? batch : undefined);
+    };
+    const schedule = (pathname, records, immediate) => {
+      if (!getPresentation() && !needsWorklist(pathname)) return;
+      if (pendingPath && pendingPath !== pathname) pendingRecords = [];
+      pendingPath = pathname;
+      for (let i = 0; i < records.length; i += 1) pendingRecords.push(records[i]);
+      if (immediate) { flush(pathname); return; }
+      if (!queued) { queued = true; queueMicrotask(() => { if (queued) flush(window.location.pathname); }); }
+    };
+    const takePending = pathname => {
+      queued = false;
+      const batch = pendingPath === pathname ? pendingRecords : [];
+      pendingRecords = [];
+      pendingPath = pathname;
+      return batch;
+    };
+    const reset = () => { queued = false; pendingRecords = []; };
+    return { flush, schedule, takePending, reset };
+  };
+
   root.HhrPrescriptionContentRuntime = Object.freeze({
     bindChartPrinter, printMenu, receivePrint, createSendMessage, createTabResolver, createRouteLoader, bindTabPreload,
     bindWorklistInteractions, showHandoffConfirmed, hasAccountTrigger, createSummaryRedrawDetector, isRelevantMutation,
     createLazySpeedTiming, createStandbyBarController, createLazyDriftWatch, createLazyRemindersProxy,
-    createPatientHeaderReader, reconcileModalForRoute,
+    createPatientHeaderReader, reconcileModalForRoute, syncSettingsModalTheme,
+    createLazyRuntimeAdapters, createCenterBundleGate, createWorklistRefreshQueue,
   });
 })(typeof self !== 'undefined' ? self : globalThis);

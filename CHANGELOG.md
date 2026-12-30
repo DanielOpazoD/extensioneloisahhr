@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.960
+
+- **Ola estructural B — Descompresión de los 6 módulos troncales al ras del techo de 800 líneas (`DEC-194`; 0 archivos eager nuevos en `manifest.json`, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):**
+  - **Descompresión de la vista Resumen y etapa de carga (`ficha/hhr-native-ficha-presentation.js` `791 → 653`, `ficha/hhr-ficha-summary-density.js`, `ficha/hhr-ficha-loading-stage.js` `789 → 718`, `ficha/hhr-ficha-loading-dom.js`):** mueve cálculo/aplicación de riel de secciones, marcas puras de evolución, lectura de instantáneas de carga, atributos del observador y precalentamiento en hover a sus módulos compañeros existentes.
+  - **Descompresión del orquestador de contenido y modal de Fármacos (`contenido/content-prescription-print.js` `796 → 681`, `centro/hhr-prescription-content-runtime.js`, `ficha/hhr-ficha-prescription-dialog.js` `797 → 495`, `ficha/hhr-ficha-prescription-layout.js`, `contratos/center-bundle-contract.js`):** delega adaptadores diferidos, puerta single-flight de Centro HHR y cola de lista de trabajo a `hhr-prescription-content-runtime.js`, y separa reconocimiento y marcado estructural puro del modal de Fármacos en el módulo diferido `ficha/hhr-ficha-prescription-layout.js` (dentro de `ficha-reference`, sin aumentar la carga inicial).
+  - **Descompresión de red y precalentamiento MAIN (`salud/hhr-eloisa-net-optimizer-main.js` `790 → 550`, `salud/hhr-eloisa-chart-warmup-main.js` `795 → 598`, `salud/hhr-summary-read-main.js`):** concentra los helpers puros de clasificación HTTP, encabezados, almacenamiento estático, plantillas de warm-up y navegación SPA en `HhrSummaryRead.net` y `HhrSummaryRead.warmup` (0 listeners en modo OFF; ningún módulo de `extension/` supera ya las 777 líneas).
+
 ## 0.48.959
 
 - **Ola estructural A — Poda auditada de `!important`, tokens exactos, higiene de íconos y cero líneas anchas en JS (`DEC-193`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):**

@@ -287,6 +287,8 @@
   const {
     measureLabels, createRecognition,
     selectedChartTab: findSelectedChartTab, sectionRail: findSectionRail,
+    positionSectionRail, measureSectionRail, applySectionRail, syncActiveRailLink,
+    findVerticalScroller, enhanceEvolutionMarks, applyFichaViewAttr, syncBarDiagnosisMark,
   } = globalThis.HhrFichaSummaryDensity;
   const selectedChartTab = () => findSelectedChartTab(normalize);
   const sectionRail = (main, row) => findSectionRail(main, row, normalize);
@@ -368,37 +370,10 @@
       summaryGrid = next || null;
       if (summaryGrid && !summaryGrid.hasAttribute('data-hhr-summary-grid')) summaryGrid.setAttribute('data-hhr-summary-grid', '');
     };
-    const setView = (main, name) => {
-      const next = main && name ? main : null;
-      if (viewMain && viewMain !== next) {
-        viewMain.removeAttribute('data-hhr-ficha-view');
-        viewMain.querySelectorAll('[data-hhr-care-form]').forEach(el => el.removeAttribute('data-hhr-care-form'));
-      }
-      // A name this copy did not give (an older copy of the extension left it on the page) is not
-      // the view on screen: the Resumen read as Alta until the page was reloaded (28-11-2026).
-      document.querySelectorAll('main[data-hhr-ficha-view]').forEach(element => {
-        if (element !== next) element.removeAttribute('data-hhr-ficha-view');
-      });
-      viewMain = next;
-      if (viewMain && viewMain.getAttribute('data-hhr-ficha-view') !== name) viewMain.setAttribute('data-hhr-ficha-view', name);
-      if (viewMain) {
-        for (const form of viewMain.querySelectorAll('form.MuiStack-root')) {
-          form.toggleAttribute('data-hhr-care-form', name === 'care-execution' && Boolean(form.querySelector(':scope > h6')));
-        }
-      }
-      globalThis.HhrFichaDischarge?.refresh(name === 'discharge' ? viewMain : null);
-    };
-    // Eloísa's green bar says the diagnosis again, cut; the summary opens with it. The owner asked
-    // for the bar without it (27-11-2026). Its words stay in the page, out of sight.
+    const setView = (main, name) => { viewMain = applyFichaViewAttr(viewMain, main, name); };
+    // Eloísa's green bar says the diagnosis again, cut; the summary opens with it (27-11-2026).
     let barDiagnosis = null;
-    const setBarDiagnosis = on => {
-      const next = on ? globalThis.HhrEloisaMap.barDiagnosisLabel(document)?.parentElement || null : null;
-      if (barDiagnosis && barDiagnosis !== next) barDiagnosis.removeAttribute('data-hhr-bar-diagnosis');
-      barDiagnosis = next;
-      if (next && !next.hasAttribute('data-hhr-bar-diagnosis')) next.setAttribute('data-hhr-bar-diagnosis', '');
-      // The rest of the bar reads the name first and the patient's data under it (ficha/hhr-ficha-patient-bar.js).
-      globalThis.HhrFichaPatientBar?.refresh(on);
-    };
+    const setBarDiagnosis = on => { barDiagnosis = syncBarDiagnosisMark(barDiagnosis, on); };
     const reset = ({ keepBar = false, keepStyle = false } = {}) => {
       sectionReport.schedule(null);
       setView(null);
@@ -422,25 +397,7 @@
       slot?.style.removeProperty('--hhr-section-height');
       primary = null; row = null; slot = null; lastTarget = null;
     };
-    const setPixels = (el, name, pixels) => {
-      const value = pixels + 'px';
-      if (el.style.getPropertyValue(name) === value) return false;
-      el.style.setProperty(name, value);
-      return true;
-    };
-    const positionRow = () => {
-      const bounds = slot.getBoundingClientRect();
-      const header = primary.closest('.MuiAppBar-root') || primary;
-      const top = Math.max(0, header.getBoundingClientRect().bottom);
-      const left = Math.max(0, bounds.left);
-      const rowHeight = row.getBoundingClientRect().height;
-      const widthChanged = setPixels(row, '--hhr-section-width', Math.max(0, Math.min(bounds.width, innerWidth - left)));
-      const height = widthChanged ? row.getBoundingClientRect().height : rowHeight;
-      setPixels(row, '--hhr-section-top', top);
-      setPixels(row, '--hhr-section-left', left);
-      setPixels(slot, '--hhr-section-height', height + 4);
-      return top;
-    };
+    const positionRow = () => positionSectionRail(slot, primary, row);
     const update = () => {
       frame = 0;
       if (!primary?.isConnected) return;
@@ -452,40 +409,14 @@
       const header = primary.closest('.MuiAppBar-root') || primary;
       const headerBottom = header.getBoundingClientRect().bottom;
       const tabsBottom = rail ? Math.max(0, headerBottom) : headerBottom;
-      let railPlan = null;
-      if (rail) {
-        const bounds = slot.getBoundingClientRect();
-        const left = Math.max(0, bounds.left);
-        const width = Math.max(0, Math.min(bounds.width, innerWidth - left));
-        const rowRect = row.getBoundingClientRect();
-        const scroll = lastTarget?.scroller;
-        const atEnd = scroll && scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop <= 2;
-        const visibleBottom = scroll && scroll !== document.scrollingElement ? Math.min(innerHeight, scroll.getBoundingClientRect().bottom) : innerHeight;
-        const widthChanged = row.style.getPropertyValue('--hhr-section-width') !== width + 'px';
-        const heightChanged = slot.style.getPropertyValue('--hhr-section-height') !== (rowRect.height + 4) + 'px';
-        const railMoved = widthChanged || heightChanged || row.style.getPropertyValue('--hhr-section-top') !== tabsBottom + 'px';
-        const targets = [];
-        if (!railMoved) {
-          for (const [element, item] of links) {
-            const target = document.getElementById(item.id);
-            if (target) targets.push([element, target, target.getBoundingClientRect()]);
-          }
-        }
-        railPlan = { left, width, widthChanged, railMoved, rowHeight: rowRect.height, rowBottom: rowRect.bottom, atEnd, visibleBottom, targets };
-      }
+      const railPlan = rail ? measureSectionRail(slot, row, links, lastTarget, tabsBottom) : null;
       const evoPlan = actions?.measureNewEvolution?.(tabsBottom);
       const headsPlan = round.measureTableHeads?.(tabsBottom);
       const reportsPlan = reports?.measurePlace?.();
       const notePlan = noteReader.measureScroll?.();
 
       // Phase 2 (batched writes): apply all style properties and attributes together.
-      if (railPlan) {
-        setPixels(row, '--hhr-section-width', railPlan.width);
-        const height = railPlan.widthChanged ? row.getBoundingClientRect().height : railPlan.rowHeight;
-        setPixels(row, '--hhr-section-top', tabsBottom);
-        setPixels(row, '--hhr-section-left', railPlan.left);
-        setPixels(slot, '--hhr-section-height', height + 4);
-      }
+      if (railPlan) applySectionRail(slot, row, tabsBottom, railPlan);
       if (actions?.applyNewEvolution) actions.applyNewEvolution(evoPlan);
       else actions?.placeNewEvolution?.(tabsBottom);
       if (round.applyTableHeads) round.applyTableHeads(headsPlan);
@@ -494,29 +425,7 @@
       else reports?.place?.();
       if (noteReader.applyScroll) noteReader.applyScroll(notePlan);
       else noteReader.measure?.();
-      if (!railPlan) return;
-      const boundary = (railPlan.railMoved ? row.getBoundingClientRect().bottom : railPlan.rowBottom) + 14;
-      const targets = railPlan.railMoved
-        ? [...links].map(([element, item]) => {
-            const target = document.getElementById(item.id);
-            return target ? [element, target, target.getBoundingClientRect()] : null;
-          }).filter(Boolean)
-        : railPlan.targets;
-      let pinned, crossing, upcoming;
-      for (const [element, target, rect] of targets) {
-        if ((!rect.height && !rect.width) || rect.bottom <= boundary) continue;
-        if (target === lastTarget?.target && (rect.top <= boundary + 2 || (railPlan.atEnd && rect.top < railPlan.visibleBottom))) {
-          pinned = element;
-          break;
-        }
-        if (rect.top <= boundary && (!crossing || rect.top > crossing.top)) crossing = { element, top:rect.top };
-        if (!upcoming || rect.top < upcoming.top) upcoming = { element, top:rect.top };
-      }
-      const active = pinned || crossing?.element || upcoming?.element;
-      for (const element of links.keys()) {
-        if (element !== active) element.removeAttribute('aria-current');
-        else if (element.getAttribute('aria-current') !== 'location') element.setAttribute('aria-current', 'location');
-      }
+      if (railPlan) syncActiveRailLink(row, links, lastTarget, railPlan);
     };
     const schedule = () => { if (!disposed && !frame) frame = requestAnimationFrame(update); };
     const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null;
@@ -543,61 +452,14 @@
       if (!target?.getClientRects().length || !row?.isConnected || !primary?.isConnected) return;
       // A route or viewport change may have moved the header before the pending frame.
       positionRow();
-      let scroller = window;
-      for (let parent = target.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
-        if (/(auto|scroll)/.test(getComputedStyle(parent).overflowY) && parent.scrollHeight > parent.clientHeight) { scroller = parent; break; }
-      }
-      lastTarget = { target, scroller:scroller === window ? document.scrollingElement : scroller };
+      const scroller = findVerticalScroller(target);
+      lastTarget = { target, scroller: scroller === window ? document.scrollingElement : scroller };
       scroller.scrollBy({ top: target.getBoundingClientRect().top - row.getBoundingClientRect().bottom - 12, behavior: 'instant' });
       schedule();
     };
-    const enhanceEvolution = (summary, visibleBodies) => {
-      const next = new Set();
-      const add = (element, attribute, value = '') => { mark(element, attribute, value); next.add(element); };
-      // The ficha opened from Gestión de cuidados titles the same card «Valoración» (read 26-11-2026).
-      if (summary && globalThis.HhrEloisaMap.evolutionHeadingOf(summary)) {
-        summary.querySelectorAll(globalThis.HhrEloisaMap.select.evolutionBlocks).forEach(block => {
-          if (block.querySelector(':scope > .MuiTypography-caption') && block.querySelector(':scope > .MuiBox-root') &&
-              !block.querySelector('input,textarea,[contenteditable="true"],[role="textbox"]')) {
-            add(block, 'data-hhr-evolution-block');
-            if (block.parentElement?.matches('.MuiStack-root')) add(block.parentElement, 'data-hhr-evolution-stack');
-          }
-        });
-      }
-      const obsSection = document.getElementById('observationEntrySection');
-      if (obsSection) {
-        const obsCards = [...obsSection.querySelectorAll('.MuiCard-root')].filter(card =>
-          card.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-subheader')
-        );
-        const obsCardSet = new Set(obsCards);
-        for (const card of obsCards) {
-          add(card, 'data-hhr-obs-card');
-          const header = card.querySelector(':scope > .MuiCardHeader-root');
-          if (header && !header.querySelector('button,a,input')) add(header, 'data-hhr-obs-header', 'plain');
-          if (obsCardSet.has(card.nextElementSibling)) add(card, 'data-hhr-obs-card-prev');
-        }
-      }
-      const bodies = visibleBodies || new Set();
-      if (!visibleBodies) {
-        for (const title of document.querySelectorAll('.MuiCard-root > .MuiCardContent-root > p.MuiTypography-root')) {
-          if (normalize(title.textContent) === 'evolucion') bodies.add(title.parentElement);
-        }
-      }
-      bodies.forEach(body => {
-        if (body.closest('#hhr-prescription-print-modal') || (!visibleBodies && !body.parentElement.getClientRects().length)) return;
-        body.querySelectorAll(':scope > .MuiStack-root > .MuiStack-root').forEach(stack => {
-          const text = stack.firstElementChild;
-          if (text?.matches('p.MuiTypography-root') && !stack.querySelector('input,textarea,[contenteditable="true"],[role="textbox"]')) {
-            add(stack, 'data-hhr-evolution-row'); add(text, 'data-hhr-evolution-text');
-          }
-        });
-      });
-      for (const [element, attrs] of [...marked.entries()]) {
-        if ([...attrs].some(attr => attr.startsWith('data-hhr-evolution-') || attr.startsWith('data-hhr-obs-')) && !next.has(element)) {
-          unmark(element);
-        }
-      }
-    };
+    const enhanceEvolution = (summary, visibleBodies) => enhanceEvolutionMarks({
+      summary, visibleBodies, mark, unmark, marked, foldLower: normalize,
+    });
     const refresh = (encounterId, theme = 'compact', prepareColumns) => {
       if (disposed) return;
       const page = encounterId ? document.querySelector('main') : null;

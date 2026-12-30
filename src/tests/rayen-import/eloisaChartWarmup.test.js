@@ -2,6 +2,7 @@
 // and pre-sync / post-sync self-learning chart warm-up (hhr-eloisa-chart-warmup-main.js).
 import { describe, expect, it, vi } from 'vitest';
 import '../../../extension/contratos/eloisa-map.js';
+import '../../../extension/salud/hhr-summary-read-main.js';
 import '../../../extension/salud/hhr-eloisa-net-optimizer-main.js';
 import '../../../extension/salud/hhr-eloisa-chart-warmup-main.js';
 

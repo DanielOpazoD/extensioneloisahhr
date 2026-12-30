@@ -170,5 +170,424 @@
     });
   }
 
-  globalThis.HhrSummaryRead = Object.freeze({ start, waitForBody });
+  // --- Pure HTTP, cache-classification and storage helpers for HhrEloisaNetOptimizer (DEC-194) ---
+  const RAYEN_HOST_RE = /(^|\.)rayensalud\.cl$/i;
+  const FRONT_HOST = 'fichamedico.rayensalud.cl';
+  const BACK_HOST = 'fichamedicoback.rayensalud.cl';
+  const BACK_ORIGIN = 'https://' + BACK_HOST;
+  const AUTH_ROUTE_RE = /^\/auth(?:\/|$)/i;
+  const POSITIVE_ID_RE = /^[1-9]\d{0,15}$/;
+  const DIGIT_PARAM_RE = /^\d{1,12}$/;
+  const SIDE_EFFECT_PATH_RE =
+    /\/(?:sync|discard\w*|save\w*|confirm\w*|update\w*|delete\w*|create\w*|logout|signout)(?:\/|$)/i;
+  const SETTER_PATH_RE = /\/set[A-Z]\w*(?:\/|$)/;
+  const BINARY_PATH_RE = /(?:\/(?:pdf|download|report|ReportServer)\b|\.pdf$)/i;
+  const SYNC_ENC_PATH_RE = /^\/api\/encounter\/sync\/([1-9]\d{0,15})$/i;
+  const CARE_PLAN_ENC_RE = /^\/api\/carePlan(?:Medication|Procedure|AssignedCare|FreeIndication)\/([1-9]\d{0,15})(?:\/|$)/i;
+  const POST_SYNC_PATH_RES = [
+    /^\/api\/encounter\/entrySummary\/[a-zA-Z]+\/([1-9]\d{0,15})(?:\/|$)/i,
+    CARE_PLAN_ENC_RE,
+    /^\/api\/encounter\/([1-9]\d{0,15})\/(?:encounterEvent\/(?:unsigned|\d+\/getFinishRegister)|getPatientEncounterHistoryReportServer\/)/i,
+    /^\/api\/encounter\/(?:lastEncounterEvent|validateTreatment|hospitalAdmissionOrder\/getEstimatedDischarge)\/([1-9]\d{0,15})(?:\/|$)/i,
+  ];
+  const MED_PROBLEM_RE = /^\/api\/facility\/\d+\/patient\/getPatientMedicalProblem$/i;
+  const EMPTY_SUMMARY_WRAP_RE =
+    /^\{\s*"(?:data|result|items|entries|medications|procedures|assignedCares|freeIndications)"\s*:\s*(?:\[\]|null)\s*\}$/i;
+  const STATIC_METADATA_PATHS = Object.freeze([
+    /^\/api\/core\/setting$/i,
+    /^\/api\/login\/claim\/getAllInApp$/i,
+    /^\/api\/core\/hospitalDepartment\/facility$/i,
+    /^\/api\/core\/healthCarePractitioner\/healthCarePractitionerRole$/i,
+    /^\/api\/core\/periodicitySchemaFacility$/i,
+    /^\/api\/core\/(?:allergies|cgal_allergies|sgal_allergies|adverseReaction|severity|adverseEvent|virtualMedicalProduct)(?:\/|$)/i,
+    /^\/api\/bedManagement\/nurseStation(?:\/|$)/i,
+    /^\/api\/encounter\/informedConsent\/\d+$/i,
+  ]);
+  const QUOTA_PATH_RE = /^\/api\/evolutionaryfileblob\/getTotalUsed$/i;
+  const SYNC_WAIT_CAP_MS = 6_000;
+  const STORAGE_PREFIX = 'hhr-eloisa-static-v1:';
+  const STATIC_TTL_MS = 10 * 60 * 1000;
+  const MAX_STORAGE_STATIC = 24;
+
+  const postSyncEncOf = url => {
+    if (!url || url.hostname !== BACK_HOST) return '';
+    const path = url.pathname || '';
+    for (const re of POST_SYNC_PATH_RES) { const m = re.exec(path); if (m) return m[1]; }
+    if (MED_PROBLEM_RE.test(path)) {
+      const id = url.searchParams?.get('encId') || '';
+      return POSITIVE_ID_RE.test(id) ? id : '';
+    }
+    return '';
+  };
+  const isEmptySummaryWarm = (pathname, text) => {
+    if (!POST_SYNC_PATH_RES[0].test(pathname || '') && !CARE_PLAN_ENC_RE.test(pathname || '')) return false;
+    const trimmed = String(text || '').trim();
+    return !trimmed || trimmed === '[]' || trimmed === '{}' || trimmed === 'null' ||
+      (trimmed.length <= 80 && EMPTY_SUMMARY_WRAP_RE.test(trimmed));
+  };
+  function abortError(signal) {
+    if (signal && signal.reason !== undefined) return signal.reason;
+    try { return new DOMException('The operation was aborted.', 'AbortError'); }
+    catch { return Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' }); }
+  }
+  const waitSync = (pending, signal) => new Promise((resolve, reject) => {
+    let done = false;
+    const end = fn => { if (done) return; done = true; clearTimeout(t); signal?.removeEventListener?.('abort', onAbort); fn(); };
+    const onAbort = () => end(() => reject(abortError(signal)));
+    const t = setTimeout(() => end(resolve), SYNC_WAIT_CAP_MS);
+    signal?.addEventListener?.('abort', onAbort, { once: true });
+    pending.then(() => end(resolve), () => end(resolve));
+  });
+  function hashScope(value) {
+    const str = String(value || '');
+    if (!str) return 'anon';
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < str.length; i += 1) { hash ^= str.charCodeAt(i); hash = Math.imul(hash, 0x01000193); }
+    return 's' + (hash >>> 0).toString(36);
+  }
+  function readHeader(headers, name) {
+    if (!headers) return '';
+    const target = name.toLowerCase();
+    try {
+      if (typeof headers.get === 'function') return headers.get(target) || '';
+      if (Array.isArray(headers)) {
+        const hit = headers.find(p => Array.isArray(p) && String(p[0] || '').toLowerCase() === target);
+        return hit ? String(hit[1] || '') : '';
+      }
+      const key = typeof headers === 'object' ? Object.keys(headers).find(k => k.toLowerCase() === target) : '';
+      return key ? String(headers[key] || '') : '';
+    } catch { return ''; }
+  }
+  function clonePlainHeaders(headers) {
+    const out = {};
+    if (!headers) return out;
+    try {
+      if (typeof headers.forEach === 'function') headers.forEach((v, k) => { out[String(k)] = String(v); });
+      else if (Array.isArray(headers)) {
+        for (const p of headers) if (Array.isArray(p) && p[0]) out[String(p[0])] = String(p[1] ?? '');
+      } else if (typeof headers === 'object') {
+        for (const k of Object.keys(headers)) out[k] = String(headers[k] ?? '');
+      }
+    } catch { /* ignore unreadable header bags */ }
+    return out;
+  }
+  const pickOption = (input, init, key, fallback = '') => {
+    if (init && key in init && init[key] !== undefined) return init[key];
+    if (input && typeof input === 'object' && key in input && input[key] !== undefined) return input[key];
+    return fallback;
+  };
+  const resolveRawUrl = input =>
+    typeof input === 'string' ? input : (input instanceof URL ? input.href : String(input?.url || ''));
+  const isJsonAccept = accept => !accept || accept.includes('json') || accept.includes('*/*');
+  const normalizeAcceptKey = accept => (isJsonAccept(accept) ? 'json' : accept);
+  const normalizeCredsKey = creds => creds || 'same-origin';
+  const isJsonContentType = headers => {
+    const ct = readHeader(headers, 'content-type').toLowerCase();
+    return ct.includes('application/json') || ct.includes('+json');
+  };
+  function ensureBackendPreconnect(doc) {
+    const host = doc?.head || doc?.documentElement;
+    if (!host || doc.querySelector?.('link[data-hhr-preconnect="back"]')) return false;
+    for (const [rel, cross] of [['preconnect', 'anonymous'], ['dns-prefetch', '']]) {
+      const link = doc.createElement('link');
+      link.rel = rel; link.href = BACK_ORIGIN;
+      if (cross) link.crossOrigin = cross;
+      link.setAttribute('data-hhr-preconnect', 'back');
+      host.appendChild(link);
+    }
+    return true;
+  }
+  const safeClone = res => (res && typeof res.clone === 'function' ? (() => { try { return res.clone(); } catch { return res; } })() : res);
+  const buildCachedResponse = (entry, ResponseCtor) => new ResponseCtor(entry.body, {
+    status: entry.status, statusText: entry.statusText || 'OK', headers: entry.headers || { 'content-type': 'application/json' },
+  });
+  function classifyRequest(input, init, baseOrigin = 'https://' + FRONT_HOST) {
+    const rawUrl = resolveRawUrl(input);
+    if (!rawUrl) return { kind: 'passthrough' };
+    let parsed;
+    try { parsed = new URL(rawUrl, baseOrigin); } catch { return { kind: 'passthrough' }; }
+    if (!RAYEN_HOST_RE.test(parsed.hostname)) return { kind: 'passthrough' };
+    const method = String(pickOption(input, init, 'method', 'GET')).toUpperCase();
+    if (method !== 'GET') return { kind: 'mutation', url: parsed, method };
+    const cacheMode = String(pickOption(input, init, 'cache', '')).toLowerCase();
+    if (cacheMode === 'no-store' || cacheMode === 'reload') return { kind: 'bypass', url: parsed, reason: cacheMode };
+    if (SIDE_EFFECT_PATH_RE.test(parsed.pathname) || SETTER_PATH_RE.test(parsed.pathname) || BINARY_PATH_RE.test(parsed.pathname)) {
+      return { kind: 'bypass', url: parsed, reason: 'unsafe_path' };
+    }
+    const key = parsed.origin + parsed.pathname + parsed.search;
+    if (parsed.hostname === FRONT_HOST && parsed.pathname === '/api/auth/session') return { kind: 'session', url: parsed, key };
+    if (parsed.hostname === BACK_HOST && STATIC_METADATA_PATHS.some(re => re.test(parsed.pathname))) {
+      return { kind: 'static', url: parsed, key };
+    }
+    if (parsed.hostname === BACK_HOST && QUOTA_PATH_RE.test(parsed.pathname)) return { kind: 'quota', url: parsed, key };
+    if (/^\/api\//i.test(parsed.pathname)) return { kind: 'coalesce', url: parsed, key };
+    return { kind: 'passthrough', url: parsed };
+  }
+  const withSharedSignal = (init, sharedSignal) => {
+    const nextInit = init ? { ...init } : {};
+    if (sharedSignal) nextInit.signal = sharedSignal;
+    else delete nextInit.signal;
+    return nextInit;
+  };
+  function buildSharedFetchArgs(input, init, sharedSignal, RequestCtor) {
+    if (typeof input === 'string' || input instanceof URL) {
+      return !init && !sharedSignal ? [input] : [input, withSharedSignal(init, sharedSignal)];
+    }
+    if (input && typeof input === 'object' && typeof RequestCtor === 'function' && input instanceof RequestCtor) {
+      if (!sharedSignal && !init?.signal && !input.signal) return init ? [input, init] : [input];
+      const nextInit = withSharedSignal(init, sharedSignal);
+      try { return [new RequestCtor(input, nextInit)]; } catch { return [input.url, nextInit]; }
+    }
+    return init !== undefined ? [input, init] : [input];
+  }
+  const buildJsonMeta = (response, savedAt, extra) => {
+    const ct = readHeader(response.headers, 'content-type');
+    return { status: response.status, statusText: response.statusText || 'OK', headers: ct ? { 'content-type': ct } : {}, savedAt, ...extra };
+  };
+  const emptyMetrics = () => ({
+    coalesced: 0, staticHits: 0, sessionHits: 0, warmedLaunched: 0,
+    warmedHits: 0, retries: 0, recovered: 0, bypassed: 0, writesInvalidated: 0,
+  });
+  const addListener = set => fn => (typeof fn !== 'function' ? () => {} : (set.add(fn), () => set.delete(fn)));
+  function createStaticStorage(sessionStorageRef, now) {
+    const storageKeys = () => {
+      const keys = [];
+      if (!sessionStorageRef) return keys;
+      try {
+        for (let i = 0; i < sessionStorageRef.length; i += 1) {
+          const key = sessionStorageRef.key(i);
+          if (key?.startsWith(STORAGE_PREFIX)) keys.push(key);
+        }
+      } catch { /* ignore */ }
+      return keys;
+    };
+    const clear = () => { for (const k of storageKeys()) { try { sessionStorageRef.removeItem(k); } catch { /* ignore */ } } };
+    const read = (urlKey, scope) => {
+      if (!sessionStorageRef || !scope) return null;
+      const fullKey = STORAGE_PREFIX + urlKey;
+      try {
+        const raw = sessionStorageRef.getItem(fullKey);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || parsed.v !== 2 || parsed.scope !== scope || typeof parsed.body !== 'string' ||
+            !Number.isFinite(parsed.savedAt) || now() - parsed.savedAt >= STATIC_TTL_MS) {
+          sessionStorageRef.removeItem(fullKey);
+          return null;
+        }
+        return parsed;
+      } catch {
+        try { sessionStorageRef.removeItem(fullKey); } catch { /* ignore */ }
+        return null;
+      }
+    };
+    const write = (urlKey, scope, entry) => {
+      if (!sessionStorageRef || !scope) return;
+      const fullKey = STORAGE_PREFIX + urlKey;
+      try {
+        const existing = storageKeys();
+        if (existing.length >= MAX_STORAGE_STATIC && !existing.includes(fullKey)) {
+          let oldestKey = existing[0], oldestAt = Infinity;
+          for (const key of existing) {
+            try {
+              const ts = Number(JSON.parse(sessionStorageRef.getItem(key) || '{}').savedAt) || 0;
+              if (ts < oldestAt) { oldestAt = ts; oldestKey = key; }
+            } catch { oldestKey = key; break; }
+          }
+          if (oldestKey) sessionStorageRef.removeItem(oldestKey);
+        }
+        sessionStorageRef.setItem(fullKey, JSON.stringify({ v: 2, scope, ...entry }));
+      } catch { /* QuotaExceededError or disabled storage: memory cache stays active */ }
+    };
+    return { clear, read, write };
+  }
+
+  // --- Pure template, header-hint and Next.js SPA router helpers for HhrEloisaChartWarmup (DEC-194) ---
+  const TEMPLATE_BUCKETS = Object.freeze([
+    ['pre', false, [
+      /^\/api\/encounter\/dischargeStatus\/\{encId\}$/i,
+      /^\/api\/encounter\/\{encId\}\/isolationEncounter\/\d+\/getAll$/i,
+    ]],
+    ['post', false, [
+      /^\/api\/encounter\/entrySummary\/[a-zA-Z]+\/\{encId\}(?:\/[a-zA-Z0-9_]+)*$/i,
+      /^\/api\/encounter\/\{encId\}\/encounterEvent\/(?:unsigned\/\d+\/\d+|\d+\/getFinishRegister)$/i,
+      /^\/api\/encounter\/lastEncounterEvent\/\{encId\}$/i,
+      /^\/api\/encounter\/hospitalAdmissionOrder\/getEstimatedDischarge\/\{encId\}$/i,
+      /^\/api\/facility\/\d+\/patient\/getPatientMedicalProblem$/i,
+    ]],
+    ['carePlan', true, [
+      /^\/api\/carePlan(?:Medication|Procedure|AssignedCare|FreeIndication)\/\{encId\}(?:\/\d+)*$/i,
+    ]],
+    ['history', true, [
+      /^\/api\/encounter\/\{encId\}\/getPatientEncounterHistoryReportServer\/[^/?#]+(?:\/[^/?#]+)*$/i,
+      /^\/api\/encounter\/(?:RolesHistoryEntry|categoryEntryListHistory)\/\{encId\}(?:\/\d+)*$/i,
+    ]],
+    ['antecedents', true, [
+      /^\/api\/encounter\/(?:antecedent|patientAntecedent|allergy|medicalHistory|personalHistory)[a-zA-Z]*\/\{encId\}(?:\/\d+)*$/i,
+      /^\/api\/facility\/\d+\/patient\/(?:getPatientAntecedent|getPatientMedicalHistory|getAntecedent)[a-zA-Z]*$/i,
+    ]],
+    ['careExecute', true, [
+      /^\/api\/carePlan(?:Execute|Execution|AssignedCareExecute|MedicationExecute)[a-zA-Z]*\/\{encId\}(?:\/\d+)*$/i,
+    ]],
+  ]);
+  const WORKLIST_GET_PATTERNS = Object.freeze([
+    /^\/api\/encounter\/list\/filter$/i,
+    /^\/api\/encounter\/(?:novelty|uneventful|income|recovered)NurseList\/\d+$/i,
+  ]);
+  const SAFE_WORKLIST_QUERY_KEYS = new Set([
+    'facilityId', 'facId', 'hcpId', 'healthCarePractitionerId', 'roleId',
+    'healthCarePractitionerRoleId', 'healthCarePractitionerTid', 'tid',
+    'filterType', 'nurseStationId', 'page', 'pageSize', 'limit', 'size', 'status', 'type', 'active',
+  ]);
+  const SAFE_WORKLIST_VAL_RE = /^[A-Za-z0-9_-]{0,32}$/;
+  const SAFE_TEMPLATE_QUERY_KEYS = new Set([
+    'encId', 'facId', 'facilityId', 'hcpId', 'healthCarePractitionerId',
+    'roleId', 'healthCarePractitionerRoleId', 'healthCarePractitionerTid',
+    'isSuspended', 'days', 'limit', 'page', 'pageSize', 'size', 'status', 'type', 'active',
+  ]);
+
+  function extractTemplate(url, encId) {
+    if (!url || url.hostname !== BACK_HOST || !POSITIVE_ID_RE.test(String(encId || ''))) return null;
+    const sp = url.searchParams;
+    if (sp.has('dateTimeFrom') || sp.has('dateTimeTo')) return null;
+    let replaced = false;
+    const pathTemplate = url.pathname.split('/').map(seg => (seg === encId ? ((replaced = true), '{encId}') : seg)).join('/');
+    const queryParts = [];
+    for (const [key, val] of sp.entries()) {
+      if (!SAFE_TEMPLATE_QUERY_KEYS.has(key)) return null;
+      if (key === 'encId' && val === encId) { replaced = true; queryParts.push(`${key}={encId}`); }
+      else queryParts.push(`${encodeURIComponent(key)}=${encodeURIComponent(val)}`);
+    }
+    if (!replaced) return null;
+    const fullTemplate = BACK_ORIGIN + pathTemplate + (queryParts.length ? '?' + queryParts.join('&') : '');
+    for (const [bucket, withKey, patterns] of TEMPLATE_BUCKETS) {
+      if (patterns.some(re => re.test(pathTemplate))) {
+        return withKey ? { bucket, pathKey: pathTemplate, template: fullTemplate } : { bucket, template: fullTemplate };
+      }
+    }
+    return null;
+  }
+  const materialize = (template, encId) => template.replace(/\{encId\}/g, encId);
+  function buildPostSyncSeed(encId, ctx, isNursing) {
+    const base = `${BACK_ORIGIN}/api/encounter`, es = `${base}/entrySummary`;
+    const urls = [`${base}/lastEncounterEvent/${encId}`, `${base}/hospitalAdmissionOrder/getEstimatedDischarge/${encId}`];
+    if (ctx.facId) urls.push(`${BACK_ORIGIN}/api/facility/${ctx.facId}/patient/getPatientMedicalProblem?encId=${encId}`);
+    if (ctx.tid) urls.push(`${base}/${encId}/encounterEvent/${ctx.tid}/getFinishRegister`);
+    if (ctx.roleId && ctx.hcpId) {
+      const r = ctx.roleId, h = ctx.hcpId;
+      for (const form of ['DOC_GENERAL', 'VITAL_SIGNS', 'DOC_SEGMENTARY']) urls.push(`${es}/encounterFormEntry/${encId}/${r}/${form}/${h}`);
+      urls.push(`${es}/diagnosisEntry/${encId}/${r}/${r}/${h}`, `${base}/${encId}/encounterEvent/unsigned/${r}/${h}`);
+      for (const ep of ['/alertEntry/', '/medicationRequestEntry/', '/procedureOrderEntry/', '/diagnosisTestEntry/']) {
+        urls.push(`${es}${ep}${encId}/${r}/${h}`);
+      }
+      for (const ep of ['/nutritionOrderEntry/', '/restEntry/', '/shiftChangeObservationEntry/']) {
+        urls.push(`${es}${ep}${encId}/${h}`);
+      }
+      if (!isNursing) {
+        urls.push(`${es}/observationEntry/${encId}/${r}/${h}`);
+        if (ctx.tid) urls.push(`${es}/encounterFormEntry/${encId}/${r}/${ctx.tid}/${h}`, `${es}/diagnosisEntry/${encId}/${ctx.tid}/${r}/${h}`);
+      }
+    }
+    return urls;
+  }
+  function validateStoredTemplate(expectedBucket, rawTemplate) {
+    if (typeof rawTemplate !== 'string' || !rawTemplate.startsWith(BACK_ORIGIN + '/api/') || !rawTemplate.includes('{encId}')) return null;
+    let parsed;
+    try { parsed = new URL(rawTemplate.replace(/\{encId\}/g, '1')); } catch { return null; }
+    const learned = extractTemplate(parsed, '1');
+    return learned && learned.bucket === expectedBucket && learned.template === rawTemplate ? learned : null;
+  }
+  function extractWorklistTemplate(url, routePath) {
+    if (!url || url.hostname !== BACK_HOST || !WORKLIST_GET_PATTERNS.some(re => re.test(url.pathname))) return null;
+    const sp = url.searchParams;
+    if (sp.has('dateTimeFrom') || sp.has('dateTimeTo')) return null;
+    const queryParts = [];
+    for (const [key, val] of sp.entries()) {
+      if (!SAFE_WORKLIST_QUERY_KEYS.has(key) || !SAFE_WORKLIST_VAL_RE.test(val)) return null;
+      queryParts.push(`${encodeURIComponent(key)}=${encodeURIComponent(val)}`);
+    }
+    const cleanRoute = String(routePath || '').replace(/\/+$/, '');
+    const isNurseApi = /NurseList\/\d+$/i.test(url.pathname);
+    const kind = isNurseApi || cleanRoute === '/dashboard/encounter-list-nurse' ? 'nursing'
+      : cleanRoute === '/dashboard/encounter-list' ? 'medical' : '';
+    if (!kind) return null;
+    const pathKey = url.pathname + '|' + (sp.get('filterType') || '');
+    return { kind, pathKey, url: BACK_ORIGIN + url.pathname + (queryParts.length ? '?' + queryParts.join('&') : '') };
+  }
+  function validateStoredWorklistUrl(kind, rawUrl) {
+    if (typeof rawUrl !== 'string' || !rawUrl.startsWith(BACK_ORIGIN + '/api/')) return null;
+    let parsed;
+    try { parsed = new URL(rawUrl); } catch { return null; }
+    const routePath = kind === 'nursing' ? '/dashboard/encounter-list-nurse' : '/dashboard/encounter-list';
+    const hit = extractWorklistTemplate(parsed, routePath);
+    return hit && hit.kind === kind && hit.url === rawUrl ? hit : null;
+  }
+  function worklistKindOf(place, eloisaMap) {
+    if (!place || !eloisaMap?.isWorklist?.(place)) return '';
+    const pathname = typeof place === 'string'
+      ? (() => { try { return new URL(place, 'https://' + FRONT_HOST).pathname; } catch { return ''; } })() : String(place.pathname || '');
+    const clean = pathname.replace(/\/+$/, '');
+    return clean === '/dashboard/encounter-list-nurse' ? 'nursing' : clean === '/dashboard/encounter-list' ? 'medical' : '';
+  }
+  function extractHeaderHint(encId, rawText) {
+    if (!POSITIVE_ID_RE.test(String(encId || '')) || typeof rawText !== 'string' || !rawText) return null;
+    try {
+      const parsed = JSON.parse(rawText);
+      const header = parsed && typeof parsed === 'object' ? (parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed) : null;
+      if (!header) return null;
+      const bed = String(header.bedShortName || header.bedName || '').trim().slice(0, 24);
+      const birthDate = String(header.birthDate || '').trim().slice(0, 32);
+      const est = Number(header.estimatedAge), estimatedAge = Number.isFinite(est) && est > 0 ? est : 0;
+      const ageUnit = String(header.ageUnit || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+      return bed || birthDate || estimatedAge ? { encId: String(encId), bed, birthDate, estimatedAge, ageUnit } : null;
+    } catch { return null; }
+  }
+  function findNextRouter(win) {
+    if (typeof win?.next?.router?.push === 'function') return win.next.router;
+    const doc = win?.document;
+    if (!doc) return null;
+    const seeds = [doc.querySelector('main'), doc.querySelector('header'), doc.body?.firstElementChild, doc.body].filter(Boolean);
+    for (const seed of seeds) {
+      const key = Object.keys(seed).find(k => k.startsWith('__reactFiber$') || k.startsWith('__reactInternalInstance$'));
+      for (let f = key ? seed[key] : null, d = 0; f && d < 120; d += 1, f = f.return) {
+        const v = f.memoizedProps?.value;
+        if (v && typeof v.push === 'function' && typeof v.replace === 'function' &&
+            typeof v.refresh === 'function' && typeof v.back === 'function') return v;
+      }
+    }
+    return null;
+  }
+  function attemptSpaNavigate({ href, eloisaMap: mapRef, router, locationObj, onWarm } = {}) {
+    const cleanHref = typeof href === 'string' ? href.trim() : '';
+    const dest = mapRef?.chartDestination?.(cleanHref);
+    if (!dest?.[2]) return { handled: false, encId: '' };
+    const encId = String(dest[2]);
+    if (typeof onWarm === 'function') { try { onWarm(encId); } catch { /* ignore */ } }
+    if (typeof router?.push !== 'function') return { handled: false, encId };
+    try {
+      const pushed = router.push(cleanHref);
+      if (pushed && typeof pushed.then === 'function') {
+        pushed
+          .then(ok => { if (ok === false) locationObj?.assign?.(cleanHref); })
+          .catch(() => { locationObj?.assign?.(cleanHref); });
+      }
+      return { handled: true, encId };
+    } catch { return { handled: false, encId }; }
+  }
+
+  globalThis.HhrSummaryRead = Object.freeze({
+    start, waitForBody,
+    net: Object.freeze({
+      RAYEN_HOST_RE, FRONT_HOST, BACK_HOST, AUTH_ROUTE_RE, SYNC_ENC_PATH_RE, SYNC_WAIT_CAP_MS, STATIC_TTL_MS,
+      postSyncEncOf, isEmptySummaryWarm, waitSync, hashScope, readHeader, clonePlainHeaders, pickOption,
+      isJsonAccept, normalizeAcceptKey, normalizeCredsKey, isJsonContentType, ensureBackendPreconnect,
+      safeClone, buildCachedResponse, abortError, classifyRequest, buildSharedFetchArgs, buildJsonMeta,
+      emptyMetrics, addListener, createStaticStorage,
+    }),
+    warmup: Object.freeze({
+      BACK_ORIGIN, BACK_HOST, FRONT_HOST, POSITIVE_ID_RE, DIGIT_PARAM_RE, AUTH_ROUTE_RE,
+      extractTemplate, materialize, buildPostSyncSeed, validateStoredTemplate,
+      extractWorklistTemplate, validateStoredWorklistUrl, worklistKindOf, extractHeaderHint,
+      findNextRouter, attemptSpaNavigate,
+    }),
+  });
 })();

@@ -12,6 +12,7 @@ import '../../../extension/ficha/hhr-ficha-patient-bar.js';
 import '../../../extension/ficha/hhr-ficha-loading-dom.js';
 import '../../../extension/ficha/hhr-ficha-loading-stage.js';
 import '../../../extension/ficha/hhr-ficha-discharge-caret-main.js';
+import '../../../extension/salud/hhr-summary-read-main.js';
 import '../../../extension/salud/hhr-eloisa-chart-warmup-main.js';
 
 // DEC-159 (docs/decisiones.md)

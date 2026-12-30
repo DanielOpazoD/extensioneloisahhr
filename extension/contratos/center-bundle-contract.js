@@ -249,6 +249,7 @@
         'ficha/hhr-ficha-surgical-protocol.js',
         'ficha/hhr-ficha-evolution-references.js',
         'ficha/hhr-ficha-evolution-workspace.js',
+        'ficha/hhr-ficha-prescription-layout.js',
         'ficha/hhr-ficha-prescription-dialog.js',
         'ficha/hhr-ficha-vital-series.js',
         'ficha/hhr-ficha-vital-plot.js',

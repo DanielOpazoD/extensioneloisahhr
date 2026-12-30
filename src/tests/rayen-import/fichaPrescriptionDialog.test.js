@@ -7,6 +7,7 @@ import '../../../extension/ficha/hhr-dom-observer-hub.js';
 import '../../../extension/ficha/hhr-ficha-marks.js';
 import '../../../extension/clinico/clinical-checklist-evolution.js';
 import '../../../extension/ficha/hhr-ficha-dialog-parts.js';
+import '../../../extension/ficha/hhr-ficha-prescription-layout.js';
 import '../../../extension/ficha/hhr-ficha-prescription-dialog.js';
 import '../../../extension/ficha/hhr-ficha-dialogs.js';
 
@@ -690,5 +691,17 @@ describe('rediseño compacto y modo continuo de «Indicaciones - Fármacos» (DE
     ta.value = 'Reposo relativo';
     ta.dispatchEvent(new Event('input', { bubbles: true }));
     expect(document.getElementById('fc-ta').hasAttribute('data-hhr-rx-empty-pristine')).toBe(false);
+  });
+
+  it('DEC-194 separa el reconocimiento y marcado estructural puro en HhrFichaPrescriptionLayout congelado', () => {
+    const layout = globalThis.HhrFichaPrescriptionLayout;
+    expect(Object.isFrozen(layout)).toBe(true);
+    document.body.innerHTML = buildRxModal({ drug: 'Paracetamol 1 g' });
+    globalThis.HhrFichaDialogs.scan();
+    const paper = layout.findOpenRxDialog();
+    expect(paper).not.toBeNull();
+    expect(layout.isPrescriptionDialog(paper)).toBe(true);
+    expect(layout.isEditDialog(paper)).toBe(false);
+    expect(layout.readItemLabel(paper, 0)).toBe('Paracetamol 1 g');
   });
 });
