@@ -625,3 +625,119 @@ it('vincula la pestaña recordada al episodio destino y reacciona al levantarse 
     vi.unstubAllGlobals();
   }
 });
+
+it('avisa antes de cambiar de paciente o volver a lista si hay formularios en curso sin enviar, permite retomarlos y mantiene atajos con diálogos minimizados (DEC-207)', async () => {
+  window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+  document.body.innerHTML = bar + '<main></main>';
+
+  // Simular un diálogo minimizado (no debe bloquear Alt+Shift+P ni Alt+Shift+Flechas).
+  const minPaper = document.createElement('div');
+  minPaper.className = 'MuiDialog-paper';
+  minPaper.setAttribute('role', 'dialog');
+  minPaper.innerHTML = '<button aria-label="minimize-form" disabled></button>';
+  document.body.append(minPaper);
+
+  const focusForm = vi.fn(() => true);
+  let activeDrafts = [{ title: 'Evolución', paper: minPaper, minimized: true, dirty: true, attention: false }];
+  vi.stubGlobal('HhrFichaWindows', { pendingDrafts: () => activeDrafts, focusForm });
+
+  const navigate = vi.fn();
+  const switcher = globalThis.HhrFichaPatientSwitcher.create({
+    readRoster: async () => ({ ok: true, patients: roster }),
+    navigate,
+  });
+
+  try {
+    switcher.refresh('101', true);
+
+    // 1. Alt+Shift+P sigue funcionando cuando el único diálogo presente está minimizado, y muestra franja de borradores.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'P', code: 'KeyP', altKey: true, shiftKey: true, bubbles: true }));
+    await vi.waitFor(() => expect(document.querySelector('[data-hhr-patient-switcher]')).not.toBeNull());
+    const banner = document.querySelector('.hhr-switch-drafts');
+    expect(banner?.textContent).toContain('En curso sin enviar: Evolución');
+    banner.querySelector('.hhr-switch-resume').click();
+    expect(focusForm).toHaveBeenCalledWith(minPaper);
+    expect(document.querySelector('[data-hhr-patient-switcher]')).toBeNull();
+
+    // 2. Intentar cambiar de paciente con Alt+Shift+→ abre el resguardo preventivo (y NO se autocierra tras mutación del body).
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, shiftKey: true, bubbles: true }));
+    await vi.waitFor(() => expect(document.querySelector('[data-hhr-pending-guard]')).not.toBeNull());
+    await new Promise(done => setTimeout(done, 10));
+    const guard = document.querySelector('[data-hhr-pending-guard]');
+    expect(guard).not.toBeNull();
+    expect(guard.querySelector('.hhr-guard-title').textContent).toBe('Formulario en curso sin enviar');
+    expect(guard.querySelector('[data-hhr-guard-action="review"]').textContent).toBe('Retomar Evolución');
+    expect(navigate).not.toHaveBeenCalled();
+
+    // Pulsar «Retomar Evolución» restaura el formulario sin navegar.
+    guard.querySelector('[data-hhr-guard-action="review"]').click();
+    expect(focusForm).toHaveBeenCalledTimes(2);
+    expect(navigate).not.toHaveBeenCalled();
+
+    // 3. beforeunload también protege mientras existan borradores sin enviar.
+    const unloadEv = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unloadEv);
+    expect(unloadEv.defaultPrevented).toBe(true);
+
+    // 4. Volver a Lista de trabajo médico también resguarda y permite «Volver igual».
+    document.querySelector('a[data-hhr-worklist-back]').click();
+    const worklistGuard = document.querySelector('[data-hhr-pending-guard]');
+    expect(worklistGuard).not.toBeNull();
+    expect(worklistGuard.querySelector('[data-hhr-guard-action="leave"]').textContent).toBe('Volver igual');
+    worklistGuard.querySelector('[data-hhr-guard-action="leave"]').click();
+    expect(navigate).toHaveBeenCalledWith('/dashboard/encounter-list');
+
+    // Al elegir «Volver igual», beforeunload no pide segunda confirmación.
+    const afterLeaveUnload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(afterLeaveUnload);
+    expect(afterLeaveUnload.defaultPrevented).toBe(false);
+
+    // Esperar a que venza el bypass (500 ms) y verificar que con borrador vuelve a proteger y al limpiarlo queda libre.
+    await new Promise(done => setTimeout(done, 520));
+    const rearmedUnload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(rearmedUnload);
+    expect(rearmedUnload.defaultPrevented).toBe(true);
+
+    activeDrafts = [];
+    const cleanUnload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(cleanUnload);
+    expect(cleanUnload.defaultPrevented).toBe(false);
+
+    // Con 4 borradores, pluraliza correctamente y muestra «y 1 más» (P2).
+    activeDrafts = [
+      { title: 'Evolución', paper: minPaper },
+      { title: 'Fármacos', paper: minPaper },
+      { title: 'Signos vitales', paper: minPaper },
+      { title: 'Diagnóstico', paper: minPaper },
+    ];
+    document.querySelector('a[data-hhr-worklist-back]').click();
+    const multiGuard = document.querySelector('[data-hhr-pending-guard]');
+    expect(multiGuard.querySelector('.hhr-guard-body').textContent).toContain('Evolución, Fármacos, Signos vitales y 1 más');
+    expect(multiGuard.querySelector('.hhr-guard-body').textContent).toContain('esos borradores sin enviar se perderán');
+  } finally {
+    switcher.clear();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('revalida el bloqueo de diálogos/edición tras resolver el censo en Alt+Shift+Flechas (P1-5, DEC-207)', async () => {
+  window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+  document.body.innerHTML = bar + '<main><textarea id="late-edit"></textarea></main>';
+  let resolveRoster;
+  const navigate = vi.fn();
+  const switcher = globalThis.HhrFichaPatientSwitcher.create({
+    readRoster: () => new Promise(done => { resolveRoster = done; }),
+    navigate,
+  });
+  try {
+    switcher.refresh('101', true);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, shiftKey: true, bubbles: true }));
+    // Mientras el censo está en vuelo, el usuario enfoca un campo editable (o se abre un formulario).
+    document.getElementById('late-edit').focus();
+    resolveRoster({ ok: true, patients: roster });
+    await new Promise(done => setTimeout(done, 10));
+    expect(navigate).not.toHaveBeenCalled();
+  } finally {
+    switcher.clear();
+  }
+});
