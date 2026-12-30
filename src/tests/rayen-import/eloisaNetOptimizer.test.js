@@ -757,4 +757,63 @@ describe('serialización sync -> entrySummary y guarda anti-vacío en warm-up (D
     await sync205;
     await expect(doomedRead).rejects.toMatchObject({ name: 'AbortError' });
   });
+
+  it('acota con timeout el cuerpo de un warm promovido, rechaza entrega tras cambio de ruta y contabiliza warmEmptyDropped/warmFallbacks (DEC-203)', async () => {
+    vi.useFakeTimers();
+    try {
+      let pathname = '/dashboard/encounter-list/501';
+      const authHeaders = { Authorization: 'HSP tok-dec203-bound', Accept: 'application/json' };
+      const medUrl = `${BACK}/api/encounter/entrySummary/medicationRequestEntry/501/2/20`;
+      const freeUrl = `${BACK}/api/encounter/entrySummary/freeIndicationEntry/501/2/20`;
+
+      // 1. Warm promovido cuyo stream de cuerpo se cuelga cae al respaldo autoritativo tras WARM_TTL_MS y suma warmFallbacks.
+      const stalledBody = deferred();
+      let medCalls = 0;
+      const nativeFetch = vi.fn(url => {
+        const s = String(url);
+        if (s.includes('/patientHeaderData/')) return Promise.resolve(jsonResponse({ patID: 1 }));
+        if (s === medUrl) {
+          medCalls += 1;
+          if (medCalls === 1) {
+            return Promise.resolve(Object.assign(jsonResponse({ ok: true }), { text: () => stalledBody.promise }));
+          }
+          return Promise.resolve(jsonResponse([{ id: 33, drug: 'Losartán' }]));
+        }
+        return Promise.resolve(jsonResponse({ data: [], total: 0 }));
+      });
+      const opt = optimizerApi.createOptimizer({
+        nativeFetch,
+        now: () => Date.now(),
+        getLocation: () => ({ origin: FRONT, pathname }),
+      });
+      await opt.fetch(`${BACK}/api/encounter/patientHeaderData/501/false`, { headers: authHeaders });
+
+      expect(opt.warm(medUrl, { tag: '501' })).toBe(true);
+      const medPromise = opt.fetch(medUrl, { headers: authHeaders });
+      await vi.advanceTimersByTimeAsync(optimizerApi.WARM_TTL_MS + 10);
+      expect(await (await medPromise).json()).toEqual([{ id: 33, drug: 'Losartán' }]);
+      expect(medCalls).toBe(2);
+      expect(opt.stats()).toMatchObject({ warmFallbacks: 1, warmedHits: 0 });
+
+      // 2. Warm en segundo plano vacío incrementa warmEmptyDropped sin ensuciar warmBuffer.
+      expect(opt.warm(freeUrl, { tag: '501' })).toBe(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(opt.stats()).toMatchObject({ warmEmptyDropped: 1, warmEntries: 0 });
+
+      // 3. Si la ruta cambia 501 -> 502 mientras se lee el cuerpo de un warm promovido, rechaza con AbortError sin reintentar 501.
+      const slowBody = deferred();
+      const beforeRouteCalls = nativeFetch.mock.calls.length;
+      nativeFetch.mockResolvedValueOnce(Object.assign(jsonResponse({ ok: true }), { text: () => slowBody.promise }));
+      expect(opt.warm(freeUrl, { tag: '501' })).toBe(true);
+      const abandoned = opt.fetch(freeUrl, { headers: authHeaders });
+      await vi.advanceTimersByTimeAsync(0);
+      pathname = '/dashboard/encounter-list/502';
+      slowBody.resolve(JSON.stringify([{ id: 44, text: 'Obsoleto' }]));
+      await expect(abandoned).rejects.toMatchObject({ name: 'AbortError' });
+      expect(nativeFetch).toHaveBeenCalledTimes(beforeRouteCalls + 1);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

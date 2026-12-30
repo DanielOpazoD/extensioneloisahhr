@@ -10,7 +10,7 @@
 
   const {
     RAYEN_HOST_RE, FRONT_HOST, BACK_HOST, AUTH_ROUTE_RE, SYNC_ENC_PATH_RE, SYNC_WAIT_CAP_MS, STATIC_TTL_MS,
-    postSyncEncOf, targetEncOf, routeStillMatches, isSummaryWarmPath, isEmptySummaryWarm, waitSync, hashScope,
+    postSyncEncOf, targetEncOf, pathEpisodeOf, routeStillMatches, isSummaryWarmPath, isEmptySummaryWarm, waitSync, hashScope,
     readHeader, clonePlainHeaders, pickOption, isJsonAccept, normalizeAcceptKey, normalizeCredsKey,
     isJsonContentType, ensureBackendPreconnect, safeClone, buildCachedResponse, abortError, classifyRequest,
     buildSharedFetchArgs, buildJsonMeta, emptyMetrics, addListener, createStaticStorage,
@@ -37,12 +37,26 @@
     const inFlight = new Map(), memoryStatic = new Map(), memoryQuota = new Map(), warmBuffer = new Map(), inFlightSync = new Map();
     const waitingOnSync = new Map(), writeListeners = new Set(), requestListeners = new Set();
     let sessionCache = null, currentAuthScope = '', lastBackRequest = null;
-    let sessionEpoch = 0, cacheEpoch = 0, quotaEpoch = 0;
+    let sessionEpoch = 0, cacheEpoch = 0, quotaEpoch = 0, pendingTargetEnc = '', pendingTargetUntil = 0;
     const metrics = emptyMetrics();
     const trackSyncWaiter = (flightKey, delta) => {
       const next = (waitingOnSync.get(flightKey) || 0) + delta;
       if (next > 0) waitingOnSync.set(flightKey, next);
       else waitingOnSync.delete(flightKey);
+    };
+    const markPendingTarget = (encId, ttlMs) => {
+      if (!/^[1-9]\d{0,15}$/.test(String(encId || ''))) return;
+      pendingTargetEnc = String(encId);
+      pendingTargetUntil = now() + ttlMs;
+    };
+    const activePendingEnc = () => {
+      if (!pendingTargetEnc) return '';
+      const curPath = String(getLocation()?.pathname || '');
+      if (now() >= pendingTargetUntil || AUTH_ROUTE_RE.test(curPath) || pathEpisodeOf(curPath) === pendingTargetEnc) {
+        pendingTargetEnc = ''; pendingTargetUntil = 0;
+        return '';
+      }
+      return pendingTargetEnc;
     };
 
     const emitRequestEvent = event => { for (const fn of requestListeners) { try { fn(event); } catch { /* ignore */ } } };
@@ -95,6 +109,7 @@
     };
     const openSyncGate = (encId, started) => {
       detachPreSyncForEnc(encId);
+      markPendingTarget(encId, started ? SYNC_WAIT_CAP_MS : SYNC_ARM_CAP_MS);
       const existing = inFlightSync.get(encId);
       if (existing) {
         if (started) {
@@ -134,6 +149,7 @@
     };
     const clearAll = () => {
       sessionEpoch += 1; cacheEpoch += 1; quotaEpoch += 1;
+      pendingTargetEnc = ''; pendingTargetUntil = 0;
       clearWarm(); releaseSyncGates();
       for (const entry of inFlight.values()) entry.recovery?.abort();
       inFlight.clear(); sessionCache = lastBackRequest = null;
@@ -236,25 +252,44 @@
     const rejectWaiters = (entry, error) => {
       for (const w of entry.waiters.filter(item => !item.settled)) { w.settled = true; w.cleanup(); w.reject(error); }
     };
+    const isWarmDeliveryValid = (entry, epoch) => {
+      if (epoch !== sessionEpoch) return false;
+      const curPath = String(getLocation()?.pathname || '');
+      if (AUTH_ROUTE_RE.test(curPath)) return false;
+      const req = entry.realReq;
+      return !req || (req.epoch === sessionEpoch &&
+        (!req.scope || !currentAuthScope || req.scope === currentAuthScope) &&
+        routeStillMatches(req.path, req.targetEnc, curPath));
+    };
+    const readBoundedWarmBody = (slot, entry, remaining) => {
+      const reader = globalThis.HhrSummaryRead;
+      return reader?.waitForBody ? reader.waitForBody(slot, entry, Math.max(0, remaining)) : Promise.resolve(slot.pending).catch(() => null);
+    };
     const runFetch = (key, args, entry, slot) => {
       const reader = globalThis.HhrSummaryRead;
       if (!reader) return nativeFetch(...args);
       const auth = currentAuthScope, epoch = sessionEpoch;
       const current = () => inFlight.get(key) === entry && !checkDisabled();
       const sameSession = () => epoch === sessionEpoch && auth === currentAuthScope;
-      const start = () => reader.start(nativeFetch, args, entry, current, getLocation, metrics, sameSession);
+      const start = () => reader.start(nativeFetch, args, entry, current, getLocation, metrics, sameSession, activePendingEnc);
       if (!slot) return start();
       const path = String(getLocation()?.pathname || ''), expires = slot.savedAt + WARM_TTL_MS;
       const slotTargetEnc = slot.targetEnc || slot.postSyncEnc || entry.targetEnc || '';
-      return reader.waitForBody(slot, entry, expires - now()).then(text => {
+      return readBoundedWarmBody(slot, entry, expires - now()).then(text => {
+        entry.pendingWarm = false;
         if (!current() || !sameSession() || !routeStillMatches(path, slotTargetEnc, String(getLocation()?.pathname || ''))) {
           throw new DOMException('Lectura sustituida', 'AbortError');
         }
-        entry.pendingWarm = false;
-        if (!text || text.length > MAX_WARM_BYTES || now() >= expires || isEmptySummaryWarm(slot.pathname, text)) return start();
-        entry.fromWarm = true;
-        metrics.warmedHits++;
-        return buildCachedResponse({ ...slot, body: text }, ResponseCtor);
+        if (text && text.length <= MAX_WARM_BYTES && now() < expires) {
+          if (!isEmptySummaryWarm(slot.pathname, text)) {
+            entry.fromWarm = true;
+            metrics.warmedHits++;
+            return buildCachedResponse({ ...slot, body: text }, ResponseCtor);
+          }
+          metrics.warmEmptyDropped += 1;
+        }
+        metrics.warmFallbacks += 1;
+        return start();
       });
     };
     const denied = res => res?.status === 401 || res?.status === 403;
@@ -331,15 +366,11 @@
       const activeWaiters = entry.waiters.filter(w => !w.settled);
       if (!activeWaiters.length) return;
       const req = entry.realReq;
-      const curPath = String(getLocation()?.pathname || '');
-      const canRetry = Boolean(
-        req && req.epoch === sessionEpoch && (!req.scope || !currentAuthScope || req.scope === currentAuthScope) &&
-        !AUTH_ROUTE_RE.test(curPath) && routeStillMatches(req.path, req.targetEnc, curPath)
-      );
-      if (!canRetry) {
+      if (!req || !isWarmDeliveryValid(entry, req.epoch)) {
         rejectWaiters(entry, fallbackError || abortError(null));
         return;
       }
+      metrics.warmFallbacks += 1;
       if (checkDisabled()) {
         Promise.resolve(nativeFetch(req.input, req.init)).then(
           res => settleWaiters(entry, res),
@@ -354,6 +385,38 @@
         if (w.signal?.aborted) { w.reject(abortError(w.signal)); continue; }
         coalesce(flightKey, req.input, req.init, w.signal, req.onFreshResponse, null, meta).then(w.resolve, w.reject);
       }
+    };
+    const settlePromotedWarm = (flightKey, entry, classified, response, epoch, sharedController) => {
+      if (permanentClientError(response)) { settleWaiters(entry, response); return; }
+      if (!isWarmDeliveryValid(entry, epoch)) { rejectWaiters(entry, abortError(null)); return; }
+      const isSummaryPath = isSummaryWarmPath(classified.url.pathname);
+      if (!response || !response.ok || response.status === 204 || (isSummaryPath && !isJsonContentType(response.headers))) {
+        fallbackSpeculativeWaiters(flightKey, entry);
+        return;
+      }
+      const deliver = res => {
+        if (!isWarmDeliveryValid(entry, epoch)) { rejectWaiters(entry, abortError(null)); return; }
+        if (settleWaiters(entry, res) > 0) {
+          metrics.warmedHits += 1;
+          emitOkReadText(classified.url, res, true);
+        }
+      };
+      if (!isSummaryPath || typeof response.text !== 'function') { deliver(response); return; }
+      const meta = buildJsonMeta(response, now(), {
+        tag: entry.tag, postSyncEnc: entry.postSyncEnc, targetEnc: entry.targetEnc, pathname: classified.url.pathname,
+      });
+      const slot = { ...meta, pending: response.text(), controller: sharedController };
+      readBoundedWarmBody(slot, entry, WARM_TTL_MS).then(text => {
+        entry.pendingWarm = false;
+        if (!isWarmDeliveryValid(entry, epoch)) { rejectWaiters(entry, abortError(null)); return; }
+        if (text == null) { fallbackSpeculativeWaiters(flightKey, entry); return; }
+        if (isEmptySummaryWarm(classified.url.pathname, text)) {
+          metrics.warmEmptyDropped += 1;
+          fallbackSpeculativeWaiters(flightKey, entry);
+          return;
+        }
+        deliver(buildCachedResponse({ ...meta, body: text }, ResponseCtor));
+      });
     };
 
     const setWarmBufferEntry = (flightKey, entry) => {
@@ -391,7 +454,6 @@
 
       const epoch = sessionEpoch;
       const targetEnc = targetEncOf(classified.url) || postSyncEnc;
-      const isSummaryPath = isSummaryWarmPath(classified.url.pathname);
       const entry = {
         waiters: [], controller: sharedController, warmOnly: true, speculativeWarm: true,
         tag, postSyncEnc, targetEnc, afterSync: Boolean(postSyncEnc), speculative: Boolean(speculative), realReq: null,
@@ -411,34 +473,7 @@
           if (active) inFlight.delete(flightKey);
           if (epoch === sessionEpoch && denied(response)) clearAll();
           if (entry.waiters.some(w => !w.settled)) {
-            if (permanentClientError(response)) { settleWaiters(entry, response); return; }
-            if (!response || !response.ok || response.status === 204 ||
-                (isSummaryPath && !isJsonContentType(response.headers))) {
-              fallbackSpeculativeWaiters(flightKey, entry);
-              return;
-            }
-            if (isSummaryPath && typeof response.text === 'function') {
-              const meta = buildJsonMeta(response, now());
-              response.text().then(
-                text => {
-                  if (isEmptySummaryWarm(classified.url.pathname, text)) {
-                    fallbackSpeculativeWaiters(flightKey, entry);
-                    return;
-                  }
-                  const verified = buildCachedResponse({ ...meta, body: text }, ResponseCtor);
-                  if (settleWaiters(entry, verified) > 0 && epoch === sessionEpoch) {
-                    metrics.warmedHits += 1;
-                    emitOkReadText(classified.url, verified, true);
-                  }
-                },
-                err => fallbackSpeculativeWaiters(flightKey, entry, err)
-              );
-              return;
-            }
-            if (settleWaiters(entry, response) > 0 && epoch === sessionEpoch && response?.ok) {
-              metrics.warmedHits += 1;
-              emitOkReadText(classified.url, response, true);
-            }
+            settlePromotedWarm(flightKey, entry, classified, response, epoch, sharedController);
             return;
           }
           if (!active || !response || !response.ok || response.status !== 200 ||
@@ -453,7 +488,9 @@
           bodyPromise.then(
             text => {
               if (warmBuffer.get(flightKey) !== slot) return;
-              if (!text || text.length > MAX_WARM_BYTES || isEmptySummaryWarm(classified.url.pathname, text)) {
+              const empty = !text || isEmptySummaryWarm(classified.url.pathname, text);
+              if (empty || text.length > MAX_WARM_BYTES) {
+                if (empty && isSummaryWarmPath(classified.url.pathname)) metrics.warmEmptyDropped += 1;
                 deleteWarmSlot(flightKey, false); return;
               }
               setWarmBufferEntry(flightKey, { ...meta, body: text });
@@ -616,6 +653,7 @@
       let slot = deleteWarmSlot(flightKey, false);
       if (slot) {
         const emptyBody = typeof slot.body === 'string' && isEmptySummaryWarm(classified.url.pathname, slot.body);
+        if (emptyBody) metrics.warmEmptyDropped += 1;
         if (now() - slot.savedAt >= WARM_TTL_MS || emptyBody) {
           slot.controller?.abort();
           slot = null;

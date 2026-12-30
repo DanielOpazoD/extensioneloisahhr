@@ -869,4 +869,51 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
     expect(assign).not.toHaveBeenCalled();
     warmup.stop();
   });
+
+  it('prioriza en warmPostSync las secciones críticas del Resumen y órdenes antes que tarjetas secundarias (DEC-203)', async () => {
+    let pathname = '/dashboard/encounter-list/555';
+    const authHeaders = { Authorization: 'HSP tok-dec203-prio', Accept: 'application/json' };
+    const requested = [];
+    const nativeFetch = vi.fn(url => {
+      requested.push(String(url));
+      return Promise.resolve(jsonResponse({ ok: true }));
+    });
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname }),
+    });
+    const warmup = warmupApi.createWarmup({
+      optimizer: opt,
+      eloisaMap,
+      getLocation: () => ({ origin: FRONT, pathname }),
+    });
+
+    // Aprende primero secciones secundarias y al final las críticas (peor orden posible).
+    await opt.fetch(`${BACK}/api/encounter/sync/555`, { headers: authHeaders });
+    for (const ep of [
+      'ramEntry/555/2/20',
+      'adverseEventEntry/555/2/20',
+      'referralRequestEntry/555/2/20',
+      'restEntry/555/20',
+      'freeIndicationEntry/555/2/20',
+      'medicationRequestEntry/555/2/20',
+      'observationEntry/555/2/20',
+      'encounterFormEntry/555/2/VITAL_SIGNS/20',
+    ]) {
+      await opt.fetch(`${BACK}/api/encounter/entrySummary/${ep}`, { headers: authHeaders });
+    }
+
+    // En la siguiente ficha 777, warmPostSync debe disparar Evolución/Signos -> Fármacos/Indicaciones libres -> Reposo -> secundarias.
+    requested.length = 0;
+    pathname = '/dashboard/encounter-list/777';
+    warmup.onRouteChange(pathname);
+    await opt.fetch(`${BACK}/api/encounter/sync/777`, { headers: authHeaders });
+    const summaryOrder = requested.filter(u => u.includes('/entrySummary/')).map(u => u.split('/entrySummary/')[1].split('/')[0]);
+    expect(summaryOrder.indexOf('observationEntry')).toBeLessThan(summaryOrder.indexOf('medicationRequestEntry'));
+    expect(summaryOrder.indexOf('encounterFormEntry')).toBeLessThan(summaryOrder.indexOf('freeIndicationEntry'));
+    expect(summaryOrder.indexOf('medicationRequestEntry')).toBeLessThan(summaryOrder.indexOf('restEntry'));
+    expect(summaryOrder.indexOf('freeIndicationEntry')).toBeLessThan(summaryOrder.indexOf('ramEntry'));
+    expect(summaryOrder.indexOf('restEntry')).toBeLessThan(summaryOrder.indexOf('adverseEventEntry'));
+    warmup.stop();
+  });
 });

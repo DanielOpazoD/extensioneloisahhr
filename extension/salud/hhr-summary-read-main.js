@@ -5,11 +5,14 @@
   const es = 'encounter/entrySummary/';
   const forms = new RegExp(`^${es}encounterFormEntry/(\\d+)/\\d+/(?:VITAL_SIGNS|DOC_GENERAL|DOC_SEGMENTARY|0)/\\d+$`);
   const sections = new RegExp(
-    `^${es}(?:alertEntry|observationEntry|diagnosisTestEntry|medicationRequestEntry|procedureOrderEntry|invasiveDeviceEntry)/(\\d+)/\\d+/\\d+$`
+    `^${es}(?:alertEntry|observationEntry|diagnosisTestEntry|medicationRequestEntry|procedureOrderEntry|invasiveDeviceEntry)` +
+    '/(\\d+)(?:/(?:true|false))?/\\d+/\\d+$'
   );
   const otherSections = new RegExp(
-    `^${es}(?:medicationDilutionRequestEntry|procedureEntry|referralRequestEntry|ramEntry|allergyEntry|adverseEventEntry)/(\\d+)/\\d+/\\d+$`
+    `^${es}(?:medicationDilutionRequestEntry|procedureEntry|referralRequestEntry|ramEntry|allergyEntry|adverseEventEntry)` +
+    '/(\\d+)(?:/(?:true|false))?/\\d+/\\d+$'
   );
+  const freeOrders = new RegExp(`^${es}(?:freeIndicationEntry|noPharmaEntry)/(\\d+)(?:/(?:true|false))?(?:/\\d+)?/\\d+$`);
   const exams = new RegExp(`^${es}(?:diagnosisEntry|physicalExamEntry)/(\\d+)/\\d+/\\d+/\\d+$`);
   const orders = new RegExp(`^${es}(?:nutritionOrderEntry|restEntry|operationTheaterRequestEntry)/(\\d+)/\\d+$`);
   const vitals = new RegExp(`^${es}vitalSignEntry/(\\d+)/\\d+/VITAL_SIGN_ENTRY/\\d+$`);
@@ -29,7 +32,7 @@
   const historyReport = /^encounter\/([1-9]\d{0,15})\/getPatientEncounterHistoryReportServer\/(?:true|false)\/\d+\/\d+\/-?\d+$/;
   const historyAux = /^encounter\/(?:RolesHistoryEntry|categoryEntryListHistory)\/([1-9]\d{0,15})(?:\/\d+)*$/;
   const reads = [
-    forms, sections, otherSections, exams, orders, vitals, alternative, handoff, balance,
+    forms, sections, otherSections, freeOrders, exams, orders, vitals, alternative, handoff, balance,
     header, meta, isolation, problem, carePlan, historyReport, historyAux,
   ];
   const worklistMed = /^encounter\/list\/filter(?:\?.*)?$/i;
@@ -41,10 +44,13 @@
     return clean === '/dashboard/encounter-list' ? 'worklist:medical'
       : clean === '/dashboard/encounter-list-nurse' ? 'worklist:nursing' : '';
   };
-  function scopeOf(path, location) {
+  function scopeOf(path, location, pendingEnc = '') {
     for (const pattern of reads) {
       const episode = pattern.exec(path)?.[1];
-      if (episode) return episodeOf(location) === episode ? 'chart:' + episode : '';
+      if (episode) {
+        if (episodeOf(location) === episode || (pendingEnc && pendingEnc === episode)) return 'chart:' + episode;
+        return '';
+      }
     }
     if (worklistMed.test(path)) return worklistRouteOf(location) === 'worklist:medical' ? 'worklist:medical' : '';
     if (worklistNurse.test(path)) return worklistRouteOf(location) === 'worklist:nursing' ? 'worklist:nursing' : '';
@@ -89,17 +95,18 @@
     } finally { delete entry.recovery; }
   }
 
-  function start(fetcher, args, entry, current, getLocation, metrics, sameSession) {
+  function start(fetcher, args, entry, current, getLocation, metrics, sameSession, getPendingEnc) {
     const url = typeof args[0] === 'string' ? args[0] : args[0]?.url || args[0]?.href;
     if (!url?.startsWith(prefix) || !errors || !entry.controller) return fetcher(...args);
     const path = url.slice(prefix.length);
-    const scope = scopeOf(path, getLocation());
+    const pendingEnc = () => (typeof getPendingEnc === 'function' ? String(getPendingEnc() || '') : '');
+    const scope = scopeOf(path, getLocation(), pendingEnc());
     if (!scope) return fetcher(...args);
     let request;
     try { request = new Request(...args); } catch { return fetcher(...args); }
     if (request.method !== 'GET' || !request.headers.has('Authorization')) return fetcher(...args);
     const signal = entry.controller.signal;
-    const sameScope = () => scopeOf(path, getLocation()) === scope;
+    const sameScope = () => scopeOf(path, getLocation(), pendingEnc()) === scope;
     const valid = () => !signal.aborted && current() && sameSession() && sameScope();
     const attempt = async (timeout = 12_000) => {
       const deadline = new AbortController();
@@ -415,7 +422,8 @@
   };
   const emptyMetrics = () => ({
     coalesced: 0, staticHits: 0, sessionHits: 0, warmedLaunched: 0,
-    warmedHits: 0, retries: 0, recovered: 0, bypassed: 0, writesInvalidated: 0,
+    warmedHits: 0, warmEmptyDropped: 0, warmFallbacks: 0,
+    retries: 0, recovered: 0, bypassed: 0, writesInvalidated: 0,
   });
   const addListener = set => fn => (typeof fn !== 'function' ? () => {} : (set.add(fn), () => set.delete(fn)));
   function createStaticStorage(sessionStorageRef, now) {
@@ -535,6 +543,16 @@
     }
     return null;
   }
+  const POST_SYNC_PRIORITY = [
+    /\/(?:observationEntry|shiftChangeObservationEntry|vitalSignEntry|encounterFormEntry\/[^/]+\/\d+\/VITAL_SIGNS)\b/i,
+    /\/(?:medicationRequestEntry|medicationDilutionRequestEntry|alternativeMedicationRequestEntry|freeIndicationEntry|diagnosisEntry|alertEntry)\b/i,
+    /\/(?:restEntry|nutritionOrderEntry|procedureOrderEntry|lastEncounterEvent|unsigned|getEstimatedDischarge|getPatientMedicalProblem)\b/i,
+  ];
+  const postSyncRank = url => {
+    const idx = POST_SYNC_PRIORITY.findIndex(re => re.test(url));
+    return idx >= 0 ? idx : POST_SYNC_PRIORITY.length;
+  };
+  const prioritizePostSyncUrls = urls => [...urls].sort((a, b) => postSyncRank(a) - postSyncRank(b));
   const materialize = (template, encId) => template.replace(/\{encId\}/g, encId);
   function buildPostSyncSeed(encId, ctx, isNursing) {
     const base = `${BACK_ORIGIN}/api/encounter`, es = `${base}/entrySummary`;
@@ -655,14 +673,14 @@
     start, waitForBody,
     net: Object.freeze({
       RAYEN_HOST_RE, FRONT_HOST, BACK_HOST, AUTH_ROUTE_RE, SYNC_ENC_PATH_RE, SYNC_WAIT_CAP_MS, STATIC_TTL_MS,
-      postSyncEncOf, targetEncOf, routeStillMatches, isSummaryWarmPath, isEmptySummaryWarm, waitSync, hashScope,
+      postSyncEncOf, targetEncOf, pathEpisodeOf, routeStillMatches, isSummaryWarmPath, isEmptySummaryWarm, waitSync, hashScope,
       readHeader, clonePlainHeaders, pickOption, isJsonAccept, normalizeAcceptKey, normalizeCredsKey,
       isJsonContentType, ensureBackendPreconnect, safeClone, buildCachedResponse, abortError, classifyRequest,
       buildSharedFetchArgs, buildJsonMeta, emptyMetrics, addListener, createStaticStorage,
     }),
     warmup: Object.freeze({
       BACK_ORIGIN, BACK_HOST, FRONT_HOST, POSITIVE_ID_RE, DIGIT_PARAM_RE, AUTH_ROUTE_RE,
-      extractTemplate, materialize, buildPostSyncSeed, validateStoredTemplate,
+      extractTemplate, materialize, prioritizePostSyncUrls, buildPostSyncSeed, validateStoredTemplate,
       extractWorklistTemplate, validateStoredWorklistUrl, worklistKindOf, extractHeaderHint,
       findNextRouter, attemptSpaNavigate,
     }),

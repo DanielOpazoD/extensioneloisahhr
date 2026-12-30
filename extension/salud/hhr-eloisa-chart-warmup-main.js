@@ -22,7 +22,7 @@
 
   const {
     BACK_ORIGIN, BACK_HOST, FRONT_HOST, POSITIVE_ID_RE, DIGIT_PARAM_RE, AUTH_ROUTE_RE,
-    extractTemplate, materialize, buildPostSyncSeed, validateStoredTemplate,
+    extractTemplate, materialize, prioritizePostSyncUrls, buildPostSyncSeed, validateStoredTemplate,
     extractWorklistTemplate, validateStoredWorklistUrl, worklistKindOf, extractHeaderHint,
     findNextRouter, attemptSpaNavigate,
   } = globalThis.HhrSummaryRead.warmup;
@@ -277,7 +277,7 @@
       const isNursing = Boolean(eloisaMap?.isNursingFicha?.(getLocation()));
       const postSet = postSetFor(isNursing);
       const urls = postSet.size > 0 ? [...postSet].map(tpl => materialize(tpl, encId)) : buildPostSyncSeed(encId, ctx, isNursing);
-      return runDedupeWarm(postStamp, encId, urls, { tag: encId });
+      return runDedupeWarm(postStamp, encId, prioritizePostSyncUrls(urls), { tag: encId });
     };
 
     const warmBucket = (encId, name, fallbackUrls = null) => {

@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.969
+
+- **Pulido de red SPA, prioridad de precalentamiento y cobertura completa de recuperación clínica (`DEC-203`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):**
+  - **Validación unificada y acotada en `warm()` promovido (`salud/hhr-eloisa-net-optimizer-main.js`):** unifica la lectura de cuerpos de lecturas `warm()` promovidas mediante `settlePromotedWarm` + `waitForBody` con tope `WARM_TTL_MS` y validación de ruta/sesión (`isWarmDeliveryValid`), evitando streams colgados sin timeout y descartando entregas si el profesional ya cambió de paciente.
+  - **Prioridad clínica en `warmPostSync` (`salud/hhr-summary-read-main.js`, `salud/hhr-eloisa-chart-warmup-main.js`):** ordena deterministamente el precalentamiento post-`sync` para priorizar *Evolución*, *Entrega de turno* y *Signos vitales*, luego *Fármacos*, *Indicaciones libres*, *Diagnóstico* y *Alertas*, luego *Reposo/Régimen/metadatos* y al final secciones secundarias.
+  - **Recuperación transitoria en Indicaciones libres, Fármacos con filtro y lecturas pre-commit (`salud/hhr-summary-read-main.js`, `salud/hhr-eloisa-net-optimizer-main.js`):** amplía `HhrSummaryRead.start()` a `freeIndicationEntry`, `noPharmaEntry`, variantes con `/(?:true|false)` de `medicationRequestEntry` y lecturas reales pre-commit del episodio destino en transición confirmada (`activePendingEnc`), manteniendo intacto el aislamiento de episodios ajenos.
+  - **Observabilidad pasiva 0-PHI (`salud/hhr-summary-read-main.js`, `salud/hhr-eloisa-net-optimizer-main.js`):** agrega los contadores enteros en memoria `warmEmptyDropped` y `warmFallbacks` en `HhrEloisaNetOptimizer.stats()`.
+
 ## 0.48.968
 
 - **Integridad de secciones clínicas al navegar desde listas y selector de pacientes (`DEC-202`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):**
