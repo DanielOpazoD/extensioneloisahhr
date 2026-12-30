@@ -33,7 +33,7 @@
       done.stopCover?.();
       if (root.hasAttribute('data-hhr-ficha-settling')) {
         root.removeAttribute('data-hhr-ficha-settling');
-        if (!reveal) return done.resolve();
+        if (!reveal || Date.now() - done.startedAt >= 290) return done.resolve();
         root.setAttribute('data-hhr-ficha-revealing', '');
         win.clearTimeout(revealTimer);
         revealTimer = win.setTimeout(() => root.removeAttribute('data-hhr-ficha-revealing'), 220);
@@ -62,7 +62,7 @@
     // Waits for the target tab to be the selected one and for Eloísa to have committed it, or the cap.
     const wait = (target, { veil }) => new Promise(resolve => {
       if (veil) root.setAttribute('data-hhr-ficha-settling', '');
-      waiting = { target, resolve, timer: win.setTimeout(release, cap) };
+      waiting = { target, resolve, startedAt: Date.now(), timer: win.setTimeout(release, cap) };
       if (!veil) {
         // Inside a transition the page is not painted: a task after Eloísa selects the tab, its view is
         // drawn and the presentation marks it in the frame that the new state is taken from.

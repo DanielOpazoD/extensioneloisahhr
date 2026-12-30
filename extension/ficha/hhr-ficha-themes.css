@@ -206,7 +206,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     #medicationEntrySection[data-hhr-round-section="wrap"] { padding:0 !important; margin-block:0; }
     :is(
       #vitalSignsEntry, #vitalSignEntryForm, #alertEntrySection, #medicationEntrySection, #dilutionEntrySection,
-      #freeIndicationEntrySection, #diagnosisEntrySection, #procedureOrderEntrySection,
+      #noPharmaEntrySection, #freeIndicationEntrySection, #diagnosisEntrySection, #procedureOrderEntrySection,
       #inputOutputHydricBalanceEntrySection, #procedureEntrySection, #referralRequestEntrySection,
       #diagnosisTestEntrySection, #operationTheaterRequestEntrySection, #invasiveDeviceEntrySection
     )[data-hhr-round-section="card"] {
@@ -236,9 +236,9 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
         padding-inline:1px var(--hhr-round-inset) !important;
       }
     }
-    /* Full-bleed secondary record tables (balance, procedures, referrals, exams, surgery, devices). */
+    /* Full-bleed secondary record tables (no-pharma, balance, procedures, referrals, exams, surgery, devices). */
     :is(
-      #inputOutputHydricBalanceEntrySection, #procedureEntrySection, #referralRequestEntrySection,
+      #noPharmaEntrySection, #inputOutputHydricBalanceEntrySection, #procedureEntrySection, #referralRequestEntrySection,
       #diagnosisTestEntrySection, #operationTheaterRequestEntrySection, #invasiveDeviceEntrySection
     )[data-hhr-round-section="card"] > .MuiCard-root > .MuiCardContent-root[data-hhr-round-bleed="table"] {
       padding-inline:0 !important;
@@ -254,7 +254,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     }
     /* Care orders keep the vertical rhythm of prescription tables above them. */
     :is(
-      #procedureOrderEntrySection, #procedureEntrySection, #referralRequestEntrySection,
+      #noPharmaEntrySection, #procedureOrderEntrySection, #procedureEntrySection, #referralRequestEntrySection,
       #diagnosisTestEntrySection, #operationTheaterRequestEntrySection, #invasiveDeviceEntrySection
     )[data-hhr-round-section="card"] > .MuiCard-root {
       > .MuiCardHeader-root, > .MuiCardContent-root { min-height:0; padding-block:2px !important; }
@@ -280,7 +280,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       [data-hhr-reading="vital-history"]:hover { border-color:transparent; }
     }
     :is(
-      #medicationEntrySection, #freeIndicationEntrySection, #diagnosisEntrySection,
+      #medicationEntrySection, #noPharmaEntrySection, #freeIndicationEntrySection, #diagnosisEntrySection,
       #inputOutputHydricBalanceEntrySection, #procedureOrderEntrySection, #procedureEntrySection,
       #referralRequestEntrySection, #diagnosisTestEntrySection, #operationTheaterRequestEntrySection,
       #invasiveDeviceEntrySection
@@ -300,7 +300,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     th:first-child, td:first-child { padding-inline:var(--hhr-ficha-table-text-axis) 1px !important; }
   }
   html[data-hhr-ficha-theme="compact"] :is(
-    #inputOutputHydricBalanceEntrySection, #procedureOrderEntrySection, [data-hhr-reading="care-orders"],
+    #noPharmaEntrySection, #inputOutputHydricBalanceEntrySection, #procedureOrderEntrySection, [data-hhr-reading="care-orders"],
     #procedureEntrySection, #referralRequestEntrySection, #diagnosisTestEntrySection,
     #operationTheaterRequestEntrySection, #invasiveDeviceEntrySection
   ) table[data-hhr-secondary-table] {
@@ -327,7 +327,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     table[data-hhr-secondary-table] { th, td[data-hhr-caption-cell] { white-space:nowrap; } }
   /* Inset cards align first/last cell to their inner edge; full-bleed desktop tables keep round-bleed edges. */
   html[data-hhr-ficha-theme="compact"] :is(
-    #procedureEntrySection, #referralRequestEntrySection, #diagnosisTestEntrySection,
+    #noPharmaEntrySection, #procedureEntrySection, #referralRequestEntrySection, #diagnosisTestEntrySection,
     #operationTheaterRequestEntrySection, #invasiveDeviceEntrySection
   ) table[data-hhr-secondary-table]:not([data-hhr-round-bleed] *) {
     th:first-child, td:first-child { padding-inline-start:0; }

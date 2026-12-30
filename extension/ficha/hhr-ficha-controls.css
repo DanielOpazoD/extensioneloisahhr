@@ -411,6 +411,8 @@
         color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-meta);
         font-weight:var(--hhr-ficha-weight-strong); line-height:1.25; white-space:nowrap;
       }
+      thead > tr > th:first-child { box-shadow:inset 1px 0 var(--hhr-ficha-line); }
+      thead > tr > th:last-child { box-shadow:inset -1px 0 var(--hhr-ficha-line); }
       thead th[data-hhr-actions-heading] { font-size:0; }
       tbody tr > td {
         padding:6px 8px; vertical-align:top; border-block-end:1px solid var(--hhr-ficha-line-soft);

@@ -3,8 +3,6 @@
    their place and weight change. The RUN is copied with a click and says «Copiado». */
 @media screen {
   html[data-hhr-ficha-theme="compact"] #menu-app-bar-element[data-hhr-patient-header] {
-    background-image:linear-gradient(105deg, rgb(0 28 22 / 14%), transparent 68%);
-    box-shadow:inset 0 -1px rgb(255 255 255 / 14%);
     > .MuiToolbar-root {
       align-items:center; gap:6px; padding-block:4px; padding-inline:16px;
       > button:first-child {

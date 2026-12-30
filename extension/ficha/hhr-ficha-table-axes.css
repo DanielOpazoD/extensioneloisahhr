@@ -15,7 +15,7 @@
 @media screen and (min-width:1100px) {
   /* Text starts after the time column of Fármacos. Full-width tables without it share that same reading edge. */
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] {
-    #freeIndicationEntrySection, #inputOutputHydricBalanceEntrySection, #procedureEntrySection,
+    #noPharmaEntrySection, #freeIndicationEntrySection, #inputOutputHydricBalanceEntrySection, #procedureEntrySection,
     #procedureOrderEntrySection, #referralRequestEntrySection, #diagnosisTestEntrySection,
     #operationTheaterRequestEntrySection, #invasiveDeviceEntrySection, [data-hhr-reading="physical-exam"] {
       --hhr-summary-cell-start:var(--hhr-ficha-table-text-axis);
@@ -23,7 +23,7 @@
       table:not(:is(dialog,[role=dialog],table) *) > :is(thead,tbody) > tr > td:first-child { text-align:start; }
     }
     /* These tables already have the card's inset outside the cells. Pay only the difference inside the cell. */
-    :is(#noPharmaEntrySection,[data-hhr-instrument-scores])
+    [data-hhr-instrument-scores]
       table:not(:is(dialog,[role=dialog],table) *) > :is(thead,tbody) > tr {
       > th:first-child, > td:first-child {
         padding-inline-start:calc(var(--hhr-ficha-table-text-axis) - var(--hhr-ficha-inset));
@@ -31,10 +31,11 @@
       }
     }
   }
-  html[data-hhr-ficha-theme="compact"] :is(#medicationEntrySection, #dilutionEntrySection, #freeIndicationEntrySection,
-    #inputOutputHydricBalanceEntrySection, #procedureEntrySection, #diagnosisEntrySection, #referralRequestEntrySection,
-    #procedureOrderEntrySection, #diagnosisTestEntrySection, #operationTheaterRequestEntrySection,
-    [data-hhr-reading="physical-exam"]) table:not(:is(dialog, [role=dialog], table) *) > :is(thead, tbody) > tr {
+  html[data-hhr-ficha-theme="compact"] :is(#medicationEntrySection, #dilutionEntrySection, #noPharmaEntrySection,
+    #freeIndicationEntrySection, #inputOutputHydricBalanceEntrySection, #procedureEntrySection, #diagnosisEntrySection,
+    #referralRequestEntrySection, #procedureOrderEntrySection, #diagnosisTestEntrySection,
+    #operationTheaterRequestEntrySection, [data-hhr-reading="physical-exam"])
+    table:not(:is(dialog, [role=dialog], table) *) > :is(thead, tbody) > tr {
     > th:last-child, > td:last-child { inline-size:5.5rem; text-align:end; }
     > th:last-child > .MuiStack-root, > th:last-child > div,
     > td:last-child > .MuiStack-root, > td:last-child > div { justify-content:flex-end; margin-inline-start:auto; }
@@ -108,8 +109,9 @@
    Diagnóstico, Signos vitales, Fármacos, Indicaciones libres (hhr-ficha-themes.css), Balance hídrico and here, the care
    orders with records, which had their title 2 px under the edge. */
 @media screen {
-  html[data-hhr-ficha-theme="compact"] :is(#procedureOrderEntrySection,#procedureEntrySection,#referralRequestEntrySection,
-      #diagnosisTestEntrySection,#operationTheaterRequestEntrySection,#invasiveDeviceEntrySection) > .MuiCard-root { padding-block:6px; }
+  html[data-hhr-ficha-theme="compact"] :is(#noPharmaEntrySection,#procedureOrderEntrySection,#procedureEntrySection,
+      #referralRequestEntrySection,#diagnosisTestEntrySection,#operationTheaterRequestEntrySection,
+      #invasiveDeviceEntrySection) > .MuiCard-root { padding-block:6px; }
 }
 
 @media screen {

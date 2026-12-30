@@ -12,7 +12,9 @@
       if (before?.parentElement?.closest('[role="tabpanel"]')) {
         add(before, 'data-hhr-worklist-before', kind);
         const paper = before.closest('.MuiPaper-root,.MuiCard-root');
-        if (paper && paper.contains(table) && !paper.contains(search)) add(paper, 'data-hhr-worklist-surface');
+        if (paper && paper.contains(table) && !paper.contains(search) && !paper.closest('.hhr-hospitalized-panel')) {
+          add(paper, 'data-hhr-worklist-surface');
+        }
       }
       const header = table.tHead?.rows[0];
       const indicators = new Map();

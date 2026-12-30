@@ -544,3 +544,19 @@ it('mantiene superficie, contenedor y encabezado oculto durante loadingTable y m
   expect(document.querySelector('table').getAttribute('data-hhr-compact-worklist')).toBe('results');
   expect(document.getElementById('stay-th').hasAttribute('data-hhr-worklist-duration')).toBe(true);
 });
+
+it('omite data-hhr-worklist-surface dentro de .hhr-hospitalized-panel para evitar doble borde (DEC-199)', () => {
+  document.body.innerHTML = `<main><div class="MuiBox-root" id="box">
+    <div role="tablist"><button role="tab" aria-selected="true">Pacientes hospitalizados (1)</button></div>
+    <div class="MuiPaper-root" id="filters"><div class="MuiFormControl-root"><input id="search-encounter-list"></div></div>
+    <div role="tabpanel"><div class="hhr-hospitalized-panel"><section class="MuiPaper-root" id="nested-surface">
+      <div id="heading-wrap"><h6>Resultados (1)</h6></div>
+      <div class="inner-wrap"><div class="MuiTableContainer-root"><table>
+        <thead><tr><th>Ubicación</th><th>Paciente</th></tr></thead>
+        <tbody><tr><td>H1C1</td><td><div data-hhr-patient-name-row=""><span></span><span>Paciente</span></div></td></tr></tbody>
+      </table></div></div>
+    </section></div></div></div></main>`;
+  view = globalThis.HhrNativeWorklistPresentation.create();
+  view.refresh('/dashboard/encounter-list-nurse');
+  expect(document.getElementById('nested-surface').hasAttribute('data-hhr-worklist-surface')).toBe(false);
+});

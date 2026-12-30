@@ -96,12 +96,13 @@
         box-shadow:none; border-radius:0; }
       [data-hhr-ficha-summary-card] .MuiCardContent-root > .MuiStack-root > .MuiCard-root ~ .MuiCard-root {
         border-block-start:1px solid var(--hhr-ficha-line, #dce5e2); }
-      [data-hhr-ficha-summary-card] {
+      [data-hhr-ficha-summary-card]:not([data-hhr-reading="physical-exam"]) {
         min-inline-size:0; min-block-size:0 !important; align-self:start;
         > h2, > h3, > h4 { margin-block:0 5px; }
         > .MuiCard-root, > .MuiPaper-root { min-block-size:0 !important; height:auto !important; }
-        .MuiCardHeader-root:not(:is([role=dialog],dialog) *), .MuiCardContent-root:not(:is([role=dialog],dialog) *),
-        .MuiCardActions-root:not(:is([role=dialog],dialog) *) {
+        .MuiCardHeader-root:not(:is([role=dialog],dialog,[data-hhr-reading="physical-exam"]) *),
+        .MuiCardContent-root:not(:is([role=dialog],dialog,[data-hhr-reading="physical-exam"]) *),
+        .MuiCardActions-root:not(:is([role=dialog],dialog,[data-hhr-reading="physical-exam"]) *) {
           padding-block:6px !important; padding-inline:clamp(8px,1vw,14px) !important;
         }
       }

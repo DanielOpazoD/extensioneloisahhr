@@ -220,6 +220,13 @@
   }
   /* React can replace the tabs between two presentation passes, including after saving in the same
      episode. Style the incoming bar in CSS until the reader takes over. Keep inline editors visible. */
+  html[data-hhr-ficha-theme="compact"] main[data-hhr-ficha-framed] > header.MuiAppBar-root:not([data-hhr-ficha-tabbar]) {
+    box-sizing:border-box;
+    padding-inline:max(
+      calc(var(--hhr-ficha-page-margin) + var(--hhr-ficha-inset) - 24px),
+      calc((100% - var(--hhr-ficha-page-max)) / 2 + var(--hhr-ficha-inset) - 24px)
+    );
+  }
   html[data-hhr-ficha-theme="compact"] main > header.MuiAppBar-root .MuiTabs-root:not([data-hhr-ficha-primary]) {
     padding:2px 12px; min-height:var(--hhr-ficha-control-large); box-sizing:border-box;
     background:var(--hhr-ficha-surface); border-block-end:1px solid var(--hhr-ficha-line);
@@ -276,7 +283,7 @@
   }
   @media (max-width:599.95px) {
     html:is([data-hhr-ficha-loading="full"], [data-hhr-ficha-loading="worklist"]):not([data-hhr-loading-topbar]),
-    #hhr-ficha-loading-stage { --hhr-loading-topbar:56px; }
+    #hhr-ficha-loading-stage { --hhr-loading-topbar:56px; --hhr-loading-bar:96px; }
   }
   html:is([data-hhr-ficha-loading="full"], [data-hhr-ficha-loading="worklist"]):not([data-hhr-loading-topbar]) {
     background-color:var(--hhr-ficha-page, #f2f5f3);

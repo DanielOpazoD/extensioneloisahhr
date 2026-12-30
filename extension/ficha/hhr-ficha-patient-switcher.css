@@ -20,10 +20,7 @@
     &:active { background:color-mix(in srgb, currentColor 24%, transparent); }
     &:focus-visible { opacity:1; outline:2px solid currentColor; outline-offset:1px; }
     @media (max-width:1120px) { align-self:start; margin-block-start:4px; }
-    @media (max-width:600px) {
-      inline-size:var(--hhr-ficha-control, 28px); block-size:var(--hhr-ficha-control, 28px);
-      margin:0;
-    }
+    @media (max-width:600px) { margin:0; }
   }
   @media (max-width:600px) {
     html[data-hhr-ficha-theme="compact"] #menu-app-bar-element[data-hhr-patient-header]

@@ -19,9 +19,10 @@
     }
   }
 
-  /* Keep worklist width stable when rows overflow vertically, and paint the topbar gradient from frame 0. */
+  /* Keep worklist width stable when rows overflow vertically, and paint the topbar gradient from frame 0 across views (DEC-199). */
   html:is([data-hhr-dashboard-view="worklist"], [data-hhr-worklist-page]) { scrollbar-gutter:stable; }
-  html[data-hhr-dashboard-view="worklist"] header.MuiAppBar-root {
+  html:is([data-hhr-ficha-theme]:not([data-hhr-ficha-theme="off"]), [data-hhr-worklist-page], [data-hhr-care-owns-view], [data-hhr-dashboard-view])
+    :is(#menu-app-bar-element, header.MuiAppBar-root:not(main header.MuiAppBar-root)) {
     background:var(--hhr-worklist-topbar-bg); color:var(--hhr-ficha-surface); box-shadow:var(--hhr-worklist-topbar-edge);
   }
 
@@ -122,9 +123,12 @@
   /* Hanga Roa in the native menu SVG. Preserve the button, its hit area and React's drawer/focus handling. */
   html:is([data-hhr-ficha-theme]:not([data-hhr-ficha-theme="off"]),[data-hhr-worklist-page],[data-hhr-care-owns-view],[data-hhr-dashboard-view])
     #menu-app-bar-element > * > button.MuiIconButton-root[aria-label="menu" i]:first-child {
+    inline-size:var(--hhr-ficha-control-large,32px); block-size:var(--hhr-ficha-control-large,32px);
+    padding:0; border-radius:var(--hhr-ficha-radius,8px);
+    &:hover { background:color-mix(in srgb, currentColor 16%, transparent); }
     &:focus-visible { outline:2px solid currentColor; outline-offset:1px; }
     > svg[viewBox="0 0 24 24"] {
-      inline-size:var(--hhr-ficha-control-small,24px); block-size:var(--hhr-ficha-control-small,24px);
+      inline-size:20px; block-size:20px;
       > path:only-child {
         fill:currentColor;
         d:path("M12 2C5.6 2 .6 6.4 .6 12.1C.6 16.6 3 19.4 6.5 19.4C10 19.4 11.8 16.6 11.8 13.1C11.8 10.1 10.2 8.3 8.1 8.3\

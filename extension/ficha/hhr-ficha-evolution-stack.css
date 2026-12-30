@@ -44,8 +44,9 @@
             #evolution { border-radius:var(--hhr-ficha-radius) 0 0 var(--hhr-ficha-radius); }
           }
           [data-hhr-round="vitals"] {
-            grid-column:9 / -1; border-inline-end:0;
+            grid-column:9 / -1;
             border-radius:0 var(--hhr-ficha-radius) var(--hhr-ficha-radius) 0;
+            &::after { display:none; }
             section:is(#vitalSignsEntry,#vitalSignEntryForm) > .MuiCard-root {
               --hhr-signs-radius:0 var(--hhr-ficha-radius) var(--hhr-ficha-radius) 0;
             }
@@ -53,8 +54,12 @@
         }
         [data-hhr-round="vitals"] {
           --hhr-signs-beside:1;
-          grid-row:var(--hhr-round-top); grid-column:7 / 10;
-          background:var(--hhr-ficha-surface); border-inline-end:1px solid var(--hhr-round-edge);
+          position:relative; grid-row:var(--hhr-round-top); grid-column:7 / 10;
+          background:var(--hhr-ficha-surface);
+          &::after {
+            content:''; position:absolute; inset-block:0; inset-inline-end:-1px;
+            border-inline-end:1px solid var(--hhr-round-edge); pointer-events:none;
+          }
           &, > section:is(#vitalSignsEntry,#vitalSignEntryForm) {
             display:grid; grid-template-columns:minmax(0,1fr); align-self:stretch;
           }
