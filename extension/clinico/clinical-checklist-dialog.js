@@ -80,9 +80,12 @@
     if (restoreFocus && target?.isConnected) target.focus?.();
   }
 
-  function status(text) {
+  function status(text, tone = '') {
     const area = dialog?.querySelector('[role=status]');
-    if (area) area.textContent = text;
+    if (!area) return;
+    area.textContent = text;
+    if (tone) area.dataset.tone = tone;
+    else delete area.dataset.tone;
   }
 
   async function verifyChart(state) {
@@ -167,12 +170,12 @@
       validate(state.catalog);
       const missing = isBraden ? missingRequiredDimension(template, state.answers) : falls.evaluate(template, state.answers).missing;
       if (missing) {
-        status('Completa primero: ' + missing + '.');
+        status('Completa primero: ' + missing + '.', 'error');
         return;
       }
       const text = isBraden ? braden.buildDraftEvolutionText(template, state.answers) : falls.buildEvolutionText(template, state.answers);
       if (!text) {
-        status('Revisa la fecha y las respuestas de la valoración.');
+        status('Revisa la fecha y las respuestas de la valoración.', 'error');
         return;
       }
       state.busy = true;
@@ -183,15 +186,15 @@
         const copied = await copyEvolutionText(text);
         if (current(state)) status(copied
           ? 'Texto copiado. Pégalo en una evolución nueva y guarda en Eloísa.'
-          : 'Selecciona el texto de la vista previa para copiarlo.');
+          : 'Selecciona el texto de la vista previa para copiarlo.', copied ? 'ok' : '');
       } else {
         status('Comprobando el episodio en Eloísa…');
         if (!(await transcribe(state, {text, heading: template.evolutionHeading, validate})) && current(state)) {
-          status('Abre una evolución nueva y vacía para insertar la escala. También puedes copiar el texto.');
+          status('Abre una evolución nueva y vacía para insertar la escala. También puedes copiar el texto.', 'error');
         }
       }
     } catch (error) {
-      if (current(state)) status(error.message);
+      if (current(state)) status(error.message, 'error');
     } finally {
       state.busy = false;
       group.disabled = false;
@@ -209,7 +212,7 @@
         ? falls.eligibleTemplate(state.catalog, state.answers.fecha)
         : falls.templateFor(state.assessment);
     if (!template) {
-      status(eligible?.reason || 'Verifica la edad del paciente en Eloísa antes de aplicar la escala.');
+      status(eligible?.reason || 'Verifica la edad del paciente en Eloísa antes de aplicar la escala.', 'error');
       return;
     }
     state.templateId = template.id;
@@ -329,7 +332,7 @@
       status('');
       renderLocalAssessment(state, form);
     } catch (error) {
-      if (dialog === surface && current(state)) status(error.message);
+      if (dialog === surface && current(state)) status(error.message, 'error');
     }
   }
 

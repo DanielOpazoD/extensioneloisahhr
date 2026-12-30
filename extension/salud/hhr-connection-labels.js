@@ -7,7 +7,7 @@
 
   const initials = value => {
     const parts = String(value || '').trim().split(/\s+/).filter(Boolean);
-    if (!parts.length) return 'HHR';
+    if (!parts.length) return 'HR';
     return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
   };
 

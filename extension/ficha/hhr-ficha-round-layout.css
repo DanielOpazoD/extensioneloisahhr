@@ -163,8 +163,8 @@
       [data-hhr-round="peer"] > section, [data-hhr-round="peer"] > .MuiCard-root,
       [data-hhr-round="peer"] > section > .MuiCard-root,
       [data-hhr-round="diagnosis"] > section > .MuiCard-root { margin-block:0; }
-      [data-hhr-round="peer"] > section > .MuiCard-root,
-      [data-hhr-round="peer"] > .MuiCard-root { border-radius:var(--hhr-ficha-radius); }
+      [data-hhr-round="peer"] > section > .MuiCard-root:not([data-hhr-instrument-card]),
+      [data-hhr-round="peer"] > .MuiCard-root:not([data-hhr-instrument-card]) { border-radius:var(--hhr-ficha-radius); }
       /* And one title, whatever Eloísa draws inside the card. An empty section keeps the line of its status. */
       [data-hhr-round="peer"] .MuiCard-root:not([data-hhr-reading="status-card"]) > .MuiCardHeader-root .MuiCardHeader-title {
         color:var(--hhr-ficha-ink); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans);

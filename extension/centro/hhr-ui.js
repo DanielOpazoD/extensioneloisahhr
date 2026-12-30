@@ -461,13 +461,13 @@
       const avatar = barPart(bar, '.hhr-ops-avatar');
       const sourceName = identity.fullName || bar.dataset.hhrHealthAccountName;
       if (sourceName) {
-        setText(avatar, initials(sourceName) || identity.avatarText || 'HHR');
+        setText(avatar, initials(sourceName) || identity.avatarText?.slice(0, 2) || 'HR');
         setText(barPart(bar, '.session-name'), shortName(sourceName));
         if (session && /^(?:Abrir conexiones|Cuenta y conexiones(?: · .*)?)$/.test(session.getAttribute('aria-label') || '')) {
           setAttribute(session, 'aria-label', 'Cuenta y conexiones · ' + sourceName);
         }
-      } else if (avatar && identity.avatarText && avatar.textContent === 'HHR') {
-        avatar.textContent = identity.avatarText;
+      } else if (avatar && identity.avatarText && (avatar.textContent === 'HR' || avatar.textContent === 'HHR')) {
+        avatar.textContent = identity.avatarText.slice(0, 2);
       }
     };
 

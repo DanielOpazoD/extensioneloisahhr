@@ -41,10 +41,10 @@ describe('costo de la extensión', () => {
     timing.stop();
   });
 
-  it('las palabras de la conexión no cambian al mudarse de archivo', () => {
+  it('las palabras de la conexión no cambian al mudarse de archivo y el respaldo del avatar cabe en 2 letras (DEC-200)', () => {
     const labels = globalThis.HhrConnectionLabels;
     expect(labels.initials('Ana María Ejemplo')).toBe('AE');
-    expect(labels.initials('')).toBe('HHR');
+    expect(labels.initials('')).toBe('HR');
     expect(labels.timeLabel({remainingSeconds: null})).toBe('Vigencia controlada por Rayen');
     expect(labels.timeLabel({remainingSeconds: 0})).toBe('Sesión vencida');
     expect(labels.timeLabel({remainingSeconds: 61})).toBe('Vence en 2 minutos');

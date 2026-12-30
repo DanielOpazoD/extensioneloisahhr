@@ -3,7 +3,7 @@
   font: var(--hhr-ficha-text-body, .8125rem)/1.45 var(--hhr-ficha-sans, Inter, "Inter Fallback", system-ui, sans-serif);
 }
 body { margin: 0; padding: 22px 26px; max-inline-size: 30rem; }
-h1 { margin: 0 0 6px; font-size: 1.0625rem; font-weight: var(--hhr-ficha-weight-strong, 600); }
+h1 { margin: 0 0 6px; font-size: var(--hhr-ficha-text-lead, 1rem); font-weight: var(--hhr-ficha-weight-strong, 600); }
 .hint { margin: 0 0 14px; color: var(--hhr-ficha-muted, #666); font-size: var(--hhr-ficha-text-body, .8125rem); }
 form { display: grid; gap: 12px; }
 label {
@@ -11,14 +11,18 @@ label {
   font-weight: var(--hhr-ficha-weight-strong, 600); color: var(--hhr-ficha-ink-soft, #4a4a4a);
 }
 input {
-  font: inherit; color: inherit; padding: 8px 10px;
-  border: 1px solid var(--hhr-ficha-button-line, #c4d8d1); border-radius: var(--hhr-ficha-button-radius, 6px);
-  background: var(--hhr-ficha-surface, #fff);
+  box-sizing: border-box; min-block-size: var(--hhr-ficha-control-large, 32px); padding: 6px 10px;
+  font: 400 var(--hhr-ficha-text-body, .8125rem)/1.35 var(--hhr-ficha-sans, Inter, "Inter Fallback", system-ui, sans-serif);
+  color: var(--hhr-ficha-ink, #212121); border: 1px solid var(--hhr-ficha-button-line, #c4d8d1);
+  border-radius: var(--hhr-ficha-button-radius, 6px); background: var(--hhr-ficha-surface, #fff);
 }
+input:hover:not(:disabled) { border-color: var(--hhr-ficha-button-line-hover, #9dbfb5); }
+input:disabled { background: var(--hhr-ficha-band, #f2f6f4); color: var(--hhr-ficha-muted, #666); }
 input:focus-visible, button:focus-visible { outline: 2px solid var(--hhr-ficha-focus, #086b63); outline-offset: 1px; }
 .actions { display: flex; justify-content: flex-end; gap: 8px; margin-block-start: 4px; }
 button {
-  font: inherit; font-weight: var(--hhr-ficha-weight-strong, 600); padding: 7px 16px;
+  min-block-size: var(--hhr-ficha-control-large, 32px); font: inherit;
+  font-weight: var(--hhr-ficha-weight-strong, 600); padding: 6px 16px;
   border-radius: var(--hhr-ficha-button-radius, 6px); border: 1px solid var(--hhr-ficha-action, #285f59);
   background: var(--hhr-ficha-action, #285f59); color: var(--hhr-ficha-surface, #fff); cursor: pointer;
 }
@@ -39,4 +43,5 @@ output {
   display: block; min-block-size: 1.4em; margin-block-start: 12px;
   font-size: var(--hhr-ficha-text-body, .8125rem); color: var(--hhr-ficha-action, #285f59);
 }
+output[data-tone="error"] { color: var(--hhr-ficha-alarm, #c62828); }
 .privacy { margin-block-start: 10px; font-size: var(--hhr-ficha-text-meta, .75rem); }

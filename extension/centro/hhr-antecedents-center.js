@@ -316,11 +316,13 @@
           block.append(el('h4', '', 'Adjuntos'));
           const row = el('div', 'hhr-ant-attachments');
           const attStatus = el('span', 'hhr-ant-att-status');
+          attStatus.setAttribute('role', 'status');
           for (const att of detail.attachments) {
             const btn = el('button', 'hhr-center-action', `${att.label || 'Adjunto'} ↗`);
             btn.type = 'button';
             btn.addEventListener('click', async () => {
               btn.disabled = true;
+              attStatus.classList.remove('is-error');
               attStatus.textContent = 'Abriendo adjunto…';
               try {
                 const res = await sendMessage({
@@ -331,9 +333,13 @@
                   ...(item.beforeDate ? { beforeDate: item.beforeDate } : {}),
                 });
                 if (!isCurrent(seq)) return;
+                attStatus.classList.toggle('is-error', !res?.ok);
                 attStatus.textContent = res?.ok ? '' : (res?.error || 'No se pudo abrir el adjunto.');
               } catch (error) {
-                if (isCurrent(seq)) attStatus.textContent = error?.message || 'No se pudo abrir el adjunto.';
+                if (isCurrent(seq)) {
+                  attStatus.classList.add('is-error');
+                  attStatus.textContent = error?.message || 'No se pudo abrir el adjunto.';
+                }
               } finally {
                 if (btn.isConnected) btn.disabled = false;
               }

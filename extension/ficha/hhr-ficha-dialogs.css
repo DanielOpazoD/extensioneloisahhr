@@ -300,7 +300,7 @@
       }
     }
     /* The text: the round's reading size, room for the lines, and how many characters it has. */
-    textarea { font:400 .9rem/1.55 var(--hhr-ficha-sans); color:var(--hhr-ficha-ink); }
+    textarea:not(.hhr-checklist-dialog *) { font:400 .9rem/1.55 var(--hhr-ficha-sans); color:var(--hhr-ficha-ink); }
     [data-hhr-chars] { position:relative; }
     [data-hhr-chars]::after {
       content:attr(data-hhr-chars); display:block; margin-block-start:3px; text-align:end;

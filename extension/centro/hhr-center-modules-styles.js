@@ -398,7 +398,7 @@
       }
       #hhr-prescription-print-modal .hhr-ant-controls[hidden] { display: none; }
       #hhr-prescription-print-modal .hhr-ant-filters {
-        display: inline-flex; gap: 2px; padding: 2px;
+        display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: 2px; padding: 2px;
         border: 1px solid var(--hhr-line-200); border-radius: var(--hhr-radius-sm);
         background: var(--hhr-ficha-band, #f2f6f4);
       }
@@ -406,6 +406,9 @@
         min-height: 24px; padding: 0 9px; border: 0; border-radius: var(--hhr-ficha-radius-small, 4px);
         background: transparent; color: var(--hhr-ink-700); cursor: pointer;
         font: 400 var(--hhr-ficha-text-meta, .75rem)/1 var(--hhr-font);
+      }
+      #hhr-prescription-print-modal .hhr-ant-filter:not([aria-pressed="true"]):hover {
+        color: var(--hhr-teal-ink); background: var(--hhr-teal-050);
       }
       #hhr-prescription-print-modal .hhr-ant-filter[aria-pressed="true"] {
         background: var(--hhr-surface); color: var(--hhr-teal-ink);
@@ -449,11 +452,15 @@
         padding: 9px 30px 9px 12px; cursor: pointer; list-style: none;
       }
       #hhr-prescription-print-modal .hhr-ant-summary::after {
-        content: '▸'; position: absolute; right: 12px; top: 9px;
-        color: var(--hhr-ink-500); font-size: var(--hhr-ficha-text-title, .9375rem); line-height: 1;
+        content: ''; position: absolute; right: 10px; top: 10px;
+        width: var(--hhr-ficha-icon, 16px); height: var(--hhr-ficha-icon, 16px);
+        background: var(--hhr-ink-500); mask: var(--hhr-icon-chevron-right) center / contain no-repeat;
       }
       #hhr-prescription-print-modal .hhr-ant-item[open] > .hhr-ant-summary::after {
-        transform: rotate(90deg); color: var(--hhr-teal-ink);
+        transform: rotate(90deg); background: var(--hhr-teal-ink);
+      }
+      @media (forced-colors: active) {
+        #hhr-prescription-print-modal .hhr-ant-summary::after { forced-color-adjust: none; background: CanvasText; }
       }
       #hhr-prescription-print-modal .hhr-ant-summary::-webkit-details-marker { display: none; }
       #hhr-prescription-print-modal .hhr-ant-summary:hover { background: var(--hhr-ficha-rail, #f7f9f8); }
@@ -526,11 +533,13 @@
         display: flex; flex-wrap: wrap; gap: 6px;
       }
       #hhr-prescription-print-modal .hhr-ant-att-status {
-        display: block; margin-top: 4px; color: var(--hhr-ink-500); font-size: var(--hhr-ficha-text-tag, .6875rem);
+        display: block; margin-top: 4px; color: var(--hhr-ink-500); font-size: var(--hhr-ficha-text-meta, .75rem);
       }
+      #hhr-prescription-print-modal .hhr-ant-att-status:empty { display: none; }
+      #hhr-prescription-print-modal .hhr-ant-att-status.is-error { color: var(--hhr-red-ink); }
       #hhr-prescription-print-modal .hhr-ant-detail-state,
       #hhr-prescription-print-modal .hhr-ant-detail-error {
-        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
         color: var(--hhr-ink-500); font-size: var(--hhr-ficha-text-meta, .75rem);
       }
       #hhr-prescription-print-modal .hhr-ant-detail-error { color: var(--hhr-red-ink); }
@@ -538,6 +547,9 @@
         display: flex; justify-content: center; margin-top: 12px;
       }
       #hhr-prescription-print-modal .hhr-ant-footer[hidden] { display: none; }
+      @container hhr-center (max-width: 760px) {
+        #hhr-prescription-print-modal .hhr-ant-search { flex: 1 1 160px; width: auto; min-width: 0; }
+      }
   `;
 
   root.HhrCenterModulesStyles = Object.freeze({ css });

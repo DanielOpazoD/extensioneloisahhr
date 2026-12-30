@@ -456,7 +456,9 @@
       #hhr-prescription-print-modal .hhr-center-search:focus, #hhr-prescription-print-modal .hhr-center-select:focus {
         border-color: ${r.action}; outline: 2px solid ${tint(r.focus, 22)}; box-shadow: none;
       }
-      #hhr-prescription-print-modal .hhr-center-content { min-height: 0; flex: 1; overflow: auto; padding: 14px clamp(20px,1.8vw,28px) 22px; }
+      #hhr-prescription-print-modal .hhr-center-content {
+        min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; padding: 14px clamp(20px,1.8vw,28px) 22px;
+      }
       #hhr-prescription-print-modal .hhr-center-notice {
         margin: 10px 0; padding: 8px 11px; border-left: 3px solid ${r.flag}; border-radius: 6px; background: ${r.attentionBand}; color: ${r.attentionInk};
         font-size: ${r.textMeta}; line-height: 1.4;
