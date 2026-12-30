@@ -205,6 +205,7 @@
 
   function isFreePlanDialog(paper) {
     if (!paper?.matches?.('.MuiDialog-paper')) return false;
+    if (globalThis.HhrEloisaMap?.isMinimizedDialog?.(paper)) return false;
     if (paper.closest('[data-hhr-templates-ui],#hhr-prescription-print-modal,.MuiModal-hidden,[hidden],[aria-hidden="true"]')) return false;
     const title = paper.querySelector(':scope > .MuiDialogTitle-root') ||
       [...paper.querySelectorAll('h1,h2,h3,h6,.MuiDialogTitle-root')].find(el => !el.closest(`[${BAR_ATTR}]`));

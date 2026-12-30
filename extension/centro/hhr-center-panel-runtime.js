@@ -130,6 +130,7 @@
               })();
         }
       } else stopIdentity();
+      globalThis.HhrFichaWindows?.sync?.();
     };
     actions.addEventListener('click', event => {
       const action = event.target.closest('[data-panel]')?.dataset.panel;

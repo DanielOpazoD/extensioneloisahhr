@@ -156,6 +156,12 @@
       .login-pane p { margin:0 0 4px; width:100%; line-height:1.5; }
     }
     dialog::backdrop { background: var(--hhr-ficha-veil, rgb(17 38 34 / 32%)); }
+    dialog[open][data-hhr-win-moved="1"] {
+      margin: 0; inset-inline-start: var(--hhr-win-x); inset-block-start: var(--hhr-win-y); inset-inline-end: auto; inset-block-end: auto;
+    }
+    header[data-hhr-win-handle="1"] { cursor: grab; touch-action: none; }
+    header[data-hhr-win-grabbing="1"] { cursor: grabbing; }
+    header[data-hhr-win-handle="1"] :is(button, a[href], input) { cursor: pointer; }
     .frame { position: relative; display: grid; grid-template-rows: auto 1fr; block-size: 100%;
       font-size: var(--hhr-ficha-text-body, .8125rem); }
     header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 16px;

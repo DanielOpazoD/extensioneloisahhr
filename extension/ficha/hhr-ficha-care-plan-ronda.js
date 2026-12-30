@@ -143,7 +143,8 @@
     return null;
   };
   const findAddCareDialog = () => [...document.querySelectorAll('.MuiDialog-paper, [role="dialog"]')]
-    .filter(el => isVisibleNode(el) && !el.closest('[data-hhr-templates-ui],#hhr-prescription-print-modal'))
+    .filter(el => isVisibleNode(el) && !globalThis.HhrEloisaMap?.isMinimizedDialog?.(el) &&
+      !el.closest('[data-hhr-templates-ui],#hhr-prescription-print-modal'))
     .find(el => {
       const heading = el.querySelector('#form-dialog-title, .MuiDialogTitle-root, h1, h2, h3, h6');
       if (!heading || !/^agregar cuidados$/.test(plain(heading.textContent))) return false;

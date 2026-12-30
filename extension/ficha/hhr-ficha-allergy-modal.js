@@ -15,7 +15,10 @@
 
   const slotOf = sec => (sec?.parentElement?.matches(GRID_SLOT) && sec.parentElement.childElementCount === 1
     ? sec.parentElement : null);
-  const hasTopOverlay = () => Boolean(document.querySelector(TOP_OVERLAY));
+  const hasTopOverlay = () => [...document.querySelectorAll(TOP_OVERLAY)].some(el => {
+    const paper = el.matches?.('.MuiDialog-paper') ? el : el.querySelector?.('.MuiDialog-paper');
+    return !(paper && globalThis.HhrEloisaMap?.isMinimizedDialog?.(paper));
+  });
   const countOf = (id, state) => (id === 'ramEntrySection' ? state?.rams?.count : state?.allergies?.count) || 0;
 
   function create({ isSectionHidden, plain, unit, getState, getChip, isActive, onRefresh }) {
@@ -41,6 +44,7 @@
       for (const orphan of document.querySelectorAll('[data-hhr-allergy-backdrop],[data-hhr-allergy-chrome]')) {
         orphan.remove();
       }
+      for (const id of SECTION_IDS) globalThis.HhrFichaWindows?.resetPosition?.(document.getElementById(id));
       getChip()?.setAttribute('aria-expanded', 'false');
       return wasOpen;
     }
@@ -101,6 +105,7 @@
             btn.setAttribute('data-hhr-allergy-tab', id);
             btn.addEventListener('click', () => {
               if (openId === id) return;
+              for (const secId of SECTION_IDS) globalThis.HhrFichaWindows?.resetPosition?.(document.getElementById(secId));
               openId = id;
               onRefresh();
             });
@@ -175,6 +180,7 @@
       if (openId) {
         mountChrome(state);
         getChip()?.setAttribute('aria-expanded', 'true');
+        globalThis.HhrFichaWindows?.sync?.();
         if (focusNow) focusCloseButton();
       } else {
         teardown();

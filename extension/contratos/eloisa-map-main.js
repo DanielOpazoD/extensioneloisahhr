@@ -8,7 +8,7 @@
  */
 (function (root) {
   'use strict';
-  if (root.HhrEloisaMap?.isMinimizedDialog && root.HhrEloisaMap?.select?.referencePreloadTriggers) return;
+  if (root.HhrEloisaMap?.select?.dialogMaximizeBtn && root.HhrEloisaMap?.select?.referencePreloadTriggers) return;
   const ORIGIN = 'https://fichamedico.rayensalud.cl';
   const BACKEND = 'https://fichamedicoback.rayensalud.cl';
   const SIGNATURE_RESULT = 'hhr:fichamedico-signature-result';
@@ -74,6 +74,9 @@
     dialogTitle: '#form-dialog-title, .MuiDialogTitle-root, h2',
     dialogText: 'textarea:not([aria-hidden="true"])',
     dialogMinimized: '[aria-label="minimize-form"]:disabled',
+    dialogMinimizeBtn: 'button[aria-label="minimize-form"]',
+    dialogMaximizeBtn: 'button[aria-label="maximize-form"]',
+    dialogCloseBtn: 'button[aria-label="close-form"]',
     referencePreloadTriggers: '[data-hhr-reading="vital-history"], #hhr-summary-new-evolution, .hhr-evo-entry,' +
       ' #summarybuttonform, .MuiSpeedDial-fab, .MuiSpeedDial-actions button,' +
       ' #medicationEntrySection button, #dilutionEntrySection button, #freeIndicationEntrySection button,' +

@@ -790,8 +790,26 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await note.press('Escape');
     assert.equal(await note.inputValue(),draft);
     await (await import('./check-evolution-references.mjs')).deviceActions(page,rail,note,settle,directory);
+    // DEC-206: drag Evolución workspace (paper + reference rail move jointly without transform) and double-click resets.
+    const evoHeader = paper.locator(':scope > .MuiStack-root').first();
+    const beforeDrag = await Promise.all([paper.boundingBox(), rail.boundingBox()]);
+    await page.mouse.move(beforeDrag[0].x + 80, beforeDrag[0].y + 18);
+    await page.mouse.down();
+    await page.mouse.move(beforeDrag[0].x + 40, beforeDrag[0].y + 38, { steps: 4 });
+    await page.mouse.up();
+    await settle(page);
+    const afterDrag = await Promise.all([paper.boundingBox(), rail.boundingBox()]);
+    assert.ok(Math.abs((afterDrag[0].x - beforeDrag[0].x) - (afterDrag[1].x - beforeDrag[1].x)) <= 2);
+    assert.ok(Math.abs(afterDrag[0].x - beforeDrag[0].x) >= 20);
+    await evoHeader.dblclick({ position: { x: 80, y: 18 } });
+    await settle(page);
+    assert.equal(await page.locator('.MuiDialog-container[data-hhr-writing]').getAttribute('data-hhr-win-moved'), null);
+    await note.evaluate(n => n.setSelectionRange(12, 12));
     await paper.getByRole('button',{name:'minimize-form'}).click();
     await rail.waitFor({state:'detached'});
+    assert.equal(await paper.getAttribute('data-hhr-win-minimized'), '1');
+    assert.equal(await paper.locator('.hhr-checklist-launcher:visible').count(), 0);
+    assert.equal(await paper.locator('button[aria-label="minimize-form"]').isVisible(), false);
     await page.locator('#vitalSignsEntry .hhr-episode-labs').waitFor();
     // A newer HGT is the sole control in the heading. Other measurements belong to a different day.
     await page.evaluate(() => {
@@ -804,7 +822,9 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     });
     await paper.getByRole('button',{name:'maximize-form'}).click();
     await rail.waitFor();
+    await settle(page);
     assert.equal(await note.inputValue(),draft);
+    assert.equal(await note.evaluate(n => n.selectionStart), 12);
     assert.ok((await measure()).clickable);
     assert.deepEqual(await page.evaluate(() => window.labCalls),['read','search']);
     await signs.waitFor();

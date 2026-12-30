@@ -563,6 +563,8 @@
     globalThis.HhrFichaCarePicker?.clearAll(theme === 'compact' ? activeCarePickers : new Set());
     if (styled && theme !== 'off') markPopups();
     formMarks.end(); signatureMarks.end(); researchMarks.end();
+    // Sync window marks (including un-minimizing) BEFORE formObservers so Evolución measures visible fields on pass 1.
+    globalThis.HhrFichaWindows?.sync?.(papers, theme);
     const histories = theme === 'compact' ? [...papers].filter(p => p.hasAttribute('data-hhr-vital-history')) : [];
     const hasReference = theme === 'compact' && papers.length ? referenceReady() : true;
     if (!histories.length || hasReference) globalThis.HhrFichaVitalHistory?.sync(histories);
@@ -583,6 +585,7 @@
     }
     if (theme === 'compact') globalThis.HhrFichaPrescriptionDialog?.syncAll?.(papers);
     else globalThis.HhrFichaPrescriptionDialog?.clearAll?.();
+    globalThis.HhrFichaWindows?.relayoutDock?.();
     hadDialogPapers = papers.length > 0;
   }
   let pending = false;
@@ -679,6 +682,7 @@
     }
     clearPatientDetailsActions(); globalThis.HhrFichaCarePicker?.clearAll(new Set());
     globalThis.HhrFichaPrescriptionDialog?.clearAll?.();
+    globalThis.HhrFichaWindows?.clear?.();
     clearSavedPulse(); clearNotice(); clearWriteScroll(); notice.remove();
     document.removeEventListener('input', onInput, true);
     document.removeEventListener('click', onFlowClick, true);
