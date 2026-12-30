@@ -91,6 +91,7 @@
   let activeDialog = null, activeDialogEncId = '', restoreDialogFocus = true;
 
   function open(place = location) {
+    if (isOriginalOff()) return null;
     const encId = globalThis.HhrEloisaMap?.episodeOf?.(place) || '';
     const opener = document.activeElement;
     restoreDialogFocus = false;
@@ -442,12 +443,25 @@
     try { globalThis.chrome?.storage?.onChanged?.addListener?.(onStorageChanged); } catch { /* No storage listener. */ }
     timer = setTimeout(() => { timer = 0; void check(); }, 2000);
   }
+  const closeActiveDialog = () => {
+    const dlg = activeDialog;
+    if (!dlg) return;
+    activeDialog = null;
+    activeDialogEncId = '';
+    restoreDialogFocus = false;
+    try { dlg.close?.(); } catch { /* already closed */ }
+    dlg.remove();
+    restoreDialogFocus = true;
+  };
   if (typeof globalThis.HhrFichaThemes?.observe === 'function') {
     stopThemeWatch = globalThis.HhrFichaThemes.observe(theme => {
       if (!owned()) { dispose(true); return; }
       if (theme === 'off') {
         clearTimeout(timer); timer = 0;
+        clearTimeout(storageDebounce); storageDebounce = 0;
+        clearViewWatch();
         shelf?.remove(); shelf = null;
+        closeActiveDialog();
         return;
       }
       if (!started) {

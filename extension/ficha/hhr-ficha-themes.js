@@ -15,6 +15,23 @@
   const beforeKey = 'hhr-ficha-theme-before-original-v1';
   const ORIGINAL_FLAG = 'hhr-eloisa-original';
   const THEME_CACHE = 'hhr-ficha-theme-cache-v1';
+  const CLEAR_ON_OFF = [
+    'data-hhr-ficha-theme', 'data-hhr-handoff-enabled', 'data-hhr-plan-hours', 'data-hhr-text-comfortable',
+    'data-hhr-dashboard-view', 'data-hhr-worklist-page', 'data-hhr-care-owns-view',
+    'data-hhr-ficha-loading', 'data-hhr-ficha-settling', 'data-hhr-ficha-revealing', 'data-hhr-ficha-switching',
+  ];
+  const clearActiveMarks = root => {
+    if (!root) return;
+    for (const attr of CLEAR_ON_OFF) root.removeAttribute(attr);
+  };
+  const notifyMainMode = off => {
+    try {
+      const origin = globalThis.location?.origin;
+      if (origin && origin !== 'null' && typeof globalThis.window?.postMessage === 'function') {
+        globalThis.window.postMessage({ type: 'HHR_ORIGINAL_MODE_CHANGED', off: Boolean(off) }, origin);
+      }
+    } catch (_error) { /* Ignore restricted frame contexts. */ }
+  };
   const mirror = theme => {
     try {
       if (theme === 'off') {
@@ -25,6 +42,7 @@
         globalThis.localStorage?.setItem(THEME_CACHE, theme);
       }
     } catch (_error) { /* A page without storage keeps the lists as they load. */ }
+    notifyMainMode(theme === 'off');
   };
   const readCachedTheme = () => {
     try {
@@ -79,17 +97,21 @@
       root.setAttribute('data-hhr-ficha-theme', early);
     }
     void readInitial(theme => {
+      if (theme === 'off') { clearActiveMarks(root); return; }
       if (!ficha.test(location.pathname)) return;
-      if (theme === 'off') root.removeAttribute('data-hhr-ficha-theme');
-      else if (root.getAttribute('data-hhr-ficha-theme') !== theme) root.setAttribute('data-hhr-ficha-theme', theme);
+      if (root.getAttribute('data-hhr-ficha-theme') !== theme) root.setAttribute('data-hhr-ficha-theme', theme);
     }, () => true);
-  } else if (page?.readyState === 'loading' && globalThis.HhrEloisaMap?.isWorklist?.(currentPath) &&
-      currentPath.replace(/\/$/, '').endsWith('-nurse') && readCachedTheme() !== 'off') {
-    try {
-      if (globalThis.localStorage?.getItem('hhr-nursing-handoff-enabled-v1') === '1') {
-        page.documentElement.setAttribute('data-hhr-handoff-enabled', '');
-      }
-    } catch { /* Ignore restricted storage contexts. */ }
+  } else if (page?.readyState === 'loading') {
+    const root = page.documentElement;
+    if (globalThis.HhrEloisaMap?.isWorklist?.(currentPath) &&
+        currentPath.replace(/\/$/, '').endsWith('-nurse') && readCachedTheme() !== 'off') {
+      try {
+        if (globalThis.localStorage?.getItem('hhr-nursing-handoff-enabled-v1') === '1') {
+          root.setAttribute('data-hhr-handoff-enabled', '');
+        }
+      } catch { /* Ignore restricted storage contexts. */ }
+    }
+    void readInitial(theme => { if (theme === 'off') clearActiveMarks(root); }, () => true);
   }
   const save = async value => {
     const next = normalize(value);

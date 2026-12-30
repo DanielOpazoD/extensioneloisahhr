@@ -225,6 +225,7 @@
     var getChrome = options.getChrome;
     var getContract = options.getContract;
     var onDegradation = options.onDegradation;
+    var isBundleAllowed = options.isBundleAllowed;
     var pendingBundleLoads = new Map();
     return async function (message, sender) {
       var chromeApi = getChrome();
@@ -244,6 +245,9 @@
         : 'center';
       var bundle = contract.getBundle(bundleName);
       if (!bundle) return { ok: false, error: 'Paquete diferido no reconocido.' };
+      if (typeof isBundleAllowed === 'function' && !isBundleAllowed(bundleName, sender)) {
+        return { ok: false, reason: 'original_mode_off', error: 'Extensión en modo solo sincronización (OFF).' };
+      }
       var frameId = Number.isInteger(sender && sender.frameId) ? sender.frameId : 0;
       var documentId = sender && sender.documentId;
       var target = documentId ? { tabId: tabId, documentIds: [documentId] } :

@@ -11,7 +11,7 @@
  */
 (() => {
   'use strict';
-  const INJECT_VERSION = '0.48.974';
+  const INJECT_VERSION = '0.48.975';
   // Install the bridge probe separately so an older, compatible MAIN reader can keep its
   // captured session when this script is re-injected after an extension update.
   const bridgeRuntime = globalThis.HhrBridgeGeneration.createMain({ version: INJECT_VERSION });
@@ -111,6 +111,9 @@
     mainCensusBridge?.clearCache();
   };
 
+  const isOriginalModeOff = () => {
+    try { return window.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch (_) { return false; }
+  };
   const originalCreateObjectURL = typeof URL.createObjectURL === 'function'
     ? URL.createObjectURL.bind(URL)
     : null;
@@ -173,42 +176,46 @@
     if (entry.path === location.pathname) globalThis.HhrSharedUtils.openDocument(entry.blob);
     return true;
   };
-  URL.createObjectURL = function (value) {
-    if (!originalCreateObjectURL) {
-      throw new TypeError('URL.createObjectURL no está disponible en este entorno.');
-    }
-    if (epicrisisCapture && Date.now() < epicrisisCapture.expiresAt &&
-        value instanceof Blob && /application\/pdf/i.test(String(value.type || ''))) {
+  if (!isOriginalModeOff()) {
+    URL.createObjectURL = function (value) {
+      if (!originalCreateObjectURL) {
+        throw new TypeError('URL.createObjectURL no está disponible en este entorno.');
+      }
+      if (isOriginalModeOff()) return originalCreateObjectURL(value);
+      if (epicrisisCapture && Date.now() < epicrisisCapture.expiresAt &&
+          value instanceof Blob && /application\/pdf/i.test(String(value.type || ''))) {
+        const url = originalCreateObjectURL(value);
+        epicrisisPdfCandidates.set(url, {
+          capture: epicrisisCapture,
+          value,
+          expiresAt: Math.min(epicrisisCapture.expiresAt, Date.now() + 10_000),
+        });
+        window.setTimeout(() => {
+          const candidate = epicrisisPdfCandidates.get(url);
+          if (candidate && Date.now() >= candidate.expiresAt) epicrisisPdfCandidates.delete(url);
+        }, 10_100);
+        return url;
+      }
       const url = originalCreateObjectURL(value);
-      epicrisisPdfCandidates.set(url, {
-        capture: epicrisisCapture,
-        value,
-        expiresAt: Math.min(epicrisisCapture.expiresAt, Date.now() + 10_000),
-      });
-      window.setTimeout(() => {
-        const candidate = epicrisisPdfCandidates.get(url);
-        if (candidate && Date.now() >= candidate.expiresAt) epicrisisPdfCandidates.delete(url);
-      }, 10_100);
+      if (document.documentElement?.dataset?.hhrFichaTheme === 'compact' &&
+          value instanceof Blob && /^application\/pdf(?:;|$)/i.test(value.type) && globalThis.HhrSharedUtils?.openDocument) {
+        nativePdfs.set(url, {blob:value, path:location.pathname});
+        window.setTimeout(() => nativePdfs.delete(url), 30000);
+      }
       return url;
-    }
-    const url = originalCreateObjectURL(value);
-    if (document.documentElement?.dataset?.hhrFichaTheme === 'compact' &&
-        value instanceof Blob && /^application\/pdf(?:;|$)/i.test(value.type) && globalThis.HhrSharedUtils?.openDocument) {
-      nativePdfs.set(url, {blob:value, path:location.pathname});
-      window.setTimeout(() => nativePdfs.delete(url), 30000);
-    }
-    return url;
-  };
-  window.open = function (url) {
-    if ((epicrisisPdfCandidates.size && consumeEpicrisisCandidate(url)) || (nativePdfs.size && showNativePdf(url))) return null;
-    return originalWindowOpen ? originalWindowOpen.apply(window, arguments) : null;
-  };
-  if (anchorPrototype) {
-    anchorPrototype.click = function () {
-      if ((epicrisisPdfCandidates.size && consumeEpicrisisCandidate(this.href)) ||
-          (nativePdfs.size && !this.hasAttribute('download') && this.target === '_blank' && showNativePdf(this.href))) return;
-      if (originalAnchorClick) return originalAnchorClick.apply(this, arguments);
     };
+    window.open = function (url) {
+      if (!isOriginalModeOff() &&
+          ((epicrisisPdfCandidates.size && consumeEpicrisisCandidate(url)) || (nativePdfs.size && showNativePdf(url)))) return null;
+      return originalWindowOpen ? originalWindowOpen.apply(window, arguments) : null;
+    };
+    if (anchorPrototype) {
+      anchorPrototype.click = function () {
+        if (!isOriginalModeOff() && ((epicrisisPdfCandidates.size && consumeEpicrisisCandidate(this.href)) ||
+            (nativePdfs.size && !this.hasAttribute('download') && this.target === '_blank' && showNativePdf(this.href)))) return;
+        if (originalAnchorClick) return originalAnchorClick.apply(this, arguments);
+      };
+    }
   }
 
   const rememberFromRequest = (url, authHeader) => {
@@ -503,9 +510,6 @@
 
   // Prime and revalidate the in-memory binding whenever the SPA changes route or the tab becomes
   // active again; skip /auth/*, skip passive probes in OFF mode, and coalesce with Eloísa's own /api/auth/session (DEC-083, DEC-186).
-  const isOriginalModeOff = () => {
-    try { return window.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch (_) { return false; }
-  };
   const refreshSessionBinding = () => {
     if (AUTH_ROUTE_RE.test(String(window.location?.pathname || ''))) {
       if (capturedAuth || capturedListUrl || capturedApiOrigin) clearClinicalBinding();
@@ -563,6 +567,7 @@
     if (!data) return;
 
     if (data.type === 'RAYEN_EPICRISIS_PDF_CAPTURE_ARM') {
+      if (isOriginalModeOff()) return;
       const reqId = String(data.reqId || '');
       if (!/^[a-z0-9-]{8,80}$/i.test(reqId)) return;
       epicrisisCapture = { reqId, expiresAt: Date.now() + 30_000 };

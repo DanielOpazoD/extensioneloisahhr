@@ -9,6 +9,7 @@ import '../../../extension/listas/hhr-worklist-drawer.js';
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 
 afterEach(() => {
+  vi.useRealTimers();
   document.body.innerHTML = '';
   document.head.innerHTML = '';
   window.history.replaceState(null, '', '/');
@@ -564,5 +565,168 @@ describe('higiene de runtime ocioso (DEC-112)', () => {
     }
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(posted).toContainEqual(expect.objectContaining({ type: 'RAYEN_FM_BRIDGE_PONG', reqId: 'ping-1', mainReady: true, reason: 'connected' }));
+  });
+
+  it('en OFF inject-fichamedico no parchea URL.createObjectURL, window.open ni HTMLAnchorElement.prototype.click y mantiene el puente sync (DEC-209)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const offStore = new Map([['hhr-eloisa-original', '1']]);
+    const origCreateObjectURL = vi.fn(() => 'blob:native');
+    const origWindowOpen = vi.fn(() => null);
+    const origAnchorClick = vi.fn();
+    const fakeUrl = { createObjectURL: origCreateObjectURL, revokeObjectURL: vi.fn() };
+    const fakeAnchor = { prototype: { click: origAnchorClick } };
+    const fakeWin = {
+      location: { origin: 'https://fichamedico.rayensalud.cl', pathname: '/dashboard/encounter-list/42', href: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/42' },
+      localStorage: { getItem: k => (offStore.has(k) ? offStore.get(k) : null) },
+      sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+      fetch: vi.fn(),
+      open: origWindowOpen,
+      history: { pushState() {}, replaceState() {} },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => {},
+      postMessage: () => {},
+      setTimeout, clearTimeout,
+    };
+    const fakeDoc = { hidden: false, documentElement: { dataset: {} }, addEventListener: () => {} };
+    const fakeRoot = {
+      ...fakeWin,
+      HhrBridgeGeneration: { createMain: () => ({ metadata: () => ({}), accept: () => null, post: () => {} }) },
+      HhrConnectionRelayRecovery: { reactivateMain: () => false, installMain: (w, k, h) => { w[k] = { reactivate: () => {}, handler: h }; } },
+      HhrFichaMedicoSessionDomHelpers: { normalizeSessionExpiry: () => Date.now() + 60_000, normalizeSessionRole: () => 'Médico' },
+      HhrFichaMedicoReadResilience: { readSession: fn => fn(new AbortController().signal), isNetworkFailure: () => false, describeSessionStatus: () => ({ ready: true, message: '' }) },
+    };
+    const src = readFileSync('extension/fichamedico/inject-fichamedico.js', 'utf8');
+    Function('window', 'document', 'globalThis', 'history', 'URL', 'XMLHttpRequest', 'HTMLAnchorElement', 'CustomEvent', src)(
+      fakeWin, fakeDoc, fakeRoot, fakeWin.history, fakeUrl, { prototype: { open() {}, setRequestHeader() {} } }, fakeAnchor, CustomEvent
+    );
+    expect(fakeUrl.createObjectURL).toBe(origCreateObjectURL);
+    expect(fakeWin.open).toBe(origWindowOpen);
+    expect(fakeAnchor.prototype.click).toBe(origAnchorClick);
+  });
+
+  it('al pasar ON→OFF limpia atributos root, deja de capturar borradores sin perder texto, cierra recordatorios, remueve ítems de menús y restaura atributos de nombre (DEC-209)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const readExt = rel => readFileSync('extension/' + rel, 'utf8');
+
+    // 1. hhr-discharge-actions-runtime.dispose remueve los tres ítems inyectados en menús nativos.
+    delete globalThis.HhrDischargeActionsRuntime;
+    Function(readExt('centro/hhr-discharge-actions-runtime.js'))();
+    document.body.innerHTML =
+      '<div role="menu">' +
+        '<li data-hhr-corrected-discharge-print="true">Imprimir alta corregida</li>' +
+        '<li data-hhr-nursing-medical-epicrisis="true">Imprimir epicrisis médica</li>' +
+        '<li data-hhr-nursing-all-indications="true">Impresión de Indicaciones médicas</li>' +
+        '<li>Imprimir alta médica</li>' +
+      '</div>';
+    const discharge = globalThis.HhrDischargeActionsRuntime.create({
+      documentRef: document, windowRef: window, normalizedText: s => s.trim().toLowerCase(),
+      resolveEncounterId: () => '42', showPageNotice: vi.fn(), sendMessage: vi.fn(), runtimeMessages: {},
+    });
+    discharge.dispose();
+    expect(document.querySelector('[data-hhr-corrected-discharge-print]')).toBeNull();
+    expect(document.querySelector('[data-hhr-nursing-medical-epicrisis]')).toBeNull();
+    expect(document.querySelector('[data-hhr-nursing-all-indications]')).toBeNull();
+    expect(document.querySelectorAll('[role="menu"] li')).toHaveLength(1);
+    delete globalThis.HhrDischargeActionsRuntime;
+
+    // 2. hhr-ficha-patient-switcher restaura exactamente los atributos nativos previos al liberar.
+    delete globalThis.HhrFichaPatientSwitcher;
+    Function(readExt('ficha/hhr-ficha-patient-switcher.js'))();
+    document.body.innerHTML =
+      '<header id="menu-app-bar-element"><div class="MuiToolbar-root"><div class="MuiStack-root">' +
+        '<div class="MuiStack-root"><p class="MuiTypography-root" role="heading" title="Paciente nativo">Paciente Prueba</p></div>' +
+      '</div></div></header>';
+    window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+    const switcher = globalThis.HhrFichaPatientSwitcher.create({ readRoster: vi.fn(async () => ({ patients: [] })) });
+    switcher.refresh('101', true);
+    const nameEl = document.querySelector('#menu-app-bar-element p.MuiTypography-root');
+    expect(nameEl.getAttribute('role')).toBe('button');
+    expect(nameEl.getAttribute('tabindex')).toBe('0');
+    switcher.clear();
+    expect(nameEl.getAttribute('role')).toBe('heading');
+    expect(nameEl.getAttribute('title')).toBe('Paciente nativo');
+    expect(nameEl.hasAttribute('tabindex')).toBe(false);
+    expect(nameEl.hasAttribute('data-hhr-patient-switch')).toBe(false);
+    delete globalThis.HhrFichaPatientSwitcher;
+
+    // 3. hhr-plan-page-size-main.chosen() devuelve 0 en OFF aunque persista un atributo residual.
+    delete globalThis.HhrPlanPageSize;
+    const offStore = new Map([['hhr-eloisa-original', '1']]);
+    vi.stubGlobal('localStorage', {
+      getItem: k => (offStore.has(k) ? offStore.get(k) : null),
+      setItem: (k, v) => { offStore.set(String(k), String(v)); },
+      removeItem: k => { offStore.delete(k); },
+    });
+    document.documentElement.dataset.hhrFichaTheme = 'compact';
+    document.documentElement.dataset.hhrPlanHours = '10';
+    Function(readExt('ficha/hhr-plan-page-size-main.js'))();
+    expect(globalThis.HhrPlanPageSize.chosen(document, window.location)).toBe(0);
+    delete document.documentElement.dataset.hhrFichaTheme;
+    delete document.documentElement.dataset.hhrPlanHours;
+    delete globalThis.HhrPlanPageSize;
+
+    // 4. hhr-ficha-reminders.open() devuelve null en OFF y cierra diálogo abierto al pasar ON→OFF.
+    delete globalThis.HhrFichaReminders;
+    const listeners = new Set();
+    let currentTheme = 'compact';
+    globalThis.HhrFichaThemes = {
+      cached: () => currentTheme,
+      observe: cb => { listeners.add(cb); cb(currentTheme); return () => listeners.delete(cb); },
+    };
+    offStore.delete('hhr-eloisa-original');
+    vi.stubGlobal('chrome', {
+      runtime: { id: 'ext-test', sendMessage: (_m, cb) => cb({ ok: true, reminders: [] }) },
+      storage: { onChanged: { addListener: vi.fn(), removeListener: vi.fn() } },
+    });
+    HTMLDialogElement.prototype.showModal ||= function () { this.open = true; };
+    HTMLDialogElement.prototype.close ||= function () { this.open = false; this.dispatchEvent(new Event('close')); };
+    Function(readExt('ficha/hhr-ficha-reminders.js'))();
+    const dlg = globalThis.HhrFichaReminders.open(window.location);
+    expect(dlg?.isConnected).toBe(true);
+    currentTheme = 'off';
+    offStore.set('hhr-eloisa-original', '1');
+    for (const cb of [...listeners]) cb('off');
+    expect(document.querySelector('dialog.hhr-reminder-dialog')).toBeNull();
+    expect(globalThis.HhrFichaReminders.open(window.location)).toBeNull();
+    globalThis.HhrFichaReminders.dispose();
+    delete globalThis.HhrFichaReminders;
+    delete globalThis.HhrFichaThemes;
+
+    // 5. hhr-ficha-drafts deja de capturar texto al pasar ON→OFF sin borrar lo escrito por el clínico.
+    delete globalThis.HhrFichaDrafts;
+    let themeObserverCb = null;
+    globalThis.HhrDomObserverHub = {
+      watchBodyChildren: () => () => {},
+      watchRootAttribute: (_attr, cb) => { themeObserverCb = cb; return () => {}; },
+    };
+    const draftCalls = [];
+    vi.stubGlobal('chrome', {
+      runtime: {
+        id: 'ext-test',
+        sendMessage: (msg, cb) => { draftCalls.push(msg); cb({ ok: true, owner: 'o1' }); },
+      },
+    });
+    Function(readExt('contratos/shared-text-dom.js'))();
+    Function(readExt('ficha/hhr-ficha-dialog-parts.js'))();
+    document.documentElement.dataset.hhrFichaTheme = 'compact';
+    document.body.innerHTML =
+      '<div class="MuiDialog-paper"><h2>Evolución clínica</h2><textarea></textarea>' +
+      '<div class="hhr-draft-offer">Borrador</div></div>';
+    Function(readExt('ficha/hhr-ficha-drafts.js'))();
+    const ta = document.querySelector('textarea');
+    ta.value = 'Evolución en curso';
+    delete document.documentElement.dataset.hhrFichaTheme;
+    themeObserverCb?.();
+    expect(document.querySelector('.hhr-draft-offer')).toBeNull();
+    expect(ta.value).toBe('Evolución en curso');
+    const callsBeforeInput = draftCalls.length;
+    ta.value = 'Evolución en curso actualizada en OFF';
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+    expect(draftCalls.length).toBe(callsBeforeInput);
+    globalThis.HhrFichaDrafts.dispose();
+    delete globalThis.HhrFichaDrafts;
+    delete globalThis.HhrDomObserverHub;
   });
 });

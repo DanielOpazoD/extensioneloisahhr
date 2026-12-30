@@ -41,7 +41,10 @@
   });
   // Keep the last input ahead of a signature receipt, even if the worker takes time to authorize it.
   let requests = Promise.resolve();
-  const ask = message => (requests = requests.then(() => typeof message === 'function' ? message() : request(message)));
+  const ask = message => (requests = requests.then(() => {
+    if (!viewOn() && typeof message === 'object' && message?.action !== 'forget') return null;
+    return typeof message === 'function' ? message() : request(message);
+  }));
   const encIdOf = (place = location) => globalThis.HhrEloisaMap.episodeOf(place);
   const { select } = globalThis.HhrEloisaMap;
   const {
@@ -114,6 +117,7 @@
     const state = { encId, label: words(paper.querySelector(select.dialogTitle)), timer: 0 };
     open.set(paper, state);
     ask(async () => {
+      if (!viewOn() || !owned() || !paper.isConnected || open.get(paper) !== state) return;
       const answer = await request({action:'draft',encId,bind:true});
       state.bound = !!answer;
       state.owner = answer?.owner;
@@ -582,6 +586,7 @@
   }
   document.addEventListener('input', event => {
     if (!owned()) { dispose(); return; }
+    if (!viewOn()) return;
     const target = event.target;
     if (viewOn() && target?.dataset?.hhrDraftApplying !== '1' && isDischargeField(target)) {
       const encId = encIdOf();
@@ -641,7 +646,8 @@
   }, sig(true));
   document.addEventListener('change', event => {
     if (!owned()) { dispose(); return; }
-    if (viewOn() && event.target?.dataset?.hhrDraftApplying !== '1' && isDischargeField(event.target)) {
+    if (!viewOn()) return;
+    if (event.target?.dataset?.hhrDraftApplying !== '1' && isDischargeField(event.target)) {
       const encId = encIdOf();
       const panel = dischargePanel();
       const entry = encId && panel && dischargeEntries(panel).find(item => item.field === event.target);
@@ -662,6 +668,7 @@
   }, sig(true));
   document.addEventListener('focusout', event => {
     if (!owned()) { dispose(); return; }
+    if (!viewOn()) return;
     if (isDischargeField(event.target)) flushDischarge();
     const inline = inlineEntryOf(event.target);
     if (inline) flushInlineState(inlineStates.get(inline.scope));
@@ -671,30 +678,35 @@
   }, sig(true));
   document.addEventListener('visibilitychange', () => {
     if (!owned()) { dispose(); return; }
+    if (!viewOn()) return;
     if (document.hidden) { open.forEach(flushNote); flushDischarge(); flushAllContexts(); }
   }, sig(false));
   for (const type of ['pagehide', 'beforeunload']) {
     window.addEventListener(type, () => {
       if (!owned()) { dispose(); return; }
+      if (!viewOn()) return;
       open.forEach(flushNote); flushDischarge(); flushAllContexts();
     }, sig(false));
   }
   window.addEventListener('offline', () => {
     if (!owned()) { dispose(); return; }
+    if (!viewOn()) return;
     flushDischarge(); flushAllContexts(); protectActiveDraftsOnFailure();
   }, sig(false));
   for (const type of ['popstate', 'hashchange', 'hhr:fichamedico-locationchange']) {
     window.addEventListener(type, () => {
       if (!owned()) { dispose(); return; }
+      if (!viewOn()) return;
       flushDischarge();
       flushAllContexts();
       if (dischargeState && dischargeState.encId !== encIdOf()) dischargeState.checkedKey = '';
     }, sig(false));
   }
   function submit(paper) {
+    if (!viewOn()) return;
     clearContextDialog(paper);
     const state = open.get(paper);
-    if (!state || state.encId !== encIdOf() || !viewOn()) return;
+    if (!state || state.encId !== encIdOf()) return;
     clearTimeout(state.timer);
     state.timer = 0;
     staged = null;
@@ -703,6 +715,7 @@
   }
   document.addEventListener('submit', event => {
     if (!owned()) { dispose(); return; }
+    if (!viewOn()) return;
     const paper = event.target.closest?.(select.dialogPaper);
     if (paper) submit(paper);
     const inlineSec = event.target.closest?.('#alertEntrySection,#shiftChangeEntrySection,#alertEntries,#shiftChangeObservation');
@@ -710,6 +723,7 @@
   }, sig(true));
   document.addEventListener('click', event => {
     if (!owned()) { dispose(); return; }
+    if (!viewOn()) return;
     const button = event.target.closest?.('button');
     if (!button) return;
     const paper = button.closest(select.dialogPaper);
@@ -724,12 +738,26 @@
     if ((button.form && button.type === 'submit') || !SAVE.test(words(button))) return;
     submit(paper);
   }, sig(true));
+  const pauseForOff = () => {
+    stopBodyWatch?.();
+    stopBodyWatch = null;
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    frames = 0;
+    for (const state of open.values()) if (state.timer) { clearTimeout(state.timer); state.timer = 0; }
+    for (const state of openContexts.values()) if (state.timer) { clearTimeout(state.timer); state.timer = 0; }
+    for (const state of inlineStates.values()) if (state.timer) { clearTimeout(state.timer); state.timer = 0; }
+    if (dischargeState?.timer) { clearTimeout(dischargeState.timer); dischargeState.timer = 0; }
+    open.clear();
+    openContexts.clear();
+    inlineStates.clear();
+    dischargeState = null;
+    staged = null;
+    for (const bar of document.querySelectorAll('.hhr-draft-offer')) bar.remove();
+  };
   const syncThemeWatch = () => {
     if (!owned()) { dispose(); return; }
     if (!viewOn()) {
-      stopBodyWatch?.();
-      stopBodyWatch = null;
-      removeInlineOffers();
+      pauseForOff();
       return;
     }
     if (!stopBodyWatch) stopBodyWatch = globalThis.HhrDomObserverHub.watchBodyChildren(onBodyChildren);

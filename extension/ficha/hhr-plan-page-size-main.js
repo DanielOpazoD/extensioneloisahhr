@@ -11,8 +11,13 @@
   const OTHER_CARE_EVENT = 'hhr:care-other-labels';
   const OTHER_CARE_REQUEST = 'hhr:care-other-labels-request';
 
+  const isOriginalOff = () => {
+    try { return globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { return false; }
+  };
+
   /** The hours the compact view asks for, or 0 to leave Eloísa's request alone. */
   function chosen(doc = globalThis.document, place = globalThis.location) {
+    if (isOriginalOff()) return 0;
     const root = doc?.documentElement;
     if (!root || root.dataset.hhrFichaTheme !== 'compact' || !globalThis.HhrEloisaMap.isFicha(place)) return 0;
     const hours = Number(root.dataset.hhrPlanHours);
@@ -127,6 +132,7 @@
 
   let careRead = 0;
   function observeAssignedCare(rawUrl, input, init, result, fetchBefore) {
+    if (isOriginalOff() || page?.document?.documentElement?.dataset?.hhrFichaTheme !== 'compact') return result;
     let url;
     try { url = new URL(String(rawUrl), page.location.href); } catch { return result; }
     const match = ASSIGNED_CARE_PATH.exec(url.pathname);
@@ -135,18 +141,19 @@
     const encId = match[1];
     const showAll = url.searchParams.get('showAll') === 'true';
     const read = ++careRead;
-    const active = () => read === careRead && map.episodeOf(page.location) === encId
+    const active = () => read === careRead && !isOriginalOff() && map.episodeOf(page.location) === encId
       && page.document.documentElement.dataset.hhrFichaTheme === 'compact'
       && page.document.getElementById(map.tabIds.plan)?.getAttribute('aria-selected') === 'true';
     const automatic = url.searchParams.size === 3 && url.searchParams.get('page') === '0'
       && url.searchParams.get('showAll') === 'false' && active();
     const observed = result.then(async response => {
-      if (!response?.ok || typeof response.clone !== 'function') return response;
+      if (isOriginalOff() || !response?.ok || typeof response.clone !== 'function') return response;
       let payload = await response.clone().json();
       if (automatic) {
         const recovered = await recoverShift(url, encId, payload, input, init, fetchBefore, active).catch(() => null);
         if (recovered) ({ response, payload } = recovered);
       }
+      if (isOriginalOff()) return response;
       const extracted = extractOtherCareLabels(payload);
       if (extracted && read === careRead) {
         const prev = latestOtherCares?.encId === encId ? latestOtherCares : { encId, active: [], finalized: [] };
@@ -158,10 +165,15 @@
     return automatic ? observed : result;
   }
 
-  let originalOff = false;
-  try { originalOff = page?.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { originalOff = false; }
+  const originalOff = isOriginalOff();
   if (!originalOff && page?.addEventListener) {
-    page.addEventListener(OTHER_CARE_REQUEST, () => emitOtherCares());
+    page.addEventListener(OTHER_CARE_REQUEST, () => { if (!isOriginalOff()) emitOtherCares(); });
+    page.addEventListener('message', event => {
+      if (event.source === page && event.origin === page.location.origin &&
+          event.data?.type === 'HHR_ORIGINAL_MODE_CHANGED' && event.data.off === true) {
+        latestOtherCares = null;
+      }
+    });
   }
   if (!originalOff && page?.fetch && page.XMLHttpRequest) {
     const fetchBefore = page.fetch;

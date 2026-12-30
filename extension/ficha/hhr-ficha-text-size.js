@@ -12,13 +12,14 @@
   const owned = () => (!rootEl || rootEl.dataset[OWNER] === token) &&
     (!hadRuntimeId || Boolean(globalThis.chrome?.runtime?.id));
   const key = 'hhr-ficha-text-size-v1';
+  const themeKey = 'hhr-ficha-theme-v1';
   const choices = new Map([['compact', 'Compacta'], ['comfortable', 'Cómoda']]);
   const normalize = value => choices.has(value) ? value : 'compact';
   let current = 'compact';
   let revision = 0;
   const apply = value => {
     current = normalize(value);
-    globalThis.document?.documentElement.toggleAttribute('data-hhr-text-comfortable', current === 'comfortable');
+    globalThis.document?.documentElement.toggleAttribute('data-hhr-text-comfortable', !originalOff && current === 'comfortable');
   };
   let originalOff = false;
   try { originalOff = globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { originalOff = false; }
@@ -27,7 +28,13 @@
       try { chrome.storage.onChanged.removeListener(onChanged); } catch { /* invalidated context */ }
       return;
     }
-    if (area !== 'local' || !Object.hasOwn(changes, key)) return;
+    if (area !== 'local') return;
+    if (Object.hasOwn(changes, themeKey)) {
+      originalOff = changes[themeKey].newValue === 'off';
+      if (originalOff) globalThis.document?.documentElement.removeAttribute('data-hhr-text-comfortable');
+      else void load().catch(() => {});
+    }
+    if (!Object.hasOwn(changes, key)) return;
     revision++;
     if (!originalOff) apply(changes[key].newValue);
   };

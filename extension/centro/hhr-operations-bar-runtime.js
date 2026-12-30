@@ -100,6 +100,7 @@
       isHeaderReplacementEnabled = () => true,
       fichaThemes = globalThis.HhrFichaThemes || null,
       isOriginalMode = () => fichaThemes?.cached?.() === 'off',
+      canToggleView = () => '',
       reloadPage = () => windowRef.location?.reload?.(),
       shortName = value => globalThis.HhrConnectionLabels?.shortName?.(value) || cleanLine(value),
       initials = value => globalThis.HhrConnectionLabels?.initials?.(value) || 'HR',
@@ -142,7 +143,7 @@
     };
 
     const onGlobalShortcut = event => {
-      if (!currentBar || !isActive() || event.defaultPrevented || event.repeat) return;
+      if (!currentBar || !isActive() || isOriginalMode() || event.defaultPrevented || event.repeat) return;
       if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey) return;
       const key = String(event.key || '').toLowerCase();
       const isAntecedents = event.code === 'KeyA' || key === 'a';
@@ -271,6 +272,26 @@
     const updateOperationsBarPosition = bar => {
       // An answer that arrives after this copy left must not put its bar back in the page.
       if (!bar || !isActive()) return;
+      const standbyOff = isOriginalMode();
+      if (standbyOff) {
+        clearHeaderWait();
+        bar.dataset.hhrOpsStandby = 'off';
+        if (replacedTrigger || bar.dataset.hhrOpsSlot === 'appbar') releaseReplacedAccount(bar);
+        bar.removeAttribute('data-hhr-ops-awaiting-layout');
+        bar.removeAttribute('data-hhr-ops-docked');
+        bar.style.removeProperty('--hhr-ops-right');
+        bar.style.removeProperty('--hhr-ops-height');
+        if (bar.parentElement !== documentRef.body) documentRef.body.append(bar);
+        if (!windowRef.matchMedia('(max-width: 560px)').matches) {
+          const headerRect = documentRef.querySelector('header.MuiAppBar-root')?.getBoundingClientRect();
+          const top = headerRect && headerRect.bottom >= 42 && headerRect.bottom <= 122 ? headerRect.bottom + 5 : 69;
+          bar.style.setProperty('--hhr-ops-top', Math.round(top) + 'px');
+        } else {
+          bar.style.removeProperty('--hhr-ops-top');
+        }
+        return;
+      }
+      delete bar.dataset.hhrOpsStandby;
       const nativeTrigger = isHeaderReplacementEnabled() ? findNativeAccountTrigger() : null;
       const nativeHeader = nativeTrigger?.closest('header.MuiAppBar-root') || null;
       const nativeSlot = nativeTrigger?.parentElement || null;
@@ -460,9 +481,9 @@
             </div>
           </div>
           <button class="view-toggle hhr-ops-view-toggle" type="button" role="switch" aria-checked="true"
-            aria-label="Cambios visuales de la extensión"
+            aria-label="Modo de la extensión en Eloísa"
             data-tip="Vista HHR · Activada"
-            data-tip-note="Apaga los cambios visuales de la extensión dejando solo esta barra principal y recarga la página.">
+            data-tip-note="Apaga las modificaciones en Eloísa manteniendo solo la sincronización y esta barra de herramientas, y recarga la página.">
             <span class="view-toggle-track" aria-hidden="true"><span class="view-toggle-knob"></span></span>
             <span class="view-toggle-state" aria-hidden="true">ON</span>
           </button>
@@ -568,10 +589,15 @@
           const enabled = currentVisualTheme !== 'off';
           viewToggle.setAttribute('aria-checked', String(enabled));
           viewToggleState.textContent = enabled ? 'ON' : 'OFF';
-          viewToggle.dataset.tip = enabled ? 'Vista HHR · Activada' : 'Vista HHR · Apagada';
+          viewToggle.dataset.tip = enabled ? 'Vista HHR · Activada' : 'Eloísa original · OFF';
           viewToggle.dataset.tipNote = enabled
-            ? 'Apaga los cambios visuales de la extensión dejando solo esta barra principal y recarga la página.'
-            : 'Eloísa original activa (con esta barra principal). Pulsa para reactivar los cambios visuales y recargar la página.';
+            ? 'Apaga las modificaciones en Eloísa manteniendo solo la sincronización y esta barra de herramientas, y recarga la página.'
+            : 'Eloísa original activa sin interferencias (solo sincronización HHR y esta barra). Pulsa para reactivar y recargar.';
+          if (currentBar === bar) {
+            if (enabled) ensureShortcutsBound();
+            else releaseShortcuts();
+            updateOperationsBarPosition(bar);
+          }
         };
         syncVisualToggle(currentVisualTheme);
         const stopVisualTheme = typeof fichaThemes?.observe === 'function'
@@ -579,6 +605,13 @@
           : null;
         viewToggle.addEventListener('click', async () => {
           if (togglingVisuals || typeof fichaThemes?.setOriginal !== 'function') return;
+          if (currentVisualTheme !== 'off') {
+            const blockReason = canToggleView?.();
+            if (blockReason) {
+              onAccountActionError?.(blockReason);
+              return;
+            }
+          }
           if (windowRef.navigator?.onLine === false) {
             onAccountActionError?.('Sin conexión. Vuelve a cambiar la vista cuando tengas red.');
             return;
@@ -615,8 +648,8 @@
           onSessionClick: () => openCenterModule('connection', bar.dataset.encounterId, sessionButton),
           onOpenConnections: trigger => openCenterModule('connection', bar.dataset.encounterId, trigger || sessionButton),
           onOpenSettings: trigger => openCenterModule('settings', bar.dataset.encounterId, trigger || sessionButton),
-          onOpenReminders: () => globalThis.HhrFichaReminders?.open?.(),
-          onNativeAccountAction: action => triggerNativeAccountAction(action),
+          onOpenReminders: () => { if (!isOriginalMode()) globalThis.HhrFichaReminders?.open?.(); },
+          onNativeAccountAction: action => { if (!isOriginalMode()) triggerNativeAccountAction(action); },
           onOpenPage: (target, href) => {
             if (!runtimeMessages.OPEN_PAGE_REQUEST) {
               windowRef.open(href, '_blank', 'noopener,noreferrer');
@@ -644,14 +677,15 @@
         };
       }
       currentBar = bar;
-      ensureShortcutsBound();
+      const standbyOff = isOriginalMode();
+      if (standbyOff) releaseShortcuts();
+      else ensureShortcutsBound();
       setAttribute(bar, 'data-encounter-id', String(encId || ''));
       const labDisabled = !isLabAvailable();
       [barPart(bar, '.hhr-exams-lab'), barPart(bar, '.hhr-exams-results')].filter(Boolean).forEach(labButton => {
         setAttribute(labButton, 'aria-disabled', String(labDisabled));
         setAttribute(labButton, 'title', labDisabled ? 'Recarga la extensión para activar laboratorio' : '');
       });
-      const standbyOff = isOriginalMode();
       if (!standbyOff) refreshReleaseNotice(bar);
       updateOperationsBarPosition(bar);
       const latestReport = getLatestHealthPushReport();

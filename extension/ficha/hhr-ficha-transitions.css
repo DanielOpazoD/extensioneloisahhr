@@ -31,9 +31,9 @@
   html::view-transition-old(hhr-ficha-ops), html::view-transition-old(hhr-ficha-reports) { display:none; }
   html::view-transition-new(hhr-ficha-bar), html::view-transition-new(hhr-ficha-tabs),
   html::view-transition-new(hhr-ficha-ops), html::view-transition-new(hhr-ficha-reports) { animation:none; }
-  /* The rest: the old module fades out, the new one fades in from 4 px below. */
-  html::view-transition-old(root) { animation:hhr-ficha-leave var(--hhr-motion-fast) var(--hhr-motion-ease-exit) both; }
-  html::view-transition-new(root) { animation:hhr-ficha-arrive var(--hhr-motion-view) var(--hhr-motion-ease) both; }
+  /* The rest: the old module fades out, the new one fades in from 4 px below (only while our switcher drives it). */
+  html[data-hhr-ficha-switching]::view-transition-old(root) { animation:hhr-ficha-leave var(--hhr-motion-fast) var(--hhr-motion-ease-exit) both; }
+  html[data-hhr-ficha-switching]::view-transition-new(root) { animation:hhr-ficha-arrive var(--hhr-motion-view) var(--hhr-motion-ease) both; }
 
   /* When the opaque loading surface has taken over, a second snapshot fade would
      keep Chrome intercepting tab clicks. The surface has its own exit fade. */
@@ -54,7 +54,8 @@
     html[data-hhr-ficha-theme="compact"]:is([data-hhr-ficha-settling],[data-hhr-ficha-revealing]) main > section,
     html[data-hhr-ficha-theme="compact"]:is([data-hhr-ficha-settling],[data-hhr-ficha-revealing]) main > form,
     html[data-hhr-ficha-theme="compact"]:is([data-hhr-ficha-settling],[data-hhr-ficha-revealing]) main > p { animation-duration:1ms; }
-    html::view-transition-old(*), html::view-transition-new(*), html::view-transition-group(*) { animation:none !important; }
+    html[data-hhr-ficha-switching]::view-transition-old(*), html[data-hhr-ficha-switching]::view-transition-new(*),
+    html[data-hhr-ficha-switching]::view-transition-group(*) { animation:none !important; }
   }
 }
 @keyframes hhr-ficha-reveal { from { opacity:0; } to { opacity:1; } }

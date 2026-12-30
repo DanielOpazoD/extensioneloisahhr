@@ -524,6 +524,7 @@
     page.document?.addEventListener('pointerdown', event => {
       try {
         cancelHoverWarm();
+        if (!optimizer?.stats?.().enabled) return;
         if (event?.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         const linkHit = matchLinkWarm(event.target, false);
         if (linkHit) { linkHit.run(); return; }
@@ -534,7 +535,7 @@
 
     page.document?.addEventListener('pointerover', event => {
       try {
-        if (event?.pointerType === 'touch') return;
+        if (!optimizer?.stats?.().enabled || event?.pointerType === 'touch') return;
         scheduleHoverOrFocus(event?.target, LINK_HOVER_DEBOUNCE_MS, true);
       } catch { /* ignore */ }
     }, { capture: true, passive: true });
@@ -542,7 +543,10 @@
       if (hoveredNode && !hoveredNode.contains(event?.relatedTarget)) cancelHoverWarm();
     }, { capture: true, passive: true });
     page.document?.addEventListener('focusin', event => {
-      try { scheduleHoverOrFocus(event?.target, LINK_FOCUS_DEBOUNCE_MS, false); } catch { /* ignore */ }
+      try {
+        if (!optimizer?.stats?.().enabled) return;
+        scheduleHoverOrFocus(event?.target, LINK_FOCUS_DEBOUNCE_MS, false);
+      } catch { /* ignore */ }
     }, { capture: true, passive: true });
 
     // Allow ISOLATED-world navigation aids (bedside prev/next switcher) to hint warm-ups and navigate via SPA router.
@@ -550,7 +554,13 @@
       if (event.source !== page || event.origin !== page.location.origin) return;
       const data = event.data;
       if (!data) return;
+      if (data.type === 'HHR_ORIGINAL_MODE_CHANGED' && data.off === true) {
+        cancelHoverWarm();
+        activeController?.reset?.();
+        return;
+      }
       if (data.type === WARMUP_ENCOUNTER_TYPE) {
+        if (!optimizer?.stats?.().enabled) return;
         const encId = String(data.encId || '');
         if (POSITIVE_ID_RE.test(encId)) {
           activeController.warmPreSync(encId, { includeHeader: true, speculative: data.speculative !== false });
@@ -584,12 +594,14 @@
         const orig = hist[method];
         hist[method] = function (_state, _title, url) {
           const r = orig.apply(this, arguments);
-          try { activeController.onRouteChange(url ? String(url) : page.location); } catch { /* ignore */ }
+          try { if (optimizer?.stats?.().enabled) activeController.onRouteChange(url ? String(url) : page.location); } catch { /* ignore */ }
           return r;
         };
       }
     }
-    page.addEventListener('popstate', () => { try { activeController.onRouteChange(page.location); } catch { /* ignore */ } }, { passive: true });
+    page.addEventListener('popstate', () => {
+      try { if (optimizer?.stats?.().enabled) activeController.onRouteChange(page.location); } catch { /* ignore */ }
+    }, { passive: true });
   }
   globalThis.HhrEloisaChartWarmup = Object.freeze({
     extractTemplate, extractWorklistTemplate, extractHeaderHint, buildPostSyncSeed, findNextRouter, attemptSpaNavigate, createWarmup,

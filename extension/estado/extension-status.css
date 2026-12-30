@@ -37,6 +37,31 @@ h1 {
 }
 #release-status[data-state="current"]::before { background:var(--hhr-ficha-accent, #31877c); }
 #release-status[data-state="available"]::before { background:var(--hhr-ficha-flag, #b5793f); }
+.mode-card {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  margin:0 0 10px; padding:8px 10px; border:1px solid var(--hhr-ficha-line, #dce5e2);
+  border-radius:var(--hhr-ficha-radius, 8px); background:var(--hhr-ficha-surface, #fff);
+}
+.mode-copy { display:grid; gap:1px; min-width:0; }
+.mode-copy strong { font-size:var(--hhr-ficha-text-meta, .75rem); font-weight:var(--hhr-ficha-weight-strong, 600); color:var(--hhr-ficha-ink, #212121); }
+.mode-copy small { font-size:var(--hhr-ficha-text-tag, .6875rem); color:var(--hhr-ficha-muted, #666); line-height:1.35; }
+.mode-switch {
+  display:inline-flex; align-items:center; gap:5px; height:26px; padding:0 7px 0 6px; flex:none;
+  border:1px solid var(--hhr-ficha-line, #dce5e2); border-radius:var(--hhr-ficha-radius-pill, 999px);
+  background:var(--hhr-ficha-rail, #f7f9f8); color:var(--hhr-ficha-muted, #666); cursor:pointer; font:inherit;
+}
+.mode-switch[aria-checked="true"] {
+  background:var(--hhr-ficha-band, #f2f6f4); border-color:var(--hhr-ficha-button-line, #c4d8d1); color:var(--hhr-ficha-action, #285f59);
+}
+.mode-switch-track {
+  display:inline-flex; align-items:center; width:22px; height:12px; padding:2px;
+  border-radius:var(--hhr-ficha-radius-pill, 999px); background:var(--hhr-ficha-muted, #666);
+}
+.mode-switch[aria-checked="true"] .mode-switch-track { background:var(--hhr-ficha-action, #285f59); }
+.mode-switch-knob { width:8px; height:8px; border-radius:50%; background:var(--hhr-ficha-surface, #fff); }
+.mode-switch[aria-checked="true"] .mode-switch-knob { transform:translateX(10px); }
+.mode-switch-state { min-width:19px; text-align:left; font-size:var(--hhr-ficha-text-tag, .6875rem); font-weight:var(--hhr-ficha-weight-strong, 600); }
+#eloisa-mode-feedback { font-size:var(--hhr-ficha-text-tag, .6875rem); margin:0 0 8px; color:var(--hhr-ficha-action, #285f59); }
 .action {
   border:1px solid var(--hhr-ficha-action, #285f59); border-radius:var(--hhr-ficha-button-radius, 6px); padding:5px 11px;
   background:var(--hhr-ficha-action, #285f59); color:var(--hhr-ficha-surface, #fff);
