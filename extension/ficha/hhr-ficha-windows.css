@@ -17,11 +17,56 @@
       .MuiDialog-paperFullScreen, [data-hhr-win-minimized="1"]
     ),
     #hhr-prescription-print-modal:not([data-panel-mode="docked"], [data-minimized="true"], [data-expanded="true"])
-      .hhr-rx-dialog[data-hhr-win-moved="1"] {
+      :is(.hhr-rx-dialog, .hhr-center-dialog)[data-hhr-win-moved="1"] {
       position:fixed; inset-inline-start:var(--hhr-win-x); inset-block-start:var(--hhr-win-y);
       inset-inline-end:auto; inset-block-end:auto;
       inline-size:var(--hhr-win-w, auto); max-inline-size:calc(100vw - 16px);
       margin:0;
+    }
+
+    /* Half-screen left/right snap for side-by-side ficha consultation (DEC-207; zero transform). */
+    .MuiDialog-root > .MuiDialog-container > .MuiDialog-paper[data-hhr-win-draggable="1"][data-hhr-win-snap]:not(
+      .MuiDialog-paperFullScreen, [data-hhr-win-minimized="1"]
+    ),
+    #hhr-prescription-print-modal:not([data-panel-mode="docked"], [data-minimized="true"], [data-expanded="true"])
+      :is(.hhr-rx-dialog, .hhr-center-dialog)[data-hhr-win-snap],
+    dialog[open][data-hhr-win-snap] {
+      position:fixed;
+      inset-block-start:clamp(54px, 6.5dvh, 68px);
+      inset-block-end:calc(12px + var(--hhr-pending-room, 0px) + var(--hhr-dock-height, 0px));
+      inline-size:min(49vw, 46rem); max-inline-size:calc(50vw - 12px);
+      block-size:auto; max-block-size:calc(100dvh - 76px - var(--hhr-pending-room, 0px) - var(--hhr-dock-height, 0px));
+      margin:0;
+      &[data-hhr-win-snap="left"] { inset-inline-start:10px; inset-inline-end:auto; }
+      &[data-hhr-win-snap="right"] { inset-inline-end:10px; inset-inline-start:auto; }
+    }
+    .MuiDialog-container[data-hhr-writing][data-hhr-writing-solo][data-hhr-win-snap] {
+      padding-block-end:calc(16px + var(--hhr-pending-room, 0px) + var(--hhr-dock-height, 0px));
+      --write-height:min(760px, calc(100dvh - 80px - var(--hhr-pending-room, 0px) - var(--hhr-dock-height, 0px)));
+      grid-template-columns:minmax(0, min(48vw, 45rem));
+      &[data-hhr-win-snap="left"] { justify-content:start; padding-inline-start:10px; }
+      &[data-hhr-win-snap="right"] { justify-content:end; padding-inline-end:10px; }
+    }
+
+    /* Keyboard move mode visual outline & screen-reader live region. */
+    [data-hhr-win-kb-move="1"] {
+      outline:2px solid var(--hhr-ficha-focus); outline-offset:2px;
+    }
+    .hhr-win-sr-status {
+      position:fixed; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%);
+      pointer-events:none;
+    }
+
+    /* Calm edge snap preview guide shown only while dragging within 24 px of viewport edge. */
+    #hhr-win-snap-preview.hhr-win-snap-preview {
+      position:fixed; z-index:calc(var(--hhr-layer-notice) + 38); pointer-events:none;
+      inset-block-start:clamp(54px, 6.5dvh, 68px);
+      inset-block-end:calc(12px + var(--hhr-pending-room, 0px) + var(--hhr-dock-height, 0px));
+      inline-size:min(49vw, 46rem);
+      border:2px dashed var(--hhr-ficha-action); border-radius:var(--hhr-ficha-radius);
+      background:color-mix(in srgb, var(--hhr-ficha-action) 10%, transparent);
+      &[data-side="left"] { inset-inline-start:10px; inset-inline-end:auto; }
+      &[data-side="right"] { inset-inline-end:10px; inset-inline-start:auto; }
     }
 
     /* Dragged Evolución workspace moves both editor and side reference rail as one unit. */
@@ -100,7 +145,11 @@
         font:var(--hhr-ficha-font-action); color:var(--hhr-ficha-ink);
       }
       [data-hhr-form-context]::after { display:none; }
-      &[data-hhr-win-attention="1"] [data-hhr-form-context]::before {
+      &[data-hhr-win-dirty="1"]:not([data-hhr-win-attention="1"]) :is([data-hhr-form-context], .MuiDialogTitle-root:not([data-hhr-form-context]))::before {
+        content:""; display:inline-block; inline-size:6px; block-size:6px; margin-inline-end:6px;
+        vertical-align:1px; border-radius:var(--hhr-ficha-radius-pill); background:var(--hhr-ficha-accent);
+      }
+      &[data-hhr-win-attention="1"] :is([data-hhr-form-context], .MuiDialogTitle-root:not([data-hhr-form-context]))::before {
         content:"Revisar · "; color:var(--hhr-ficha-alarm); font-weight:var(--hhr-ficha-weight-strong);
       }
       > .MuiStack-root:first-child button.MuiIconButton-root[aria-label="minimize-form"],

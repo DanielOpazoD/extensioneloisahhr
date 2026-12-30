@@ -198,6 +198,7 @@
     const hasPendingChanges = () => Boolean(
       document.documentElement.hasAttribute('data-hhr-pending-room') || findPendingBar()
     );
+    const pendingDraftForms = () => globalThis.HhrFichaWindows?.pendingDrafts?.() || [];
     const reviewPendingChanges = () => {
       const bar = findPendingBar();
       const reviewBtn = bar?.querySelector('[data-hhr-confirm-action="continue"]') ||
@@ -254,28 +255,58 @@
         event.preventDefault(); first.focus();
       }
     };
-    const openPendingGuard = (href, targetLabel = '', trigger = null, { kind = 'patient' } = {}) => {
+    const formatDraftNames = list => {
+      const labels = list.map(d => d.title).filter(Boolean);
+      if (labels.length <= 3) return labels.join(', ');
+      return `${labels.slice(0, 3).join(', ')} y ${labels.length - 3} más`;
+    };
+    const isBlockedForShortcut = target =>
+      isEditable(target) || isEditable(document.activeElement) || Boolean(popover || guard) ||
+      [...document.querySelectorAll('dialog[open],[role="dialog"],[role="alertdialog"]')].some(el => {
+        const paper = el.matches?.('.MuiDialog-paper') ? el : el.querySelector?.('.MuiDialog-paper');
+        return !(paper && globalThis.HhrEloisaMap?.isMinimizedDialog?.(paper));
+      });
+    const openPendingGuard = (href, targetLabel = '', trigger = null, { kind = 'patient', drafts = [] } = {}) => {
       close(false);
       closeGuard(false);
       opener = trigger || name;
+      const hasUnsigned = hasPendingChanges();
+      const draftList = drafts.length ? drafts : pendingDraftForms();
+      const onlyDrafts = !hasUnsigned && draftList.length > 0;
+      const draftNames = formatDraftNames(draftList);
+      const guardTitle = onlyDrafts
+        ? (draftList.length === 1 ? 'Formulario en curso sin enviar' : 'Formularios en curso sin enviar')
+        : 'Cambios sin firmar';
       guard = el('div', {
         role: 'alertdialog',
-        'aria-label': 'Cambios sin firmar',
+        'aria-label': guardTitle,
         'data-hhr-pending-guard': '',
       });
       const isWorklist = kind === 'worklist';
-      const title = el('strong', { class: 'hhr-guard-title' }, 'Cambios sin firmar');
-      const dest = isWorklist
-        ? `Si vuelves a ${targetLabel || 'la lista de pacientes'} sin firmar, se perderán los cambios pendientes.`
-        : targetLabel ? `Si cambias a ${targetLabel} sin firmar, se perderán los cambios pendientes.`
-          : 'Si cambias de paciente sin firmar, se perderán los cambios pendientes.';
+      const title = el('strong', { class: 'hhr-guard-title' }, guardTitle);
+      const targetPhrase = isWorklist ? `vuelves a ${targetLabel || 'la lista de pacientes'}`
+        : targetLabel ? `cambias a ${targetLabel}` : 'cambias de paciente';
+      let dest;
+      if (onlyDrafts) {
+        const lost = draftList.length === 1 ? 'ese borrador sin enviar se perderá' : 'esos borradores sin enviar se perderán';
+        dest = `Tienes en curso ${draftNames || 'un formulario'} en esta ficha. Si ${targetPhrase} ahora, ${lost}.`;
+      } else {
+        const extra = draftList.length ? ` Además tienes en curso ${draftNames}.` : '';
+        dest = `Si ${targetPhrase} sin firmar, se perderán los cambios pendientes.${extra}`;
+      }
       const body = el('p', { class: 'hhr-guard-body' }, dest);
       const actions = el('div', { class: 'hhr-guard-actions' });
-      const review = el('button', { type: 'button', class: 'hhr-guard-primary', 'data-hhr-guard-action': 'review' }, 'Revisar firma');
+      const reviewLabel = onlyDrafts
+        ? `Retomar ${draftList[0]?.title || 'formulario'}` : 'Revisar firma';
+      const review = el('button', { type: 'button', class: 'hhr-guard-primary', 'data-hhr-guard-action': 'review' }, reviewLabel);
       const leave = el('button', {
         type: 'button', class: 'hhr-guard-leave', 'data-hhr-guard-action': 'leave',
       }, isWorklist ? 'Volver igual' : 'Cambiar igual');
-      review.addEventListener('click', () => { closeGuard(false); reviewPendingChanges(); });
+      review.addEventListener('click', () => {
+        closeGuard(false);
+        if (onlyDrafts) globalThis.HhrFichaWindows?.focusForm?.(draftList[0]?.paper);
+        else reviewPendingChanges();
+      });
       leave.addEventListener('click', () => {
         closeGuard(false);
         bypassUnload = true;
@@ -304,8 +335,9 @@
     };
     const requestNavigate = (href, targetLabel = '', trigger = null, opts) => {
       if (!href) return false;
-      if (hasPendingChanges()) {
-        openPendingGuard(href, targetLabel, trigger, opts);
+      const drafts = pendingDraftForms();
+      if (hasPendingChanges() || drafts.length > 0) {
+        openPendingGuard(href, targetLabel, trigger, { ...opts, drafts });
         return false;
       }
       if (opts?.kind === 'worklist') {
@@ -341,7 +373,7 @@
         if (pendingPill.previousElementSibling !== name) name.after(pendingPill);
       } else {
         if (pendingPill) { pendingPill.remove(); pendingPill = null; }
-        closeGuard(false);
+        if (!pendingDraftForms().length) closeGuard(false);
       }
     };
     const watchPending = () => {
@@ -422,7 +454,7 @@
         if (valid()) void open(error);
         return false;
       }
-      if (!valid() || (pendingAtTrigger && !hasPendingChanges())) return false;
+      if (!valid() || isBlockedForShortcut(document.activeElement) || (pendingAtTrigger && !hasPendingChanges())) return false;
       const index = roster?.findIndex(patient => String(patient.encounterId) === current) ?? -1;
       if (index < 0) return false;
       const target = roster[index + (dir === 'prev' ? -1 : 1)];
@@ -537,7 +569,20 @@
       });
       const status = el('p', { role: 'status', class: 'hhr-switch-status' }, 'Cargando pacientes hospitalizados…');
       const list = el('ul', { class: 'hhr-switch-list', 'aria-label': 'Pacientes hospitalizados' });
-      popover.append(search, status, list);
+      const activeDrafts = pendingDraftForms();
+      if (activeDrafts.length) {
+        const banner = el('div', { class: 'hhr-switch-drafts', role: 'note' });
+        const names = formatDraftNames(activeDrafts);
+        const resumeBtn = el('button', { type: 'button', class: 'hhr-switch-resume' }, 'Retomar');
+        resumeBtn.addEventListener('click', () => {
+          close(false);
+          globalThis.HhrFichaWindows?.focusForm?.(activeDrafts[0]?.paper);
+        });
+        banner.append(el('span', {}, `En curso sin enviar: ${names}`), resumeBtn);
+        popover.append(search, banner, status, list);
+      } else {
+        popover.append(search, status, list);
+      }
       document.body.append(popover);
       name.setAttribute('aria-expanded', 'true');
       place();
@@ -584,10 +629,6 @@
       await show();
     }
 
-    const isBlockedForShortcut = target =>
-      isEditable(target) || isEditable(document.activeElement) ||
-      Boolean(popover || guard || document.querySelector('dialog[open],[role="dialog"],[role="alertdialog"]'));
-
     const onGlobalKey = event => {
       if (!name || event.defaultPrevented || event.repeat || !event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey) return;
       const isPicker = event.code === 'KeyP' || String(event.key || '').toLowerCase() === 'p';
@@ -603,7 +644,7 @@
       void stepDirection(dir, name);
     };
     const onBeforeUnload = event => {
-      if (bypassUnload || !hasPendingChanges()) return;
+      if (bypassUnload || (!hasPendingChanges() && !pendingDraftForms().length)) return;
       event.preventDefault();
       event.returnValue = '';
     };

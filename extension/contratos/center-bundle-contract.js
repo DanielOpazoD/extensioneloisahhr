@@ -100,6 +100,7 @@
     'ficha/hhr-ficha-summary-density.js',
     'ficha/hhr-ficha-professional-name.js',
     fichaMarks,
+    'ficha/hhr-ficha-window-drag.js',
     'ficha/hhr-ficha-windows.js',
     'ficha/hhr-ficha-news.js',
     'ficha/hhr-ficha-folds.js',

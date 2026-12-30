@@ -108,7 +108,7 @@ describe('deferred Ficha Médico bundles in service worker', () => {
       worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-view' }, sender),
       worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-view' }, sender),
     ]);
-    expect(fichaA).toEqual({ ok: true, bundle: 'ficha-view', count: 41 });
+    expect(fichaA).toEqual({ ok: true, bundle: 'ficha-view', count: 42 });
     expect(fichaB).toEqual(fichaA);
     expect(cssCalls).toHaveLength(4);
     expect((cssCalls[3].files as string[])).toHaveLength(18);
@@ -238,10 +238,13 @@ describe('deferred Ficha Médico bundles in service worker', () => {
     expect(events).toEqual(['css:start', 'js:start']);
     resolveCss();
     const result = await loadPromise;
-    expect(result).toEqual({ ok: true, bundle: 'ficha-view', count: 41 });
-    expect(scriptFiles[0]).toHaveLength(41);
-    expect(scriptFiles[0].indexOf('ficha/hhr-ficha-windows.js')).toBeGreaterThan(
+    expect(result).toEqual({ ok: true, bundle: 'ficha-view', count: 42 });
+    expect(scriptFiles[0]).toHaveLength(42);
+    expect(scriptFiles[0].indexOf('ficha/hhr-ficha-window-drag.js')).toBeGreaterThan(
       scriptFiles[0].indexOf('ficha/hhr-ficha-marks.js')
+    );
+    expect(scriptFiles[0].indexOf('ficha/hhr-ficha-windows.js')).toBeGreaterThan(
+      scriptFiles[0].indexOf('ficha/hhr-ficha-window-drag.js')
     );
     expect(scriptFiles[0].indexOf('ficha/hhr-ficha-windows.js')).toBeLessThan(
       scriptFiles[0].indexOf('ficha/hhr-ficha-dialog-parts.js')

@@ -18,7 +18,7 @@
  */
 (() => {
   'use strict';
-  const INJECT_VERSION = '0.48.972';
+  const INJECT_VERSION = '0.48.973';
   if (globalThis.HhrConnectionRelayRecovery.reactivateMain(window, '__gcInjected')) return;
   const BACKEND_HINT = 'hospbackend.rayensalud.cl';
   const BRIDGE_REQUEST_TYPES = new Set([
