@@ -556,12 +556,16 @@
     }
     return null;
   }
-  function attemptSpaNavigate({ href, eloisaMap: mapRef, router, locationObj, onWarm } = {}) {
+  function attemptSpaNavigate({ href, eloisaMap: mapRef, router, locationObj, onWarm, onWarmWorklist } = {}) {
     const cleanHref = typeof href === 'string' ? href.trim() : '';
     const dest = mapRef?.chartDestination?.(cleanHref);
-    if (!dest?.[2]) return { handled: false, encId: '' };
-    const encId = String(dest[2]);
-    if (typeof onWarm === 'function') { try { onWarm(encId); } catch { /* ignore */ } }
+    const isSafeWorklist = !dest?.[2] && cleanHref.startsWith('/') && !cleanHref.startsWith('//') &&
+      !/[?#]/.test(cleanHref) && Boolean(mapRef?.isWorklist?.(cleanHref));
+    const listKind = isSafeWorklist ? worklistKindOf(cleanHref, mapRef) : '';
+    if (!dest?.[2] && !listKind) return { handled: false, encId: '' };
+    const encId = dest?.[2] ? String(dest[2]) : '';
+    if (encId && typeof onWarm === 'function') { try { onWarm(encId); } catch { /* ignore */ } }
+    else if (listKind && typeof onWarmWorklist === 'function') { try { onWarmWorklist(listKind); } catch { /* ignore */ } }
     if (typeof router?.push !== 'function') return { handled: false, encId };
     try {
       const pushed = router.push(cleanHref);

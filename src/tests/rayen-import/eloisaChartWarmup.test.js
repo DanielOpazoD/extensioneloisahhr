@@ -783,4 +783,42 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
       vi.useRealTimers();
     }
   });
+
+  it('attemptSpaNavigate permite volver por SPA a Lista médica y Gestión de cuidados, rechazando rutas ajenas (DEC-195)', () => {
+    const push = vi.fn(() => Promise.resolve(true));
+    const onWarmWorklist = vi.fn();
+    const resMed = warmupApi.attemptSpaNavigate({
+      href: '/dashboard/encounter-list',
+      eloisaMap,
+      router: { push },
+      onWarmWorklist,
+    });
+    expect(resMed).toEqual({ handled: true, encId: '' });
+    expect(onWarmWorklist).toHaveBeenCalledWith('medical');
+    expect(push).toHaveBeenCalledWith('/dashboard/encounter-list');
+
+    const resNurse = warmupApi.attemptSpaNavigate({
+      href: '/dashboard/encounter-list-nurse',
+      eloisaMap,
+      router: { push },
+      onWarmWorklist,
+    });
+    expect(resNurse).toEqual({ handled: true, encId: '' });
+    expect(onWarmWorklist).toHaveBeenCalledWith('nursing');
+
+    push.mockClear();
+    expect(warmupApi.attemptSpaNavigate({
+      href: 'https://evil.example/dashboard/encounter-list',
+      eloisaMap,
+      router: { push },
+      onWarmWorklist,
+    })).toEqual({ handled: false, encId: '' });
+    expect(warmupApi.attemptSpaNavigate({
+      href: '//evil.example/dashboard/encounter-list',
+      eloisaMap,
+      router: { push },
+      onWarmWorklist,
+    })).toEqual({ handled: false, encId: '' });
+    expect(push).not.toHaveBeenCalled();
+  });
 });

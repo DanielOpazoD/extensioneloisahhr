@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.961
+
+- **Botón discreto `←` en la cabecera de ficha para volver a la lista de origen (`DEC-195`; 0 archivos nuevos, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):**
+  - **Enlace directo según contexto (`ficha/hhr-ficha-patient-switcher.js`, `ficha/hhr-ficha-patient-switcher.css`):** monta una flecha compacta `←` (`32×32`, `28×28` en móvil) en la barra verde entre el logo de Eloísa y el nombre del paciente que apunta automáticamente a **Lista de trabajo médico** (`/dashboard/encounter-list`) o **Gestión de cuidados** (`/dashboard/encounter-list-nurse`) según desde dónde se abrió la ficha.
+  - **Navegación SPA, precalentamiento y seguridad clínica (`salud/hhr-summary-read-main.js`, `salud/hhr-eloisa-chart-warmup-main.js`):** extiende `attemptSpaNavigate` y `spaNavigate` a las dos listas canónicas same-origin (rechazando orígenes externos fail-closed) para volver en 1 clic sin recarga dura de página ni pérdida de caché; aprovecha el precalentamiento en hover/pointerdown y la restauración de fila/scroll de `worklist-return-navigation`, abre la guarda «Cambios sin firmar» (*Volver igual* / *Revisar firma*) cuando hay modificaciones pendientes, permite `⌘+clic` para nueva pestaña y se retira por completo al pasar a «Eloísa original».
+
 ## 0.48.960
 
 - **Ola estructural B — Descompresión de los 6 módulos troncales al ras del techo de 800 líneas (`DEC-194`; 0 archivos eager nuevos en `manifest.json`, 0-PHI, fail-closed, 100 % reversible en «Eloísa original»):**

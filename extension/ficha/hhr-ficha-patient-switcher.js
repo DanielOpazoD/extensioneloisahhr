@@ -13,6 +13,31 @@
   const { plain, el } = globalThis.HhrSharedUtils;
   // The address of the same view for another episode: the last number of the path is the episode.
   const hrefFor = (encounterId, path = location.pathname) => /\/\d+\/?$/.test(path) ? path.replace(/\/\d+(\/?)$/, '/' + encounterId + '$1') : null;
+  // Return destination to the originating list (medical or nursing) from a patient chart (DEC-195).
+  const worklistReturnOf = (path = location.pathname) => {
+    const map = globalThis.HhrEloisaMap;
+    const href = map?.isFicha?.(path) ? map.routeOf(path) : '';
+    if (!href) return null;
+    const label = map.isNursingFicha(path) ? 'Gestión de cuidados' : 'Lista de trabajo médico';
+    return { href, label, title: 'Volver a ' + label };
+  };
+  const isSafeWorklistHref = href => href.startsWith('/') && !href.startsWith('//') &&
+    !/[?#]/.test(href) && Boolean(globalThis.HhrEloisaMap?.isWorklist?.(href));
+  const createBackIcon = () => {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', 'M19 12H5m6-6-6 6 6 6');
+    svg.append(path);
+    return svg;
+  };
   // A patient is placed by the code of the bed, which already names its room (H1C1 in room H1): the owner
   // asked for that code alone (27-11-2026). Without a bed, the room.
   const placeOf = patient => String(patient.bed || '').trim() || String(patient.room || '').trim();
@@ -61,7 +86,7 @@
   } = {}) {
     const cleanHref = typeof href === 'string' ? href.trim() : '';
     if (!cleanHref) return false;
-    const allowed = Boolean(globalThis.HhrEloisaMap?.chartDestination?.(cleanHref));
+    const allowed = Boolean(globalThis.HhrEloisaMap?.chartDestination?.(cleanHref)) || isSafeWorklistHref(cleanHref);
     if (!allowed || typeof post !== 'function' || typeof win?.addEventListener !== 'function') {
       fallback(cleanHref);
       return false;
@@ -102,7 +127,7 @@
     postWarmup = payload => window.postMessage(payload, window.location.origin),
     navigate = (href, opts) => spaNavigate(href, opts),
   } = {}) {
-    let name = null, nameRow = null, pendingPill = null;
+    let name = null, nameRow = null, pendingPill = null, backLink = null, backToolbar = null;
     let popover = null, guard = null, roster = null, readAt = 0, reading = null, current = '', opener = null;
     let step = 0;
     let lastWarmedEnc = '', lastWarmedAt = 0, stopPending = null;
@@ -194,13 +219,14 @@
       if (restore) restoreFocus();
     };
     const outsideGuard = event => {
-      if (guard && !guard.contains(event.target) && !name?.contains(event.target)) {
+      if (guard && !guard.contains(event.target) && !name?.contains(event.target) && !backLink?.contains(event.target)) {
         closeGuard(false);
       }
     };
     const placeGuard = () => {
-      if (!guard || !name?.isConnected) return;
-      const box = name.getBoundingClientRect();
+      const anchor = opener?.isConnected ? opener : name;
+      if (!guard || !anchor?.isConnected) return;
+      const box = anchor.getBoundingClientRect();
       guard.style.setProperty('--hhr-switch-top', Math.round(box.bottom + 6) + 'px');
       guard.style.setProperty('--hhr-switch-left', Math.round(Math.max(8, box.left - 8)) + 'px');
     };
@@ -217,7 +243,7 @@
         event.preventDefault(); first.focus();
       }
     };
-    const openPendingGuard = (href, targetLabel = '', trigger = null) => {
+    const openPendingGuard = (href, targetLabel = '', trigger = null, { kind = 'patient' } = {}) => {
       close(false);
       closeGuard(false);
       opener = trigger || name;
@@ -226,19 +252,29 @@
         'aria-label': 'Cambios sin firmar',
         'data-hhr-pending-guard': '',
       });
+      const isWorklist = kind === 'worklist';
       const title = el('strong', { class: 'hhr-guard-title' }, 'Cambios sin firmar');
-      const dest = targetLabel ? `Si cambias a ${targetLabel} sin firmar, se perderán los cambios pendientes.`
-        : 'Si cambias de paciente sin firmar, se perderán los cambios pendientes.';
+      const dest = isWorklist
+        ? `Si vuelves a ${targetLabel || 'la lista de pacientes'} sin firmar, se perderán los cambios pendientes.`
+        : targetLabel ? `Si cambias a ${targetLabel} sin firmar, se perderán los cambios pendientes.`
+          : 'Si cambias de paciente sin firmar, se perderán los cambios pendientes.';
       const body = el('p', { class: 'hhr-guard-body' }, dest);
       const actions = el('div', { class: 'hhr-guard-actions' });
       const review = el('button', { type: 'button', class: 'hhr-guard-primary', 'data-hhr-guard-action': 'review' }, 'Revisar firma');
-      const leave = el('button', { type: 'button', class: 'hhr-guard-leave', 'data-hhr-guard-action': 'leave' }, 'Cambiar igual');
+      const leave = el('button', {
+        type: 'button', class: 'hhr-guard-leave', 'data-hhr-guard-action': 'leave',
+      }, isWorklist ? 'Volver igual' : 'Cambiar igual');
       review.addEventListener('click', () => { closeGuard(false); reviewPendingChanges(); });
       leave.addEventListener('click', () => {
         closeGuard(false);
         bypassUnload = true;
         clearTimeout(bypassTimer);
         bypassTimer = setTimeout(() => { bypassUnload = false; bypassTimer = 0; }, 500);
+        if (isWorklist) {
+          clearRememberedTab();
+          navigate(href);
+          return;
+        }
         const tab = rememberActiveChartTab(current);
         if (tab) navigate(href, { tab });
         else navigate(href);
@@ -255,11 +291,16 @@
       });
       review.focus({ preventScroll: true });
     };
-    const requestNavigate = (href, targetLabel = '', trigger = null) => {
+    const requestNavigate = (href, targetLabel = '', trigger = null, opts) => {
       if (!href) return false;
       if (hasPendingChanges()) {
-        openPendingGuard(href, targetLabel, trigger);
+        openPendingGuard(href, targetLabel, trigger, opts);
         return false;
+      }
+      if (opts?.kind === 'worklist') {
+        clearRememberedTab();
+        navigate(href);
+        return true;
       }
       const tab = rememberActiveChartTab(current);
       if (tab) navigate(href, { tab });
@@ -381,10 +422,46 @@
       return requestNavigate(href, label, trigger);
     };
 
+    const onBackClick = event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+      const dest = worklistReturnOf();
+      if (!dest) return;
+      event.preventDefault();
+      event.stopPropagation();
+      requestNavigate(dest.href, dest.label, backLink, { kind: 'worklist' });
+    };
+    const syncBackLink = () => {
+      const dest = name ? worklistReturnOf() : null;
+      const patientStack = dest ? name.closest(select.barPatient) : null;
+      const toolbar = patientStack?.parentElement;
+      if (!dest || !toolbar) {
+        backLink?.remove();
+        backLink = null;
+        backToolbar?.removeAttribute('data-hhr-has-worklist-back');
+        backToolbar = null;
+        return;
+      }
+      if (!backLink) {
+        backLink = el('a', { 'data-hhr-worklist-back': '' });
+        backLink.append(createBackIcon());
+        backLink.addEventListener('click', onBackClick);
+      }
+      for (const orphan of toolbar.querySelectorAll(':scope > a[data-hhr-worklist-back]')) {
+        if (orphan !== backLink) orphan.remove();
+      }
+      if (backToolbar && backToolbar !== toolbar) backToolbar.removeAttribute('data-hhr-has-worklist-back');
+      backToolbar = toolbar;
+      if (!toolbar.hasAttribute('data-hhr-has-worklist-back')) toolbar.setAttribute('data-hhr-has-worklist-back', '');
+      if (backLink.getAttribute('href') !== dest.href) backLink.setAttribute('href', dest.href);
+      if (backLink.getAttribute('title') !== dest.title) backLink.setAttribute('title', dest.title);
+      if (backLink.getAttribute('aria-label') !== dest.title) backLink.setAttribute('aria-label', dest.title);
+      if (backLink.nextElementSibling !== patientStack) patientStack.before(backLink);
+    };
     const mountPending = () => {
       if (!name?.parentElement) return;
       nameRow = name.parentElement;
       nameRow.setAttribute('data-hhr-round-nav-host', '');
+      syncBackLink();
       syncPending();
       watchPending();
     };
@@ -536,6 +613,8 @@
       unwatchPending();
       closeGuard(false);
       if (pendingPill) { pendingPill.remove(); pendingPill = null; }
+      if (backLink) { backLink.remove(); backLink = null; }
+      if (backToolbar) { backToolbar.removeAttribute('data-hhr-has-worklist-back'); backToolbar = null; }
       if (nameRow) { nameRow.removeAttribute('data-hhr-round-nav-host'); nameRow = null; }
       if (!name) return;
       name.removeEventListener('click', onClick);
@@ -585,5 +664,5 @@
     }
     return Object.freeze({ refresh, clear: () => { close(false); release(); }, hrefFor });
   }
-  globalThis.HhrFichaPatientSwitcher = Object.freeze({ create, hrefFor, spaNavigate });
+  globalThis.HhrFichaPatientSwitcher = Object.freeze({ create, hrefFor, worklistReturnOf, spaNavigate });
 })();
