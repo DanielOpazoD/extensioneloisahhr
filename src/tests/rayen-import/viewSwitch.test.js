@@ -58,7 +58,8 @@ function mountNativeHeader() {
   return { header, trigger };
 }
 
-function createBarRuntime(chrome, themes, reloadPage = vi.fn(), onAccountActionError = vi.fn()) {
+function createBarRuntime(chrome, themes, reloadPage = vi.fn(), onAccountActionError = vi.fn(), extras = {}) {
+  const openCenterModule = extras.openCenterModule || vi.fn();
   const runtime = globalThis.HhrOperationsBarRuntime.create({
     documentRef: document,
     windowRef: window,
@@ -67,14 +68,15 @@ function createBarRuntime(chrome, themes, reloadPage = vi.fn(), onAccountActionE
     uiLifecycle: { takeBar: id => document.getElementById(id), markBar: () => {} },
     runtimeMessages: { EXTENSION_RELEASE_STATUS: 'EXTENSION_RELEASE_STATUS' },
     sendMessage: vi.fn(async () => ({ available: false })),
-    openCenterModule: vi.fn(),
+    openCenterModule,
     refreshOperationsConnectionBadge: vi.fn(async () => {}),
-    isHeaderReplacementEnabled: () => true,
+    isHeaderReplacementEnabled: () => themes?.cached?.() !== 'off',
     fichaThemes: themes,
     reloadPage,
     onAccountActionError,
+    ...extras,
   });
-  return { runtime, reloadPage };
+  return { runtime, reloadPage, openCenterModule };
 }
 
 // The page's localStorage, which this test window does not have.
@@ -144,7 +146,7 @@ describe('modo Eloísa original e interruptor único en barra principal (DEC-151
     stop();
   });
 
-  it('el botón ON/OFF de la barra principal alterna cambios visuales, dispara recarga automática F5 y mantiene la barra en el encabezado (DEC-151, DEC-152)', async () => {
+  it('el botón ON/OFF restaura la cuenta nativa en Eloísa, libera atajos, mantiene herramientas propias de la barra y recarga (DEC-151, DEC-152, DEC-209)', async () => {
     const { header, trigger } = mountNativeHeader();
     const chrome = fakeChrome({ 'hhr-ficha-theme-v1': 'reading' });
     const themes = loadThemes(chrome);
@@ -155,7 +157,7 @@ describe('modo Eloísa original e interruptor único en barra principal (DEC-151
         originalFlag: localStorage.getItem('hhr-eloisa-original'),
       });
     });
-    const { runtime } = createBarRuntime(chrome, themes, reloadPage);
+    const { runtime, openCenterModule } = createBarRuntime(chrome, themes, reloadPage);
 
     const bar = runtime.ensureOperationsBar('141121');
     await flush();
@@ -170,7 +172,7 @@ describe('modo Eloísa original e interruptor único en barra principal (DEC-151
     expect(header.hasAttribute('data-hhr-ops-header')).toBe(true);
     expect(trigger.hasAttribute('data-hhr-ops-replaced-account')).toBe(true);
 
-    // Apagar cambios visuales desde la barra principal persiste storage/localStorage antes de recargar (DEC-152).
+    // Apagar persiste storage/localStorage antes de recargar (DEC-152) y libera el encabezado nativo de Eloísa (DEC-209).
     toggle.click();
     await flush();
     await flush();
@@ -181,13 +183,21 @@ describe('modo Eloísa original e interruptor único en barra principal (DEC-151
     expect(reloadPage).toHaveBeenCalledTimes(1);
     expect(reloadSnapshots[0]).toEqual({ theme: 'off', originalFlag: '1' });
 
-    // La barra principal sigue intacta dentro del encabezado de Eloísa al apagar los cambios visuales.
+    // En OFF la barra flota fuera de React sin reemplazar la cuenta nativa de Eloísa, sin atajos globales, pero con Recetas/Centro HHR disponibles al clic.
     runtime.updateOperationsBarPosition(bar);
-    expect(bar.dataset.hhrOpsSlot).toBe('appbar');
-    expect(header.contains(bar)).toBe(true);
-    expect(header.hasAttribute('data-hhr-ops-header')).toBe(true);
+    expect(bar.dataset.hhrOpsStandby).toBe('off');
+    expect(bar.dataset.hhrOpsSlot).toBeUndefined();
+    expect(bar.parentElement).toBe(document.body);
+    expect(header.hasAttribute('data-hhr-ops-header')).toBe(false);
+    expect(trigger.hasAttribute('data-hhr-ops-replaced-account')).toBe(false);
 
-    // Volver a encender recupera la densidad anterior (reading) y vuelve a recargar.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'R', code: 'KeyR', altKey: true, shiftKey: true, bubbles: true }));
+    expect(openCenterModule).not.toHaveBeenCalled();
+
+    shadow.querySelector('.hhr-ops-recipes').click();
+    expect(openCenterModule).toHaveBeenCalledWith('recipes', '141121', shadow.querySelector('.hhr-ops-recipes'));
+
+    // Volver a encender recupera la densidad anterior (reading), vuelve al encabezado y recarga.
     toggle.click();
     await flush();
     await flush();
@@ -195,6 +205,9 @@ describe('modo Eloísa original e interruptor único en barra principal (DEC-151
     expect(localStorage.getItem('hhr-eloisa-original')).toBeNull();
     expect(toggle.getAttribute('aria-checked')).toBe('true');
     expect(toggle.querySelector('.view-toggle-state')?.textContent).toBe('ON');
+    expect(bar.dataset.hhrOpsStandby).toBeUndefined();
+    expect(bar.dataset.hhrOpsSlot).toBe('appbar');
+    expect(header.hasAttribute('data-hhr-ops-header')).toBe(true);
     expect(reloadPage).toHaveBeenCalledTimes(2);
     expect(reloadSnapshots[1]).toEqual({ theme: 'reading', originalFlag: null });
 
@@ -202,6 +215,52 @@ describe('modo Eloísa original e interruptor único en barra principal (DEC-151
     expect(chrome.storage.onChanged.size()).toBe(1);
     runtime.dispose();
     expect(chrome.storage.onChanged.size()).toBe(0);
+  });
+
+  it('bloquea el apagado si hay un guardado o edición clínica pendiente en Centro HHR (DEC-209)', async () => {
+    mountNativeHeader();
+    const chrome = fakeChrome({ 'hhr-ficha-theme-v1': 'compact' });
+    const themes = loadThemes(chrome);
+    const notice = vi.fn();
+    const reloadPage = vi.fn();
+    const { runtime } = createBarRuntime(chrome, themes, reloadPage, notice, {
+      canToggleView: () => 'Hay un guardado pendiente en Centro HHR.',
+    });
+    const bar = runtime.ensureOperationsBar('141121');
+    await flush();
+    bar.shadowRoot.querySelector('.hhr-ops-view-toggle').click();
+    await flush();
+    await flush();
+    expect(chrome.data['hhr-ficha-theme-v1']).toBe('compact');
+    expect(reloadPage).not.toHaveBeenCalled();
+    expect(notice).toHaveBeenCalledWith('Hay un guardado pendiente en Centro HHR.');
+    runtime.dispose();
+  });
+
+  it('el interruptor de respaldo en el popup extension-status.html alterna entre ON y OFF (DEC-209)', async () => {
+    const html = readFileSync(path.resolve('extension/extension-status.html'), 'utf8');
+    const js = readFileSync(path.resolve('extension/estado/extension-status.js'), 'utf8');
+    document.body.innerHTML = html.match(/<body[^>]*>([\s\S]*)<\/body>/i)[1];
+    const chrome = fakeChrome({ 'hhr-ficha-theme-v1': 'reading' });
+    chrome.runtime.getManifest = () => ({ version: '0.48.975' });
+    globalThis.chrome = chrome;
+    new Function(js)();
+    await flush();
+
+    const btn = document.getElementById('eloisa-mode-toggle');
+    expect(btn.getAttribute('aria-checked')).toBe('true');
+    btn.click();
+    await flush();
+    await flush();
+    expect(chrome.data['hhr-ficha-theme-v1']).toBe('off');
+    expect(chrome.data['hhr-ficha-theme-before-original-v1']).toBe('reading');
+    expect(btn.getAttribute('aria-checked')).toBe('false');
+
+    btn.click();
+    await flush();
+    await flush();
+    expect(chrome.data['hhr-ficha-theme-v1']).toBe('reading');
+    expect(btn.getAttribute('aria-checked')).toBe('true');
   });
 
   it.each([false, true])('conserva la página si se pierde la red al cambiar de vista, durante el guardado=%s (DEC-152)', async during => {

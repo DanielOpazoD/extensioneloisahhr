@@ -616,7 +616,7 @@
   const onThemeChange = records => {
     const next = document.documentElement.getAttribute('data-hhr-ficha-theme');
     if (!records.some(record => record.oldValue !== next)) return;
-    if (next === 'off') { inside.disconnect(); watchedTargets = []; }
+    if (!next || next === 'off') { inside.disconnect(); watchedTargets = []; }
     else watchPortals();
     later();
   };
@@ -654,6 +654,8 @@
     if (bar) inside.observe(bar, { childList:true, subtree:true, characterData:true });
   }
   const onBodyPortals = records => {
+    const theme = document.documentElement.getAttribute('data-hhr-ficha-theme');
+    if (!theme || theme === 'off') return;
     const mounting = records.some(record => listHasWatchedPortal(record.addedNodes));
     if (!mounting && !records.some(record => listHasWatchedPortal(record.removedNodes))) return;
     watchPortals();

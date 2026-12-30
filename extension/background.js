@@ -692,10 +692,26 @@ const getCareUsageAuditRuntime = lazy(() => self.HhrCareUsageAuditRuntime.create
   egresoLookup: self.HhrGestionCamasEgresoLookup,
 }));
 const careUsageAuditRuntime = lazyApi(getCareUsageAuditRuntime);
+let originalModeOff = false;
+const syncOriginalMode = theme => {
+  originalModeOff = theme === 'off';
+  try {
+    void chrome.declarativeNetRequest?.updateEnabledRulesets?.(
+      originalModeOff ? { disableRulesetIds: ['eloisa-preflight'] } : { enableRulesetIds: ['eloisa-preflight'] }
+    )?.catch?.(() => {});
+  } catch (_e) {}
+};
+try {
+  void chrome.storage?.local?.get?.('hhr-ficha-theme-v1')?.then?.(stored => syncOriginalMode(stored?.['hhr-ficha-theme-v1']), () => {});
+  chrome.storage?.onChanged?.addListener?.((changes, area) => {
+    if (area === 'local' && Object.hasOwn(changes, 'hhr-ficha-theme-v1')) syncOriginalMode(changes['hhr-ficha-theme-v1'].newValue);
+  });
+} catch (_e) {}
 const handleLoadCenterBundle = self.HhrExtensionRuntime.createDeferredBundleLoader({
   getChrome: () => chrome,
   getContract: () => self.HhrCenterBundleContract,
   onDegradation: code => extensionDiagnosticTracker.recordDegradation(code),
+  isBundleAllowed: bundleName => !originalModeOff || bundleName === 'center',
 });
 const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
   messages: RUNTIME_MESSAGES, healthHeartbeat, clinicalHandlers, evolutionNotes, clinicalChecklists,

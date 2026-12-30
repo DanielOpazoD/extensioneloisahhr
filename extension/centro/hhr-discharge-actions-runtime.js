@@ -479,7 +479,11 @@
       Array.from(epicrisisCaptureWaiters.keys()).forEach(reqId =>
         cancelEpicrisisCapture(reqId)
       );
-      documentRef.querySelectorAll('[data-hhr-nursing-all-indications="true"]').forEach(el => el.remove());
+      documentRef.querySelectorAll(
+        '[data-hhr-corrected-discharge-print="true"],' +
+        '[data-hhr-nursing-medical-epicrisis="true"],' +
+        '[data-hhr-nursing-all-indications="true"]'
+      ).forEach(el => el.remove());
       activeEpicrisisPrintReqId = '';
       activeNursingIndicationsPrint = false;
     };

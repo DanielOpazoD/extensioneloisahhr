@@ -81,10 +81,10 @@
     };
   }
 
-  const createRouteLoader = ({ sendMessage, type, owns, refresh }) => {
+  const createRouteLoader = ({ sendMessage, type, owns, refresh, isStandby = () => false }) => {
     const pending = new Map();
     return (bundle, mount) => {
-      if (!owns()) return Promise.resolve(null);
+      if (!owns() || isStandby()) return Promise.resolve(null);
       if (pending.has(bundle)) return pending.get(bundle);
       const payload = { type, bundle };
       if (bundle === 'ficha-view' && root.HhrSharedUtils && root.HhrClinicalFormatters && root.HhrDomObserverHub) {
@@ -96,9 +96,9 @@
         sendMessage(payload),
         new Promise(resolve => { timer = setTimeout(() => resolve(null), 15_000); }),
       ]).then(result => {
-          if (!result?.ok || !owns()) return null;
+          if (!result?.ok || !owns() || isStandby()) return null;
           const ready = mount();
-          if (ready && owns()) refresh();
+          if (ready && owns() && !isStandby()) refresh();
           return ready;
         })
         .catch(() => null)
@@ -388,7 +388,7 @@
       if (!document.body) return;
       syncBar();
       const bar = document.getElementById(barId);
-      if (bar?.isConnected && bar.dataset.hhrOpsSlot === 'appbar') stopObserver();
+      if (bar?.isConnected && (bar.dataset.hhrOpsStandby === 'off' || bar.dataset.hhrOpsSlot === 'appbar')) stopObserver();
       else if (!stopTree) {
         stopTree = hub.watchTree(() => {
           if (!isStandby()) { stopObserver(); return; }
@@ -433,7 +433,7 @@
   };
 
   /** Loads ficha/hhr-ficha-reminders.js + CSS only when reminders exist in local storage or user opens them (DEC-179). */
-  const createLazyRemindersProxy = ({ chromeApi, loadBundle, isOwned }) => {
+  const createLazyRemindersProxy = ({ chromeApi, loadBundle, isOwned, isStandby = () => false }) => {
     const STORE_KEY = 'hhr-ficha-memory-v1';
     let pending = null, timer = 0, listening = false;
     const hasReminders = store => {
@@ -450,45 +450,46 @@
       }
     };
     const ensureReal = () => {
+      if (isStandby()) return Promise.resolve(null);
       if (isReal()) return Promise.resolve(globalThis.HhrFichaReminders);
       if (!pending) {
         pending = Promise.resolve(loadBundle())
-          .then(() => (isReal() ? globalThis.HhrFichaReminders : null))
+          .then(() => (!isStandby() && isReal() ? globalThis.HhrFichaReminders : null))
           .finally(() => { pending = null; });
       }
       return pending;
     };
     const onStorageChanged = (changes, areaName) => {
-      if (!isOwned()) { stopBackground(); return; }
+      if (!isOwned() || isStandby()) { stopBackground(); return; }
       if (areaName !== 'local' || !changes?.[STORE_KEY] || !hasReminders(changes[STORE_KEY].newValue)) return;
       stopBackground();
-      void ensureReal().then(real => real?.check?.());
+      void ensureReal().then(real => { if (!isStandby()) real?.check?.(); });
     };
     let proxy = null;
     if (!globalThis.HhrFichaReminders) {
       proxy = Object.freeze({
         __lazy: true,
-        open: place => ensureReal().then(real => real?.open?.(place)),
-        check: () => ensureReal().then(real => real?.check?.()),
+        open: place => (isStandby() ? Promise.resolve(null) : ensureReal().then(real => (isStandby() ? null : real?.open?.(place)))),
+        check: () => (isStandby() ? Promise.resolve(null) : ensureReal().then(real => (isStandby() ? null : real?.check?.()))),
         dispose: () => { stopBackground(); if (globalThis.HhrFichaReminders === proxy) delete globalThis.HhrFichaReminders; },
       });
       globalThis.HhrFichaReminders = proxy;
     }
     const armBackground = () => {
-      if (isReal() || !isOwned()) return;
+      if (isReal() || !isOwned() || isStandby()) return;
       stopBackground();
       if (!listening && chromeApi?.storage?.onChanged?.addListener) {
         try { chromeApi.storage.onChanged.addListener(onStorageChanged); listening = true; } catch { /* ignore */ }
       }
       timer = window.setTimeout(async () => {
         timer = 0;
-        if (!isOwned() || isReal()) return;
+        if (!isOwned() || isReal() || isStandby()) return;
         try {
           const bag = await chromeApi?.storage?.local?.get?.(STORE_KEY);
-          if (!isOwned() || isReal() || !hasReminders(bag?.[STORE_KEY])) return;
+          if (!isOwned() || isReal() || isStandby() || !hasReminders(bag?.[STORE_KEY])) return;
           stopBackground();
           const real = await ensureReal();
-          real?.check?.();
+          if (!isStandby()) real?.check?.();
         } catch { /* ignore */ }
       }, 2000);
     };
@@ -647,7 +648,8 @@
           showPageNotice(error?.message || 'No se pudo cargar Centro HHR.', { title: 'Centro HHR', error: true });
         });
     };
-    return { ensureCenterBundle, openCenterModule };
+    const cancelPendingOpen = () => { pendingOpenSeq += 1; };
+    return { ensureCenterBundle, openCenterModule, cancelPendingOpen };
   };
 
   /** Batches worklist DOM mutation records on a microtask per route. */

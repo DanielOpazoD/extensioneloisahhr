@@ -267,11 +267,18 @@
     // Eloísa's ⋮ on the evolution card names no menu (no aria-controls, read on saved pages 29-11-2026): the menu
     // is the one its click opened, a list that was not open before the click.
     const openMenus = () => [...document.querySelectorAll(globalThis.HhrEloisaMap.select.cardMenu)];
-    function fillMenu(opener, before, tries = 20) {
+    let menuGen = 0;
+    const clearInjectedMenus = () => {
+      menuGen++;
+      for (const item of document.querySelectorAll('[data-hhr-evo-extra]')) item.remove();
+      for (const list of document.querySelectorAll('[data-hhr-evo-menu-list]')) list.removeAttribute('data-hhr-evo-menu-list');
+    };
+    function fillMenu(opener, before, tries = 20, gen = menuGen) {
+      if (gen !== menuGen) return;
       const id = opener.getAttribute('aria-controls'), root = id && document.getElementById(id);
       const list = root ? (root.matches('[role="menu"]') ? root : root.querySelector('[role="menu"]'))
         : openMenus().filter(menu => !before.has(menu)).at(-1);
-      if (!list) { if (tries > 0) requestAnimationFrame(() => fillMenu(opener, before, tries - 1)); return; }
+      if (!list) { if (tries > 0) requestAnimationFrame(() => fillMenu(opener, before, tries - 1, gen)); return; }
       if (list.querySelector('[data-hhr-evo-extra]')) return;
       // One look for the whole menu (owner, 30-11-2026): its items, the view's and Eloísa's, at one size, each with its
       // icon (hhr-ficha-evolution-authors.css).
@@ -298,10 +305,12 @@
       if (!opener || !toolbarCard?.hasAttribute('data-hhr-evo-menu') || !toolbarCard.contains(opener)) return;
       // Read in the capture phase, before Eloísa opens it: a menu open now is not the ⋮'s.
       const before = new Set(openMenus());
-      requestAnimationFrame(() => fillMenu(opener, before));
+      const gen = menuGen;
+      requestAnimationFrame(() => fillMenu(opener, before, 20, gen));
     };
     document.addEventListener('click', onMore, true);
     function clear() {
+      clearInjectedMenus();
       resetEpisode();
       watchToolbar(null);
       markToolbar(null);

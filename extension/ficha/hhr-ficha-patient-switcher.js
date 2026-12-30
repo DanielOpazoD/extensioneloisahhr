@@ -653,6 +653,8 @@
     // Pointing at the name already reads the list, so it is there when the name is pressed.
     const warm = () => { if (!restoringFocus) load().catch(() => {}); };
     const onKey = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } };
+    const RESTORED_ATTRS = ['role', 'tabindex', 'aria-haspopup', 'aria-expanded', 'title'];
+    let savedNameAttrs = null;
     const release = () => {
       step++;
       reading = roster = null;
@@ -673,7 +675,13 @@
       name.removeEventListener('keydown', onKey);
       name.removeEventListener('pointerenter', warm);
       name.removeEventListener('focus', warm);
-      for (const attribute of ['role', 'tabindex', 'aria-haspopup', 'aria-expanded', 'title', 'data-hhr-patient-switch']) name.removeAttribute(attribute);
+      name.removeAttribute('data-hhr-patient-switch');
+      for (const attribute of RESTORED_ATTRS) {
+        const previous = savedNameAttrs?.[attribute];
+        if (previous === null || previous === undefined) name.removeAttribute(attribute);
+        else name.setAttribute(attribute, previous);
+      }
+      savedNameAttrs = null;
       name = null;
     };
 
@@ -693,6 +701,7 @@
         release();
         name = next;
         if (name) {
+          savedNameAttrs = Object.fromEntries(RESTORED_ATTRS.map(attr => [attr, name.getAttribute(attr)]));
           name.setAttribute('data-hhr-patient-switch', '');
           name.setAttribute('role', 'button');
           name.setAttribute('tabindex', '0');

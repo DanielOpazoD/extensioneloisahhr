@@ -21,6 +21,17 @@
       <a id="update-download" data-download class="action" hidden>Descargar</a>
       <button id="retry-release" class="action" type="button" hidden>Reintentar</button>
     </section>
+    <section class="mode-card" aria-label="Modo en Eloísa">
+      <div class="mode-copy">
+        <strong id="eloisa-mode-label">Extensión en Eloísa</strong>
+        <small id="eloisa-mode-note">Cargando estado…</small>
+      </div>
+      <button id="eloisa-mode-toggle" class="mode-switch" type="button" role="switch" aria-checked="true" aria-labelledby="eloisa-mode-label">
+        <span class="mode-switch-track" aria-hidden="true"><span class="mode-switch-knob"></span></span>
+        <span class="mode-switch-state" id="eloisa-mode-state">ON</span>
+      </button>
+    </section>
+    <p id="eloisa-mode-feedback" role="status" aria-live="polite" hidden></p>
     <nav aria-label="Opciones">
       <a class="row" href="installation.html">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v14"/></svg>

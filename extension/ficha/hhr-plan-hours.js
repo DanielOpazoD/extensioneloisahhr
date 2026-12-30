@@ -27,27 +27,47 @@
     if (root.dataset.hhrPlanHours !== hours) root.dataset.hhrPlanHours = hours;
   };
 
+  const themeKey = 'hhr-ficha-theme-v1';
   const storage = globalThis.chrome?.storage;
   let originalOff = false;
   try { originalOff = globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { originalOff = false; }
+  let resizeBound = false;
+  const clearMark = () => { delete globalThis.document?.documentElement?.dataset?.hhrPlanHours; };
+  const bindResize = () => {
+    if (resizeBound) return;
+    resizeBound = true;
+    globalThis.addEventListener?.('resize', onResize);
+  };
+  const unbindResize = () => {
+    if (!resizeBound) return;
+    resizeBound = false;
+    globalThis.removeEventListener?.('resize', onResize);
+  };
   const cleanup = () => {
     try { storage?.onChanged?.removeListener?.(onStorage); } catch { /* invalidated context */ }
-    globalThis.removeEventListener?.('resize', onResize);
+    unbindResize();
   };
   const onStorage = (changes, area) => {
     if (!owned()) { cleanup(); return; }
-    if (area === 'local' && Object.hasOwn(changes, key)) { choice = normalize(changes[key].newValue); apply(); }
+    if (area !== 'local') return;
+    if (Object.hasOwn(changes, themeKey)) {
+      originalOff = changes[themeKey].newValue === 'off';
+      if (originalOff) { unbindResize(); clearMark(); return; }
+      bindResize();
+      apply();
+    }
+    if (Object.hasOwn(changes, key)) { choice = normalize(changes[key].newValue); if (!originalOff) apply(); }
   };
   const onResize = () => {
     if (!owned()) { cleanup(); return; }
-    if (choice === 'auto') apply();
+    if (!originalOff && choice === 'auto') apply();
   };
   if (!originalOff && storage?.local && /^\/dashboard\//.test(globalThis.location?.pathname || '')) {
     Promise.resolve().then(() => storage.local.get(key)).then(stored => {
-      if (owned()) { choice = normalize(stored[key]); apply(); }
-    }).catch(apply);
+      if (owned() && !originalOff) { choice = normalize(stored[key]); apply(); }
+    }).catch(() => { if (!originalOff) apply(); });
     storage.onChanged?.addListener(onStorage);
-    globalThis.addEventListener?.('resize', onResize);
+    bindResize();
     apply();
   }
 

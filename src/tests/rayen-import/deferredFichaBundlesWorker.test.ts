@@ -270,4 +270,53 @@ describe('deferred Ficha Médico bundles in service worker', () => {
     expect(scriptFiles[0][parts + 1]).toBe('ficha/hhr-ficha-dialogs.js');
     expect(scriptFiles[0][0]).toBe('ficha/hhr-ficha-order-details.js');
   });
+
+  it('en modo OFF desactiva el ruleset DNR eloisa-preflight y bloquea paquetes de Eloísa manteniendo solo center (DEC-209)', async () => {
+    const updateEnabledRulesets = vi.fn(async () => {});
+    const worker = loadWorker({ answers: { 'chrome.storage.local.get': { 'hhr-ficha-theme-v1': 'off' } } });
+    const baseChrome = worker.context.chrome;
+    const scriptCalls: Array<Record<string, unknown>> = [];
+    worker.context.chrome = new Proxy(baseChrome, {
+      get(target, prop) {
+        if (prop === 'runtime') return { id: 'extension', getManifest: () => ({ version: '0.0.0' }) };
+        if (prop === 'declarativeNetRequest') return { updateEnabledRulesets };
+        if (prop === 'scripting') {
+          return {
+            insertCSS: vi.fn(async () => {}),
+            executeScript: vi.fn(async (spec: Record<string, unknown>) => { scriptCalls.push(spec); return []; }),
+          };
+        }
+        return target[prop];
+      },
+    });
+    const storageListeners = worker.listeners
+      .filter(([route]) => route === 'chrome.storage.onChanged')
+      .map(([, fn]) => fn);
+    expect(storageListeners.length).toBeGreaterThan(0);
+    const emitTheme = (value: string) => {
+      for (const fn of storageListeners) fn({ 'hhr-ficha-theme-v1': { newValue: value } }, 'local');
+    };
+
+    // Simular cambio a OFF -> desactiva eloisa-preflight y bloquea bundles de vista/listas/plantillas/recordatorios.
+    emitTheme('off');
+    expect(updateEnabledRulesets).toHaveBeenCalledWith({ disableRulesetIds: ['eloisa-preflight'] });
+
+    const sender = fichaSender('141336', 77);
+    for (const bundle of ['ficha-view', 'worklist', 'templates', 'checklists', 'reminders', 'menu-actions', 'care-execution', 'eloisa-drift']) {
+      const blocked = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle }, sender);
+      expect(blocked).toMatchObject({ ok: false, reason: 'original_mode_off' });
+    }
+    expect(scriptCalls).toHaveLength(0);
+
+    // El paquete propio de la barra de operaciones (center: Recetas, Exámenes, Antecedentes, Conexiones) sí se permite en OFF.
+    const center = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'center' }, sender);
+    expect(center).toMatchObject({ ok: true, bundle: 'center' });
+    expect(scriptCalls).toHaveLength(1);
+
+    // Volver a ON reactiva el ruleset DNR y permite nuevamente los paquetes de Eloísa.
+    emitTheme('compact');
+    expect(updateEnabledRulesets).toHaveBeenLastCalledWith({ enableRulesetIds: ['eloisa-preflight'] });
+    const view = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-view' }, sender);
+    expect(view).toMatchObject({ ok: true, bundle: 'ficha-view' });
+  });
 });

@@ -690,6 +690,12 @@
       ResponseCtor: page.Response, RequestCtor: page.Request, AbortControllerCtor: page.AbortController,
     });
     page.fetch = activeInstance.fetch;
+    page.addEventListener?.('message', event => {
+      if (event.source === page && event.origin === page.location.origin &&
+          event.data?.type === 'HHR_ORIGINAL_MODE_CHANGED' && event.data.off === true) {
+        activeInstance?.clear();
+      }
+    });
     if (String(page.location?.hostname || '') === FRONT_HOST && activeInstance.stats().enabled) {
       try { ensureBackendPreconnect(page.document); } catch { /* never break page load */ }
     }
