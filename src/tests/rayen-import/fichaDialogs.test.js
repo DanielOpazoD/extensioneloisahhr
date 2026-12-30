@@ -856,4 +856,59 @@ describe('confirmación y verificación de firma en respuestas reales de Eloísa
       vi.useRealTimers();
     }
   });
+
+  it('DEC-204 marca antropometría en Modificar medicamento sin pestañas, excluye minimizados de modal-open y clasifica Modificar en Alta', async () => {
+    const prevPath = location.pathname;
+    history.replaceState(null, '', '/dashboard/encounter-list/141121');
+    document.documentElement.dataset.hhrFichaTheme = 'compact';
+    document.body.innerHTML = `
+      <main data-hhr-ficha-view="discharge"><section></section></main>
+      <div class="MuiDialog-root MuiModal-root"><div class="MuiDialog-container">
+        <div class="MuiPaper-root MuiDialog-paper" id="mod-paper" role="dialog" aria-labelledby="form-dialog-title">
+          <div class="MuiStack-root"><h2 class="MuiDialogTitle-root" id="form-dialog-title">Modificar medicamento</h2>
+            <div class="MuiStack-root">
+              <button type="button" class="MuiIconButton-root" aria-label="minimize-form">−</button>
+              <button type="button" class="MuiIconButton-root" aria-label="close-form">×</button>
+            </div>
+          </div>
+          <div class="MuiDialogContent-root"><div class="MuiStack-root">
+            <div class="MuiStack-root" id="anthro-wrap">
+              <p class="MuiTypography-root">Última actualización 30/12/2026</p>
+              <form class="MuiStack-root" id="anthro-form">
+                <div class="MuiFormControl-root"><label class="MuiInputLabel-root MuiInputLabel-outlined">Peso[kg]</label><input value="72" disabled></div>
+                <div class="MuiFormControl-root"><label class="MuiInputLabel-root MuiInputLabel-outlined">Talla[cms]</label><input value="170" disabled></div>
+                <p class="MuiTypography-root">IMC: 24,9</p>
+                <button type="button" class="MuiIconButton-root" aria-label="Editar"></button>
+              </form>
+            </div>
+            <form class="MuiStack-root" id="rx-mod-form">
+              <div class="MuiFormControl-root"><label class="MuiInputLabel-root MuiInputLabel-outlined">Medicamento *</label><input value="Losartán 50 mg"></div>
+              <div class="MuiFormControl-root"><label class="MuiInputLabel-root MuiInputLabel-outlined">Dosis *</label><input value="1"></div>
+              <div><button type="submit" class="MuiButton-root MuiButton-contained">Guardar</button></div>
+            </form>
+          </div></div>
+        </div>
+      </div></div>`;
+    await import('../../../extension/ficha/hhr-ficha-discharge.js?rx204=' + Math.random());
+    await import('../../../extension/ficha/hhr-ficha-dialogs.js?rx204=' + Math.random());
+    const paper = document.getElementById('mod-paper');
+    paper.getClientRects = () => [{ width: 832, height: 520 }];
+    try {
+      dialogs().scan();
+      expect(document.getElementById('anthro-wrap').getAttribute('data-hhr-discharge-part')).toBe('anthropometry');
+      expect(document.getElementById('anthro-wrap').contains(document.getElementById('rx-mod-form'))).toBe(false);
+      expect(paper.getAttribute('data-hhr-discharge')).toBe('prescription-dialog');
+      expect(document.documentElement.hasAttribute('data-hhr-ficha-modal-open')).toBe(true);
+
+      // Al minimizar el único diálogo abierto, se libera data-hhr-ficha-modal-open y Alta retira su marca de diálogo.
+      paper.querySelector('[aria-label="minimize-form"]').disabled = true;
+      dialogs().scan();
+      expect(document.documentElement.hasAttribute('data-hhr-ficha-modal-open')).toBe(false);
+      expect(paper.hasAttribute('data-hhr-discharge')).toBe(false);
+    } finally {
+      dialogs().dispose();
+      delete document.documentElement.dataset.hhrFichaTheme;
+      history.replaceState(null, '', prevPath);
+    }
+  });
 });

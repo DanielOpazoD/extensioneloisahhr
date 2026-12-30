@@ -704,4 +704,203 @@ describe('rediseño compacto y modo continuo de «Indicaciones - Fármacos» (DE
     expect(layout.isEditDialog(paper)).toBe(false);
     expect(layout.readItemLabel(paper, 0)).toBe('Paracetamol 1 g');
   });
+
+  it('DEC-204 reconoce close-form nativo, preserva sesión al minimizar o abrir un Select y evita reabrir al minimizar tras enviar', async () => {
+    const reopenSpy = vi.fn();
+    let openCount = 0;
+    const mountRealModal = (drug = '') => {
+      openCount += 1;
+      const html = buildRxModal({ drug })
+        .replace('aria-label="Minimizar"', 'aria-label="minimize-form"')
+        .replace('aria-label="Maximizar"', 'aria-label="maximize-form" disabled')
+        .replace('aria-label="Cerrar"', 'aria-label="close-form"');
+      document.body.insertAdjacentHTML('beforeend', html);
+      globalThis.HhrFichaDialogs.scan();
+      return document.body.lastElementChild;
+    };
+    buildSpeedDial(() => { reopenSpy(); mountRealModal(''); });
+    const first = mountRealModal('Ceftriaxona 1 g');
+    const paper = first.querySelector('.MuiDialog-paper');
+    expect(paper.parentElement.getAttribute('data-hhr-rx-container')).toBe('1');
+    expect(globalThis.HhrFichaPrescriptionLayout.findCloseButton(paper)?.getAttribute('aria-label')).toBe('close-form');
+
+    // 1. Al agregar y reabrir, «Listo» aparece porque close-form sí es reconocido.
+    first.querySelectorAll('form')[1].dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    first.remove();
+    globalThis.HhrFichaDialogs.scan();
+    await vi.advanceTimersByTimeAsync(120);
+    expect(openCount).toBe(2);
+    const secondRoot = document.querySelector('.MuiDialog-root');
+    const secondPaper = secondRoot.querySelector('.MuiDialog-paper');
+    expect(secondPaper.querySelector('.hhr-rx-done').hidden).toBe(false);
+    expect(secondPaper.querySelector('.hhr-rx-status').textContent).toBe('Agregado: Ceftriaxona 1 g');
+
+    // 2. Un Popover/Select abierto que pone aria-hidden="true" en el diálogo no pierde el contador, antropometría ni dispara reapertura falsa.
+    secondPaper.getClientRects = () => [{ width: 832, height: 520 }];
+    secondPaper.querySelectorAll('form')[1].dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    const pop = document.createElement('div');
+    pop.className = 'MuiPopover-root';
+    document.body.append(pop);
+    secondRoot.setAttribute('aria-hidden', 'true');
+    globalThis.HhrFichaDialogs.scan();
+    await vi.advanceTimersByTimeAsync(160);
+    expect(reopenSpy).toHaveBeenCalledTimes(1);
+    expect(secondPaper.getAttribute('data-hhr-rx-dialog')).toBe('summary');
+    expect(secondPaper.querySelector('[data-hhr-dialog-part="anthropometry"]')).not.toBeNull();
+    expect(document.documentElement.hasAttribute('data-hhr-ficha-modal-open')).toBe(true);
+    expect(secondPaper.querySelector('.hhr-rx-status').textContent).toBe('Agregado: Ceftriaxona 1 g');
+    pop.remove();
+    secondRoot.removeAttribute('aria-hidden');
+
+    // 3. Minimizar tras armar envío cancela la reapertura, retira marcas/barra y conserva la sesión al restaurar.
+    secondPaper.querySelectorAll('form')[1].dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    const minBtn = secondPaper.querySelector('[aria-label="minimize-form"]');
+    minBtn.disabled = true;
+    globalThis.HhrFichaDialogs.scan();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(reopenSpy).toHaveBeenCalledTimes(1);
+    expect(secondPaper.hasAttribute('data-hhr-rx-dialog')).toBe(false);
+    expect(secondPaper.parentElement.hasAttribute('data-hhr-rx-container')).toBe(false);
+    expect(secondPaper.querySelector('[data-hhr-rx-bar]')).toBeNull();
+    expect(document.documentElement.hasAttribute('data-hhr-ficha-modal-open')).toBe(false);
+
+    // Restaurar conserva el contador «Agregado: Ceftriaxona 1 g» y el botón «Listo».
+    minBtn.disabled = false;
+    globalThis.HhrFichaDialogs.scan();
+    expect(secondPaper.getAttribute('data-hhr-rx-dialog')).toBe('summary');
+    expect(secondPaper.querySelector('.hhr-rx-status').textContent).toBe('Agregado: Ceftriaxona 1 g');
+    expect(secondPaper.querySelector('.hhr-rx-done').hidden).toBe(false);
+
+    // 4. Pulsar «Listo» dispara el botón nativo close-form.
+    const closeSpy = vi.fn(() => secondRoot.remove());
+    secondPaper.querySelector('[aria-label="close-form"]').addEventListener('click', closeSpy);
+    secondPaper.querySelector('.hhr-rx-done').click();
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('DEC-204 soporta Otra vía con 2 campos, Libres vertical, Dilución compacta con calculadora y contadores profundamente anidados', () => {
+    // Caso A: Indicaciones Libres con textarea + Permanente no debe marcarse como field-switch.
+    document.body.innerHTML = `<div class="MuiDialog-root MuiModal-root"><div class="MuiDialog-container">
+      <div class="MuiPaper-root MuiDialog-paper" role="dialog" aria-labelledby="form-dialog-title">
+        <div class="MuiStack-root"><h2 class="MuiDialogTitle-root" id="form-dialog-title">Indicaciones - Fármacos</h2>
+          <div class="MuiStack-root"><button type="button" class="MuiIconButton-root" aria-label="close-form">×</button></div></div>
+        <div class="MuiDialogContent-root"><div class="MuiStack-root">
+          <div class="MuiTabs-root"><div role="tablist">
+            <button role="tab" aria-selected="false">Medicamento</button>
+            <button role="tab" aria-selected="false">Dilución</button>
+            <button role="tab" aria-selected="true" class="Mui-selected">Indicaciones Libres</button>
+          </div></div>
+          <form class="MuiStack-root"><div class="MuiStack-root" id="free-stack">
+            <div class="MuiFormControl-root" id="fc-free">
+              <label class="MuiInputLabel-root Mui-error">Indicación libre *</label>
+              <div class="MuiInputBase-root MuiOutlinedInput-root MuiInputBase-multiline Mui-error"><textarea id="ta-free"></textarea></div>
+              <p class="MuiFormHelperText-root Mui-error" id="h-free"><span><span>0/4000</span></span></p>
+            </div>
+            <label class="MuiFormControlLabel-root"><span class="MuiSwitch-root"><input type="checkbox"></span><span>Permanente</span></label>
+          </div><div><button type="submit" class="MuiButton-root MuiButton-contained" disabled>Agregar</button></div></form>
+        </div></div>
+      </div></div></div>`;
+    globalThis.HhrFichaDialogs.scan();
+    expect(document.getElementById('free-stack').hasAttribute('data-hhr-rx-row')).toBe(false);
+    expect(document.getElementById('ta-free').getAttribute('data-hhr-rx-free-textarea')).toBe('1');
+    expect(document.getElementById('h-free').getAttribute('data-hhr-rx-counter-only')).toBe('1');
+    expect(document.querySelector('.hhr-rx-hint').hidden).toBe(true);
+
+    // Caso B: Dilución con Volumen antes que Medicamento, calculadora en Dosis, contador anidado y Otra vía activa.
+    document.body.innerHTML = `<div class="MuiDialog-root MuiModal-root"><div class="MuiDialog-container">
+      <div class="MuiPaper-root MuiDialog-paper" role="dialog" aria-labelledby="form-dialog-title">
+        <div class="MuiStack-root"><h2 class="MuiDialogTitle-root" id="form-dialog-title">Indicaciones - Fármacos</h2>
+          <div class="MuiStack-root"><button type="button" class="MuiIconButton-root" aria-label="close-form">×</button></div></div>
+        <div class="MuiDialogContent-root"><div class="MuiStack-root">
+          <div class="MuiTabs-root"><div role="tablist">
+            <button role="tab" aria-selected="false">Medicamento</button>
+            <button role="tab" aria-selected="true" class="Mui-selected">Dilución</button>
+            <button role="tab" aria-selected="false">Indicaciones Libres</button>
+          </div></div>
+          <form class="MuiStack-root"><div class="MuiStack-root">
+            <div class="MuiStack-root" id="dil-vol">
+              <div class="MuiFormControl-root"><label class="MuiInputLabel-root">Volumen *</label><input value="125"></div>
+              <div class="MuiFormControl-root"><label class="MuiInputLabel-root">Unidad</label><div role="combobox">mL</div></div>
+            </div>
+            <div class="MuiFormControl-root" id="dil-drug"><label class="MuiInputLabel-root">Medicamento *</label><input value="Noradrenalina 4 mg"></div>
+            <div class="MuiStack-root" id="dil-dose">
+              <div class="MuiFormControl-root"><label class="MuiInputLabel-root Mui-error">Dosis *</label>
+                <div class="MuiOutlinedInput-root Mui-error"><input value=""><button type="button" class="MuiIconButton-root">calc</button></div>
+                <div class="MuiFormHelperText-root Mui-error"><div><span>Formato inválido</span><span id="nested-count">0/50</span></div></div></div>
+              <div class="MuiFormControl-root"><label class="MuiInputLabel-root">Unidad</label><div role="combobox">mg</div></div>
+            </div>
+            <div class="MuiFormControl-root" id="dil-sol"><label class="MuiInputLabel-root">Diluyente / Solución *</label><input value="SG 5%"></div>
+            <div class="MuiStack-root" id="otra-row">
+              <div class="MuiFormControl-root" id="via-1"><label class="MuiInputLabel-root">Seleccionar vía de administración *</label><div role="combobox">EV</div></div>
+              <div class="MuiFormControl-root" id="via-2"><label class="MuiInputLabel-root">Especificar vía *</label><input value="CVC"></div>
+              <label class="MuiFormControlLabel-root"><input type="checkbox" checked><span>Otra</span></label>
+            </div>
+            <div><button type="submit" class="MuiButton-root MuiButton-contained" disabled>Agregar</button></div>
+          </div></form>
+        </div></div>
+      </div></div></div>`;
+    globalThis.HhrFichaDialogs.scan();
+    const paper = document.querySelector('.MuiDialog-paper');
+    expect(globalThis.HhrFichaPrescriptionLayout.readItemLabel(paper, 1)).toBe('Noradrenalina 4 mg');
+    expect(document.getElementById('dil-dose').getAttribute('data-hhr-rx-pair')).toBe('1');
+    expect(document.getElementById('dil-dose').getAttribute('data-hhr-rx-slot')).toBe('pair-left');
+    expect(document.getElementById('dil-sol').getAttribute('data-hhr-rx-slot')).toBe('pair-right');
+    expect(document.getElementById('nested-count').getAttribute('data-hhr-rx-quiet-count')).toBe('1');
+    expect(document.getElementById('nested-count').getAttribute('data-hhr-rx-counter')).toBe('1');
+    expect(document.getElementById('otra-row').getAttribute('data-hhr-rx-row')).toBe('field-switch');
+    expect(document.getElementById('via-1').getAttribute('data-hhr-rx-row-field')).toBe('1');
+    expect(document.getElementById('via-2').getAttribute('data-hhr-rx-row-field')).toBe('1');
+  });
+
+  it('DEC-204 actualiza empty-pristine y pista neutra en O(1) sin lecturas de geometría en 50 eventos input y cierra el SpeedDial que abrió', async () => {
+    document.body.innerHTML = `<div class="MuiDialog-root MuiModal-root"><div class="MuiDialog-container">
+      <div class="MuiPaper-root MuiDialog-paper" role="dialog" aria-labelledby="form-dialog-title">
+        <div class="MuiStack-root"><h2 class="MuiDialogTitle-root" id="form-dialog-title">Indicaciones - Fármacos</h2>
+          <div class="MuiStack-root"><button type="button" class="MuiIconButton-root" aria-label="close-form">×</button></div></div>
+        <div class="MuiDialogContent-root"><div class="MuiStack-root">
+          <form class="MuiStack-root">
+            <div class="MuiFormControl-root"><label class="MuiInputLabel-root">Medicamento *</label><input value="Paracetamol 1 g"></div>
+            <div class="MuiFormControl-root" id="fc-d"><label class="MuiInputLabel-root Mui-error">Dosis *</label><input id="in-d" value=""></div>
+            <div class="MuiFormControl-root" id="fc-c"><label class="MuiInputLabel-root Mui-error">Cada *</label><input id="in-c" value=""></div>
+            <div class="MuiFormControl-root"><label class="MuiInputLabel-root">Indicaciones específicas</label><textarea id="ta-ind"></textarea></div>
+            <div><button type="submit" class="MuiButton-root MuiButton-contained" disabled>Agregar</button></div>
+          </form>
+        </div></div>
+      </div></div></div>`;
+    globalThis.HhrFichaDialogs.scan();
+    const paper = document.querySelector('.MuiDialog-paper');
+    expect(paper.querySelector('.hhr-rx-hint').textContent).toBe('Faltan Dosis · Cada');
+    expect(paper.querySelector('.hhr-rx-status').textContent).toBe('Queda abierto tras agregar');
+
+    const rectSpy = vi.spyOn(paper, 'getClientRects');
+    const ta = document.getElementById('ta-ind');
+    for (let i = 0; i < 50; i += 1) {
+      ta.value += 'a';
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    expect(rectSpy).not.toHaveBeenCalled();
+
+    const dose = document.getElementById('in-d');
+    dose.value = '1';
+    dose.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(document.getElementById('fc-d').hasAttribute('data-hhr-rx-empty-pristine')).toBe(false);
+    expect(paper.querySelector('.hhr-rx-hint').textContent).toBe('Falta Cada');
+    expect(rectSpy).not.toHaveBeenCalled();
+
+    // Si se apaga en OFF durante los 120 ms tras abrir el SpeedDial propio, el SpeedDial queda cerrado.
+    const wrap = document.createElement('div');
+    wrap.innerHTML = '<button type="button" class="MuiSpeedDial-fab" aria-expanded="false">+</button>';
+    const fab = wrap.firstElementChild;
+    fab.addEventListener('click', () => fab.setAttribute('aria-expanded', String(fab.getAttribute('aria-expanded') !== 'true')));
+    document.body.append(wrap);
+    paper.querySelector('button[type="submit"]').disabled = false;
+    paper.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true }));
+    paper.closest('.MuiDialog-root').remove();
+    globalThis.HhrFichaDialogs.scan();
+    await vi.advanceTimersByTimeAsync(90);
+    expect(fab.getAttribute('aria-expanded')).toBe('true');
+    document.documentElement.dataset.hhrFichaTheme = 'off';
+    globalThis.HhrFichaDialogs.scan();
+    expect(fab.getAttribute('aria-expanded')).toBe('false');
+  });
 });

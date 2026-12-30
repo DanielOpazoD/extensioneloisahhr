@@ -125,15 +125,33 @@
     }
 
     function markDialogAnthropometry(content) {
-      if (!content || !content.querySelector('.MuiTabs-root')) return;
+      if (!content) return;
+      const hasTabs = Boolean(content.querySelector('.MuiTabs-root'));
       const labels = [...content.querySelectorAll('.MuiInputLabel-root')];
       const anchor = labels.find(el => /^peso\b/.test(fieldName(el))) || labels.find(el => /^talla\b/.test(fieldName(el)));
       if (!anchor) return;
+      const rxFieldRe = /^(?:tipo de prescripcion|medicamento|dosis|cada|volumen|diluyente|seleccionar via|indicacion(?:es)?)\b/;
+      const hasRxField = el => [...el.querySelectorAll('.MuiInputLabel-root')].some(l => rxFieldRe.test(fieldName(l)));
       let block = anchor.closest('form, .MuiGrid-container, .MuiStack-root, .MuiBox-root');
-      while (block && block.parentElement && block.parentElement !== content && !block.parentElement.querySelector('.MuiTabs-root')) {
-        block = block.parentElement;
+      if (hasTabs) {
+        while (block && block.parentElement && block.parentElement !== content && !block.parentElement.querySelector('.MuiTabs-root')) {
+          block = block.parentElement;
+        }
+        if (!block || block.querySelector('.MuiTabs-root')) return;
+      } else {
+        if (!block || hasRxField(block)) return;
+        const anthroForm = anchor.closest('form');
+        while (block.parentElement && block.parentElement !== content) {
+          const parent = block.parentElement;
+          if (hasRxField(parent) || (anthroForm && parent.querySelectorAll('form').length > 1)) break;
+          block = parent;
+        }
+        const hasImc = [...block.querySelectorAll('p, span, h6, h5, h4, .MuiTypography-root')]
+          .some(el => !el.closest('.MuiFormControl-root, button') && /^imc\s*:/i.test(words(el)));
+        const hasPeso = [...block.querySelectorAll('.MuiInputLabel-root')].some(l => /^peso\b/.test(fieldName(l)));
+        const hasTalla = [...block.querySelectorAll('.MuiInputLabel-root')].some(l => /^talla\b/.test(fieldName(l)));
+        if (!hasImc && !(hasPeso && hasTalla)) return;
       }
-      if (!block || block.querySelector('.MuiTabs-root')) return;
       marks.set(block, part, 'anthropometry');
       const row = anchor.closest('form, .MuiGrid-container, .MuiStack-root');
       if (row && row !== block && block.contains(row)) marks.set(row, part, 'anthro-row');

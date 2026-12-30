@@ -570,8 +570,13 @@
         observe: records => globalThis.HhrExtensionCost.page.measure(() => onMutations(records)),
       });
       globalThis.HhrPrescriptionContentRuntime.bindTabPreload({
-        document, signal: modeSignal, selector: '[data-hhr-reading="vital-history"], #hhr-summary-new-evolution, .hhr-evo-entry',
-        bundleFor: () => active && !referenceReady && fichaTheme === 'compact' && fichaView ? 'ficha-reference' : null,
+        document, signal: modeSignal, selector: globalThis.HhrEloisaMap.select.referencePreloadTriggers,
+        bundleFor: trigger => {
+          if (!active || referenceReady || fichaTheme !== 'compact' || !fichaView || !uiLifecycle.owns()) return null;
+          if (trigger?.closest?.('[data-hhr-discharge="actions"]') &&
+              !/^generar receta de alta$/i.test(globalThis.HhrEloisaMap.words(trigger))) return null;
+          return 'ficha-reference';
+        },
         load: prepareReference,
       });
       globalThis.HhrPrescriptionContentRuntime.bindTabPreload({

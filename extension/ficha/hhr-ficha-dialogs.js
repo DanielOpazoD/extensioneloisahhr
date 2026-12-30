@@ -458,7 +458,9 @@
   }
 
   function markCompactSurface(paper, onPlanOrDischarge) {
-    if (paper.closest(FOREIGN_MODAL) || paper.hasAttribute('data-hhr-plan-dialog') || paper.hasAttribute('data-hhr-discharge')) return;
+    const isRxAlive = Boolean(globalThis.HhrFichaPrescriptionDialog?.isPrescriptionDialog?.(paper));
+    if ((!isRxAlive && paper.closest(FOREIGN_MODAL)) ||
+        paper.hasAttribute('data-hhr-plan-dialog') || paper.hasAttribute('data-hhr-discharge')) return;
     if (formMarks.value(paper, 'data-hhr-patient-details') != null || signatureMarks.value(paper, 'data-hhr-signature') ||
         paper.matches(select.pendingDiscardDialog)) return;
     const dialogRoot = paper.closest('.MuiDialog-root');
@@ -530,8 +532,12 @@
     const onPlan = papers.length && Boolean(document.querySelector('[data-hhr-plan="card"]'));
     const onPlanOrDischarge = onPlan || (papers.length && document.querySelector('main[data-hhr-ficha-view="discharge"]'));
     // Measure modal geometry before writing dialog marks to avoid forced synchronous layout.
-    const modalOpen = styled && theme === 'compact' && [...papers].some(paper =>
-      paper.closest('.MuiModal-root') && !paper.closest('[hidden],[inert],[aria-hidden="true"]') && paper.getClientRects().length);
+    const modalOpen = styled && theme === 'compact' && [...papers].some(paper => {
+      if (globalThis.HhrEloisaMap?.isMinimizedDialog?.(paper) || !paper.closest('.MuiModal-root')) return false;
+      const isRxAlive = Boolean(globalThis.HhrFichaPrescriptionDialog?.isPrescriptionDialog?.(paper));
+      if (!isRxAlive && paper.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
+      return Boolean(paper.getClientRects().length);
+    });
     if (modalOpen) formMarks.set(document.documentElement, 'data-hhr-ficha-modal-open', '');
     for (const paper of papers) {
       const actions = mark(paper, styled, onPlan);
@@ -594,7 +600,10 @@
       if (globalThis.HhrDomObserverHub?.isEphemeralNoiseRecord?.(r)) return false;
       const el = r.target.closest ? r.target : r.target.parentElement;
       if (el?.closest('#hhr-evolution-reference,.hhr-vh-ui,[data-hhr-rx-bar]')) return false;
-      return !(r.type === 'characterData' && el?.matches?.('.MuiFormHelperText-root[data-hhr-length-hint]'));
+      return !(r.type === 'characterData' && (
+        el?.matches?.('.MuiFormHelperText-root[data-hhr-length-hint]') ||
+        (el?.closest?.('[data-hhr-rx-counter="1"]') && /^\d+\s*\/\s*\d+$/.test(words(el)))
+      ));
     });
     const popup = '.MuiMenu-paper,.MuiAutocomplete-paper,.MuiPopover-paper,[role=menuitem],[role=listbox],[role=option]';
     if (owned() && external.some(r => [...r.addedNodes].some(n => n.matches?.(popup) || n.querySelector?.(popup)))) return scan();
@@ -637,7 +646,7 @@
     watchedTargets = nextTargets;
     for (const modal of modals) {
       inside.observe(modal, { childList:true, subtree:true, characterData:true, attributes:true,
-        attributeFilter:['class', 'aria-hidden', 'hidden', 'disabled'] });
+        attributeFilter:['class', 'aria-hidden', 'aria-selected', 'hidden', 'disabled'] });
     }
     if (bar) inside.observe(bar, { childList:true, subtree:true, characterData:true });
   }
