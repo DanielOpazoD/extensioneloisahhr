@@ -18,21 +18,9 @@ describe('contraste WCAG AA y coherencia visual unificada (DEC-156)', () => {
     document.getElementById('hhr-prescription-print-styles')?.remove();
   });
 
-  it('usa el ícono de resultados (gráfico) en «Resultados de laboratorio» de Inicio', () => {
-    const runtime = globalThis.HhrOperationsBarRuntime.create({
-      ui: globalThis.HhrUI,
-      uiLifecycle: { takeBar: id => document.getElementById(id), markBar: () => {} },
-      chromeApi: { runtime: { getURL: () => '' }, storage: { local: { get: (_k, done) => done({}), set: () => {} } } },
-      runtimeMessages: { EXTENSION_RELEASE_STATUS: 'EXTENSION_RELEASE_STATUS' },
-      sendMessage: async () => ({}),
-      openCenterModule: () => {},
-      refreshOperationsConnectionBadge: async () => {},
-    });
-    const modal = document.createElement('div');
-    modal.innerHTML = '<main class="hhr-center-main"></main>';
-    runtime.renderHomeCenter(modal, '101');
-    const resultsIcon = modal.querySelector('[data-module="lab"][data-flow="results"] svg')?.outerHTML || '';
-    const labIcon = modal.querySelector('[data-module="lab"][data-flow="request"] svg')?.outerHTML || '';
+  it('distingue el ícono de resultados (gráfico) del ícono de solicitud de laboratorio en HhrUI', () => {
+    const resultsIcon = globalThis.HhrUI.icons.results || '';
+    const labIcon = globalThis.HhrUI.icons.lab || '';
     expect(resultsIcon).toContain('M8 13h2l2-4 2 6 1-2h1');
     expect(resultsIcon).not.toBe(labIcon);
   });

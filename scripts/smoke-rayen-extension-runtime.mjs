@@ -697,10 +697,10 @@ try {
     await home
       .locator(".hhr-center-nav-button")
       .evaluateAll((buttons) => buttons.map((button) => button.dataset.module)),
-    ["home", "recipes", "lab", "imaging", "connection"],
+    ["recipes", "lab", "imaging", "connection"],
   );
-  assert.deepEqual(await home.locator('.hhr-home-card strong').allTextContents(),
-    ['Recetas', 'Resultados de laboratorio', 'Solicitar laboratorio', 'Solicitar imágenes']);
+  assert.equal(await home.getAttribute('data-active-module'), 'recipes');
+  assert.equal(await home.locator('.hhr-home-grid, .hhr-home-shortcut').count(), 0);
   assert.doesNotMatch(
     await home.innerText(),
     /Entrega de turno|Signos vitales|Scores|BRADEN/i,
@@ -708,12 +708,6 @@ try {
   assert.equal(
     await home.locator(".hhr-center-header").getByRole("link", { name: /Abrir HHR/ }).count(),
     0,
-  );
-  assert.equal(
-    await home
-      .locator(".hhr-center-content")
-      .evaluate((element) => element.scrollHeight <= element.clientHeight),
-    true,
   );
   await serviceWorker.evaluate(() =>
     featurePolicyRuntime.syncFromHhr({ policy: self.HhrEloisaFeaturePolicy.DEFAULT_POLICY, adminSession: true, adminPilot: false })
@@ -744,19 +738,17 @@ try {
   await speedTab.press('Home');
   assert.ok(await home.getByRole('tabpanel', {name:'General'}).isVisible());
   await serviceWorker.evaluate(() => featurePolicyRuntime.clearAdminPilot());
-  await home.locator('.hhr-center-nav-button[data-module="home"]').click();
-  for (const [label, module, selector] of [
-    ['Recetas', 'recipes', '.hhr-recipes-toolbar'],
-    ['Resultados de laboratorio', 'lab', '.hhr-lab-filter'],
-    ['Solicitar laboratorio', 'lab', '.hhr-request-toolbar .hhr-labreq-print'],
-    ['Solicitar imágenes', 'imaging', '.hhr-request-toolbar .hhr-imaging-print'],
+  for (const [module, selector] of [
+    ['recipes', '.hhr-recipes-toolbar'],
+    ['lab', '.hhr-request-toolbar .hhr-labreq-print'],
+    ['imaging', '.hhr-request-toolbar .hhr-imaging-print'],
+    ['connection', '.hhr-connection-capabilities'],
   ]) {
-    const shortcut = home.locator('.hhr-home-grid').getByRole('button', { name: label, exact: true });
-    await shortcut.press('Enter');
+    await home.locator(`.hhr-center-nav-button[data-module="${module}"]`).click();
     await home.locator(selector).waitFor();
     assert.equal(await home.getAttribute('data-active-module'), module);
-    await home.locator('.hhr-center-nav-button[data-module="home"]').click();
   }
+  await home.locator('.hhr-center-nav-button[data-module="recipes"]').click();
   phase("panel uniforme y recetas");
   await verifyCenterPanel(page);
   await home.locator(".hhr-rx-close").click();

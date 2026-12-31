@@ -43,24 +43,23 @@
       throw new Error('No se pudo inicializar el shell del Centro HHR.');
     }
 
-    let lastCenterModule = 'home';
+    let lastCenterModule = '';
+
+    const defaultCenterModule = () =>
+      isBarModuleEnabled('documents') ? 'recipes' : isBarModuleEnabled('exams') ? 'lab' : 'connection';
 
     const isCenterModuleAllowed = key => {
-      if (key === 'antecedents') return false;
+      if (key === 'home' || key === 'antecedents') return false;
       if (key === 'settings') return Boolean(isAdminSession());
       if (key === 'recipes' || key === 'indications') return isBarModuleEnabled('documents');
       if (key === 'lab' || key === 'imaging') return isBarModuleEnabled('exams');
-      return true;
+      return ['connection'].includes(key);
     };
 
     const centerNavMarkup = activeModule => {
       const items = [
         {
-          key: 'home', label: 'Inicio', title: 'Inicio · resumen y accesos directos',
-          icon: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
-        },
-        {
-          key: 'recipes', label: 'Recetas', title: 'Recetas',
+          key: 'recipes', label: 'Documentos', title: 'Recetas e indicaciones',
           icon: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/>',
         },
         {
@@ -84,14 +83,13 @@
       }) : '';
       return items.map(navButton).join('') + settingsMarkup + navButton({
         key: 'connection', label: 'Conexiones', title: 'Conexiones y sesión', session: true,
-        icon: '<circle cx="12" cy="12" r="3"/>' +
-          '<path d="M12 4.5V3M12 21v-1.5M19.5 12H21M3 12h1.5M17.3 6.7l1.1-1.1M5.6 18.4l1.1-1.1M17.3 17.3l1.1 1.1M5.6 5.6l1.1 1.1"/>',
+        icon: '<path d="M10 13a5 5 0 0 0 7.1 0l2.8-2.8a5 5 0 0 0-7.1-7.1L11.2 4.7"/>' +
+          '<path d="M14 11a5 5 0 0 0-7.1 0l-2.8 2.8a5 5 0 0 0 7.1 7.1l1.6-1.6"/>',
       });
     };
 
-    const showPatientBarFor = (activeModule, encId) =>
-      !(PATIENT_BOUND_MODULES.has(activeModule) || activeModule === 'settings' || activeModule === 'connection' ||
-        (activeModule === 'home' && !/^\d+$/.test(String(encId || ''))));
+    const showPatientBarFor = activeModule =>
+      !(PATIENT_BOUND_MODULES.has(activeModule) || activeModule === 'settings' || activeModule === 'connection');
 
     const centerShellMarkup = (activeModule, encId) => `
       <div class="hhr-rx-backdrop" aria-hidden="true"></div>
@@ -103,7 +101,7 @@
           <header class="hhr-center-header">
             <span class="hhr-center-brand"><img alt="" aria-hidden="true"><span class="hhr-center-brand-name">Centro HHR</span></span>
           </header>
-          ${showPatientBarFor(activeModule, encId) ? `<div class="hhr-center-patientbar" hidden>
+          ${showPatientBarFor(activeModule) ? `<div class="hhr-center-patientbar" hidden>
             <span class="hhr-patientbar-tag">Paciente</span>
             <strong class="hhr-patientbar-name">—</strong>
             <span class="hhr-patientbar-meta"></span>
@@ -127,8 +125,8 @@
     };
 
     const openCenterModule = (module, encId, trigger, flow) => {
-      const requested = module || lastCenterModule;
-      const targetModule = isCenterModuleAllowed(requested) ? requested : 'home';
+      const requested = module || lastCenterModule || defaultCenterModule();
+      const targetModule = isCenterModuleAllowed(requested) ? requested : defaultCenterModule();
       const existing = document.getElementById(modalId);
       if (existing?.querySelector('.hhr-center-shell') && existing.dataset.encounterId === (currentRouteEncounterId() || '')) {
         runClinicalTransition(existing, () => switchCenterModule(existing, targetModule, encId, trigger, flow));
@@ -141,7 +139,7 @@
     };
 
     const switchCenterModule = (root, module, encId, focusReturnTarget, flow) => {
-      const safeModule = isCenterModuleAllowed(module) ? module : 'home';
+      const safeModule = isCenterModuleAllowed(module) ? module : defaultCenterModule();
       if (root && typeof root.__hhrConnectionDispose === 'function') {
         root.__hhrConnectionDispose();
       }

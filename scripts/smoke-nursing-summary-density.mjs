@@ -107,7 +107,7 @@ export async function verifyNursingSummary(page, worker) {
     assert.equal(await page.locator('.reading').count(), 9);
     if (mode === 'balanced') assert.ok((await diagnosis.boundingBox()).height > compactHeight, 'Compacto es más denso que Equilibrado (DEC-011)');
   }
-  await center.locator('.hhr-center-nav-button[data-module="home"]').click();
+  await center.locator('.hhr-center-nav-button[data-module="recipes"]').click();
   await center.locator('.hhr-rx-close').click();
   await setAdmin(false);
   // Partial navigation must not undo density while the section itself is still mounted.

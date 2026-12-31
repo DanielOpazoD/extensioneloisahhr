@@ -70,14 +70,13 @@
             aria-controls="hhr-rx-tabpanel" aria-selected="false">Hospitalizados</button>
         </div>
       </div>
-      <div class="hhr-rx-format-bar" hidden></div>
       <div class="hhr-center-content hhr-center-embed">
         <div class="hhr-rx-body" id="hhr-rx-tabpanel" role="tabpanel" aria-labelledby="hhr-rx-tab-current">
           <div class="hhr-rx-status">Cargando recetas…</div>
         </div>
       </div>
       <footer class="hhr-rx-footer">
-        <button class="hhr-rx-action hhr-rx-cancel" type="button">Cancelar</button>
+        <div class="hhr-rx-format-bar" hidden></div>
         <button class="hhr-rx-action hhr-rx-action-primary hhr-rx-submit" type="button" disabled>
           Imprimir receta completa
         </button>
@@ -87,7 +86,6 @@
       const preferencesReady = globalThis.HhrCenterPreferences?.load() || Promise.resolve();
       const formatBar = root.querySelector('.hhr-rx-format-bar');
       const submit = root.querySelector('.hhr-rx-submit');
-      const cancel = root.querySelector('.hhr-rx-cancel');
       root.querySelector('[data-rx-module="indications"]').addEventListener('click', () => {
         runClinicalTransition(root, () => openHospitalizedDocuments('indications', encId, root));
       });
@@ -107,7 +105,6 @@
       let viewGeneration = 0;
       let hospitalizedResponse = null;
       let hospitalizedRequest = null;
-      cancel.addEventListener('click', root.__hhrDismiss);
       const renderError = message => {
         body.innerHTML = '';
         const error = document.createElement('div');
@@ -125,8 +122,6 @@
           body.prepend(status);
         }
         setLiveRegion(status, message, state);
-        cancel.disabled = false;
-        cancel.textContent = 'Cerrar';
         submit.disabled = false;
         if (typeof restoreSubmitState === 'function') restoreSubmitState();
         else submit.textContent = 'Imprimir nuevamente';
@@ -142,7 +137,7 @@
       const renderCurrentPatient = async generation => {
         await preferencesReady;
         if (!body.isConnected || generation !== viewGeneration) return;
-        body.innerHTML = '<div class="hhr-rx-status">Buscando recetas disponibles…</div>';
+        body.innerHTML = '<div class="hhr-rx-status">Cargando recetas…</div>';
         submit.disabled = true;
         submit.textContent = 'Imprimir receta completa';
         const response = await sendMessage({
@@ -344,7 +339,6 @@
           const selectedFormat = formats.querySelector('input:checked');
           if (!selected || !selectedFormat) return;
           submit.disabled = true;
-          cancel.disabled = true;
           submit.textContent = 'Generando receta…';
           const result = await sendMessage({
             type: runtimeMessages.PRESCRIPTION_PRINT_REQUEST,
@@ -485,8 +479,17 @@
             prescribers.textContent = 'Sin fármacos activos';
           } else {
             const items = patient.prescribers || [];
-            prescribers.textContent = items
-              .map(item => item.professional + ' (' + item.count + ')')
+            const grouped = new Map();
+            items.forEach(item => {
+              const label = String(item.professional || '').trim();
+              if (!label) return;
+              const key = normalizedText(label);
+              const existing = grouped.get(key);
+              if (existing) existing.count += Number(item.count || 0);
+              else grouped.set(key, { label, count: Number(item.count || 0) });
+            });
+            prescribers.textContent = Array.from(grouped.values())
+              .map(entry => entry.label + ' (' + entry.count + ')')
               .join(' · ');
             prescribers.title = items
               .map(item => {
@@ -524,17 +527,16 @@
               time.textContent = latestLabel;
               stats.appendChild(time);
             }
-            row.appendChild(stats);
+            const openPatient = document.createElement('button');
+            openPatient.type = 'button';
+            openPatient.className = 'hhr-rx-mini-action hhr-rx-open-patient';
+            openPatient.textContent = 'Abrir';
+            openPatient.title = 'Abrir las opciones individuales de este paciente';
+            openPatient.addEventListener('click', () => {
+              open(patient.encounterId, 'current', root);
+            });
+            row.append(stats, openPatient);
           }
-          const openPatient = document.createElement('button');
-          openPatient.type = 'button';
-          openPatient.className = 'hhr-rx-mini-action hhr-rx-open-patient';
-          openPatient.textContent = 'Abrir';
-          openPatient.title = 'Abrir las opciones individuales de este paciente';
-          openPatient.addEventListener('click', () => {
-            open(patient.encounterId, 'current', root);
-          });
-          row.appendChild(openPatient);
           list.appendChild(row);
         });
         body.append(toolbar, selectionSummary, list);
@@ -578,7 +580,6 @@
           const selectedFormat = formats.querySelector('input:checked');
           if (!selected.length || !selectedFormat) return;
           submit.disabled = true;
-          cancel.disabled = true;
           submit.textContent =
             'Preparando ' + selected.length + (selected.length === 1 ? ' receta…' : ' recetas…');
           const result = await sendMessage({
@@ -617,7 +618,6 @@
         const requestedTab = tabs.find(tab => tab.dataset.tab === tabName);
         if (!requestedTab || requestedTab.disabled) return;
         activeTab = tabName;
-        cancel.disabled = false;
         globalThis.HhrCenterPatientContext?.set(root, { encId, bulk: tabName === 'hospitalized' });
         viewGeneration += 1;
         const generation = viewGeneration;

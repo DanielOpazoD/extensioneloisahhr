@@ -55,7 +55,15 @@
     #hhr-prescription-print-modal .hhr-labreq-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; margin-bottom: 3px; }
     #hhr-prescription-print-modal .hhr-labreq-search { flex: 1 1 155px; min-width: 0; box-sizing: border-box; min-height: 28px; height: 28px; }
     #hhr-prescription-print-modal .hhr-labreq-selection-tools { display: flex; min-width: 0; max-width: 100%; align-items: center; flex-wrap: wrap; gap: 4px; }
-    #hhr-prescription-print-modal .hhr-labreq-selection-tools select { width: auto; min-width: min(105px, 100%); max-width: min(24ch, 100%); }
+    #hhr-prescription-print-modal .hhr-labreq-selection-tools select {
+      appearance: none; -webkit-appearance: none; width: auto; min-width: min(116px, 100%); max-width: min(24ch, 100%);
+      padding: 0 24px 0 10px; border-color: var(--hhr-line-200); border-radius: var(--hhr-radius);
+      background-color: var(--hhr-surface);
+      background-image: linear-gradient(45deg, transparent 50%, var(--hhr-ink-700) 50%),
+        linear-gradient(135deg, var(--hhr-ink-700) 50%, transparent 50%);
+      background-position: calc(100% - 13px) 50%, calc(100% - 9px) 50%;
+      background-size: 4px 4px, 4px 4px; background-repeat: no-repeat;
+    }
     #hhr-prescription-print-modal .hhr-labreq-selection-tools button:disabled,
     #hhr-prescription-print-modal .hhr-labreq-selection[data-group-editing] [data-group="save"] { display: none; }
     #hhr-prescription-print-modal .hhr-labreq-selected { display: flex; flex-wrap: wrap; gap: 6px; max-height: 120px; overflow-y: auto; }
@@ -326,13 +334,10 @@
     @container hhr-center (max-width: 640px) {
       #hhr-prescription-print-modal .hhr-settings-list.hhr-settings-grid { grid-template-columns: 1fr; }
       #hhr-prescription-print-modal .hhr-setting-row select { min-width: 9rem; max-width: 48cqw; }
-      #hhr-prescription-print-modal .hhr-home-grid { grid-template-columns: 1fr; }
     }
     @media (prefers-reduced-motion: reduce) {
       #hhr-prescription-print-modal .hhr-setting-row input.hhr-switch,
-      #hhr-prescription-print-modal .hhr-setting-row input.hhr-switch::after,
-      #hhr-prescription-print-modal .hhr-home-card,
-      #hhr-prescription-print-modal .hhr-home-card-icon { transition: none; }
+      #hhr-prescription-print-modal .hhr-setting-row input.hhr-switch::after { transition: none; }
     }
     #hhr-prescription-print-modal:is([data-active-module="lab"],[data-active-module="imaging"]) .hhr-center-toolbar {
       min-height: 40px; padding: 5px 14px; gap: 4px 10px;
@@ -375,7 +380,8 @@
       #hhr-prescription-print-modal .hhr-center-toolbar { min-height: auto; flex-wrap: wrap; padding: 10px 12px; gap: 10px; }
       #hhr-prescription-print-modal .hhr-center-heading { flex-basis: 100%; }
       #hhr-prescription-print-modal .hhr-center-toolbar .hhr-rx-tabs { flex: 1 1 auto; min-width: 0; margin-left: 0; }
-      #hhr-prescription-print-modal .hhr-recipes-toolbar .hhr-rx-module-tabs .hhr-rx-tab { flex: 1; }
+      #hhr-prescription-print-modal .hhr-recipes-toolbar .hhr-rx-module-tabs .hhr-rx-tab,
+      #hhr-prescription-print-modal .hhr-recipes-toolbar .hhr-rx-scope-tabs .hhr-rx-tab { flex: 1; }
       #hhr-prescription-print-modal .hhr-center-toolbar-actions { width: 100%; justify-content: space-between; }
       #hhr-prescription-print-modal .hhr-center-content { padding: 12px; }
       #hhr-prescription-print-modal .hhr-center-patientbar { display: grid; grid-template-columns: auto minmax(0,1fr) auto; padding: 8px 12px; gap: 6px 8px; }
@@ -383,7 +389,7 @@
       #hhr-prescription-print-modal .hhr-patientbar-name { grid-column: 2; grid-row: 1; }
       #hhr-prescription-print-modal .hhr-patientbar-meta { grid-column: 2; grid-row: 2; }
       #hhr-prescription-print-modal .hhr-patientbar-route { grid-column: 1 / -1; }
-      #hhr-prescription-print-modal .hhr-rx-format-bar { padding: 8px 12px; gap: 8px; }
+      #hhr-prescription-print-modal .hhr-rx-format-bar { gap: 6px 8px; }
       #hhr-prescription-print-modal .hhr-labreq-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
       #hhr-prescription-print-modal:is([data-active-module="lab"],[data-active-module="imaging"]) .hhr-center-heading { flex-basis: auto; }
       #hhr-prescription-print-modal .hhr-connection-grid { grid-template-columns: 1fr; }
@@ -403,7 +409,7 @@
       border: 0; column-gap: 10px; row-gap: 4px;
     }
     #hhr-prescription-print-modal .hhr-center-layout .hhr-center-toolbar .hhr-center-heading { flex-basis: auto; }
-    #hhr-prescription-print-modal .hhr-center-layout .hhr-center-main > :is(.hhr-rx-format-bar,.hhr-settings-tabs) {
+    #hhr-prescription-print-modal .hhr-center-layout .hhr-center-main > .hhr-settings-tabs {
       grid-row: format / content;
     }
     #hhr-prescription-print-modal .hhr-center-layout .hhr-center-main > .hhr-rx-footer { grid-row: footer / -1; }

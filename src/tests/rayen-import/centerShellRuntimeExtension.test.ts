@@ -90,7 +90,7 @@ describe('Centro HHR shared shell runtime', () => {
     module => {
       const { runtime } = createRuntime();
       const root = runtime.prepareCenterModalRoot({
-        activeModule: 'home',
+        activeModule: 'recipes',
         encId: '141121',
         focusReturnTarget: null,
       })!;
@@ -232,26 +232,35 @@ describe('Centro HHR shared shell runtime', () => {
     expect(Object.isFrozen(createRuntime().runtime)).toBe(true);
   });
 
-  it('hides Ajustes and redirects settings to home for non-admin, and omits phantom patientbar on connection/empty home (DEC-211)', () => {
-    const { runtime: clinicalRuntime } = createRuntime({ isAdminSession: () => false });
+  it('hides Ajustes and redirects settings/home to recipes for non-admin, omits Inicio and keeps 4 clean nav items (DEC-211, DEC-213)', () => {
+    const openPrescriptionCenter = vi.fn();
+    const { runtime: clinicalRuntime, openOperationsCenter } = createRuntime({
+      isAdminSession: () => false,
+      openPrescriptionCenter,
+    });
     const connRoot = clinicalRuntime.prepareCenterModalRoot({ activeModule: 'connection', encId: '' })!;
     expect(connRoot.querySelector('.hhr-center-patientbar')).toBeNull();
+    expect(connRoot.querySelector('[data-module="home"]')).toBeNull();
     expect(connRoot.querySelector('[data-module="settings"]')).toBeNull();
     expect(connRoot.querySelector('[data-module="antecedents"]')).toBeNull();
     expect(connRoot.querySelector('[data-module="connection"] span')?.textContent).toBe('Conexiones');
-    expect(connRoot.querySelector('[data-module="recipes"] span')?.textContent).toBe('Recetas');
+    expect(connRoot.querySelector('[data-module="recipes"] span')?.textContent).toBe('Documentos');
     expect(connRoot.querySelector('[data-module="lab"] span')?.textContent).toBe('Laboratorio');
-
-    const emptyHomeRoot = clinicalRuntime.prepareCenterModalRoot({ activeModule: 'home', encId: '' })!;
-    expect(emptyHomeRoot.querySelector('.hhr-center-patientbar')).toBeNull();
+    expect(connRoot.querySelector('[data-module="imaging"] span')?.textContent).toBe('Imágenes');
 
     document.body.innerHTML = '';
     clinicalRuntime.openCenterModule('settings', '');
-    expect(document.getElementById('hhr-prescription-print-modal')?.dataset.activeModule).toBe('home');
+    expect(openPrescriptionCenter).toHaveBeenCalledTimes(1);
+    expect(openOperationsCenter).not.toHaveBeenCalled();
+
+    document.body.innerHTML = '';
+    clinicalRuntime.openCenterModule('home', '');
+    expect(openPrescriptionCenter).toHaveBeenCalledTimes(2);
+    expect(openOperationsCenter).not.toHaveBeenCalled();
 
     const { runtime: adminRuntime } = createRuntime({ isAdminSession: () => true });
-    const adminRoot = adminRuntime.prepareCenterModalRoot({ activeModule: 'home', encId: '141121' })!;
+    const adminRoot = adminRuntime.prepareCenterModalRoot({ activeModule: 'recipes', encId: '141121' })!;
     expect(adminRoot.querySelector('[data-module="settings"]')).not.toBeNull();
-    expect(adminRoot.querySelector('.hhr-center-patientbar')).not.toBeNull();
+    expect(adminRoot.querySelector('[data-module="home"]')).toBeNull();
   });
 });

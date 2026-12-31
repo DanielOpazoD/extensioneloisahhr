@@ -218,7 +218,7 @@ describe('Centro HHR workspace (DEC-212)', () => {
       sendMessage: async () => ({}), runtimeMessages: {}, openPrescriptionCenter: noop,
       openHospitalizedDocuments: noop, openOperationsCenter: noop,
     });
-    const root = shell.prepareCenterModalRoot({ activeModule: 'home', encId: '1' });
+    const root = shell.prepareCenterModalRoot({ activeModule: 'recipes', encId: '1' });
     expect(root.dataset.panelMode).toBe('floating');
     root.querySelector('[data-panel="minimize"]').click();
     root.querySelector('.hhr-center-restore').dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));

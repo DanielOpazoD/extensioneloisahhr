@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.979
+
+- **Unificación visual completa estilo Antigravity y máximo minimalismo en Centro HHR (`DEC-213`; 0 permisos nuevos, 0-PHI, fail-closed):**
+  - **Retiro definitivo de `Inicio` y `Accesos` (`centro/hhr-center-shell-runtime.js`, `centro/hhr-center-panel-runtime.js`, `centro/hhr-operations-bar-runtime.js`, `centro/hhr-prescription-content-runtime.js`, `centro/hhr-center-styles.js`, `centro/hhr-center-workspace-styles.js`):** elimina la pantalla intermedia redundante y sus accesos externos repetidos, dejando 4 secciones directas en la barra lateral (`Documentos`, `Laboratorio`, `Imágenes`, `Conexiones`, más `Ajustes` solo para administración) con paridad 1:1 entre menú y encabezado, nuevo ícono de enlace en `Conexiones` y apertura directa en `Documentos` (o último módulo usado).
+  - **Limpieza vertical y funcional de `Documentos` / `Recetas` (`centro/hhr-center-patient-context.js`, `centro/hhr-prescription-center.js`, `centro/hhr-hospitalized-documents-center.js`):** oculta la franja redundante `Ámbito · Hospitalizados · Impresión por lote` (manteniendo intacta la alerta clínica ante cambio de episodio), traslada `Formato de impresión` al pie junto a `Imprimir` retirando el botón `Cancelar` redundante, compacta el selector `Paciente actual | Hospitalizados`, consolida prescriptores duplicados por nombre en la lista de hospitalizados, oculta `Abrir` en pacientes sin fármacos activos y lo suaviza como acción discreta en filas activas.
+  - **Un solo dialecto de controles estilo Antigravity en `Laboratorio`, `Imágenes` y `Documentos` (`centro/hhr-lab-request-patient.js`, `centro/hhr-lab-request-styles.js`, `centro/hhr-imaging-request-view.js`, `centro/hhr-center-modules-styles.js`, `centro/hhr-center-styles.js`, `centro/hhr-center-workspace-styles.js`):** unifica `De Eloísa ▾ | Personalizados | Sin identificación`, `Ancho | Hoja completa`, `Cruz | Texto` y el selector de modo de Laboratorio como píldoras segmentadas (`999 px`) sin radios nativos dentro de cajas cuadradas, deja `Deshacer` como botón ghost, estiliza `Mis grupos` y `Todos los servicios` con flecha vectorizada limpia igual que `Ajustes` y suaviza las cabeceras de categoría en `Laboratorio`.
+
 ## 0.48.978
 
 - **Centro HHR minimalista estilo Antigravity, tamaño uniforme y retiro del menú `Vista` (`DEC-212`; 0 permisos nuevos, 0-PHI, fail-closed):**

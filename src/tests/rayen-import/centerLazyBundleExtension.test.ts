@@ -43,7 +43,6 @@ type PrimitivesOwner = {
 type OperationsBarOwner = {
   create: (deps: Record<string, unknown>) => {
     ensureOperationsBar: (encId: string) => HTMLElement;
-    renderHomeCenter: (root: HTMLElement, encId: string) => void;
   };
 };
 
@@ -292,12 +291,6 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
       '141121',
       bar.shadowRoot?.querySelector('.hhr-ops-session')
     );
-
-    const modalRoot = document.createElement('div');
-    modalRoot.innerHTML = '<main class="hhr-center-main"></main>';
-    barRuntime.renderHomeCenter(modalRoot, '141121');
-    modalRoot.querySelector<HTMLButtonElement>('.hhr-home-card[data-module="imaging"]')?.click();
-    expect(openCenterModule).toHaveBeenLastCalledWith('imaging', '141121', undefined, 'request');
   });
 
   it('DEC-193 exposes active UI icons without retired glyphs in HhrUiStyles', () => {

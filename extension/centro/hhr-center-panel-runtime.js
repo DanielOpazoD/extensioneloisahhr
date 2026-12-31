@@ -123,8 +123,8 @@
       const focusReturnTarget = existingRoot && existingRoot.__hhrFocusReturnTarget
         ? existingRoot.__hhrFocusReturnTarget
         : returnFocusTarget || document.activeElement;
-      const requested = ['connection', 'lab', 'imaging', 'home', 'settings'].includes(module) ? module : 'home';
-      const activeModule = requested === 'settings' && !isAdminSession() ? 'home' : requested;
+      const requested = ['connection', 'lab', 'imaging', 'settings'].includes(module) ? module : 'connection';
+      const activeModule = requested === 'settings' && !isAdminSession() ? 'connection' : requested;
       const root = prepareCenterModalRoot({
         existingRoot,
         activeModule,
@@ -153,8 +153,6 @@
             operationsBar: document.getElementById(operationsBarId),
             speedTiming,
           });
-        } else if (activeModule === 'home') {
-          operationsBarRuntime.renderHomeCenter(root, targetEncId);
         } else {
           renderConnectionCenter(root, targetEncId);
         }
