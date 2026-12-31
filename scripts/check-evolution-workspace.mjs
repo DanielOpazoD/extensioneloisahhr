@@ -665,9 +665,7 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     const actions = paper.locator('.hhr-writing-actions');
     const activate = actions.getByRole('button',{name:'Activar escalas'});
     await activate.click();
-    for (const part of ['assessment-view','falls-view','dialog']) {
-      await page.addScriptTag({content:await assets.source('clinico/clinical-checklist-'+part+'.js')});
-    }
+    await page.addScriptTag({content:await assets.source('clinico/clinical-checklist-dialog.js')});
     await actions.getByRole('button',{name:'Escalas HHR'}).waitFor();
     assert.equal(await activate.count(),0);
     assert.equal(await note.inputValue(),draft);
