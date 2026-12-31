@@ -41,56 +41,28 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('Centro HHR workspace', () => {
-  it('coalesces drag frames, rolls back interruptions and commits only on pointerup', async () => {
+describe('Centro HHR workspace (DEC-212)', () => {
+  it('exposes only minimize and close controls without Vista menu, docking or resize separator (DEC-212)', async () => {
+    const { storage, stored } = setupPreferences();
+    stored['hhr-center-presentation-v1-mode'] = 'docked';
+    stored['hhr-center-presentation-v1-density'] = 'compact';
+    const preferences = preferencesOwner.create(storage);
+    vi.stubGlobal('HhrCenterPreferences', preferences);
     vi.stubGlobal('innerWidth', 1280);
-    const { preferences } = setupPreferences();
-    await preferences.save({ mode:'docked', width:500 });
     const root = rootWithShell();
     globalThis.HhrCenterPanelRuntime.attach(root);
-    const handle = root.querySelector('[role=separator]');
-    handle.setPointerCapture = vi.fn();
-    const move = (type, clientX = 0) => handle.dispatchEvent(new MouseEvent(type, {clientX}));
-    const raf = vi.fn(() => 9);
-    vi.stubGlobal('requestAnimationFrame', raf);
-    vi.stubGlobal('cancelAnimationFrame', vi.fn());
-    move('pointerdown');
-    move('pointermove', 660);
-    move('pointermove', 650);
-    expect(raf).toHaveBeenCalledOnce();
-    raf.mock.calls[0][0]();
-    expect(handle.getAttribute('aria-valuenow')).toBe('630');
-    move('pointercancel');
-    expect(handle.getAttribute('aria-valuenow')).toBe('500');
-    expect(preferences.get().width).toBe(500);
-    move('pointerdown');
-    move('pointermove', 600);
-    move('pointerup');
-    expect(preferences.get().width).toBe(680);
-  });
-
-  it('opens display preferences from Vista and returns focus when it closes with Escape', async () => {
-    setupPreferences();
-    const root = rootWithShell();
-    globalThis.HhrCenterPanelRuntime.attach(root);
-    const view = root.querySelector('[data-panel="view"]');
-    const options = document.getElementById(view.getAttribute('aria-controls'));
-    const density = options.querySelector('[data-panel="density"]');
-    expect(options.hidden).toBe(true);
-    view.click();
-    expect(view.getAttribute('aria-expanded')).toBe('true');
-    density.focus();
-    density.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(options.hidden).toBe(true);
-    expect(document.activeElement).toBe(view);
-    view.click(); density.click();
-    await vi.waitFor(() => expect(root.dataset.density).toBe('compact'));
-    expect(document.activeElement).toBe(view);
-    view.click();
-    root.querySelector('input').dispatchEvent(new Event('pointerdown', { bubbles: true }));
-    expect(view.getAttribute('aria-expanded')).toBe('false');
-    expect(root.querySelectorAll('.hhr-center-window-actions .hhr-window-sep')).toHaveLength(2);
+    await preferences.load();
+    expect(root.dataset.panelMode).toBe('floating');
+    expect(root.dataset.density).toBeUndefined();
+    expect(root.dataset.expanded).toBeUndefined();
+    expect(root.querySelector('.hhr-center-dialog').getAttribute('aria-modal')).toBe('true');
+    expect(document.documentElement.dataset.hhrCenterDocked).toBeUndefined();
+    expect(root.querySelector('[data-panel="view"]')).toBeNull();
+    expect(root.querySelector('.hhr-view-options')).toBeNull();
+    expect(root.querySelector('.hhr-window-sep')).toBeNull();
+    expect(root.querySelector('[role="separator"]')).toBeNull();
     expect(root.querySelector('[data-panel="minimize"] svg')).not.toBeNull();
+    expect(root.querySelectorAll('.hhr-center-window-actions button')).toHaveLength(2);
   });
 
   it('keeps a folded imaging identity on the minimized button', () => {
@@ -102,49 +74,21 @@ describe('Centro HHR workspace', () => {
     expect(root.querySelector('.hhr-center-restore').textContent).toContain('Nombre de prueba');
   });
 
-  it('preserves the form while minimizing, resizing and restoring, then releases page space', async () => {
-    const { preferences } = setupPreferences();
-    await preferences.save({ mode: 'docked' });
+  it('preserves the form while minimizing and restoring in floating mode', () => {
+    setupPreferences();
     vi.stubGlobal('innerWidth', 1280);
     const root = rootWithShell();
     const form = root.querySelector('input');
     globalThis.HhrCenterPanelRuntime.attach(root);
-    await vi.waitFor(() => expect(root.dataset.panelMode).toBe('docked'));
-    expect(document.documentElement.dataset.hhrCenterDocked).toBeTruthy();
-    const separator = root.querySelector('[role="separator"]');
-    const initial = Number(separator.getAttribute('aria-valuenow'));
-    separator.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
-    expect(Number(separator.getAttribute('aria-valuenow'))).toBe(initial + 20);
-    vi.stubGlobal('innerWidth', 600); window.dispatchEvent(new Event('resize'));
-    vi.stubGlobal('innerWidth', 1280); window.dispatchEvent(new Event('resize'));
-    expect(Number(separator.getAttribute('aria-valuenow'))).toBe(initial + 20);
+    expect(root.dataset.panelMode).toBe('floating');
     root.querySelector('[data-panel="minimize"]').click();
     expect(root.dataset.minimized).toBe('true');
-    expect(document.documentElement.dataset.hhrCenterDocked).toBeUndefined();
+    expect(root.querySelector('.hhr-center-dialog').getAttribute('aria-modal')).toBe('false');
     root.querySelector('.hhr-center-restore').click();
+    expect(root.dataset.minimized).toBe('false');
+    expect(root.querySelector('.hhr-center-dialog').getAttribute('aria-modal')).toBe('true');
     expect(root.querySelector('input')).toBe(form);
     expect(form.value).toBe('Trabajo en curso');
-    root.remove();
-    await vi.waitFor(() => expect(document.documentElement.dataset.hhrCenterDocked).toBeUndefined());
-  });
-
-  it('opens centrally after the previous docked default and remembers a new manual choice', async () => {
-    const { storage, stored } = setupPreferences();
-    stored['hhr-center-presentation-v1-mode'] = 'docked';
-    stored['hhr-center-presentation-v1-density'] = 'compact';
-    const preferences = preferencesOwner.create(storage);
-    vi.stubGlobal('HhrCenterPreferences', preferences);
-    vi.stubGlobal('innerWidth', 1280);
-    const root = rootWithShell();
-    globalThis.HhrCenterPanelRuntime.attach(root);
-    await preferences.load();
-    expect(root.dataset.panelMode).toBe('floating');
-    expect(root.querySelector('.hhr-center-dialog').getAttribute('aria-modal')).toBe('true');
-    expect(preferences.get().density).toBe('compact');
-    expect(document.documentElement.dataset.hhrCenterDocked).toBeUndefined();
-    await preferences.save({ mode: 'docked' });
-    expect(root.dataset.panelMode).toBe('docked');
-    expect((await preferencesOwner.create(storage).load()).mode).toBe('docked');
   });
 
   it('saves presentation keys and exam groups, while discarding unrelated values', async () => {

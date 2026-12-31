@@ -294,7 +294,7 @@
         printing = true;
         printButton.disabled = true;
         printButton.textContent = 'Generando PDF…';
-        setFeedback('Rellenando la plantilla oficial…');
+        setFeedback('');
         const diagnosisOverride = patient.usesLocalPatient() ? null : patient.diagnosisOverride();
         const result = await sendMessage({
           ...(patient.usesLocalPatient()
@@ -323,7 +323,7 @@
             }, sendMessage, runtimeMessages });
           return;
         }
-        setFeedback('Se abrió el PDF con el diálogo de impresión. Puedes seguir marcando e imprimir de nuevo.');
+        setFeedback('Se abrió el PDF.');
       };
       printButton.addEventListener('click', () => { void runPrint(); });
 

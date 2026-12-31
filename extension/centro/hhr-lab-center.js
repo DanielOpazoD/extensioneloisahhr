@@ -66,8 +66,8 @@
           <div class="hhr-lab-patient hhr-census-anchor">
             ${labRequestPatient.pickerButtonHtml()}
             <div class="hhr-lab-patient-identity">
-              <strong>Verificación Syslab</strong><span>Cruzando identidad Eloísa ↔ Syslab…</span>
-              <span class="hhr-lab-status">Comprobando conexión a Syslab</span>
+              <strong>Syslab</strong><span>Cargando…</span>
+              <span class="hhr-lab-status"></span>
             </div>
             ${labRequestPatient.routeNoticeHtml}
           </div>
@@ -84,7 +84,7 @@
               <button class="hhr-center-action hhr-center-action-primary" type="submit">Reconectar y continuar</button>
             </form>
           </div>
-          <div class="hhr-lab-selection" role="status" aria-live="polite">Buscando exámenes en Syslab…</div>
+          <div class="hhr-lab-selection" role="status" aria-live="polite">Cargando exámenes…</div>
           <div class="hhr-lab-exam-list"></div>
           <section class="hhr-lab-results" aria-label="Análisis de laboratorio"></section>
         </div>
@@ -175,8 +175,8 @@
         const selectableCount = Math.min(exams.length, LAB_MAX_SELECTED_EXAMS);
         if (!isAnalyzing) {
           status.textContent = exams.length
-            ? `${selected.size} de ${exams.length} informes seleccionados · máximo ${LAB_MAX_SELECTED_EXAMS}`
-            : 'No hay informes disponibles para este paciente.';
+            ? `${selected.size} de ${exams.length} seleccionados`
+            : 'Sin informes disponibles.';
           analyze.textContent = selected.size ? `Analizar ${selected.size}` : 'Analizar';
         }
         analyze.disabled = isAnalyzing || selected.size === 0;
@@ -330,7 +330,7 @@
         ].filter(Boolean).join(' · ');
         const connection = document.createElement('span');
         connection.className = 'hhr-lab-status';
-        connection.textContent = remote ? 'Syslab · Puente HHR' : 'Syslab conectado directamente';
+        connection.textContent = remote ? 'Syslab · Puente HHR' : 'Syslab';
         patientHost.append(patientName, patientMeta, connection);
         renderList();
       };
@@ -354,8 +354,8 @@
         filter.disabled = true;
         refresh.disabled = true;
         renderList();
-        analyze.textContent = 'Leyendo y organizando informes…';
-        status.textContent = 'Extrayendo resultados desde los PDF seleccionados. Cada bloque tiene un límite de 25 segundos.';
+        analyze.textContent = 'Analizando…';
+        status.textContent = 'Leyendo informes…';
         const response = await sendMessage({
           type: runtimeMessages.LAB_DETAILS_REQUEST,
           batchId: requestBatchId,

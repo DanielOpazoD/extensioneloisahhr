@@ -11,8 +11,8 @@
     { key: 'diagnosis', label: 'Diagnóstico', type: 'text', maxLength: 180, wide: true },
   ];
 
-  const MANUAL_HINT = 'Completa un campo para imprimir.';
-  const LOADING_HINT = 'Cargando datos desde el episodio…';
+  const MANUAL_HINT = '';
+  const LOADING_HINT = 'Cargando datos…';
 
   const hasEpisode = encId => /^\d+$/.test(String(encId || ''));
   const routeNoticeHtml = '<span class="hhr-patientbar-route" hidden>Distinto al episodio abierto en Eloísa</span>';
@@ -67,7 +67,7 @@
               <span>Diagnóstico</span>
               <input class="hhr-labreq-diagnosis-input" data-episode-diagnosis type="text" maxlength="180" autocomplete="off" placeholder="Diagnóstico">
             </label>
-            <div class="hhr-labreq-patient-summary">${episode ? LOADING_HINT : MANUAL_HINT}</div>
+            <div class="hhr-labreq-patient-summary"${episode ? '' : ' hidden'}>${episode ? LOADING_HINT : ''}</div>
             <div class="hhr-labreq-manual-fields" ${episode ? 'hidden' : ''}>
               ${MANUAL_FIELDS.filter(field => !imaging || field.key !== 'ficha').map(manualFieldHtml).join('\n              ')}
             </div>

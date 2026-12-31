@@ -69,7 +69,6 @@
     <div class="hhr-imaging-reports">
       <a class="hhr-center-action hhr-center-action-primary" href="${globalThis.HhrFavoriteLinks.mmradUrl}"
         target="_blank" rel="noopener noreferrer">Abrir MMRAD <span aria-hidden="true">↗</span></a>
-      <span class="hhr-rx-meta">Selecciona al paciente en el portal de radiología.</span>
     </div>`;
   const bindSheet = (main, patient, onEdit) => {
     const stage = main.querySelector('.hhr-imaging-stage');

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import { selectPanelView } from './smoke-center-workspace.mjs';
 
 const screenshot = async (page, name) => {
   if (!process.env.HHR_VISUAL_ARTIFACT_DIR) return;
@@ -95,8 +94,6 @@ export const verifyHistoryNavigation = async page => {
 export const verifyLabActionLayout = async (page, worker) => {
   const originalViewport = page.viewportSize();
   const root = page.locator('#hhr-prescription-print-modal');
-  const initiallyDocked = await root.getAttribute('data-panel-mode') === 'docked';
-  if (initiallyDocked) await selectPanelView(root, 'dock');
   await page.setViewportSize({ width: 1280, height: 720 });
   const tabId = await worker.evaluate(async url => (await chrome.tabs.query({})).find(tab => tab.url === url).id, page.url());
   const setZoom = zoom => worker.evaluate(({ tabId, zoom }) => chrome.tabs.setZoom(tabId, zoom), { tabId, zoom });
@@ -122,7 +119,7 @@ export const verifyLabActionLayout = async (page, worker) => {
   for (const width of [1280, 840, 390]) {
     await page.setViewportSize({ width, height: 900 });
     const geometry = await root.evaluate(root => {
-      const selectors = ['.hhr-center-header img', '.hhr-center-heading', '[data-panel="view"]', '.hhr-census-trigger', '.hhr-flow-tabs', '.hhr-labreq-copies', '.hhr-labreq-print', '.hhr-rx-close'];
+      const selectors = ['.hhr-center-header img', '.hhr-center-heading', '[data-panel="minimize"]', '.hhr-census-trigger', '.hhr-flow-tabs', '.hhr-labreq-copies', '.hhr-labreq-print', '.hhr-rx-close'];
       const dialog = root.querySelector('.hhr-center-dialog').getBoundingClientRect();
       const header = root.querySelector('.hhr-center-header');
       const controls = selectors.map(selector => {
@@ -160,7 +157,6 @@ export const verifyLabActionLayout = async (page, worker) => {
     await screenshot(page, 'laboratorio-' + width);
   }
   await page.setViewportSize(originalViewport);
-  if (initiallyDocked) await selectPanelView(root, 'dock');
 };
 
 export const verifyPrescriptionFormats = async (page, extensionPath) => {

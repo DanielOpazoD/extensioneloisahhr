@@ -47,8 +47,7 @@
         </div>
       </div>
       <div class="hhr-center-content hhr-center-embed">
-        <p class="hhr-rx-subtitle"></p>
-        <div class="hhr-rx-body"><div class="hhr-rx-status">Buscando pacientes hospitalizados…</div></div>
+        <div class="hhr-rx-body"><div class="hhr-rx-status">Cargando hospitalizados…</div></div>
       </div>
       <footer class="hhr-rx-footer">
         <button class="hhr-rx-action hhr-rx-cancel" type="button">Cancelar</button>
@@ -56,13 +55,10 @@
       </footer>
     `;
       const title = root.querySelector('.hhr-rx-title');
-      const subtitle = root.querySelector('.hhr-rx-subtitle');
       const body = root.querySelector('.hhr-rx-body');
       const submit = root.querySelector('.hhr-rx-submit');
       const cancel = root.querySelector('.hhr-rx-cancel');
       title.textContent = 'Documentos';
-      subtitle.textContent =
-        'Selecciona uno, varios o todos los pacientes. Sus indicaciones oficiales se abrirán en un único PDF.';
       submit.textContent = 'Imprimir indicaciones';
       cancel.addEventListener('click', root.__hhrDismiss);
       root.querySelector('[data-rx-module="recipes"]').addEventListener('click', () => {
@@ -259,15 +255,13 @@
             return;
           }
           const skipped = Array.isArray(result.skipped) ? result.skipped.length : 0;
-          showSuccess(('Se abrió un PDF con indicaciones de ' +
-            result.count +
-            (result.count === 1 ? ' paciente' : ' pacientes') +
-            ' y el diálogo de impresión.' +
-            (skipped
-              ? ' No se pudieron incluir ' +
-                skipped +
-                (skipped === 1 ? ' paciente.' : ' pacientes.')
-              : '')) + ' Puedes imprimir nuevamente sin cerrar este panel.', updateSelection);
+          showSuccess(
+            'PDF abierto con indicaciones de ' +
+              result.count +
+              (result.count === 1 ? ' paciente.' : ' pacientes.') +
+              (skipped ? ' ' + skipped + (skipped === 1 ? ' omitido.' : ' omitidos.') : ''),
+            updateSelection
+          );
         };
       };
       sendMessage({

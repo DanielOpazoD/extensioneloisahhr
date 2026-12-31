@@ -100,7 +100,9 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
         <div class="hhr-center-layout">
-          <header class="hhr-center-header"><img alt="" aria-hidden="true"></header>
+          <header class="hhr-center-header">
+            <span class="hhr-center-brand"><img alt="" aria-hidden="true"><span class="hhr-center-brand-name">Centro HHR</span></span>
+          </header>
           ${showPatientBarFor(activeModule, encId) ? `<div class="hhr-center-patientbar" hidden>
             <span class="hhr-patientbar-tag">Paciente</span>
             <strong class="hhr-patientbar-name">—</strong>
@@ -209,7 +211,7 @@
             root.__hhrDismiss();
             return;
           }
-          if (root.dataset.panelMode !== 'docked' && root.dataset.minimized !== 'true') trapModalFocus(root, event);
+          if (root.dataset.minimized !== 'true') trapModalFocus(root, event);
         });
       }
       if (isNew) root.dataset.encounterId = /^\d+$/.test(String(encId || '')) ? String(encId) : '';

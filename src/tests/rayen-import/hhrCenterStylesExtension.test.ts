@@ -57,16 +57,19 @@ describe('Centro HHR style owner', () => {
     expect(globalThis.HhrUI.barCss).toBe(globalThis.HhrUiStyles.barCss);
   });
 
-  it('aligns Centro HHR modal and workspace styles with the clinical ficha palette and window controls (DEC-105)', () => {
+  it('aligns Centro HHR modal and workspace styles with the clinical ficha palette and uniform floating layout (DEC-105, DEC-212)', () => {
     globalThis.HhrCenterStyles.ensureCenterStyles(document, globalThis.HhrUI);
     const centerCss = document.getElementById('hhr-prescription-print-styles')?.textContent || '';
     // The names the window reads are the roles of the ficha (DEC-124, DEC-129); it no longer writes them again by hand.
     expect(centerCss).toContain('--hhr-teal-500: var(--hhr-ficha-action, #285f59);');
     expect(centerCss).toContain('--hhr-line-200: var(--hhr-ficha-line, #dce5e2);');
     expect(centerCss).toContain('.hhr-rx-action-primary');
+    expect(centerCss).not.toContain('[data-active-module="home"] .hhr-center-dialog');
 
     const workspaceCss = globalThis.HhrCenterWorkspaceStyles.css;
-    expect(workspaceCss).toContain('.hhr-window-sep');
+    expect(workspaceCss).not.toContain('.hhr-window-sep');
+    expect(workspaceCss).not.toContain('.hhr-view-options');
+    expect(workspaceCss).not.toContain('[data-panel-mode="docked"]');
     expect(workspaceCss).toContain('linear-gradient(90deg, var(--hhr-ficha-rail, #f7f9f8)');
   });
 
