@@ -194,8 +194,8 @@ describe('modo Eloísa original e interruptor único en barra principal (DEC-151
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'R', code: 'KeyR', altKey: true, shiftKey: true, bubbles: true }));
     expect(openCenterModule).not.toHaveBeenCalled();
 
-    shadow.querySelector('.hhr-ops-recipes').click();
-    expect(openCenterModule).toHaveBeenCalledWith('recipes', '141121', shadow.querySelector('.hhr-ops-recipes'));
+    shadow.querySelector('.brand').click();
+    expect(openCenterModule).toHaveBeenCalledWith(undefined, '141121', shadow.querySelector('.brand'));
 
     // Volver a encender recupera la densidad anterior (reading), vuelve al encabezado y recarga.
     toggle.click();

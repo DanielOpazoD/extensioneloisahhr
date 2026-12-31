@@ -19,6 +19,7 @@
   const MAX_SENT_ENTRIES = 50;
   const MAX_SKELETON_CHARS = 6000;
   const SEND_TIMEOUT_MS = 8000;
+  const MAX_DRIFT_AGE_MS = 48 * 60 * 60 * 1000;
 
   const ALLOWED_CODES = new Set([
     'webpack_drift',
@@ -130,15 +131,29 @@
     const inFlight = new Set();
     let saving = Promise.resolve();
 
+    const currentExtensionVersion = () => String(chromeApi?.runtime?.getManifest?.()?.version || 'unknown').trim() || 'unknown';
+
     const summaryFromReport = report => (report && typeof report === 'object' && ALLOWED_CODES.has(String(report.failureCode || ''))
       ? Object.freeze({
           eloisaBuildId: String(report.eloisaBuildId || 'unknown'),
           failureCode: String(report.failureCode),
           target: String(report.target || 'unknown'),
           routePattern: String(report.routePattern || '/'),
+          extensionVersion: String(report.extensionVersion || 'unknown'),
           at: report.capturedAt || null,
         })
       : null);
+
+    const isStaleSummary = summary => {
+      if (!summary) return false;
+      const installed = currentExtensionVersion();
+      if (installed !== 'unknown' && summary.extensionVersion !== installed) return true;
+      if (summary.at) {
+        const parsed = Date.parse(summary.at);
+        if (Number.isFinite(parsed) && now() - parsed > MAX_DRIFT_AGE_MS) return true;
+      }
+      return false;
+    };
 
     const isAllowedSender = sender => {
       if (!sender || sender.id !== chromeApi?.runtime?.id) return false;
@@ -157,9 +172,28 @@
       }
     };
 
+    const removeStorage = async key => {
+      const local = chromeApi?.storage?.local;
+      if (!local || typeof local.remove !== 'function') return;
+      try { await local.remove(key); } catch {}
+    };
+
+    const pruneIfStale = () => {
+      if (!lastSummary || !isStaleSummary(lastSummary)) return lastSummary;
+      lastSummary = null;
+      void removeStorage(LAST_REPORT_STORAGE_KEY);
+      return null;
+    };
+
     const hydration = readStorage(LAST_REPORT_STORAGE_KEY)
       .then(stored => {
-        if (!lastSummary) lastSummary = summaryFromReport(stored);
+        if (lastSummary) return;
+        const candidate = summaryFromReport(stored);
+        if (candidate && isStaleSummary(candidate)) {
+          void removeStorage(LAST_REPORT_STORAGE_KEY);
+          return;
+        }
+        lastSummary = candidate;
       })
       .catch(() => undefined);
 
@@ -216,6 +250,7 @@
         failureCode: report.failureCode,
         target: report.target,
         routePattern: report.routePattern,
+        extensionVersion: report.extensionVersion,
         at: report.capturedAt,
       });
       try { onDegradation?.(report.failureCode); } catch {}
@@ -255,10 +290,18 @@
       }
     };
 
+    const clearLastSummary = async () => {
+      await hydration;
+      lastSummary = null;
+      await removeStorage(LAST_REPORT_STORAGE_KEY);
+      return { ok: true, cleared: true };
+    };
+
     return Object.freeze({
       handleReport,
-      getLastSummary: () => lastSummary,
-      getLastSummaryAsync: async () => { await hydration; return lastSummary; },
+      clearLastSummary,
+      getLastSummary: () => pruneIfStale(),
+      getLastSummaryAsync: async () => { await hydration; return pruneIfStale(); },
       readLastReport: () => readStorage(LAST_REPORT_STORAGE_KEY),
     });
   };
@@ -268,6 +311,7 @@
     CONFIG_STORAGE_KEY,
     SENT_STORAGE_KEY,
     LAST_REPORT_STORAGE_KEY,
+    MAX_DRIFT_AGE_MS,
     isValidWebhookUrl,
     containsPotentialPhi,
     sanitizeReport,

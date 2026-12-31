@@ -10,6 +10,8 @@
   const DEFAULT_REFRESH_MS = 15 * 60 * 1000;
   const FETCH_TIMEOUT_MS = 6_000;
   const MAX_TAB_ROLES = 120;
+  const SESSION_ADMIN_KEY = 'hhr-eloisa-admin-session-v1';
+  const FICHA_TAB_PATTERN = 'https://fichamedico.rayensalud.cl/*';
 
   const create = ({
     chromeApi,
@@ -21,9 +23,11 @@
     refreshIntervalMs = DEFAULT_REFRESH_MS,
   }) => {
     const storage = chromeApi?.storage?.local;
+    const sessionStorage = chromeApi?.storage?.session;
     const state = {
       policy: policyContract.DEFAULT_POLICY,
       adminPilot: false,
+      adminSession: false,
       fetchedAt: 0,
       source: 'default',
     };
@@ -42,6 +46,35 @@
           },
         });
       } catch (_error) { /* Storage failure keeps in-memory policy safely. */ }
+    };
+
+    const persistAdminSession = async () => {
+      if (!sessionStorage) return;
+      try {
+        if (state.adminSession && typeof sessionStorage.set === 'function') {
+          await sessionStorage.set({ [SESSION_ADMIN_KEY]: true });
+        } else if (!state.adminSession && typeof sessionStorage.remove === 'function') {
+          await sessionStorage.remove(SESSION_ADMIN_KEY);
+        }
+      } catch (_error) { /* Session storage failure keeps in-memory state safely. */ }
+    };
+
+    const notifyAdminSession = () => {
+      if (typeof chromeApi?.tabs?.query !== 'function' || typeof chromeApi?.tabs?.sendMessage !== 'function') return;
+      try {
+        Promise.resolve(chromeApi.tabs.query({ url: FICHA_TAB_PATTERN })).then(tabs => {
+          if (!Array.isArray(tabs)) return;
+          for (const tab of tabs) {
+            if (!Number.isInteger(tab?.id)) continue;
+            try {
+              Promise.resolve(chromeApi.tabs.sendMessage(tab.id, {
+                type: 'RAYEN_EXTENSION_ADMIN_SESSION',
+                adminSession: state.adminSession,
+              })).catch(() => {});
+            } catch (_error) { /* Ignore closed or non-listening tabs. */ }
+          }
+        }).catch(() => {});
+      } catch (_error) { /* Ignore non-extension harnesses. */ }
     };
 
     const getTabRole = tabId => {
@@ -78,6 +111,7 @@
         ok: true,
         policy: state.policy,
         adminPilot: state.adminPilot,
+        adminSession: state.adminSession,
         source: state.source,
         fetchedAt: state.fetchedAt,
         role,
@@ -128,22 +162,35 @@
       return inflight;
     };
 
-    const syncFromHhr = async ({ policy, adminPilot } = {}) => {
+    const syncFromHhr = async ({ policy, adminPilot, adminSession } = {}) => {
+      await ready;
       const nextPolicy = policyContract.normalizePolicy(policy);
       if (nextPolicy.revision >= state.policy.revision) {
         state.policy = nextPolicy;
         state.source = 'hhr-bridge';
       }
-      state.adminPilot = adminPilot === true;
+      const nextAdminSession = typeof adminSession === 'boolean' ? adminSession : adminPilot === true;
+      const sessionChanged = state.adminSession !== nextAdminSession;
+      state.adminSession = nextAdminSession;
+      state.adminPilot = nextAdminSession && adminPilot === true;
       state.fetchedAt = now();
-      await persist();
+      await Promise.all([persist(), persistAdminSession()]);
+      if (sessionChanged) notifyAdminSession();
       return buildStatus();
     };
 
     const clearAdminPilot = async () => {
-      if (!state.adminPilot) return { ok: true, cleared: false };
+      await ready;
+      const hadPilot = state.adminPilot;
+      const hadSession = state.adminSession;
+      if (!hadPilot && !hadSession) return { ok: true, cleared: false };
       state.adminPilot = false;
-      await persist();
+      state.adminSession = false;
+      await Promise.all([
+        hadPilot ? persist() : Promise.resolve(),
+        hadSession ? persistAdminSession() : Promise.resolve(),
+      ]);
+      if (hadSession) notifyAdminSession();
       return { ok: true, cleared: true };
     };
 
@@ -186,6 +233,12 @@
           }
         } catch (_error) { /* Fall back to default policy cleanly. */ }
       }
+      if (sessionStorage && typeof sessionStorage.get === 'function') {
+        try {
+          const sess = await sessionStorage.get(SESSION_ADMIN_KEY);
+          state.adminSession = sess?.[SESSION_ADMIN_KEY] === true;
+        } catch (_error) { state.adminSession = false; }
+      }
       if (!isOff()) void refreshRemote();
     })();
 
@@ -194,6 +247,7 @@
       refreshRemote,
       syncFromHhr,
       clearAdminPilot,
+      isAdminSession: () => state.adminSession,
       reportTabRole,
       clearTabRole,
       getTabRole,

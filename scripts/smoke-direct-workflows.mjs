@@ -306,8 +306,12 @@ export const verifyDirectWorkflows = async (page, worker) => {
   const nav = module => root.locator('.hhr-center-nav-button[data-module="' + module + '"]').click();
   const labReady = () => page.waitForFunction(() => !document.querySelector('.hhr-labreq-print')?.disabled);
   const imageReady = () => page.waitForFunction(() => !document.querySelector('.hhr-imaging-print')?.disabled);
+  const setAdmin = enabled => worker.evaluate(on => (on
+    ? featurePolicyRuntime.syncFromHhr({ policy: self.HhrEloisaFeaturePolicy.DEFAULT_POLICY, adminSession: true, adminPilot: false })
+    : featurePolicyRuntime.clearAdminPilot()), enabled);
   try {
-    await nav('settings'); await verifyLocalOrders(page, worker, root, nav); await nav('lab'); await labReady();
+    await setAdmin(true);
+    await nav('home'); await verifyLocalOrders(page, worker, root, nav); await nav('lab'); await labReady();
     assert.equal(await root.locator('.hhr-labreq-patient-summary').isVisible(), false);
     assert.match(await root.locator('.hhr-request-source').innerText(), /Paciente sintético/);
     await root.getByRole('checkbox', { name: 'CREATININA', exact: true }).check();
@@ -392,9 +396,14 @@ export const verifyDirectWorkflows = async (page, worker) => {
     await root.getByText('Se abrió el PDF', { exact: false }).waitFor();
     assert.equal(await root.locator('.hhr-document-preview').count(), 0);
     await root.locator('.hhr-rx-close').click();
-    for (const [label, selector] of [['Ver resultados', '.hhr-lab-filter'], ['Solicitar laboratorio', '.hhr-labreq-print'], ['Solicitar imágenes', '.hhr-imaging-print']]) {
-      await bar.getByRole('button', { name: 'Exámenes: laboratorio e imágenes', exact: true }).click();
-      await bar.getByRole('menuitem', { name: label, exact: label !== 'Ver resultados' }).click();
+    for (const [label, selector] of [
+      ['Resultados de laboratorio', '.hhr-lab-filter'],
+      ['Solicitar laboratorio', '.hhr-labreq-print'],
+      ['Solicitar imágenes', '.hhr-imaging-print'],
+    ]) {
+      await bar.locator('.brand').click();
+      await nav('home');
+      await root.locator('.hhr-home-grid').getByRole('button', { name: label, exact: true }).click();
       await root.locator(selector).waitFor();
       if (label === 'Solicitar laboratorio') assert.equal(await root.locator('.hhr-labreq-exam input:checked').count(), 0);
       await root.locator('.hhr-rx-close').click();
@@ -426,12 +435,17 @@ export const verifyDirectWorkflows = async (page, worker) => {
     }
     throw error;
   } finally {
+    await setAdmin(false);
     await worker.evaluate(async tabId => {
       await chrome.scripting.executeScript({ target: { tabId }, world: 'ISOLATED', func: () => {
         chrome.runtime.sendMessage = globalThis.__hhrDirectWorkflowFixture.original; delete globalThis.__hhrDirectWorkflowFixture;
       } });
     }, tabId);
   }
-  await bar.evaluate(host => { host.shadowRoot.querySelector('.hhr-ops-exams').click(); host.shadowRoot.querySelector('.hhr-exams-lab').click(); });
+  await bar.locator('.brand').click();
+  await root.locator('.hhr-center-nav-button[data-module="lab"]').click();
+  if (await root.locator('.hhr-flow-tabs [data-flow="request"]').isVisible()) {
+    await root.locator('.hhr-flow-tabs [data-flow="request"]').click();
+  }
   await root.locator('.hhr-labreq-print').waitFor();
 };

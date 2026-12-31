@@ -8,37 +8,31 @@
 
   const HOME_SHORTCUTS = Object.freeze([
     {
-      module: 'antecedents',
-      icon: 'antecedents',
-      label: 'Antecedentes clínicos',
-      desc: 'Historial APS, UEA, atención secundaria y visor de urgencia (VIAU).',
-    },
-    {
       module: 'recipes',
       icon: 'recipes',
-      label: 'Abrir recetas',
-      desc: 'Recetas e indicaciones del paciente o de los hospitalizados.',
+      label: 'Recetas',
+      desc: 'Recetas e indicaciones del paciente o por sala.',
     },
     {
       module: 'lab',
       flow: 'results',
       icon: 'results',
-      label: 'Ver resultados',
-      desc: 'Exámenes de laboratorio y evolución reciente en SysLab.',
+      label: 'Resultados de laboratorio',
+      desc: 'Exámenes recientes y tendencias en SysLab.',
     },
     {
       module: 'lab',
       flow: 'request',
       icon: 'lab',
       label: 'Solicitar laboratorio',
-      desc: 'Orden de exámenes con perfiles frecuentes y PDF.',
+      desc: 'Orden de exámenes con perfiles frecuentes.',
     },
     {
       module: 'imaging',
       flow: 'request',
       icon: 'imaging',
       label: 'Solicitar imágenes',
-      desc: 'Órdenes de radiología, escáner, ecografía e informes.',
+      desc: 'Órdenes de radiología, escáner y ecografía.',
     },
   ]);
 
@@ -48,30 +42,7 @@
     { label: 'Gmail', href: 'https://mail.google.com/' },
   ]);
 
-  const OPERATIONS_MODULES = Object.freeze([
-    {
-      key: 'antecedents',
-      icon: 'antecedents',
-      tip: 'Antecedentes clínicos',
-      note: 'Historial APS, UEA, secundaria y visor de urgencia (Alt+Shift+A).',
-      aria: 'Abrir antecedentes clínicos',
-    },
-    {
-      key: 'recipes',
-      icon: 'recipes',
-      tip: 'Recetas médicas',
-      note: 'Recetas e indicaciones del paciente o de los hospitalizados.',
-      aria: 'Abrir centro de recetas',
-    },
-    {
-      key: 'exams',
-      icon: 'lab',
-      tip: 'Exámenes',
-      note: 'Laboratorio e imágenes del paciente.',
-      aria: 'Exámenes: laboratorio e imágenes',
-      hasMenu: true,
-    },
-  ]);
+  const OPERATIONS_MODULES = Object.freeze([]);
 
   const barPart = (bar, selector) => {
     const shadow = bar && bar.__hhrRoot;
@@ -100,6 +71,8 @@
       isHeaderReplacementEnabled = () => true,
       isModuleEnabled = () => true,
       isBarModuleEnabled = () => true,
+      isAdminSession = () => false,
+      onEnsureAdminSession = null,
       fichaThemes = globalThis.HhrFichaThemes || null,
       isOriginalMode = () => fichaThemes?.cached?.() === 'off',
       canToggleView = () => '',
@@ -148,14 +121,13 @@
       if (!currentBar || !isActive() || isOriginalMode() || event.defaultPrevented || event.repeat) return;
       if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey) return;
       const key = String(event.key || '').toLowerCase();
-      const isAntecedents = event.code === 'KeyA' || key === 'a';
       const isLab = event.code === 'KeyL' || key === 'l';
       const isRecipes = event.code === 'KeyR' || key === 'r';
       const isReminders = event.code === 'KeyM' || key === 'm';
-      if (!isAntecedents && !isLab && !isRecipes && !isReminders) return;
+      if (!isLab && !isRecipes && !isReminders) return;
       if (isShortcutBlocked(event.target)) return;
       if (isLab && (!isLabAvailable() || !isBarModuleEnabled('exams'))) return;
-      if ((isAntecedents || isRecipes) && !isBarModuleEnabled('documents')) return;
+      if (isRecipes && !isBarModuleEnabled('documents')) return;
       if (isReminders && (!isModuleEnabled('nursing') || typeof globalThis.HhrFichaReminders?.open !== 'function')) return;
       event.preventDefault();
       if (isReminders) {
@@ -163,13 +135,9 @@
         return;
       }
       const encId = currentBar.dataset.encounterId;
-      if (isAntecedents) {
-        openCenterModule('antecedents', encId, barPart(currentBar, '.hhr-ops-antecedents'));
-      } else if (isLab) {
-        openCenterModule('lab', encId, barPart(currentBar, '.hhr-ops-exams'), 'results');
-      } else {
-        openCenterModule('recipes', encId, barPart(currentBar, '.hhr-ops-recipes'));
-      }
+      const brand = barPart(currentBar, '.brand');
+      if (isLab) openCenterModule('lab', encId, brand, 'results');
+      else openCenterModule('recipes', encId, brand);
     };
 
     const ensureShortcutsBound = () => {
@@ -260,17 +228,11 @@
                 </a>
               `).join('')}
             </div>
-            <button type="button" class="hhr-home-conn-link" data-home-module="connection">Revisar conexiones ›</button>
           </div>
         </div>`;
       main.querySelectorAll('.hhr-home-card').forEach(button => {
         button.addEventListener('click', () => {
           openCenterModule(button.dataset.module, encId, modalRoot.__hhrFocusReturnTarget, button.dataset.flow);
-        });
-      });
-      main.querySelectorAll('[data-home-module]').forEach(button => {
-        button.addEventListener('click', () => {
-          openCenterModule(button.dataset.homeModule, encId, modalRoot.__hhrFocusReturnTarget);
         });
       });
     };
@@ -421,27 +383,25 @@
       bar.style.setProperty('--hhr-ops-top', Math.round(overlapsDates ? dateRect.bottom + 5 : top) + 'px');
     };
 
-    // Unpacked installs do not auto-update: surface newly published releases directly in the bar.
+    // Unpacked installs do not auto-update: surface newly published releases only for verified admins.
     const syncPolicyVisibility = bar => {
       if (!bar) return;
-      const docsOn = isBarModuleEnabled('documents');
-      const examsOn = isBarModuleEnabled('exams');
       const nursingOn = !isOriginalMode() && isModuleEnabled('nursing');
-      const antBtn = barPart(bar, '.hhr-ops-antecedents');
-      const rxBtn = barPart(bar, '.hhr-ops-recipes');
-      const exBtn = barPart(bar, '.hhr-ops-exams');
+      const adminOn = Boolean(isAdminSession());
+      const settingsBtn = barPart(bar, '.hhr-account-settings');
       const remBtn = barPart(bar, '.hhr-account-reminders');
-      if (antBtn) antBtn.hidden = !docsOn;
-      if (rxBtn) rxBtn.hidden = !docsOn;
-      if (exBtn) exBtn.hidden = !examsOn;
+      const updateBtn = barPart(bar, '.hhr-ops-update');
+      if (settingsBtn) settingsBtn.hidden = !adminOn;
       if (remBtn) remBtn.hidden = !nursingOn;
-      if (!examsOn) {
-        const menu = barPart(bar, '#hhr-exams-menu');
-        if (menu) menu.hidden = true;
-      }
+      if (updateBtn) updateBtn.hidden = !(adminOn && Boolean(bar.dataset.update));
     };
 
     const refreshReleaseNotice = bar => {
+      if (!isAdminSession()) {
+        const button = barPart(bar, '.hhr-ops-update');
+        if (button) button.hidden = true;
+        return;
+      }
       if (Date.now() - (bar.__hhrReleaseAskedAt || 0) < 60 * 60_000) return;
       bar.__hhrReleaseAskedAt = Date.now();
       sendMessage({ type: runtimeMessages.EXTENSION_RELEASE_STATUS }).then(status => {
@@ -449,7 +409,6 @@
         const button = barPart(bar, '.hhr-ops-update');
         if (!button) return;
         const available = status?.available === true;
-        button.hidden = !available;
         if (available) {
           bar.dataset.update = status.published;
           button.dataset.tipNote =
@@ -457,6 +416,7 @@
         } else {
           delete bar.dataset.update;
         }
+        button.hidden = !(available && isAdminSession());
         updateOperationsBarPosition(bar);
       }).catch(() => {});
     };
@@ -478,37 +438,14 @@
         shadow.innerHTML = `
           <style>${ui.barCss}</style>
           <button class="brand" type="button" aria-label="Abrir Centro HHR"
-            data-tip="Centro HHR" data-tip-note="Abre el centro completo en el último módulo que usaste.">
+            data-tip="Centro HHR" data-tip-note="Recetas, exámenes y conexiones.">
             ${ui.icons.center}
             <span class="brand-status" aria-hidden="true"></span>
           </button>
-          <div class="modules" role="group" aria-label="Módulos clínicos">
-            ${OPERATIONS_MODULES.map(module => `
-              <button class="module hhr-ops-${module.key}" type="button"
-                aria-label="${module.aria}" data-tip="${module.tip}" data-tip-note="${module.note}"
-                ${module.hasMenu ? 'aria-haspopup="menu" aria-expanded="false" aria-controls="hhr-exams-menu"' : ''}>
-                ${ui.icons[module.icon]}
-              </button>
-            `).join('')}
-            <div class="exams-menu" id="hhr-exams-menu" role="menu" aria-label="Tipos de exámenes" hidden>
-              <button class="exam-item hhr-exams-results" type="button" role="menuitem" tabindex="-1"
-                data-module="lab" data-flow="results">
-                ${ui.icons.results}<strong>Ver resultados</strong><small>Laboratorio Syslab</small>
-              </button>
-              <button class="exam-item hhr-exams-lab" type="button" role="menuitem" tabindex="-1"
-                data-module="lab" data-flow="request">
-                ${ui.icons.lab}<strong>Solicitar laboratorio</strong>
-              </button>
-              <button class="exam-item hhr-exams-imaging" type="button" role="menuitem" tabindex="-1"
-                data-module="imaging">
-                ${ui.icons.imaging}<strong>Solicitar imágenes</strong>
-              </button>
-            </div>
-          </div>
           <button class="view-toggle hhr-ops-view-toggle" type="button" role="switch" aria-checked="true"
             aria-label="Modo de la extensión en Eloísa"
             data-tip="Vista HHR · Activada"
-            data-tip-note="Apaga las modificaciones en Eloísa manteniendo solo la sincronización y esta barra de herramientas, y recarga la página.">
+            data-tip-note="Apaga las modificaciones en Eloísa manteniendo solo la sincronización y esta barra, y recarga la página.">
             <span class="view-toggle-track" aria-hidden="true"><span class="view-toggle-knob"></span></span>
             <span class="view-toggle-state" aria-hidden="true">ON</span>
           </button>
@@ -554,10 +491,10 @@
                     <span class="account-item-label">Abrir HHR Hospitalizados</span>
                   </a>
                 </div>
-                <button class="account-item hhr-account-settings" type="button" role="menuitem" tabindex="-1"
+                <button class="account-item hhr-account-settings" type="button" role="menuitem" tabindex="-1" hidden
                   data-account-action="settings">
                   ${ui.icons.settings || ''}
-                  <span class="account-item-label">Ajustes y vista</span>
+                  <span class="account-item-label">Ajustes</span>
                 </button>
                 <button class="account-item hhr-account-reminders" type="button" role="menuitem" tabindex="-1"
                   data-account-action="reminders">
@@ -599,12 +536,6 @@
           <div class="tip" role="tooltip"><strong></strong><span></span></div>
         `;
         const brandButton = shadow.querySelector('.brand');
-        shadow.querySelector('.hhr-ops-antecedents')?.addEventListener('click', () =>
-          openCenterModule('antecedents', bar.dataset.encounterId, shadow.querySelector('.hhr-ops-antecedents'))
-        );
-        shadow.querySelector('.hhr-ops-recipes').addEventListener('click', () =>
-          openCenterModule('recipes', bar.dataset.encounterId, shadow.querySelector('.hhr-ops-recipes'))
-        );
         const viewToggle = shadow.querySelector('.hhr-ops-view-toggle');
         const viewToggleState = shadow.querySelector('.view-toggle-state');
         let currentVisualTheme = fichaThemes?.cached?.() || 'compact';
@@ -669,7 +600,6 @@
           host: bar,
           storageArea: chromeApi?.storage?.local,
           onOpenBrand: () => openCenterModule(undefined, bar.dataset.encounterId, brandButton),
-          onExamSelect: (module, trigger, flow) => openCenterModule(module, bar.dataset.encounterId, trigger, flow),
           onSessionClick: () => openCenterModule('connection', bar.dataset.encounterId, sessionButton),
           onOpenConnections: trigger => openCenterModule('connection', bar.dataset.encounterId, trigger || sessionButton),
           onOpenSettings: trigger => openCenterModule('settings', bar.dataset.encounterId, trigger || sessionButton),
@@ -687,6 +617,10 @@
           onBeforeOpenAccountMenu: () => {
             const trigger = findNativeAccountTrigger();
             if (trigger) syncNativeAccountUi(bar, trigger);
+            syncPolicyVisibility(bar);
+            if (typeof onEnsureAdminSession === 'function') {
+              void Promise.resolve(onEnsureAdminSession()).then(() => syncPolicyVisibility(bar));
+            }
             if (isOriginalMode()) void refreshOperationsConnectionBadge(bar);
           },
         });
@@ -706,11 +640,6 @@
       if (standbyOff) releaseShortcuts();
       else ensureShortcutsBound();
       setAttribute(bar, 'data-encounter-id', String(encId || ''));
-      const labDisabled = !isLabAvailable();
-      [barPart(bar, '.hhr-exams-lab'), barPart(bar, '.hhr-exams-results')].filter(Boolean).forEach(labButton => {
-        setAttribute(labButton, 'aria-disabled', String(labDisabled));
-        setAttribute(labButton, 'title', labDisabled ? 'Recarga la extensión para activar laboratorio' : '');
-      });
       if (!standbyOff) refreshReleaseNotice(bar);
       syncPolicyVisibility(bar);
       updateOperationsBarPosition(bar);

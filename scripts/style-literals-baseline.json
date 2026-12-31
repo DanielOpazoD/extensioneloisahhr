@@ -16,7 +16,7 @@
   "sizes": 17
  },
  "centro/hhr-ui-styles.js": {
-  "colors": 13,
+  "colors": 12,
   "sizes": 0
  },
  "contenido/content-worklist-editor-destination.js": {
@@ -64,7 +64,7 @@
   "sizes": 0
  },
  "ficha/hhr-ficha-patient-bar.css": {
-  "colors": 24,
+  "colors": 22,
   "sizes": 0
  },
  "ficha/hhr-ficha-patient-switcher.css": {

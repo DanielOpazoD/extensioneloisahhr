@@ -71,9 +71,9 @@ describe('Centro HHR Ajustes, Velocidad e Inicio (DEC-106)', () => {
 
       const shortcutsRef = root.querySelector('.hhr-shortcuts-ref');
       expect(shortcutsRef?.getAttribute('aria-label')).toBe('Atajos de teclado');
-      expect(shortcutsRef?.querySelectorAll('.hhr-shortcuts-list > div')).toHaveLength(6);
+      expect(shortcutsRef?.querySelectorAll('.hhr-shortcuts-list > div')).toHaveLength(5);
       expect(shortcutsRef?.textContent).toContain('Alt+Shift+P');
-      expect(shortcutsRef?.textContent).toContain('Alt+Shift+A');
+      expect(shortcutsRef?.textContent).not.toContain('Alt+Shift+A');
       expect(shortcutsRef?.textContent).toContain('Alt+Shift+L');
       expect(shortcutsRef?.textContent).toContain('Alt+Shift+R');
       expect(shortcutsRef?.textContent).toContain('Alt+Shift+M');
@@ -179,7 +179,7 @@ describe('Centro HHR Ajustes, Velocidad e Inicio (DEC-106)', () => {
     }
   });
 
-  it('renders Home with exact accessible labels, subtitles, external shortcuts and connection link', () => {
+  it('renders Home with 4 balanced cards and external shortcuts (DEC-211)', () => {
     const openCenterModule = vi.fn();
     const runtime = globalThis.HhrOperationsBarRuntime.create({
       ui: globalThis.HhrUI,
@@ -197,16 +197,14 @@ describe('Centro HHR Ajustes, Velocidad e Inicio (DEC-106)', () => {
 
     const cards = [...modalRoot.querySelectorAll('.hhr-home-card')];
     expect(cards.map(card => card.querySelector('strong')?.textContent)).toEqual([
-      'Antecedentes clínicos',
-      'Abrir recetas',
-      'Ver resultados',
+      'Recetas',
+      'Resultados de laboratorio',
       'Solicitar laboratorio',
       'Solicitar imágenes',
     ]);
     expect(cards.map(card => card.getAttribute('aria-label'))).toEqual([
-      'Antecedentes clínicos',
-      'Abrir recetas',
-      'Ver resultados',
+      'Recetas',
+      'Resultados de laboratorio',
       'Solicitar laboratorio',
       'Solicitar imágenes',
     ]);
@@ -214,12 +212,10 @@ describe('Centro HHR Ajustes, Velocidad e Inicio (DEC-106)', () => {
 
     const shortcuts = [...modalRoot.querySelectorAll('.hhr-home-shortcut')];
     expect(shortcuts.map(link => link.textContent.replace('↗', '').trim())).toEqual(['SysLab', 'MMRAD', 'Gmail']);
-
-    modalRoot.querySelector('[data-home-module="connection"]').click();
-    expect(openCenterModule).toHaveBeenCalledWith('connection', '141121', undefined);
+    expect(modalRoot.querySelector('[data-home-module="connection"]')).toBeNull();
   });
 
-  it('binds Alt+Shift+L and Alt+Shift+R outside inputs/dialogs and cleans up on dispose (DEC-110)', () => {
+  it('binds Alt+Shift+L and Alt+Shift+R outside inputs/dialogs and ignores retired Alt+Shift+A (DEC-110, DEC-211)', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
     const openCenterModule = vi.fn();
     let labAvailable = true;
@@ -239,9 +235,9 @@ describe('Centro HHR Ajustes, Velocidad e Inicio (DEC-106)', () => {
     });
     runtime.ensureOperationsBar('141121');
 
-    // Alt+Shift+A (macOS KeyA) opens Antecedentes clínicos (DEC-188).
+    // Alt+Shift+A is retired in Eloísa (DEC-211).
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Å', code: 'KeyA', altKey: true, shiftKey: true, bubbles: true }));
-    expect(openCenterModule).toHaveBeenLastCalledWith('antecedents', '141121', expect.anything());
+    expect(openCenterModule).not.toHaveBeenCalled();
 
     // Alt+Shift+L (macOS KeyL) opens Lab results.
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Ò', code: 'KeyL', altKey: true, shiftKey: true, bubbles: true }));

@@ -69,6 +69,43 @@
     } catch (_error) { /* Ignore invalidated context. */ }
   };
 
+  const showAdminDrift = container => {
+    if (!container) return;
+    const types = globalThis.HhrRayenMessageContract?.types;
+    if (!types?.EXTENSION_HEALTH_REQUEST || !globalThis.chrome?.runtime?.id) return;
+    try {
+      Promise.resolve(chrome.runtime.sendMessage({ type: types.EXTENSION_HEALTH_REQUEST })).then(report => {
+        const drift = report?.eloisaDrift;
+        if (!container.isConnected || !drift?.failureCode) { container.hidden = true; return; }
+        container.hidden = false;
+        container.replaceChildren();
+        const span = document.createElement('span');
+        const label = document.createElement('strong');
+        label.textContent = 'Deriva estructural (0-PHI): ';
+        const code = document.createElement('code');
+        code.textContent = [
+          String(drift.failureCode),
+          drift.target ? String(drift.target) : '',
+          drift.eloisaBuildId && drift.eloisaBuildId !== 'unknown' ? 'build ' + String(drift.eloisaBuildId) : '',
+        ].filter(Boolean).join(' · ');
+        span.append(label, code);
+        const clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.className = 'hhr-center-action';
+        clearBtn.dataset.clearDrift = '1';
+        clearBtn.textContent = 'Descartar';
+        clearBtn.addEventListener('click', () => {
+          if (!types.EXTENSION_POLICY_STATUS) return;
+          clearBtn.disabled = true;
+          Promise.resolve(chrome.runtime.sendMessage({ type: types.EXTENSION_POLICY_STATUS, clearDrift: true }))
+            .then(() => { if (container.isConnected) { container.hidden = true; container.replaceChildren(); } })
+            .catch(() => { if (clearBtn.isConnected) clearBtn.disabled = false; });
+        });
+        container.append(span, clearBtn);
+      }).catch(() => {});
+    } catch (_error) { /* Ignore invalidated context. */ }
+  };
+
   const render = ({ root, operationsBar, speedTiming }) => {
     const preferences = globalThis.HhrCenterPreferences;
     const main = root.querySelector('.hhr-center-main');
@@ -140,6 +177,7 @@
                 Configurada únicamente por administración en HHR Hospitalizados. El botón ON/OFF siempre mantiene prioridad.
               </small>
             </div>
+            <div class="hhr-admin-drift" data-admin-drift role="status" hidden></div>
           </section>
           <section class="hhr-settings-card" aria-labelledby="hhr-set-card-window">
             <h3 class="hhr-settings-card-title" id="hhr-set-card-window">Ventana y barra HHR</h3>
@@ -164,7 +202,6 @@
               <dl class="hhr-shortcuts-list">
                 <div><dt><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>←</kbd>/<kbd>→</kbd></dt><dd>Cama anterior / siguiente</dd></div>
                 <div><dt><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd></dt><dd>Buscar cama o paciente</dd></div>
-                <div><dt><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd></dt><dd>Antecedentes clínicos</dd></div>
                 <div><dt><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd></dt><dd>Resultados de laboratorio</dd></div>
                 <div><dt><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd></dt><dd>Documentos y recetas</dd></div>
                 <div><dt><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd></dt><dd>Mis recordatorios del turno</dd></div>
@@ -201,6 +238,7 @@
     main.querySelector('.hhr-settings-list').append(globalThis.HhrFavoriteLinks.create());
     showRelease(main.querySelector('[data-release-status]'), main.querySelector('[data-release-bar]'));
     showPolicyStatus(main.querySelector('[data-policy-card]'));
+    showAdminDrift(main.querySelector('[data-admin-drift]'));
     const theme = main.querySelector('#hhr-setting-ficha-theme');
     const themeStatus = main.querySelector('[data-ficha-theme-status]');
     const themes = globalThis.HhrFichaThemes;

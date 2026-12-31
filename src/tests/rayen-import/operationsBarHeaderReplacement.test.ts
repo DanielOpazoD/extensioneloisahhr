@@ -78,6 +78,7 @@ const mountNativeAppBar = ({ withMenu = true, withAddAccount = true } = {}) => {
 
 const createRuntime = ({
   headerEnabled = () => true,
+  isAdminSession = () => false,
   openCenterModule = vi.fn(),
   onAccountActionError = vi.fn(),
 } = {}) => {
@@ -109,6 +110,7 @@ const createRuntime = ({
     refreshOperationsConnectionBadge,
     getLatestHealthPushReport: () => report,
     isHeaderReplacementEnabled: headerEnabled,
+    isAdminSession,
     shortName: g.HhrConnectionLabels.shortName,
     initials: g.HhrConnectionLabels.initials,
     onAccountActionError,
@@ -173,9 +175,10 @@ describe('Header user bar replacement and native logout (DEC-076)', () => {
     runtime.dispose();
   });
 
-  it('opens unified account menu for connections, settings, add account and native logout (DEC-076)', () => {
+  it('opens unified account menu for connections, admin-only settings, add account and native logout (DEC-076, DEC-211)', () => {
     const { actions } = mountNativeAppBar();
-    const { runtime, openCenterModule } = createRuntime();
+    let adminSession = false;
+    const { runtime, openCenterModule } = createRuntime({ isAdminSession: () => adminSession });
     const bar = runtime.ensureOperationsBar('141121');
     const shadow = bar.shadowRoot!;
     const session = shadow.querySelector<HTMLButtonElement>('.hhr-ops-session')!;
@@ -185,12 +188,15 @@ describe('Header user bar replacement and native logout (DEC-076)', () => {
     session.click();
     expect(menu.hidden).toBe(false);
     expect(session.getAttribute('aria-expanded')).toBe('true');
+    expect(shadow.querySelector<HTMLButtonElement>('.hhr-account-settings')!.hidden).toBe(true);
 
     shadow.querySelector<HTMLButtonElement>('.hhr-account-connections')!.click();
     expect(menu.hidden).toBe(true);
     expect(openCenterModule).toHaveBeenCalledWith('connection', '141121', session);
 
+    adminSession = true;
     session.click();
+    expect(shadow.querySelector<HTMLButtonElement>('.hhr-account-settings')!.hidden).toBe(false);
     shadow.querySelector<HTMLButtonElement>('.hhr-account-settings')!.click();
     expect(openCenterModule).toHaveBeenCalledWith('settings', '141121', session);
 
@@ -213,25 +219,23 @@ describe('Header user bar replacement and native logout (DEC-076)', () => {
     runtime.dispose();
   });
 
-  it('abre ambos menús por el último elemento habilitado y devuelve el foco al pulsar Escape', () => {
+  it('abre el menú de cuenta por el último elemento habilitado y devuelve el foco al pulsar Escape', () => {
     mountNativeAppBar();
     const { runtime } = createRuntime();
     const root = runtime.ensureOperationsBar('1').shadowRoot!;
     const key = (el: Element, key: string) => el.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles:true, cancelable:true}));
-    for (const [trigger, menu] of [['.hhr-ops-session', '.account-menu'], ['.hhr-ops-exams', '.exams-menu']]) {
-      const button = root.querySelector<HTMLButtonElement>(trigger)!;
-      const panel = root.querySelector<HTMLElement>(menu)!;
-      key(button, 'ArrowUp');
-      const items = [...panel.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-        .filter(el => !el.closest('[hidden], [inert]') && !el.matches(':disabled,[aria-disabled="true"]'));
-      expect(items.length).toBeGreaterThan(0);
-      expect(root.activeElement).toBe(items.at(-1));
-      key(root.activeElement!, 'Home');
-      expect(root.activeElement).toBe(items[0]);
-      key(root.activeElement!, 'Escape');
-      expect(panel.hidden).toBe(true);
-      expect(root.activeElement).toBe(button);
-    }
+    const button = root.querySelector<HTMLButtonElement>('.hhr-ops-session')!;
+    const panel = root.querySelector<HTMLElement>('.account-menu')!;
+    key(button, 'ArrowUp');
+    const items = [...panel.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .filter(el => !el.closest('[hidden], [inert]') && !el.matches(':disabled,[aria-disabled="true"]'));
+    expect(items.length).toBeGreaterThan(0);
+    expect(root.activeElement).toBe(items.at(-1));
+    key(root.activeElement!, 'Home');
+    expect(root.activeElement).toBe(items[0]);
+    key(root.activeElement!, 'Escape');
+    expect(panel.hidden).toBe(true);
+    expect(root.activeElement).toBe(button);
     runtime.dispose();
   });
 

@@ -35,7 +35,6 @@
     'centro/hhr-request-forms.js',
     'centro/hhr-imaging-request-view.js',
     'centro/hhr-imaging-center.js',
-    'centro/hhr-antecedents-center.js',
     'syslab/lab-result-parser.js',
     'syslab/lab-viewer.js',
   ]);
@@ -201,7 +200,6 @@
       scope.HhrPrescriptionCenterRuntime &&
       scope.HhrHospitalizedDocumentsCenterRuntime &&
       scope.HhrLabCenterRuntime &&
-      scope.HhrAntecedentsCenterRuntime &&
       scope.HhrRequestForms &&
       scope.HhrLabViewer
   );

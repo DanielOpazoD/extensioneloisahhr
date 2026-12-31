@@ -654,10 +654,13 @@ try {
       indicationsButtons: document.querySelectorAll("#hhr-indications-print-button").length,
       nativeActions: document.querySelectorAll("#native-validate, #native-print").length,
       encounterId: bar?.dataset.encounterId,
-      expectedModulesReady: [".hhr-ops-recipes", ".hhr-ops-exams"].every(
+      expectedModulesReady: [".brand", ".hhr-ops-view-toggle", ".hhr-ops-session"].every(
         (selector) => bar?.shadowRoot?.querySelector(selector),
       ),
       retiredModulesAbsent: [
+        ".hhr-ops-antecedents",
+        ".hhr-ops-recipes",
+        ".hhr-ops-exams",
         ".hhr-ops-handoff",
         ".hhr-ops-vitals",
         ".hhr-ops-scores",
@@ -694,10 +697,10 @@ try {
     await home
       .locator(".hhr-center-nav-button")
       .evaluateAll((buttons) => buttons.map((button) => button.dataset.module)),
-    ["home", "antecedents", "recipes", "lab", "imaging", "settings", "connection"],
+    ["home", "recipes", "lab", "imaging", "connection"],
   );
   assert.deepEqual(await home.locator('.hhr-home-card strong').allTextContents(),
-    ['Antecedentes clínicos', 'Abrir recetas', 'Ver resultados', 'Solicitar laboratorio', 'Solicitar imágenes']);
+    ['Recetas', 'Resultados de laboratorio', 'Solicitar laboratorio', 'Solicitar imágenes']);
   assert.doesNotMatch(
     await home.innerText(),
     /Entrega de turno|Signos vitales|Scores|BRADEN/i,
@@ -712,6 +715,11 @@ try {
       .evaluate((element) => element.scrollHeight <= element.clientHeight),
     true,
   );
+  await serviceWorker.evaluate(() =>
+    featurePolicyRuntime.syncFromHhr({ policy: self.HhrEloisaFeaturePolicy.DEFAULT_POLICY, adminSession: true, adminPilot: false })
+  );
+  await home.locator(".hhr-rx-close").click();
+  await page.locator("#hhr-clinical-operations-bar .brand").click();
   await home.getByRole('button', {name:'Ajustes', exact:true}).click();
   const general = home.getByRole('tab', {name:'General', exact:true});
   const speedTab = home.getByRole('tab', {name:'Velocidad de Eloísa', exact:true});
@@ -735,14 +743,15 @@ try {
   if (process.env.RUNNER_TEMP) await home.locator('.hhr-center-dialog').screenshot({path:process.env.RUNNER_TEMP + '/ajustes-velocidad.png'});
   await speedTab.press('Home');
   assert.ok(await home.getByRole('tabpanel', {name:'General'}).isVisible());
+  await serviceWorker.evaluate(() => featurePolicyRuntime.clearAdminPilot());
   await home.locator('.hhr-center-nav-button[data-module="home"]').click();
   for (const [label, module, selector] of [
-    ['Abrir recetas', 'recipes', '.hhr-recipes-toolbar'],
-    ['Ver resultados', 'lab', '.hhr-lab-filter'],
+    ['Recetas', 'recipes', '.hhr-recipes-toolbar'],
+    ['Resultados de laboratorio', 'lab', '.hhr-lab-filter'],
     ['Solicitar laboratorio', 'lab', '.hhr-request-toolbar .hhr-labreq-print'],
     ['Solicitar imágenes', 'imaging', '.hhr-request-toolbar .hhr-imaging-print'],
   ]) {
-    const shortcut = home.getByRole('button', { name: label, exact: true });
+    const shortcut = home.locator('.hhr-home-grid').getByRole('button', { name: label, exact: true });
     await shortcut.press('Enter');
     await home.locator(selector).waitFor();
     assert.equal(await home.getAttribute('data-active-module'), module);
@@ -767,11 +776,10 @@ try {
   assert.equal(await page.locator("#hhr-clinical-operations-bar").count(), 1);
   assert.equal(await page.locator("#hhr-prescription-print-button").count(), 0);
 
-  await page.evaluate(() => {
-    const bar = document.querySelector("#hhr-clinical-operations-bar");
-    bar?.shadowRoot?.querySelector(".hhr-ops-exams")?.click();
-    bar?.shadowRoot?.querySelector(".hhr-exams-lab")?.click();
-  });
+  await page.locator("#hhr-clinical-operations-bar .brand").click();
+  await page.locator('#hhr-prescription-print-modal .hhr-center-nav-button[data-module="lab"]').click();
+  const reqFlow = page.locator('#hhr-prescription-print-modal .hhr-flow-tabs [data-flow="request"]');
+  if (await reqFlow.isVisible()) await reqFlow.click();
   await page
     .locator("#hhr-prescription-print-modal .hhr-labreq-print")
     .waitFor();

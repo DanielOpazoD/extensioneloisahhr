@@ -205,11 +205,10 @@ async function mountWindow(browser, width) {
     window.HhrCenterWorkspaceStyles?.ensure();
     // The shell as centro/hhr-center-shell-runtime.js writes it.
     const nav = [['home', 'Inicio', '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>'],
-      ['recipes', 'Rx', '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/>'],
-      ['lab', 'Lab', '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3M8 15h8"/>'],
+      ['recipes', 'Recetas', '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/>'],
+      ['lab', 'Laboratorio', '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3M8 15h8"/>'],
       ['imaging', 'Imágenes', '<circle cx="12" cy="12" r="3"/><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6"/>'],
-      ['settings', 'Ajustes', '<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/>'],
-      ['connection', 'Sesión', '<circle cx="12" cy="12" r="3"/><path d="M12 4.5V3M12 21v-1.5M19.5 12H21M3 12h1.5"/>']];
+      ['connection', 'Conexiones', '<circle cx="12" cy="12" r="3"/><path d="M12 4.5V3M12 21v-1.5M19.5 12H21M3 12h1.5"/>']];
     const show = active => {
       modal.dataset.activeModule = active;
       modal.innerHTML = `<div class="hhr-rx-backdrop" aria-hidden="true"></div>
@@ -391,7 +390,8 @@ try {
     });
     assert.equal(await wide.bar.locator('.brand img').count(), 0);
     assert.ok(await wide.bar.getByRole('button', {name:'Abrir Centro HHR'}).locator('svg').isVisible());
-    assert.ok(await wide.bar.locator('.update svg').isVisible());
+    assert.equal(await wide.bar.locator('.update').isVisible(), false);
+    assert.equal(await wide.bar.locator('.brand-status').isVisible(), false);
     await wide.tab.locator('.fx-header').screenshot({path:path.join(directory, '1440-cabecera-hhr.png')});
   }
   await shot(wide.tab, wide.bar, '1440-barra-encabezado');
@@ -399,11 +399,6 @@ try {
   await wide.bar.locator('.tip.is-visible').waitFor();
   await shot(wide.tab, wide.bar, '1440-barra-ayuda');
   await wide.tab.mouse.move(0, 400);
-  await wide.bar.getByRole('button', {name:'Exámenes: laboratorio e imágenes', exact:true}).click();
-  await wide.bar.getByRole('menu', {name:'Tipos de exámenes'}).waitFor();
-  await wide.tab.mouse.move(0, 400);
-  await shot(wide.tab, wide.bar, '1440-barra-examenes');
-  await wide.tab.keyboard.press('Escape');
   await wide.bar.locator('.hhr-ops-session').click();
   await wide.bar.locator('.account-menu').waitFor();
   await wide.tab.mouse.move(0, 400);
@@ -439,19 +434,11 @@ try {
   await shot(narrow.tab, narrow.bar, '400-barra-cuenta');
   await narrow.tab.setViewportSize({width:320, height:640});
   await shot(narrow.tab, narrow.bar, '320-barra-cuenta');
-  await narrow.tab.keyboard.press('Escape');
-  await narrow.bar.getByRole('button', {name:'Exámenes: laboratorio e imágenes', exact:true}).click();
-  await narrow.bar.locator('.exams-menu').waitFor();
-  await shot(narrow.tab, narrow.bar, '320-barra-examenes');
   await narrow.context.close();
 
-  // 400 without a header: the floating bar at the foot of the window, and its menu of exams.
+  // 400 without a header: the floating bar at the foot of the window.
   const floating = await mount(browser, 400, {withHeader:false});
   await shot(floating.tab, floating.bar, '400-barra-flotante');
-  await floating.bar.getByRole('button', {name:'Exámenes: laboratorio e imágenes', exact:true}).click();
-  await floating.bar.getByRole('menu', {name:'Tipos de exámenes'}).waitFor();
-  await floating.tab.mouse.move(200, 100);
-  await shot(floating.tab, floating.bar, '400-barra-flotante-examenes');
   await floating.context.close();
 
   // The window: each module at 1440, and at 400 where its narrow layout (760 px and less) changes what it draws.

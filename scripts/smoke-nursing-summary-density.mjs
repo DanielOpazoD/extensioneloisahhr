@@ -77,6 +77,10 @@ export async function verifyNursingSummary(page, worker) {
   assert.equal(await page.locator('.reading').count(), 9);
   assert.equal(await grid.count(), 0);
   assert.equal(await page.locator('#nursing-test .reading').first().evaluate(el => getComputedStyle(el).minHeight), '122px');
+  const setAdmin = enabled => worker.evaluate(on => (on
+    ? featurePolicyRuntime.syncFromHhr({ policy: self.HhrEloisaFeaturePolicy.DEFAULT_POLICY, adminSession: true, adminPilot: false })
+    : featurePolicyRuntime.clearAdminPilot()), enabled);
+  await setAdmin(true);
   await page.locator('#hhr-clinical-operations-bar .brand').click();
   const center = page.locator('#hhr-prescription-print-modal');
   await center.locator('[data-module="settings"].hhr-center-nav-button').click();
@@ -105,6 +109,7 @@ export async function verifyNursingSummary(page, worker) {
   }
   await center.locator('.hhr-center-nav-button[data-module="home"]').click();
   await center.locator('.hhr-rx-close').click();
+  await setAdmin(false);
   // Partial navigation must not undo density while the section itself is still mounted.
   await page.locator('#nursing-test nav').evaluate(el=>el.remove());
   await page.waitForFunction(()=>!document.querySelector('[data-hhr-ficha-sections]'));

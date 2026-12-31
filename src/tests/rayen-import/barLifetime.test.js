@@ -26,12 +26,13 @@ it('retira ayudas abiertas y pendientes sin dejar eventos en la barra', () => {
 
 it('busca por inicial sin activar ni enfocar opciones no disponibles', () => {
   const host = document.body.appendChild(document.createElement('div'));
+  host.dataset.hhrOpsSlot = 'appbar';
   const root = host.attachShadow({mode:'open'});
-  root.innerHTML = '<button class="brand"></button><button class="hhr-ops-exams"></button>' +
-    '<div class="exams-menu" hidden><button role="menuitem">Uno</button><button role="menuitem" disabled>Antes</button>' +
+  root.innerHTML = '<button class="brand"></button><button class="hhr-ops-session"></button>' +
+    '<div class="account-menu" hidden><button role="menuitem">Uno</button><button role="menuitem" disabled>Antes</button>' +
     '<button role="menuitem">Ámbito</button><button role="menuitem">Ayuda</button></div>';
   const controller = globalThis.HhrUI.createOperationsBarController({host,root});
-  root.querySelector('.hhr-ops-exams').click();
+  root.querySelector('.hhr-ops-session').click();
   const key = ctrlKey => root.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key:'a',ctrlKey,bubbles:true}));
   key(false);
   expect(root.activeElement.textContent).toBe('Ámbito');
@@ -46,7 +47,7 @@ it('una preferencia tardía de una barra reemplazada no abre Centro', () => {
   vi.useFakeTimers();
   const host = document.body.appendChild(document.createElement('div'));
   const root = host.attachShadow({mode:'open'});
-  root.innerHTML = '<button class="brand"></button><button class="hhr-ops-exams"></button><div class="exams-menu" hidden></div>';
+  root.innerHTML = '<button class="brand"></button><button class="hhr-ops-session"></button><div class="account-menu" hidden></div>';
   const onOpenBrand = vi.fn();
   let reply;
   const control = globalThis.HhrUI.createOperationsBarController({

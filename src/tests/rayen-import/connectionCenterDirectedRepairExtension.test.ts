@@ -85,18 +85,20 @@ describe('Centro HHR directed repair report', () => {
       root.querySelector('.hhr-connection-ficha .hhr-connection-user')?.firstChild?.nodeValue
     ).toBe('Sesión reparada');
     expect(root.querySelectorAll('.hhr-connection-icon svg')).toHaveLength(4);
-    expect((root.querySelector('[data-connection-drift]') as HTMLElement)?.hidden).toBe(true);
+    expect(root.querySelector('[data-connection-drift]')).toBeNull();
+    expect((root.querySelector('.hhr-connection-details') as HTMLDetailsElement)?.open).toBe(false);
 
     sendMessage.mockRejectedValueOnce(new Error('Sin enlace'));
     root.querySelector<HTMLButtonElement>('.hhr-connection-refresh')?.click();
     await vi.waitFor(() => expect(root.querySelectorAll('.hhr-connection-card.is-missing')).toHaveLength(4));
+    expect((root.querySelector('.hhr-connection-details') as HTMLDetailsElement)?.open).toBe(true);
     expect(root.querySelector('.hhr-connection-extension .hhr-connection-status')?.textContent).toBe('Sin respuesta');
     expect(root.querySelector('.hhr-connection-ficha .hhr-connection-user')?.firstChild?.nodeValue).toBe('Sesión clínica');
     expect(root.querySelector('.hhr-connection-forget:not([hidden])')).toBeNull();
     runtime.dispose();
   });
 
-  it('shows a 0-PHI Eloísa structural drift banner and Ficha Hospitalizados / Gestión de Camas labels (DEC-108, DEC-115)', async () => {
+  it('keeps clinical Connections calm with Ficha Hospitalizados / Gestión de Camas labels and admin-only diagnostics (DEC-115, DEC-211)', async () => {
     const sendMessage = vi.fn(async () => ({
       ...report('ready', 'Dra. Prueba'),
       eloisaDrift: {
@@ -105,6 +107,7 @@ describe('Centro HHR directed repair report', () => {
         eloisaBuildId: 'next-9988',
       },
     }));
+    let isAdmin = false;
     const runtime = (globalThis as Record<string, any>).HhrConnectionCenterRuntime.create({
       documentRef: document,
       windowRef: window,
@@ -116,6 +119,7 @@ describe('Centro HHR directed repair report', () => {
       connectionInitials: () => 'DP',
       connectionTimeLabel: () => 'vigente',
       operationsBarId: 'hhr-clinical-operations-bar',
+      isAdminSession: () => isAdmin,
     });
     const root = document.createElement('div');
     root.dataset.activeModule = 'connection';
@@ -123,15 +127,18 @@ describe('Centro HHR directed repair report', () => {
     document.body.appendChild(root);
     runtime.renderConnectionCenter(root, '141121');
 
-    const banner = root.querySelector('[data-connection-drift]') as HTMLElement;
-    await vi.waitFor(() => expect(banner.hidden).toBe(false));
-    expect(banner.textContent).toContain('Respaldo estructural de Eloísa activo.');
-    expect(banner.textContent).toContain('webpack_drift · medication_units · build next-9988');
-    expect(root.querySelector('.hhr-connection-capabilities strong')?.textContent).toBe(
-      'Ficha Hospitalizados y Gestión de Camas conectadas'
+    await vi.waitFor(() =>
+      expect(root.querySelector('.hhr-connection-capabilities strong')?.textContent).toBe('Todo conectado')
     );
-    expect(root.querySelector('.hhr-connection-capabilities')?.textContent).not.toContain('Recetas y egresos');
+    expect(root.querySelector('[data-connection-drift]')).toBeNull();
+    expect(root.querySelector('.hhr-connection-capabilities')?.classList.contains('is-ready')).toBe(true);
+    expect((root.querySelector('.hhr-connection-details') as HTMLDetailsElement)?.open).toBe(false);
+    expect((root.querySelector('.hhr-connection-tools') as HTMLElement)?.hidden).toBe(true);
     expect(root.querySelector('.hhr-connection-ficha h3')?.textContent).toBe('Ficha Hospitalizados');
+
+    isAdmin = true;
+    root.querySelector<HTMLButtonElement>('.hhr-connection-refresh')?.click();
+    await vi.waitFor(() => expect((root.querySelector('.hhr-connection-tools') as HTMLElement)?.hidden).toBe(false));
     runtime.dispose();
   });
 });

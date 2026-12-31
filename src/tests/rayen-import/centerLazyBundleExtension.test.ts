@@ -80,7 +80,6 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
         HhrPrescriptionCenterRuntime: {},
         HhrHospitalizedDocumentsCenterRuntime: {},
         HhrLabCenterRuntime: {},
-        HhrAntecedentsCenterRuntime: {},
         HhrRequestForms: {},
         HhrLabViewer: {},
       })
@@ -275,24 +274,20 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
     const bar = barRuntime.ensureOperationsBar('141121');
     expect(document.getElementById('hhr-prescription-print-styles')).toBeNull();
     expect(bar.shadowRoot?.querySelector('.hhr-ops-connection-dot')).not.toBeNull();
+    expect(bar.shadowRoot?.querySelector('.hhr-ops-antecedents')).toBeNull();
+    expect(bar.shadowRoot?.querySelector('.hhr-ops-recipes')).toBeNull();
+    expect(bar.shadowRoot?.querySelector('.hhr-ops-exams')).toBeNull();
 
-    bar.shadowRoot?.querySelector<HTMLButtonElement>('.hhr-ops-antecedents')?.click();
-    bar.shadowRoot?.querySelector<HTMLButtonElement>('.hhr-ops-recipes')?.click();
+    bar.shadowRoot?.querySelector<HTMLButtonElement>('.brand')?.click();
     bar.shadowRoot?.querySelector<HTMLButtonElement>('.hhr-ops-session')?.click();
     expect(openCenterModule).toHaveBeenNthCalledWith(
       1,
-      'antecedents',
+      undefined,
       '141121',
-      bar.shadowRoot?.querySelector('.hhr-ops-antecedents')
+      bar.shadowRoot?.querySelector('.brand')
     );
     expect(openCenterModule).toHaveBeenNthCalledWith(
       2,
-      'recipes',
-      '141121',
-      bar.shadowRoot?.querySelector('.hhr-ops-recipes')
-    );
-    expect(openCenterModule).toHaveBeenNthCalledWith(
-      3,
       'connection',
       '141121',
       bar.shadowRoot?.querySelector('.hhr-ops-session')
@@ -305,13 +300,13 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
     expect(openCenterModule).toHaveBeenLastCalledWith('imaging', '141121', undefined, 'request');
   });
 
-  it('DEC-193 exposes active UI icons without dead chevronsRight glyph in HhrUiStyles', () => {
+  it('DEC-193 exposes active UI icons without retired glyphs in HhrUiStyles', () => {
     const uiStyles = (globalThis as unknown as {
       HhrUiStyles?: { icons?: Record<string, string> };
     }).HhrUiStyles;
     expect(typeof uiStyles?.icons?.center).toBe('string');
     expect(typeof uiStyles?.icons?.recipes).toBe('string');
-    expect(typeof uiStyles?.icons?.antecedents).toBe('string');
+    expect(uiStyles?.icons?.antecedents).toBeUndefined();
     expect(uiStyles?.icons?.chevronsRight).toBeUndefined();
   });
 });

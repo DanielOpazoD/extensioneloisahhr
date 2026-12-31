@@ -293,6 +293,7 @@ describe('0-PHI Eloísa drift skeleton, worker reporter, and serverless alert te
         local: {
           get: vi.fn(async (key: string) => ({ [key]: store[key] })),
           set: vi.fn(async (entries: Record<string, unknown>) => { Object.assign(store, entries); }),
+          remove: vi.fn(async (key: string) => { delete store[key]; }),
         },
       },
     };
@@ -372,17 +373,56 @@ describe('0-PHI Eloísa drift skeleton, worker reporter, and serverless alert te
     await concurrent();
     expect(fetchMock).toHaveBeenCalledTimes(3);
 
-    // Simula reinicio del Service Worker: una instancia nueva rehidrata lastSummary desde storage.local.
+    // Simula reinicio del Service Worker dentro de las 48 h y misma versión: rehidrata lastSummary.
     const restarted = reporterApi().create({
       chromeApi,
       fetchImpl: fetchMock as unknown as typeof fetch,
       onDegradation,
-    }) as { getLastSummaryAsync: () => Promise<Record<string, unknown> | null> };
+      now: () => Date.UTC(2026, 11, 5, 13, 0, 0),
+    }) as {
+      getLastSummaryAsync: () => Promise<Record<string, unknown> | null>;
+      clearLastSummary: () => Promise<{ ok: boolean; cleared: boolean }>;
+    };
     const rehydrated = await restarted.getLastSummaryAsync();
     expect(rehydrated).toMatchObject({
       eloisaBuildId: 'next-build-42',
       failureCode: 'webpack_drift',
+      extensionVersion: '0.48.397',
     });
+
+    // Al pasar más de 48 h, el reporte antiguo se descarta automáticamente y se borra de storage.local (DEC-211).
+    const expired = reporterApi().create({
+      chromeApi,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      onDegradation,
+      now: () => Date.UTC(2026, 11, 7, 13, 0, 0),
+    }) as { getLastSummaryAsync: () => Promise<Record<string, unknown> | null> };
+    expect(await expired.getLastSummaryAsync()).toBeNull();
+    expect(store[reporterApi().LAST_REPORT_STORAGE_KEY]).toBeUndefined();
+
+    // Si hay un reporte de una versión anterior (p. ej. 0.48.923) y la extensión se actualizó (0.48.977), se invalida al instante.
+    store[reporterApi().LAST_REPORT_STORAGE_KEY] = {
+      ...cleanReport,
+      extensionVersion: '0.48.923',
+      capturedAt: new Date(Date.UTC(2026, 11, 5, 12, 0, 0)).toISOString(),
+    };
+    const upgraded = reporterApi().create({
+      chromeApi: {
+        ...chromeApi,
+        runtime: { id: 'ext-id', getManifest: () => ({ version: '0.48.977' }) },
+      },
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      onDegradation,
+      now: () => Date.UTC(2026, 11, 5, 12, 5, 0),
+    }) as { getLastSummaryAsync: () => Promise<Record<string, unknown> | null> };
+    expect(await upgraded.getLastSummaryAsync()).toBeNull();
+    expect(store[reporterApi().LAST_REPORT_STORAGE_KEY]).toBeUndefined();
+
+    // Descarte explícito por administración limpia memoria y storage.
+    await restarted.handleReport({ report: cleanReport }, validSender);
+    await restarted.clearLastSummary();
+    expect(await restarted.getLastSummaryAsync()).toBeNull();
+    expect(store[reporterApi().LAST_REPORT_STORAGE_KEY]).toBeUndefined();
   });
 
   it('validates, deduplicates, analyzes via LLM, and emails alerts cleanly in the serverless webhook template', async () => {

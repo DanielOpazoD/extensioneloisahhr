@@ -556,7 +556,7 @@
   const createLazyRuntimeAdapters = ({
     documentRef, windowRef, chromeApi, helper, runtimeMessages, sendMessage, normalizedText,
     currentRouteEncounterId, requestPageConfirmation, showPageNotice, setRouteChangeState,
-    setLiveRegion, createFeedbackModal, operationsBarId,
+    setLiveRegion, createFeedbackModal, operationsBarId, isAdminSession = () => false,
   }) => {
     let clinicalWriteClientRuntime = null, dischargeActions = null, medicationActions = null, connectionCenterRuntime = null;
     let initialDischargeRun = '';
@@ -591,6 +591,7 @@
         connectionInitials: globalThis.HhrConnectionLabels.initials,
         connectionTimeLabel: globalThis.HhrConnectionLabels.timeLabel,
         operationsBarId,
+        isAdminSession,
       });
       return connectionCenterRuntime;
     };
@@ -612,7 +613,7 @@
   /** Single-flight lazy loader and opener for the Centro HHR modal bundle. */
   const createCenterBundleGate = ({
     centerBundleContract, sendMessage, runtimeMessages, isOwned,
-    initCenterBundle, currentRouteEncounterId, showPageNotice,
+    initCenterBundle, currentRouteEncounterId, showPageNotice, ensureAdminSession = null,
   }) => {
     let bundlePromise = null;
     let pendingOpenSeq = 0;
@@ -633,16 +634,18 @@
     };
     const openCenterModule = (module, encId, trigger, flow) => {
       const seq = ++pendingOpenSeq;
-      if (centerBundleContract.isLoaded(globalThis)) {
+      const syncAdmin = typeof ensureAdminSession === 'function' ? ensureAdminSession() : null;
+      const openNow = bundle => {
+        if (!isOwned() || seq !== pendingOpenSeq || !bundle) return;
+        if (/^\/auth(?:\/|$)/i.test(window.location.pathname) || (encId && encId !== currentRouteEncounterId())) return;
+        bundle.centerShellRuntime.openCenterModule(module, encId, trigger, flow);
+      };
+      if (centerBundleContract.isLoaded(globalThis) && !syncAdmin) {
         initCenterBundle().centerShellRuntime.openCenterModule(module, encId, trigger, flow);
         return;
       }
-      void ensureCenterBundle()
-        .then(bundle => {
-          if (!isOwned() || seq !== pendingOpenSeq || !bundle) return;
-          if (/^\/auth(?:\/|$)/i.test(window.location.pathname) || (encId && encId !== currentRouteEncounterId())) return;
-          bundle.centerShellRuntime.openCenterModule(module, encId, trigger, flow);
-        })
+      void Promise.all([ensureCenterBundle(), Promise.resolve(syncAdmin).catch(() => false)])
+        .then(([bundle]) => openNow(bundle))
         .catch(error => {
           if (!isOwned() || seq !== pendingOpenSeq) return;
           showPageNotice(error?.message || 'No se pudo cargar Centro HHR.', { title: 'Centro HHR', error: true });
@@ -684,11 +687,60 @@
     return { flush, schedule, takePending, reset };
   };
 
+  /** Single-flight hydration and live revocation sync for session-only admin privilege (DEC-211). */
+  const createAdminSessionSync = ({
+    chromeApi, runtimeMessages, sendMessage, isOwned, isOff,
+    operationsBarId, modalId, getOperationsBarRuntime, getCenterBundle, currentRouteEncounterId,
+  }) => {
+    const isAdminSession = () => Boolean(globalThis.HhrFichaPolicy?.isAdminSession?.());
+    let hydrated = false, pending = null;
+    const ensureAdminSession = () => {
+      if (hydrated || !runtimeMessages.EXTENSION_POLICY_STATUS || !chromeApi.runtime?.id) return null;
+      if (!pending) {
+        pending = sendMessage({ type: runtimeMessages.EXTENSION_POLICY_STATUS })
+          .then(res => {
+            if (isOwned() && res && !res.error) {
+              hydrated = true;
+              globalThis.HhrFichaPolicy?.setAdminSession?.(res.adminSession === true);
+            }
+            return isAdminSession();
+          })
+          .catch(() => false)
+          .finally(() => { pending = null; });
+      }
+      return pending;
+    };
+    const onPush = value => {
+      hydrated = true;
+      globalThis.HhrFichaPolicy?.setAdminSession?.(value === true);
+    };
+    const stop = globalThis.HhrFichaPolicy?.observeAdminSession?.(isAdmin => {
+      if (!isOwned()) return;
+      const bar = document.getElementById(operationsBarId);
+      const opsBar = getOperationsBarRuntime?.();
+      if (bar && opsBar) {
+        opsBar.syncPolicyVisibility?.(bar);
+        if (isAdmin && !isOff()) opsBar.refreshReleaseNotice?.(bar);
+      }
+      const modal = document.getElementById(modalId);
+      if (!modal?.isConnected) return;
+      if (!isAdmin && modal.dataset.activeModule === 'settings') {
+        getCenterBundle?.()?.centerShellRuntime?.switchCenterModule?.(
+          modal, 'home', modal.dataset.selectedEncounterId || currentRouteEncounterId()
+        );
+      } else {
+        const tools = modal.querySelector('.hhr-connection-tools');
+        if (tools) tools.hidden = !isAdmin;
+      }
+    }) || null;
+    return { isAdminSession, ensureAdminSession, onPush, stop: () => stop?.() };
+  };
+
   root.HhrPrescriptionContentRuntime = Object.freeze({
     bindChartPrinter, printMenu, receivePrint, createSendMessage, createTabResolver, createRouteLoader, bindTabPreload,
     bindWorklistInteractions, showHandoffConfirmed, hasAccountTrigger, createSummaryRedrawDetector, isRelevantMutation,
     createLazySpeedTiming, createStandbyBarController, createLazyDriftWatch, createLazyRemindersProxy,
     createPatientHeaderReader, reconcileModalForRoute, syncSettingsModalTheme,
-    createLazyRuntimeAdapters, createCenterBundleGate, createWorklistRefreshQueue,
+    createLazyRuntimeAdapters, createCenterBundleGate, createWorklistRefreshQueue, createAdminSessionSync,
   });
 })(typeof self !== 'undefined' ? self : globalThis);

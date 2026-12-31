@@ -736,6 +736,7 @@ const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
   invalidateFetchInfoCache, clearClaimsCache, clearPatientContextCaches,
   handleReportDegradation: extensionDiagnosticTracker.handleDegradationReport,
   handleEloisaDriftReport: eloisaDriftReporter.handleReport, careUsageAuditRuntime,
+  clearEloisaDrift: async () => { await eloisaDriftReporter.clearLastSummary(); healthReportCache.invalidate(); },
   treatmentValidator: self.HhrTreatmentValidator.create({ client: fichaMedicoClinicalClient, authorize: authorizeEpisode }),
   nurseTemplates: self.HhrNurseTemplatesRuntime.forWorker(fichaMedicoClinicalClient, authorizeEpisode),
   fichaMemory: self.HhrFichaMemoryRuntime.forWorker(fichaMedicoClinicalClient, authorizeEpisode),

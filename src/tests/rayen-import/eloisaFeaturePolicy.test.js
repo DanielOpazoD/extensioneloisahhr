@@ -249,4 +249,67 @@ describe('HhrEloisaFeaturePolicyRuntime worker controller', () => {
     expect(roleFromEloisa.ok).toBe(true);
     expect(roleHandler).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps adminSession strictly in chrome.storage.session, broadcasts changes to Ficha tabs, and revokes on logout (DEC-211)', async () => {
+    const { ctx } = createPolicyContext();
+    const localStored = {};
+    const sessionStored = {};
+    const tabMessages = [];
+    const chromeApi = {
+      storage: {
+        local: {
+          get: vi.fn(async key => ({ [key]: localStored[key] })),
+          set: vi.fn(async obj => { Object.assign(localStored, obj); }),
+        },
+        session: {
+          get: vi.fn(async key => ({ [key]: sessionStored[key] })),
+          set: vi.fn(async obj => { Object.assign(sessionStored, obj); }),
+          remove: vi.fn(async key => { delete sessionStored[key]; }),
+        },
+      },
+      tabs: {
+        query: vi.fn(async () => [{ id: 42 }]),
+        sendMessage: vi.fn(async (tabId, msg) => { tabMessages.push({ tabId, msg }); }),
+      },
+    };
+    const rt = ctx.HhrEloisaFeaturePolicyRuntime.create({
+      chromeApi,
+      fetchImpl: vi.fn(),
+      policyContract: ctx.HhrEloisaFeaturePolicy,
+      installedVersion: '0.48.977',
+      isOff: () => true,
+    });
+    await rt.ready;
+    expect(rt.isAdminSession()).toBe(false);
+
+    // Admin signs into HHR without turning on pilot override: adminSession=true, adminPilot=false.
+    const synced = await rt.syncFromHhr({ policy: makePolicy({ revision: 3 }), adminSession: true, adminPilot: false });
+    expect(synced.adminSession).toBe(true);
+    expect(synced.adminPilot).toBe(false);
+    expect(rt.isAdminSession()).toBe(true);
+    expect(localStored[ctx.HhrEloisaFeaturePolicy.STORAGE_KEY].adminSession).toBeUndefined();
+    expect(sessionStored['hhr-eloisa-admin-session-v1']).toBe(true);
+    await vi.waitFor(() =>
+      expect(tabMessages).toContainEqual({ tabId: 42, msg: { type: 'RAYEN_EXTENSION_ADMIN_SESSION', adminSession: true } })
+    );
+
+    // Worker restart rehydrates adminSession from session storage (still 0-PHI, same Chrome session).
+    const restarted = ctx.HhrEloisaFeaturePolicyRuntime.create({
+      chromeApi,
+      fetchImpl: vi.fn(),
+      policyContract: ctx.HhrEloisaFeaturePolicy,
+      installedVersion: '0.48.977',
+      isOff: () => true,
+    });
+    await restarted.ready;
+    expect(restarted.isAdminSession()).toBe(true);
+
+    // Logout clears both session storage and in-memory adminSession and notifies open Ficha tabs.
+    await restarted.clearAdminPilot();
+    expect(restarted.isAdminSession()).toBe(false);
+    expect(sessionStored['hhr-eloisa-admin-session-v1']).toBeUndefined();
+    await vi.waitFor(() =>
+      expect(tabMessages).toContainEqual({ tabId: 42, msg: { type: 'RAYEN_EXTENSION_ADMIN_SESSION', adminSession: false } })
+    );
+  });
 });

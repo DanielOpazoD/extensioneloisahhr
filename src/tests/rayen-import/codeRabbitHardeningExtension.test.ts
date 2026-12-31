@@ -299,9 +299,14 @@ describe('CodeRabbit clinical integration hardening (behavioral)', () => {
     runtime.renderConnectionCenter(root, '141121');
 
     const forget = root.querySelector<HTMLButtonElement>('.hhr-connection-forget')!;
+    const forgetConfirm = root.querySelector<HTMLElement>('.hhr-connection-forget-confirm')!;
+    const forgetProceed = root.querySelector<HTMLButtonElement>('.hhr-connection-forget-proceed')!;
     const connect = root.querySelector<HTMLButtonElement>('.hhr-connection-connect')!;
     await vi.waitFor(() => expect(forget.hidden).toBe(false));
     forget.click();
+    expect(forgetConfirm.hidden).toBe(false);
+    expect(sendMessage).not.toHaveBeenCalledWith({ type: 'GC_DISCONNECT_REQUEST' });
+    forgetProceed.click();
     await vi.waitFor(() => {
       expect(sendMessage).toHaveBeenCalledWith({ type: 'GC_DISCONNECT_REQUEST' });
       expect(connect.disabled).toBe(false);
