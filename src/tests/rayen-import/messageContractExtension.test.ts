@@ -58,13 +58,12 @@ describe('shared Rayen runtime-message contract', () => {
     });
     const send = (message: Record<string, unknown>, sender: unknown) =>
       new Promise(resolve => { expect(router(message, sender, resolve)).toBe(true); });
-    const score = { type:M.SCORE_SAVE_REQUEST, encId:'123', batchId:'batch', instrument:'CUDYR', answers:{} };
+    const roleReport = { type:M.EXTENSION_ROLE_REPORT, role:'nursing' };
     for (const sender of [web, {}, { ...native, origin:'https://testinghhr.netlify.app' },
       { ...native, tab:{url:hhr} }, { ...native, frameId:1 }]) {
-      await expect(send(score, sender)).resolves.toMatchObject({ code:'SOURCE_NOT_ALLOWED' });
+      await expect(send(roleReport, sender)).resolves.toMatchObject({ code:'SOURCE_NOT_ALLOWED' });
     }
     for (const message of [
-      { type:M.HANDOFF_SAVE_REQUEST, encId:'123', batchId:'batch', observation:'test' },
       { type:M.WORKLIST_CUDYR_LAST, encId:'123' },
       { type:M.NURSING_HANDOFF_EDITOR, id:'id', action:'save', date:'2026-12-17', shift:'day', version:'v', text:'test' },
       { type:M.CLINICAL_ANTECEDENTS_REQUEST, encId:'123', operation:'save' },
@@ -74,7 +73,7 @@ describe('shared Rayen runtime-message contract', () => {
       await expect(send({ ...message, origin:ficha }, web)).resolves.toMatchObject({code:'SOURCE_NOT_ALLOWED'});
     }
     expect(handle).not.toHaveBeenCalled();
-    await expect(send(score, native)).resolves.toEqual({ok:true});
+    await expect(send(roleReport, native)).resolves.toEqual({ok:true});
     await expect(send({type:M.SCALES_REPORT_REQUEST, encId:'123'}, web)).resolves.toEqual({ok:true});
     await expect(send({type:M.NURSING_HANDOFF_EDITOR, id:'id', action:'hosted-result'}, web)).resolves.toEqual({ok:true});
     expect(handle).toHaveBeenCalledTimes(3);
@@ -89,7 +88,7 @@ describe('shared Rayen runtime-message contract', () => {
   it('registers every service-worker request type once', () => {
     const values = Object.values(contract.types);
 
-    expect(values).toHaveLength(98);
+    expect(values).toHaveLength(84);
     expect(contract.validateRuntimeMessage({ type: contract.types.EXTENSION_POLICY_SYNC, policy: {}, adminPilot: true }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.EXTENSION_POLICY_STATUS, refresh: true }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.EXTENSION_ROLE_REPORT, role: 'medical' }).ok).toBe(true);
@@ -174,27 +173,13 @@ describe('shared Rayen runtime-message contract', () => {
     ).toMatchObject({ ok: false, known: true });
     expect(
       contract.validateRuntimeMessage({
-        type: contract.types.HANDOFF_SAVE_REQUEST,
-        batchId: 'batch-1',
-        encId: '141121',
-        observation: 'Paciente estable.',
-      })
-    ).toMatchObject({ ok: true, known: true, type: contract.types.HANDOFF_SAVE_REQUEST });
-    expect(
-      contract.validateRuntimeMessage({
-        type: contract.types.HANDOFF_OPTIONS_REQUEST,
-        currentEncId: '',
-      })
-    ).toMatchObject({ ok: true, known: true });
-    expect(
-      contract.validateRuntimeMessage({
-        type: contract.types.MANUAL_PATIENT_CODE_REQUEST,
+        type: contract.types.PATIENT_HEADER_REQUEST,
         encId: '141121',
       })
     ).toMatchObject({ ok: true, known: true });
     expect(
       contract.validateRuntimeMessage({
-        type: contract.types.MANUAL_PATIENT_CODE_REQUEST,
+        type: contract.types.PATIENT_HEADER_REQUEST,
         encId: '',
       })
     ).toMatchObject({ ok: false, known: true });

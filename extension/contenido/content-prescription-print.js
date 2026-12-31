@@ -101,7 +101,7 @@
     });
     const {
       showPageNotice, requestPageConfirmation, attachPatientListFilter, trapModalFocus,
-      setLiveRegion, setRouteChangeState, createFeedbackModal,
+      setLiveRegion, createFeedbackModal,
     } = primitives;
 
     const unrecognizedViews = { 'Resumen': 'el Resumen', 'Plan de tratamiento': 'el Plan de tratamiento' };
@@ -124,13 +124,13 @@
     });
     const { isAdminSession, ensureAdminSession } = adminSync;
     const adapters = globalThis.HhrPrescriptionContentRuntime.createLazyRuntimeAdapters({
-      documentRef: document, windowRef: window, chromeApi: chrome, helper, runtimeMessages,
+      documentRef: document, windowRef: window, helper, runtimeMessages,
       sendMessage, normalizedText, currentRouteEncounterId, requestPageConfirmation,
-      showPageNotice, setRouteChangeState, setLiveRegion, createFeedbackModal,
+      showPageNotice, setLiveRegion, createFeedbackModal,
       operationsBarId: OPERATIONS_BAR_ID, isAdminSession,
     });
     const {
-      ensureClinicalWriteClient, getClinicalGuard, ensureDischargeActions, ensureMedicationActions,
+      getClinicalGuard, runClinicalTransition, ensureDischargeActions, ensureMedicationActions,
       ensureConnectionCenter, disposeMenuActions,
     } = adapters;
 
@@ -276,14 +276,13 @@
       if (typeof centerPanelOwner?.createBundle !== 'function') {
         throw new Error('No se pudieron inicializar los módulos de Centro HHR.');
       }
-      const writeClient = ensureClinicalWriteClient();
       centerBundle = centerPanelOwner.createBundle({
         modalId: MODAL_ID,
         operationsBarId: OPERATIONS_BAR_ID,
         closeModal,
         ensureStyles: ensureCenterStylesSync,
-        getClinicalGuard: writeClient.getClinicalGuard,
-        runClinicalTransition: writeClient.runClinicalTransition,
+        getClinicalGuard,
+        runClinicalTransition,
         trapModalFocus,
         currentRouteEncounterId,
         normalizedText,
@@ -440,7 +439,6 @@
       const modal = document.getElementById(MODAL_ID);
       globalThis.HhrPrescriptionContentRuntime.reconcileModalForRoute({
         modal, expectedEncounterId, getClinicalGuard, showPageNotice, closeModal,
-        freezeModal: adapters.freezeModal,
       });
       if (modal?.isConnected) globalThis.HhrCenterPatientContext?.refreshRoute(modal, encId);
       if (fichaTheme === 'off') {

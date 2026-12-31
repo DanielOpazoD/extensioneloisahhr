@@ -9,7 +9,6 @@
   const ALLOWED_ORIGIN = 'https://fichamedico.rayensalud.cl';
 
   const centerFiles = Object.freeze([
-    'centro/hhr-clinical-write-client-runtime.js',
     'salud/hhr-connection-action-model.js',
     'salud/hhr-connection-repair-controls.js',
     'salud/hhr-connection-center-runtime.js',
@@ -193,7 +192,6 @@
 
   const isCenterLoaded = (scope = root) => Boolean(
     scope &&
-      scope.HhrClinicalWriteClientRuntime &&
       scope.HhrConnectionCenterRuntime &&
       scope.HhrCenterStyles &&
       scope.HhrCenterShellRuntime &&

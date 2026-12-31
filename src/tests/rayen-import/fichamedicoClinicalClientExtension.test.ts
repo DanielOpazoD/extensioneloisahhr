@@ -186,8 +186,6 @@ describe('Ficha Médico read-only clinical client', () => {
       expect(result.error).toBeTruthy();
       expect(result).not.toHaveProperty('effectiveLookbackDays');
       expect(result).not.toHaveProperty('coverageWindowStartIsoDay');
-      fetchWithTimeout.mockResolvedValueOnce(response({ json: async () => payload }));
-      expect((await client.fetchScaleHistoryEvents('101', session)).error).toBeTruthy();
     }
   );
 

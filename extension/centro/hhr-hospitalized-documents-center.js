@@ -141,8 +141,6 @@
             patient.bed,
             patient.room,
             patient.service,
-            patient.regimen && patient.regimen.diet,
-            patient.regimen && patient.regimen.observation,
           ].join(' '));
           row.dataset.service = normalizedText(patient.service);
           const input = document.createElement('input');

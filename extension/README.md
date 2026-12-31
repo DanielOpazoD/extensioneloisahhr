@@ -250,13 +250,11 @@ Cada archivo está en la carpeta de su tema (`ficha/`, `centro/`, `salud/`…); 
 | `contenido/content-fichamedico.js` | ISOLATED en Rayen: relé background ⇄ mundo principal |
 | `fichamedico/fichamedico-clinical-client.js` | Cliente read-only: valida la sesión, construye rutas relativas y centraliza GET JSON/PDF autenticados de Ficha Médico |
 | `fichamedico/fichamedico-patient-context.js` | Contexto clínico read-only: caché de cabeceras, modelo normalizado de hospitalizados y revalidación de episodios activos |
-| `contratos/eloisa-patient-code-contract.js` | Serializa en UTF-8 y agrega un checksum SHA-256 contra daños accidentales; el código no está cifrado ni autentica criptográficamente su origen |
 | `listas/hhr-nursing-worklist.js` | Combina las tres fuentes de hospitalizados en una tabla con los controles originales de cada episodio. |
 | `listas/hhr-continuous-worklist-main.js` | Permite al componente nativo dibujar todas las filas después de aplicar sus filtros |
 | `gestion-camas/worklist-patient-editor.js` y `contenido/content-worklist-editor-destination.js` | Abren el editor nativo desde una fila de enfermería y retoman el acceso tras el inicio de sesión en Gestión de Camas. |
 | `listas/hhr-worklist-print-column.js` | Sustituye GES por las dos acciones de impresión del episodio en las tablas nativas. En interconsultas añade la columna junto al paciente. |
 | `listas/hhr-native-worklist-presentation.js` | Compacta las ocho subsecciones médicas y de cuidados. Oculta el pie de páginas cuando coincide el número de filas con el total indicado |
-| `fichamedico/fichamedico-manual-patient-code-runtime.js` | Revalida el episodio y reúne cabecera y dispositivos mediante los lectores autenticados existentes |
 | `centro/hhr-ui-styles.js` | Papeles de la ficha (`roles`: cada color y tamaño lee su token de `ficha/hhr-ficha-tokens.css`, con el valor del token como respaldo), los nombres `--hhr-*` que leen las otras hojas de Centro, iconos de trazo y hoja Shadow DOM de la barra operativa consumidos por `centro/hhr-ui.js` |
 | `centro/hhr-ui.js` | Design system de la extensión: tooltips, foco por teclado y controlador de la barra operativa (reexporta `centro/hhr-ui-styles.js`) |
 | `centro/hhr-center-styles.js` | Estilos light-DOM del Centro HHR y sus avisos; reutiliza los tokens de `centro/hhr-ui.js` |
@@ -286,9 +284,7 @@ Cada archivo está en la carpeta de su tema (`ficha/`, `centro/`, `salud/`…); 
 | `gestion-camas/gestion-camas-session.js` | Valida y reduce la sesión temporal de Gestión de Camas, incluida su expiración |
 | `gestion-camas/gestion-camas-runtime.js` | Conserva, verifica, renueva y desconecta la sesión temporal de Gestión de Camas; administra su ventana oficial de acceso |
 | `clinico/clinical-panel-runtime.js` | Pagina estados farmacológicos, normaliza historial, plan de cuidados y validación vigente del panel clínico en modo fail-closed |
-| `clinico/clinical-handoff-runtime.js` | Orquesta lectura, escritura verificada, recuperación e informe oficial de Entrega de turno |
-| `clinico/clinical-score-runtime.js` | Reconcilia fuentes, lotes y formularios de lectura para CUDYR, Braden y Downton |
-| `clinico/clinical-score-write-runtime.js` | Orquesta escritura verificada y recuperación de CUDYR, Braden y Downton |
+| `clinico/clinical-score-runtime.js` | Reconcilia fuentes de lectura CUDYR (Gestión de Camas y Ficha Médico) y consulta rápida de lista de trabajo |
 | `syslab/lab-viewer.js` | Parser clínico y organización pura de comparación, alertas y tendencias |
 | `syslab/syslab-bridge.js` | Navega la sesión oficial de Syslab y extrae/valida informes dentro de la red local |
 | `vendor/pdf.min.mjs`, `vendor/pdf.worker.min.mjs` | PDF.js vendorizado para extraer el texto de informes sin servicios auxiliares |

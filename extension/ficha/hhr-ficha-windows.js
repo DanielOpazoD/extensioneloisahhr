@@ -285,11 +285,7 @@
       return;
     }
     const { width: vw, height: vh } = vp();
-    const centerDocked = doc.dataset.hhrCenterDocked
-      ? parseFloat(getComputedStyle(doc).getPropertyValue('--hhr-center-reserved')) || 0 : 0;
-    const pencilSafe = computePencilSafe(vw);
-    let rightSafe = pencilSafe;
-    if (centerDocked > 0) rightSafe = Math.max(rightSafe, Math.ceil(centerDocked + 16));
+    const rightSafe = computePencilSafe(vw);
     setProp(doc, '--hhr-pencil-safe', `${rightSafe}px`);
 
     if (!items.length) {
@@ -592,7 +588,7 @@
         const restore = centerModal.querySelector('.hhr-center-restore');
         if (restore) { dockOrder.delete(restore); clearNodeProps(restore, ['--hhr-dock-right', '--hhr-dock-bottom', '--hhr-dock-width']); }
         const rxDlg = centerModal.querySelector('.hhr-rx-dialog, .hhr-center-dialog');
-        if (rxDlg && (centerModal.dataset.panelMode === 'docked' || centerModal.dataset.expanded === 'true')) {
+        if (rxDlg && centerModal.dataset.expanded === 'true') {
           drag.resetMoved(rxDlg, false);
         } else if (rxDlg) {
           const head = rxDlg.querySelector(CENTER_HEADER);

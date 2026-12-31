@@ -5,7 +5,6 @@ import { createRequire } from 'node:module';
 import '../../../extension/contratos/shared-text-dom.js';
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/contratos/clinical-formatters.js';
-import '../../../extension/clinico/clinical-scales-derivation.js';
 import '../../../extension/centro/official-pdf-reading.js';
 import '../../../extension/centro/prescription-print.js';
 import '../../../extension/documentos/pdf-print.js';

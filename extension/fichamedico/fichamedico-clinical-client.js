@@ -8,7 +8,6 @@
   'use strict';
 
   const FORM_CODIGO_KEEP = new Set(['INSTRUMENTO', 'VITAL_SIGNS']);
-  const SCALE_FORM_RE = /braden|downton/i;
   const NURSING_WORKLISTS = ['noveltyNurseList', 'uneventfulNurseList', 'incomeNurseList'];
   const DEFAULT_RETRY_DELAY_MS = 350;
   const DEFAULT_MAX_CONCURRENT = 6;
@@ -383,78 +382,6 @@
       };
     };
 
-    const fetchScaleHistoryEvents = async (encId, knownInfo, lookbackDays = 30) => {
-      if (!/^\d+$/.test(String(encId || ''))) {
-        return { error: 'El episodio clínico no es válido.' };
-      }
-      const session = await resolveSession({ info: knownInfo });
-      if (session.error) return session;
-      const boundedLookback = Number.isSafeInteger(lookbackDays) && lookbackDays > 0 ? lookbackDays : 30;
-      try {
-        const result = await readJson({
-          info: session.info,
-          path:
-            `/api/encounter/${encodeURIComponent(encId)}/` +
-            `getPatientEncounterHistoryReportServer/false/0/0/-${boundedLookback}`,
-        });
-        if (result.status !== 204 && !Array.isArray(result.data)) throw clinicalReadError('invalid-json', 'Historial clínico no verificable.');
-        const events = (result.data || []).flatMap(event => {
-          const rows = (Array.isArray(event && event.evaluationInstrumentsResume)
-            ? event.evaluationInstrumentsResume
-            : []
-          ).filter(row => row && SCALE_FORM_RE.test(String(row.FORM_NAME || '')));
-          if (!rows.length) return [];
-          return [
-            {
-              publishDatetime: event.publishDatetime || '',
-              encounterEventId: event.encounterEventId || event.id || 0,
-              evaluationInstrumentsResume: rows.map(row => ({
-                FORM_NAME: row.FORM_NAME,
-                LABEL: row.LABEL,
-                VALUE: row.VALUE,
-                VALUE_NAME: row.VALUE_NAME,
-                ARCHIVED: row.ARCHIVED,
-                MCAM_ID: row.MCAM_ID,
-                PUBLISH_DATE_HCP_NAME: row.PUBLISH_DATE_HCP_NAME,
-                HCP_NAME: row.HCP_NAME,
-              })),
-            },
-          ];
-        });
-        return { events };
-      } catch (error) {
-        if (error.kind === 'http' && error.status === 204) return { events: [] };
-        if (error.kind === 'http') return { error: 'Eloísa respondió HTTP ' + error.status + ' al buscar instrumentos.' };
-        return { error: 'No se pudo leer el historial de instrumentos: ' + errorMessage(error) };
-      }
-    };
-
-    const fetchNutritionOrderEntry = async (encId, knownInfo) => {
-      if (!/^\d+$/.test(String(encId || ''))) {
-        return { error: 'El episodio clínico no es válido.' };
-      }
-      const session = await resolveSession({
-        info: knownInfo,
-        required: ['practitionerId'],
-        invalidMessage: 'La sesión no informó el profesional lector.',
-      });
-      if (session.error) return session;
-      try {
-        const result = await readJson({
-          info: session.info,
-          path:
-            '/api/encounter/entrySummary/nutritionOrderEntry/' +
-            `${encodeURIComponent(encId)}/${encodeURIComponent(session.info.practitionerId)}`,
-          cache: 'no-store',
-        });
-        return { entry: result.data };
-      } catch (error) {
-        if (error.kind === 'http' && error.status === 204) return { entry: null };
-        if (error.kind === 'http') return { error: 'Eloísa respondió HTTP ' + error.status + ' al consultar el régimen.' };
-        return { error: 'No se pudo consultar el régimen: ' + errorMessage(error) };
-      }
-    };
-
     const fetchTreatmentValidation = async (encId, knownInfo, options = null) => {
       if (!/^\d+$/.test(String(encId || ''))) {
         return { error: 'El episodio clínico no es válido.' };
@@ -580,8 +507,6 @@
       fetchPrescriptionEvents,
       fetchCurrentMedicationEntries,
       fetchEvaluationForms,
-      fetchScaleHistoryEvents,
-      fetchNutritionOrderEntry,
       fetchTreatmentValidation,
       fetchPatientHeader,
       fetchActiveEncounterRows,

@@ -1,12 +1,10 @@
 /** Bulk administrative-discharge report transport and parser. */
 (function (root) {
   'use strict';
-  const DOWNLOAD_POLL_INTERVAL_MS = 200;
-  const DOWNLOAD_TIMEOUT_MS = 30_000;
   const create = dependencies => {
     const {
-      downloads, reportFile, resolveSession, classifyRejection, markSessionVerified,
-      fetchWithTimeout, parseWorkbook, spreadsheet, bufferToBase64,
+      reportFile, resolveSession, classifyRejection, markSessionVerified,
+      fetchWithTimeout, parseWorkbook, spreadsheet,
     } = dependencies;
     const fetchBuffer = async ({ dateStart, dateEnd }) => {
       if (!dateStart || !dateEnd) return { error: 'Faltan fechas para el reporte.' };
@@ -66,44 +64,7 @@
         return { error: `No se pudo parsear el reporte: ${String(error?.message || error)}` };
       }
     };
-    const save = async args => {
-      const result = await fetchBuffer(args);
-      if (result.error) return { error: result.error };
-      const dataUrl =
-        'data:application/vnd.ms-excel;base64,' + bufferToBase64(result.buffer);
-      const filename = `Alta_Administrativa_${args.dateStart}_${args.dateEnd}.xls`;
-      try {
-        const id = await downloads.download({
-          url: dataUrl,
-          filename,
-          saveAs: false,
-          conflictAction: 'overwrite',
-        });
-        const deadline = Date.now() + DOWNLOAD_TIMEOUT_MS;
-        const settled = await new Promise(resolve => {
-          const poll = () =>
-            downloads.search({ id }, items => {
-              const item = items?.[0];
-              if (item?.state === 'complete') {
-                return resolve({ path: item.filename });
-              }
-              if (item?.state === 'interrupted') {
-                return resolve({ error: 'La descarga del reporte se interrumpió. Reintenta la operación.' });
-              }
-              if (Date.now() >= deadline) {
-                return resolve({ error: 'La descarga del reporte no se completó a tiempo.' });
-              }
-              setTimeout(poll, DOWNLOAD_POLL_INTERVAL_MS);
-            });
-          poll();
-        });
-        if (settled.error) return { error: settled.error };
-        return { ok: true, id, path: settled.path, length: result.buffer.byteLength };
-      } catch (error) {
-        return { error: `No se pudo guardar el reporte: ${String(error?.message || error)}` };
-      }
-    };
-    return Object.freeze({ request, save });
+    return Object.freeze({ request });
   };
   root.HhrGestionCamasEgresoReportRuntime = Object.freeze({ create });
 })(typeof self !== 'undefined' ? self : globalThis);

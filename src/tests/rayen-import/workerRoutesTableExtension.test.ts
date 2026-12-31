@@ -211,26 +211,31 @@ describe('HhrWorkerRoutes direct dispatch table coverage (DEC-102)', () => {
     expect(ctx.handleConnectGestionCamas).toHaveBeenCalledWith({ renew: true });
   });
 
-  it('scopes CLINICAL_WRITE_ACK and CLINICAL_WRITE_RECOVERY_REQUEST payloads without leaking extra keys', async () => {
+  it('scopes hospitalized batch print payloads without leaking extra keys', async () => {
     const { ctx } = buildMockContext();
     const table = routesApi().create(ctx);
     const M = messageTypes();
 
-    await table[M.CLINICAL_WRITE_ACK].handle(
-      { key: 'k1', generationId: 'g1', receiptId: 'r1', unexpected: 'drop-me' },
-      {}
+    await table[M.HOSPITALIZED_PRESCRIPTION_PRINT_REQUEST].handle(
+      { batchId: 'b1', encIds: ['141121'], printFormat: 'compact', preview: true, unexpected: 'drop-me' },
+      { tab: { id: 7 } }
     );
-    expect(ctx.acknowledgeClinicalWrite).toHaveBeenCalledWith({ key: 'k1', generationId: 'g1', receiptId: 'r1' });
+    expect(ctx.handleHospitalizedPrescriptionPrintRequest).toHaveBeenCalledWith({
+      batchId: 'b1',
+      encIds: ['141121'],
+      printFormat: 'compact',
+      preview: true,
+      sender: { tab: { id: 7 } },
+    });
 
-    await table[M.CLINICAL_WRITE_RECOVERY_REQUEST].handle(
-      { key: 'k2', generationId: 'g2', phase: 'verify', recoveryToken: 'tok', extra: 123 },
-      {}
+    await table[M.HOSPITALIZED_INDICATIONS_PRINT_REQUEST].handle(
+      { batchId: 'b2', encIds: ['141122'], extra: 123 },
+      { tab: { id: 8 } }
     );
-    expect(ctx.handleClinicalWriteRecoveryRequest).toHaveBeenCalledWith({
-      key: 'k2',
-      generationId: 'g2',
-      phase: 'verify',
-      recoveryToken: 'tok',
+    expect(ctx.handleHospitalizedIndicationsPrintRequest).toHaveBeenCalledWith({
+      batchId: 'b2',
+      encIds: ['141122'],
+      sender: { tab: { id: 8 } },
     });
   });
 

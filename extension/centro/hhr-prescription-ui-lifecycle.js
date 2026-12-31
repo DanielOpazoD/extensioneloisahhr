@@ -92,8 +92,6 @@
         '#hhr-prescription-print-button', '#hhr-indications-print-button',
         '#hhr-clinical-operations-bar', '#hhr-clinical-page-notices', '#hhr-history-date-navigation',
       ].join(',')).forEach(control => control.remove());
-      delete root.document.documentElement.dataset.hhrCenterDocked;
-      root.document.documentElement.style.removeProperty('--hhr-center-reserved');
       root.__hhrPrescriptionPrintInjected = false;
     };
     // Installation can deliver the same document_end entry twice. Only the live isolated

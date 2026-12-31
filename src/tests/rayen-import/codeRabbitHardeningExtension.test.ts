@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../../extension/contratos/shared-text-dom.js';
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/contratos/clinical-formatters.js';
-import '../../../extension/clinico/clinical-scales-derivation.js';
 import '../../../extension/centro/official-pdf-reading.js';
 import '../../../extension/centro/prescription-print.js';
 import '../../../extension/salud/health-check.js';
@@ -20,7 +19,6 @@ import '../../../extension/gestion-camas/gestion-camas-session.js';
 import '../../../extension/gestion-camas/gestion-camas-health.js';
 import '../../../extension/gestion-camas/gestion-camas-runtime.js';
 import '../../../extension/gestion-camas/gestion-camas-egreso-lookup.js';
-import '../../../extension/clinico/clinical-handoff-runtime.js';
 import '../../../extension/clinico/clinical-batch-print-runtime.js';
 import '../../../extension/fichamedico/fichamedico-patient-context.js';
 import '../../../extension/fichamedico/fichamedico-session-dom-helpers.js';
@@ -190,60 +188,6 @@ describe('CodeRabbit clinical integration hardening (behavioral)', () => {
     expect(picked).not.toHaveProperty('patientName');
     expect(picked).not.toHaveProperty('rut');
     expect(picked).not.toHaveProperty('diagnosis');
-  });
-
-  it('requires server claims for both medical and nursing handoff access', async () => {
-    const g = globalThis as Record<string, any>;
-    const storage = createMemorySessionStorage();
-    const info = {
-      apiOrigin: 'https://fichamedicoback.rayensalud.cl',
-      token: 'Bearer fm-token',
-      facId: '1',
-      practitionerId: '42',
-      practitionerRoleId: '9',
-      identityVerified: true,
-    };
-    let grantedClaims: string[] = ['Ver_Cambio_Turno'];
-    const runtime = g.HhrClinicalHandoffRuntime.create({
-      chrome: { storage: { session: storage } },
-      crypto: { randomUUID: () => '11111111-1111-4111-8111-111111111111' },
-      fetchWithTimeout: vi.fn(async () => ({ status: 204, ok: true })),
-      getFichaFetchInfo: vi.fn(async () => ({ info })),
-      resolveSessionHandoffKind: () => 'medical',
-      fetchFichaClaims: vi.fn(async () => ({ claims: grantedClaims })),
-      hasFichaClaim: (result: { claims?: string[] }, name: string) =>
-        Boolean(result?.claims?.includes(name)),
-      fetchActiveHospitalizedPatients: vi.fn(async () => ({
-        patients: [{ encounterId: '141121', name: 'Paciente Prueba' }],
-      })),
-      mapWithConcurrency: async <T, R>(items: T[], _n: number, fn: (item: T) => Promise<R>) =>
-        Promise.all(items.map(fn)),
-      serializeClinicalWriteProtection: vi.fn(async () => null),
-      withClinicalWriteLock: async (_k: string, fn: () => Promise<unknown>) => fn(),
-      verifyEncounterStillHospitalized: vi.fn(async () => ({ ok: true })),
-      clinicalRecordKey: (k: string, e: string) => `${k}:${e}`,
-      collectClinicalTimestampBaseline: () => new Set(),
-      hasNewClinicalTimestamp: () => true,
-      fetchOfficialPdf: vi.fn(),
-      openPdfPrintDialog: vi.fn(),
-      prescriptionPrint: g.HhrPrescriptionPrint,
-      now: () => 1_700_000_000_000,
-      wait: async () => {},
-    });
-
-    const withoutWriteClaim = await runtime.handleOptionsRequest({ currentEncId: '141121' });
-    expect(withoutWriteClaim.canWrite).toBe(false);
-
-    const deniedSave = await runtime.handleSaveRequest({
-      batchId: withoutWriteClaim.batchId,
-      encId: '141121',
-      observation: 'Evolución clínica',
-    });
-    expect(deniedSave.error).toContain('no tiene permiso');
-
-    grantedClaims = ['Ver_Cambio_Turno', 'Ingresar_Cambio_Turno'];
-    const withWriteClaim = await runtime.handleOptionsRequest({ currentEncId: '141121' });
-    expect(withWriteClaim.canWrite).toBe(true);
   });
 
   it('normalizes session expiry from ISO dates and numeric timestamps', () => {
@@ -509,9 +453,6 @@ describe('CodeRabbit clinical integration hardening (behavioral)', () => {
           }],
         }],
       })),
-      fetchBradenHistoryEvents: vi.fn(async () => ({ events: [] })),
-      fetchEvaluationForms: vi.fn(async () => ({ forms: [] })),
-      fetchNutritionOrderEntry: vi.fn(async () => ({ entry: null })),
       verifySelectedEncountersStillHospitalized: vi.fn(async () => ({ ok: true })),
       fichaSessionCacheKey: vi.fn(async () => currentSessionKey),
       createCompletePrescriptionPdf,
@@ -520,7 +461,6 @@ describe('CodeRabbit clinical integration hardening (behavioral)', () => {
       extensionRuntime: { ensurePdf: vi.fn() },
       pdfPrint: { mergePdfBuffers: vi.fn(async (bufs: ArrayBuffer[]) => bufs[0]) },
       prescriptionPrint: g.HhrPrescriptionPrint,
-      prescriptionPdf: { generateIntegratedRegimenPdf: vi.fn() },
       now: () => nowMs,
     });
 

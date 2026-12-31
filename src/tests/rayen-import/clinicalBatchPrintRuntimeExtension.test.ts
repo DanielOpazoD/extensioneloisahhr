@@ -67,9 +67,6 @@ const createDependencies = (overrides: RuntimeDependencies = {}) => ({
       Promise.all(items.map(worker))
   ),
   fetchPrescriptionEvents: vi.fn(async () => ({ events: [] })),
-  fetchBradenHistoryEvents: vi.fn(async () => ({ events: [] })),
-  fetchEvaluationForms: vi.fn(async () => ({ forms: [] })),
-  fetchNutritionOrderEntry: vi.fn(async () => ({ entry: null })),
   verifySelectedEncountersStillHospitalized: vi.fn(async () => ({ ok: true })),
   fichaSessionCacheKey: vi.fn(async () => 'session-key'),
   createCompletePrescriptionPdf: vi.fn(async ({ encId }: { encId: string }) => ({
@@ -85,8 +82,6 @@ const createDependencies = (overrides: RuntimeDependencies = {}) => ({
     activeHospitalizedEncounters: vi.fn((snapshot: { encounters?: unknown[] }) =>
       snapshot.encounters || []
     ),
-    deriveLatestBraden: vi.fn(() => ({ total: 14 })),
-    deriveLatestNutritionOrder: vi.fn(() => ({ description: 'Régimen común' })),
     applyProfessionalValidationDates: vi.fn((groups: unknown[]) => groups),
     deriveProfessionalPrescriptionGroups: vi.fn(() => [{ key: 'professional:1' }]),
     buildHospitalizedPrescriptionSummary: vi.fn((patient: any, groups: unknown[]) => ({
@@ -97,9 +92,7 @@ const createDependencies = (overrides: RuntimeDependencies = {}) => ({
     isPrescriptionBatchSessionValid: vi.fn(() => true),
     buildBatchPrescriptionFilename: vi.fn(() => 'Recetas_hospitalizados.pdf'),
     buildBatchIndicationsFilename: vi.fn(() => 'Indicaciones_hospitalizados.pdf'),
-    buildRegimenFilename: vi.fn(() => 'Regimen_hospitalizados.pdf'),
   },
-  prescriptionPdf: { generateIntegratedRegimenPdf: vi.fn(() => makeBuffer(88)) },
   now: vi.fn(() => 2_000_000),
   ...overrides,
 });
@@ -109,14 +102,12 @@ describe('hospitalized clinical-document batch runtime owner', () => {
     // Loaded at startup and stopping the worker with its own words when missing: checked on the running
     // worker in workerRoutes.test.js.
     expect(backgroundSource).not.toContain('const sweepPrescriptionBatches = async');
-    expect(backgroundSource).not.toContain('const fetchHospitalizedRegimenSummaries = async');
     expect(backgroundSource).not.toContain(
       'const handleHospitalizedPrescriptionPrintRequest = async'
     );
     const runtime = loadFactory().create(createDependencies());
     expect(typeof runtime.handleHospitalizedPrescriptionPrintRequest).toBe('function');
     expect(typeof runtime.handleHospitalizedIndicationsPrintRequest).toBe('function');
-    expect(typeof runtime.handleHospitalizedRegimenPrintRequest).toBe('function');
   });
 
   it('rejects incomplete dependency injection', () => {
@@ -331,34 +322,5 @@ describe('hospitalized clinical-document batch runtime owner', () => {
       'hhr-prescription-batch-1',
       'hhr-prescription-batch-2',
     ]));
-  });
-
-  it('fails the integrated regimen closed when either BRADEN or nutrition cannot be verified', async () => {
-    const patient = { encounterId: '901' };
-    const generateIntegrated = vi.fn();
-    const runtime = loadFactory().create(createDependencies({
-      fetchActiveHospitalizedPatients: vi.fn(async () => ({ patients: [patient] })),
-      fetchNutritionOrderEntry: vi.fn(async () => ({ error: 'Régimen no disponible.' })),
-      fetchEvaluationForms: vi.fn(async () => ({ error: 'Formularios no disponibles.' })),
-      prescriptionPdf: { generateIntegratedRegimenPdf: generateIntegrated },
-    }));
-
-    const options = await runtime.handleHospitalizedRegimenOptionsRequest({ currentEncId: '901' });
-    expect(options).toMatchObject({
-      ok: true,
-      regimenErrorCount: 1,
-      unavailableCount: 1,
-      patients: [{
-        encounterId: '901',
-        isCurrent: true,
-        regimenUnavailableReason: 'Régimen no disponible.',
-        bradenUnavailableReason: 'Formularios no disponibles.',
-      }],
-    });
-
-    await expect(runtime.handleHospitalizedRegimenPrintRequest()).resolves.toMatchObject({
-      error: expect.stringContaining('el régimen de 1 paciente ni BRADEN de 1 paciente'),
-    });
-    expect(generateIntegrated).not.toHaveBeenCalled();
   });
 });

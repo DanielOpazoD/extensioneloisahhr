@@ -16,7 +16,7 @@
     .MuiDialog-root > .MuiDialog-container > .MuiDialog-paper[data-hhr-win-draggable="1"][data-hhr-win-moved="1"]:not(
       .MuiDialog-paperFullScreen, [data-hhr-win-minimized="1"]
     ),
-    #hhr-prescription-print-modal:not([data-panel-mode="docked"], [data-minimized="true"], [data-expanded="true"])
+    #hhr-prescription-print-modal:not([data-minimized="true"], [data-expanded="true"])
       :is(.hhr-rx-dialog, .hhr-center-dialog)[data-hhr-win-moved="1"] {
       position:fixed; inset-inline-start:var(--hhr-win-x); inset-block-start:var(--hhr-win-y);
       inset-inline-end:auto; inset-block-end:auto;
@@ -28,7 +28,7 @@
     .MuiDialog-root > .MuiDialog-container > .MuiDialog-paper[data-hhr-win-draggable="1"][data-hhr-win-snap]:not(
       .MuiDialog-paperFullScreen, [data-hhr-win-minimized="1"]
     ),
-    #hhr-prescription-print-modal:not([data-panel-mode="docked"], [data-minimized="true"], [data-expanded="true"])
+    #hhr-prescription-print-modal:not([data-minimized="true"], [data-expanded="true"])
       :is(.hhr-rx-dialog, .hhr-center-dialog)[data-hhr-win-snap],
     dialog[open][data-hhr-win-snap] {
       position:fixed;

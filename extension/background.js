@@ -7,8 +7,8 @@ importScripts(
   'contratos/eloisa-feature-policy.js', 'estado/eloisa-feature-policy-runtime.js',
   'contratos/clinical-formatters.js', 'contratos/center-bundle-contract.js', 'estado/build-identity.js',
   'estado/extension-diagnostic-snapshot.js', 'estado/eloisa-drift-reporter.js', 'contratos/hhr-origin-policy.js',
-  'exalab/exalab-session-transport.js', 'exalab/exalab-background.js', 'contratos/eloisa-patient-code-contract.js',
-  'centro/prescription-print-runtime.js', 'fichamedico/fichamedico-manual-patient-code-runtime.js', 'clinico/encounter-navigation.js',
+  'exalab/exalab-session-transport.js', 'exalab/exalab-background.js',
+  'centro/prescription-print-runtime.js', 'clinico/encounter-navigation.js',
   'listas/worklist-return-state.js', 'gestion-camas/worklist-patient-editor.js', 'entrega-enfermeria/nursing-handoff-connection.js',
   'entrega-enfermeria/nursing-handoff-pilot.js', 'listas/rapa-nui-weather.js', 'listas/hhr-daily-births.js', 'estado/extension-release-check.js',
   'centro/hhr-request-forms.js', 'salud/health-check.js', 'clinico/clinical-day-runtime.js',
@@ -33,17 +33,16 @@ importScripts(
   'plantillas/nurse-templates-model.js', 'plantillas/nurse-templates-clinical.js', 'ficha/hhr-ficha-free-plan-presets.js',
   'plantillas/nurse-templates-firebase.js', 'plantillas/nurse-templates-runtime.js',
   'fichamedico/treatment-validator-runtime.js', 'ficha/ficha-memory-runtime.js',
-  'centro/exam-request-combine-print.js', 'clinico/clinical-timestamps.js', 'fichamedico/fichamedico-claims.js',
+  'centro/exam-request-combine-print.js', 'fichamedico/fichamedico-claims.js',
   'clinico/clinical-antecedents-runtime.js', 'urgencia/urgency-auth-runtime.js', 'urgencia/urgency-dau-runtime.js',
   'pabellon/pabellon-protocol-parser.js', 'pabellon/pabellon-auth.js', 'pabellon/pabellon-client.js',
-  'clinico/clinical-write-recovery-policy.js', 'clinico/clinical-write-runtime.js',
-  'clinico/clinical-handoff-runtime.js', 'clinico/clinical-checklist-broker.js', 'clinico/clinical-score-runtime.js', 'clinico/clinical-score-write-model.js',
+  'clinico/clinical-checklist-broker.js', 'clinico/clinical-score-runtime.js',
   'clinico/care-usage-audit-runtime.js',
-  'clinico/clinical-score-write-runtime.js', 'documentos/hospitalization-reports-runtime.js',
+  'documentos/hospitalization-reports-runtime.js',
   'documentos/epicrisis-download-runtime.js', 'documentos/zip-store-writer.js',
   'documentos/audit-day-annex.js', 'documentos/audit-history-reconstruction.js',
   'documentos/audit-documents-runtime.js', 'clinico/clinical-report-runtime.js', 'documentos/document-preview-jobs.js', 'centro/official-pdf-reading.js',
-  'clinico/clinical-batch-print-runtime.js', 'clinico/clinical-scales-derivation.js', 'centro/prescription-print.js',
+  'clinico/clinical-batch-print-runtime.js', 'centro/prescription-print.js',
   'syslab/lab-result-parser.js', 'syslab/lab-viewer.js',
   'contratos/offscreen-contract.js', 'syslab/offscreen-coordinator.js', 'documentos/offscreen-document-client.js',
   'syslab/syslab-session-transport.js',
@@ -57,19 +56,16 @@ importScripts(
 );
 const hasFn = (mod, method = 'create') => typeof mod?.[method] === 'function';
 for (const [ok, message] of [
-  [self.HhrClinicalWriteRecoveryPolicy && hasFn(self.HhrClinicalWriteRuntime), 'No se pudo cargar el runtime de escrituras clínicas.'],
   [self.HhrGestionCamasEgresoLookup && hasFn(self.HhrGestionCamasEgresoQueryRuntime), 'No se pudo cargar la política de verificación de egresos.'],
   [hasFn(self.HhrGestionCamasEgresoReportRuntime), 'No se pudo cargar el runtime del reporte de egresos.'],
   [self.HhrGestionCamasClinicalCribs, 'No se pudo cargar el mapeo de cunas RN.'],
   [hasFn(self.HhrGestionCamasDischargeReportRuntime), 'No se pudo cargar el runtime del informe estadístico de egreso.'],
   [hasFn(self.HhrFichaMedicoWorkerCensusRuntime), 'No se pudo cargar el lector de respaldo del censo de Ficha Médico.'],
-  [hasFn(self.HhrClinicalHandoffRuntime), 'No se pudo cargar el runtime clínico de entrega de turno.'],
   [hasFn(self.HhrClinicalPanelRuntime), 'No se pudo cargar el runtime de lectura del panel clínico.'],
   [hasFn(self.HhrPatientDocumentManagerRuntime), 'No se pudo cargar el runtime del Gestor documental.'],
   [hasFn(self.HhrClinicalReportRuntime), 'No se pudo cargar el runtime de informes clínicos.'],
   [hasFn(self.HhrClinicalBatchPrintRuntime), 'No se pudo cargar el runtime batch de documentos hospitalizados.'],
   [hasFn(self.HhrClinicalScoreRuntime), 'No se pudo cargar el runtime de lectura de Scores.'],
-  [self.HhrClinicalScoreWriteModel && hasFn(self.HhrClinicalScoreWriteRuntime), 'No se pudo cargar el runtime de escritura de Scores.'],
   [hasFn(self.HhrFichaMedicoTransportRuntime), 'No se pudo cargar el runtime de transporte de Ficha Médico.'],
   [hasFn(self.HhrFichaMedicoHistoryReadModel, 'project') && hasFn(self.HhrFichaMedicoDeviceEvidenceRuntime),
     'No se pudieron cargar los modelos de lectura clínica de Ficha Médico.'],
@@ -139,15 +135,11 @@ const fichaMedicoClinicalClient = self.HhrFichaMedicoClinicalClient.create({
 const {
   nursingWorklists: fichaMedicoNursingWorklists,
   resolveSession: resolveFichaClinicalSession,
-  fetchDeviceReportBuffer,
   fetchDeviceEvidence,
   fetchScalesReportWithInfo,
   fetchHistoryScales,
   fetchPrescriptionEvents,
   fetchCurrentMedicationEntries,
-  fetchEvaluationForms,
-  fetchScaleHistoryEvents,
-  fetchNutritionOrderEntry,
   fetchTreatmentValidation,
   fetchPatientHeader,
   fetchActiveEncounterRows,
@@ -159,7 +151,6 @@ const fichaMedicoPatientContext = self.HhrFichaMedicoPatientContext.create({
   resolveSession: resolveFichaClinicalSession,
   fetchPatientHeader,
   fetchActiveEncounterRows,
-  fetchScalesReportWithInfo,
   prescriptionPrint: self.HhrPrescriptionPrint,
   warn: (...args) => console.warn(...args),
   now: () => Date.now(),
@@ -174,17 +165,11 @@ const {
   verifySelectedEncountersStillHospitalized,
   handlePatientHeaderRequest,
   handleCensusListRequest,
-  handleVitalsCensusRequest,
   clearCaches: clearPatientContextCaches,
 } = fichaMedicoPatientContext;
 const patientDocumentManagerRuntime = self.HhrPatientDocumentManagerRuntime.create({
   chrome, getClinicalReportContext, readJson: fichaMedicoClinicalClient.readJson,
   fetchClaims: info => fetchFichaClaims(info), hasClaim: (claims, name) => hasFichaClaim(claims, name),
-});
-const handleManualPatientCodeRequest = self.HhrFichaMedicoManualPatientCodeRuntime.create({
-  resolveSession: resolveFichaClinicalSession, fetchActiveEncounterRows, fetchPatientHeader, fetchDeviceEvidence,
-  normalizePatient: fichaMedicoPatientContext.normalizeHospitalizedEncounter, clinicalDayAt: self.HhrClinicalDayRuntime.clinicalDayAt,
-  codeContract: self.HhrEloisaPatientCodeContract, cryptoApi: crypto, now: () => Date.now(),
 });
 const gestionCamasRuntime = self.HhrGestionCamasRuntime.create({
   chrome,
@@ -316,7 +301,6 @@ const offscreenDocuments = self.HhrOffscreenDocumentClient.create({
 });
 
 const getEgresoReportRuntime = lazy(() => self.HhrGestionCamasEgresoReportRuntime.create({
-  downloads: chrome.downloads,
   reportFile: REPORT_FILE,
   resolveSession: () => resolveGestionCamasSession({ requireFichaScope: true }),
   classifyRejection: classifyGestionCamasRejection,
@@ -324,10 +308,8 @@ const getEgresoReportRuntime = lazy(() => self.HhrGestionCamasEgresoReportRuntim
   fetchWithTimeout,
   parseWorkbook: offscreenDocuments.parseWorkbook,
   spreadsheet: null,
-  bufferToBase64,
 }));
 const handleReportRequest = (...args) => getEgresoReportRuntime().request(...args);
-const handleReportSave = (...args) => getEgresoReportRuntime().save(...args);
 
 const getMonthlyCudyrReports = lazy(() => self.HhrGestionCamasMonthlyCudyrRuntime.create({
   resolveSession: resolveGestionCamasSession,
@@ -355,8 +337,6 @@ const handleSyncBundleRequest = (message, sender) =>
       })
     )
   );
-
-const fetchBradenHistoryEvents = (encId, knownInfo) => fetchScaleHistoryEvents(encId, knownInfo, 30);
 
 const clinicalPanelRuntime = self.HhrClinicalPanelRuntime.create({
   fetchClinicalJson: ({ info, path, query, timeoutMs, signal }) =>
@@ -468,67 +448,17 @@ const getStatisticalDischargeEvidence = lazy(() => self.HhrGestionCamasStatistic
 }));
 const handleStatisticalDischargeEvidenceRead = (...a) => getStatisticalDischargeEvidence().read(...a);
 
-const { collectClinicalTimestampBaseline, hasNewClinicalTimestamp, clinicalRecordKey } = self.HhrClinicalTimestamps;
 const clinicalHandlers = self.HhrWorkerClinicalHandlers.create({
-  chromeApi: chrome, fetchWithTimeout, bufferToBase64, fetchDeviceEvidence, fetchDeviceReportBuffer,
+  chromeApi: chrome, fetchWithTimeout, bufferToBase64, fetchDeviceEvidence,
   fetchScalesReportWithInfo, fetchHistoryScales, resolveFichaClinicalSession, getClinicalReportContext,
-  getFichaFetchInfo, verifyEncounterStillHospitalized, fetchFichaClaims: info => fetchFichaClaims(info),
-  hasFichaClaim: (claims, name) => hasFichaClaim(claims, name),
-  resolveSessionHandoffKind: info => resolveSessionHandoffKind(info),
   patientFlowRuntime, requestForms: self.HhrRequestForms, prescriptionPrint: self.HhrPrescriptionPrint,
   imagingPrint: offscreenDocuments.imagingPrint, openPdfPrintDialog,
-  getClinicalHandoffRuntime: () => getClinicalHandoffRuntime(),
-  getClinicalScoreWriteRuntime: () => getClinicalScoreWriteRuntime(),
 });
-const clinicalWriteRuntime = self.HhrClinicalWriteRuntime.create({
-  chrome,
-  storage: chrome.storage.local,
-  crypto: globalThis.crypto,
-  now: () => Date.now(),
-  authorizeRecovery: clinicalHandlers.authorizeClinicalWriteRecovery,
-  readRecoveryReview: request => clinicalHandlers.readClinicalWriteRecoveryReview(request),
-  recoveryPolicy: self.HhrClinicalWriteRecoveryPolicy,
-});
-
-const {
-  acknowledge: acknowledgeClinicalWrite,
-  recover: handleClinicalWriteRecoveryRequest,
-  serializeProtection: serializeClinicalWriteProtection,
-  withWriteLock: withClinicalWriteLock,
-} = clinicalWriteRuntime;
 
 const { fetchFichaClaims, hasFichaClaim, resolveSessionHandoffKind, clearCache: clearClaimsCache } =
   self.HhrFichaMedicoClaims.create({ fetchWithTimeout });
 
-const getClinicalHandoffRuntime = lazy(() => self.HhrClinicalHandoffRuntime.create({
-  chrome,
-  crypto,
-  fetchWithTimeout,
-  getFichaFetchInfo,
-  resolveSessionHandoffKind,
-  fetchFichaClaims,
-  hasFichaClaim,
-  fetchActiveHospitalizedPatients,
-  mapWithConcurrency,
-  serializeClinicalWriteProtection,
-  withClinicalWriteLock: withClinicalWriteLock,
-  verifyEncounterStillHospitalized,
-  clinicalRecordKey,
-  collectClinicalTimestampBaseline,
-  hasNewClinicalTimestamp,
-  fetchOfficialPdf,
-  openPdfPrintDialog,
-  prescriptionPrint: self.HhrPrescriptionPrint,
-  now: () => Date.now(),
-  wait: delay => new Promise(resolve => setTimeout(resolve, delay)),
-}));
-const handleHandoffOptionsRequest = (...a) => getClinicalHandoffRuntime().handleOptionsRequest(...a);
-const handleHandoffSaveRequest = (...a) => getClinicalHandoffRuntime().handleSaveRequest(...a);
-const handleHandoffReportRequest = (...a) => getClinicalHandoffRuntime().handleReportRequest(...a);
-
 const getClinicalScoreRuntime = lazy(() => self.HhrClinicalScoreRuntime.create({
-  chrome,
-  crypto,
   fetchWithTimeout,
   getFichaFetchInfo,
   resolveGestionCamasSession, classifyGestionCamasRejection, markGestionCamasSessionVerified, wait: waitMs, consumeRecentBeds: recentBedsSlot.consume,
@@ -536,42 +466,11 @@ const getClinicalScoreRuntime = lazy(() => self.HhrClinicalScoreRuntime.create({
   resolveSessionHandoffKind,
   fetchFichaClaims,
   hasFichaClaim,
-  fetchActiveHospitalizedPatients,
-  mapWithConcurrency,
-  fetchScaleHistoryEvents,
-  fetchEvaluationForms,
-  serializeClinicalWriteProtection,
   verifyEncounterStillHospitalized,
-  prescriptionPrint: self.HhrPrescriptionPrint,
   gestionCamasCudyr: self.HhrGestionCamasCudyr,
   now: () => Date.now(),
 }));
-const handleScoresOptionsRequest = (...a) => getClinicalScoreRuntime().handleOptionsRequest(...a);
-const handleScoreFormRequest = (...a) => getClinicalScoreRuntime().handleFormRequest(...a);
 const handleCudyrCategoriesRequest = (...a) => getClinicalScoreRuntime().handleCudyrCategoriesRequest(...a);
-const getClinicalScoreWriteRuntime = lazy(() => {
-  const scores = getClinicalScoreRuntime();
-  return self.HhrClinicalScoreWriteRuntime.create({
-    scoreWriteModel: self.HhrClinicalScoreWriteModel,
-    fetchWithTimeout,
-    fetchFichaClaims,
-    hasFichaClaim,
-    verifyEncounterStillHospitalized,
-    fetchCudyrDefinitions: scores.fetchCudyrDefinitions,
-    fetchCudyrCategories: scores.fetchCudyrCategories,
-    resolveCudyrFormId: scores.resolveCudyrFormId,
-    getScaleDefinition: scores.getScaleDefinition,
-    readScoresBatch: scores.readScoresBatch,
-    fetchScaleHistoryEvents,
-    fetchEvaluationForms,
-    withClinicalWriteLock,
-    clinicalRecordKey,
-    collectClinicalTimestampBaseline,
-    hasNewClinicalTimestamp,
-    prescriptionPrint: self.HhrPrescriptionPrint, wait: waitMs, onCudyrWriteAttempt: recentBedsSlot.clear,
-  });
-});
-const handleScoreSaveRequest = (...a) => getClinicalScoreWriteRuntime().handleSaveRequest(...a);
 
 const getClinicalBatchPrintRuntime = lazy(() => self.HhrClinicalBatchPrintRuntime.create({
   chrome,
@@ -581,9 +480,6 @@ const getClinicalBatchPrintRuntime = lazy(() => self.HhrClinicalBatchPrintRuntim
   handleSnapshotRequest: () => fichaWorkerCensusRuntime.readPrimary(handleSnapshotRequest),
   mapWithConcurrency,
   fetchPrescriptionEvents,
-  fetchBradenHistoryEvents,
-  fetchEvaluationForms,
-  fetchNutritionOrderEntry,
   verifySelectedEncountersStillHospitalized,
   fichaSessionCacheKey,
   createCompletePrescriptionPdf,
@@ -592,15 +488,12 @@ const getClinicalBatchPrintRuntime = lazy(() => self.HhrClinicalBatchPrintRuntim
   extensionRuntime: self.HhrExtensionRuntime,
   pdfPrint: offscreenDocuments.pdfPrint,
   prescriptionPrint: self.HhrPrescriptionPrint,
-  prescriptionPdf: offscreenDocuments.prescriptionPdf,
   now: () => Date.now(),
 }));
 const handleHospitalizedPrescriptionOptionsRequest = (...a) => getClinicalBatchPrintRuntime().handleHospitalizedPrescriptionOptionsRequest(...a);
 const handleHospitalizedPrescriptionPrintRequest = (...a) => getClinicalBatchPrintRuntime().handleHospitalizedPrescriptionPrintRequest(...a);
 const handleHospitalizedIndicationsOptionsRequest = (...a) => getClinicalBatchPrintRuntime().handleHospitalizedIndicationsOptionsRequest(...a);
 const handleHospitalizedIndicationsPrintRequest = (...a) => getClinicalBatchPrintRuntime().handleHospitalizedIndicationsPrintRequest(...a);
-const handleHospitalizedRegimenOptionsRequest = (...a) => getClinicalBatchPrintRuntime().handleHospitalizedRegimenOptionsRequest(...a);
-const handleHospitalizedRegimenPrintRequest = (...a) => getClinicalBatchPrintRuntime().handleHospitalizedRegimenPrintRequest(...a);
 
 // The prescription menu of Centro HHR: centro/prescription-print-runtime.js.
 const getPrescriptionPrintRuntime = lazy(() => self.HhrPrescriptionPrintRuntime.create({
@@ -756,22 +649,18 @@ const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
   syncBundleCancellation, handleOpenEncounter, handleEgresoLookup,
   monthlyCudyrRoutes: route => self.HhrGestionCamasMonthlyCudyrRuntime.routes({
     types: RUNTIME_MESSAGES, route, monthly: monthlyCudyrReports,
-    readDischarges: handleReportRequest, saveDischarges: handleReportSave,
+    readDischarges: handleReportRequest,
   }),
   handleStatisticalDischargeReportDownload, handleStatisticalDischargeEvidenceRead,
   worklistCudyrLast: (...a) => getClinicalScoreRuntime().worklistCudyrLast(...a),
   handleCudyrCategoriesRequest, patientDocumentManagerRuntime, handlePatientHeaderRequest,
-  handleManualPatientCodeRequest, handleCensusListRequest, handleVitalsCensusRequest,
+  handleCensusListRequest,
   handlePatientClinicalBundleRequest, handleClinicalPanelRequest, clinicalAntecedentsRuntime,
   syslabRuntime, documentPreviewJobs, handlePrescriptionOptionsRequest, handlePrescriptionPrintRequest,
   handleCorrectedEpicrisisPrintRequest, handleNursingMedicalEpicrisisPrintRequest,
   handleExamRequestCombinePrint, handleHospitalizedPrescriptionOptionsRequest,
   handleHospitalizedPrescriptionPrintRequest, handleIndicationsPrintRequest,
   handleHospitalizedIndicationsOptionsRequest, handleHospitalizedIndicationsPrintRequest,
-  handleHospitalizedRegimenOptionsRequest, handleHospitalizedRegimenPrintRequest,
-  handleHandoffOptionsRequest, handleHandoffSaveRequest, handleHandoffReportRequest,
-  handleScoresOptionsRequest, handleScoreFormRequest, handleScoreSaveRequest,
-  acknowledgeClinicalWrite, handleClinicalWriteRecoveryRequest,
 });
 
 const isAllowedNonHhrUrl = createNonHhrOriginMatcher(() =>
