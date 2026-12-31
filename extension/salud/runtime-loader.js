@@ -245,8 +245,19 @@
         : 'center';
       var bundle = contract.getBundle(bundleName);
       if (!bundle) return { ok: false, error: 'Paquete diferido no reconocido.' };
-      if (typeof isBundleAllowed === 'function' && !isBundleAllowed(bundleName, sender)) {
-        return { ok: false, reason: 'original_mode_off', error: 'Extensión en modo solo sincronización (OFF).' };
+      if (typeof isBundleAllowed === 'function') {
+        var decision = isBundleAllowed(bundleName, sender);
+        var allowed = typeof decision === 'object' && decision !== null ? decision.allowed !== false : Boolean(decision);
+        if (!allowed) {
+          var reason = (typeof decision === 'object' && decision && decision.reason) || 'original_mode_off';
+          return {
+            ok: false,
+            reason: reason,
+            error: reason === 'module_disabled'
+              ? 'Módulo desactivado por configuración de administración.'
+              : 'Extensión en modo solo sincronización (OFF).',
+          };
+        }
       }
       var frameId = Number.isInteger(sender && sender.frameId) ? sender.frameId : 0;
       var documentId = sender && sender.documentId;

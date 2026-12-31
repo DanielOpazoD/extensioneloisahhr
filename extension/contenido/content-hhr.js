@@ -164,6 +164,14 @@
     if (!acceptPageMessage(event)) return;
     const data = event.data;
     if (!data) return;
+    if (data.type === 'HHR_RAYEN_EXTENSION_POLICY_SYNC' && data.policy && typeof data.policy === 'object') {
+      sendRuntimeMessage({
+        type: runtimeMessages.EXTENSION_POLICY_SYNC,
+        policy: data.policy,
+        adminPilot: data.adminPilot === true,
+      }).catch(() => undefined);
+      return;
+    }
     if (data.type === 'HHR_RAYEN_EXTENSION_HEALTH_REQUEST') {
       const reqId = data.reqId;
       sendRuntimeMessage(

@@ -91,6 +91,9 @@
     REPORT_DEGRADATION: 'RAYEN_REPORT_DEGRADATION',
     ELOISA_DRIFT_REPORT: 'RAYEN_ELOISA_DRIFT_REPORT',
     CARE_USAGE_AUDIT_REQUEST: 'RAYEN_CARE_USAGE_AUDIT_REQUEST',
+    EXTENSION_POLICY_SYNC: 'RAYEN_EXTENSION_POLICY_SYNC',
+    EXTENSION_POLICY_STATUS: 'RAYEN_EXTENSION_POLICY_STATUS',
+    EXTENSION_ROLE_REPORT: 'RAYEN_EXTENSION_ROLE_REPORT',
   });
   const fieldRules = Object.freeze({
     [types.CARE_USAGE_AUDIT_REQUEST]: { maxDischarged: 'number?', period: 'string?' },
@@ -98,6 +101,9 @@
     [types.LOAD_CENTER_BUNDLE]: { bundle: 'string?', skipPrereqs: 'boolean?' },
     [types.REPORT_DEGRADATION]: { code: 'string' },
     [types.ELOISA_DRIFT_REPORT]: { report: 'object' },
+    [types.EXTENSION_POLICY_SYNC]: { policy: 'object', adminPilot: 'boolean?' },
+    [types.EXTENSION_POLICY_STATUS]: { refresh: 'boolean?' },
+    [types.EXTENSION_ROLE_REPORT]: { role: 'string' },
     [types.TREATMENT_VALIDATION]: { encId: 'id' },
     [types.NURSE_TEMPLATES]: {
       action: 'string', item: 'object?', id: 'string?', rut: 'string?', password: 'string?', encId: 'id?', field: 'string?', value: 'string?',
@@ -364,10 +370,16 @@
     types.CLINICAL_PANEL_REQUEST, types.PRESCRIPTION_PRINT_REQUEST, types.AUDIT_DOCUMENTS_REQUEST,
     types.AUDIT_DOCUMENTS_CANCEL, types.SYSLAB_STATUS_REQUEST, types.SYSLAB_LOGIN_OPEN_REQUEST,
     types.LAB_SEARCH_REQUEST, types.LAB_DETAILS_REQUEST, types.LAB_PDF_OPEN_REQUEST, types.LAB_PDF_BUNDLE_DOWNLOAD_REQUEST,
+    types.EXTENSION_POLICY_SYNC, types.EXTENSION_POLICY_STATUS,
   ]);
   function permittedSource(type, { action, operation }, sender, sources) {
     const fromHhr = [sender?.url, sender?.origin, sender?.tab?.url, sender?.tab?.pendingUrl]
       .some(url => sources?.isHhrUrl(url));
+    if (type === types.EXTENSION_POLICY_SYNC) return fromHhr;
+    if (type === types.EXTENSION_ROLE_REPORT) {
+      return !fromHhr && sender?.frameId === 0 && sources?.isFichaMedico(sender.url) &&
+        sources.isFichaMedico(sender.tab?.url);
+    }
     if (type === types.HANDOFF_SAVE_REQUEST || type === types.SCORE_SAVE_REQUEST) {
       return !fromHhr && sender?.frameId === 0 && sources?.isFichaMedico(sender.url) &&
         sources.isFichaMedico(sender.tab?.url);

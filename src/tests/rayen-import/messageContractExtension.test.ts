@@ -89,7 +89,10 @@ describe('shared Rayen runtime-message contract', () => {
   it('registers every service-worker request type once', () => {
     const values = Object.values(contract.types);
 
-    expect(values).toHaveLength(95);
+    expect(values).toHaveLength(98);
+    expect(contract.validateRuntimeMessage({ type: contract.types.EXTENSION_POLICY_SYNC, policy: {}, adminPilot: true }).ok).toBe(true);
+    expect(contract.validateRuntimeMessage({ type: contract.types.EXTENSION_POLICY_STATUS, refresh: true }).ok).toBe(true);
+    expect(contract.validateRuntimeMessage({ type: contract.types.EXTENSION_ROLE_REPORT, role: 'medical' }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.SURGICAL_PROTOCOL_REQUEST, encId: '1', action: 'list' }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.SURGICAL_PROTOCOL_REQUEST, encId: '1', action: 'read', opreId: '42' }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.PABELLON_AUTH_REQUEST, flowId: 'f1', operation: 'status' }).ok).toBe(true);

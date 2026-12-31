@@ -17,7 +17,7 @@
 
   /** The hours the compact view asks for, or 0 to leave Eloísa's request alone. */
   function chosen(doc = globalThis.document, place = globalThis.location) {
-    if (isOriginalOff()) return 0;
+    if (isOriginalOff() || globalThis.HhrEloisaFeaturePolicy?.isModuleEnabledInPage('treatment') === false) return 0;
     const root = doc?.documentElement;
     if (!root || root.dataset.hhrFichaTheme !== 'compact' || !globalThis.HhrEloisaMap.isFicha(place)) return 0;
     const hours = Number(root.dataset.hhrPlanHours);

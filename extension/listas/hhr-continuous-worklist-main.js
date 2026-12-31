@@ -268,24 +268,29 @@
 
   // «Eloísa original» (the switch on the page, ficha/hhr-ficha-themes.js): the lists load as Eloísa draws them.
   try { if (localStorage.getItem('hhr-eloisa-original') === '1') return; } catch (_error) { /* Install as usual. */ }
+  const policyApi = globalThis.HhrEloisaFeaturePolicy || null;
+  const worklistsOn = !policyApi || policyApi.isModuleEnabledInPage('worklists');
+  const treatmentOn = !policyApi || policyApi.isModuleEnabledInPage('treatment');
+  if (!worklistsOn && !treatmentOn) return;
 
   // The initial script can load on the login screen or directly on a list.
   // Install before Next executes either route, including later SPA navigation.
   const chunks = self.webpackChunk_N_E ||= [];
   const wrappedIds = new Set();
   const resolvedRoles = new Set();
-  const units = globalThis.HhrMedicationUnits;
-  const knownIds = new Set([...routes.map(r => r.id), ...(units?.modules || [])]);
+  const units = treatmentOn ? globalThis.HhrMedicationUnits : null;
+  const activeRoutes = worklistsOn ? routes : [];
+  const knownIds = new Set([...activeRoutes.map(r => r.id), ...(units?.modules || [])]);
   const maybeWrapDynamic = (modules, id, factory, allowKnown = false) => {
     const key = (allowKnown ? 'tp:' : '') + String(id);
     if (wrappedIds.has(key) || (!allowKnown && knownIds.has(Number(id))) || typeof factory !== 'function') return factory;
-    const matchedRoute = (!resolvedRoles.has('medical') || !resolvedRoles.has('nursing')) && classifyRouteFactory(factory);
+    const matchedRoute = worklistsOn && (!resolvedRoles.has('medical') || !resolvedRoles.has('nursing')) && classifyRouteFactory(factory);
     if (matchedRoute && !resolvedRoles.has(matchedRoute.kind)) {
       resolvedRoles.add(matchedRoute.kind);
       wrappedIds.add(key);
       return bindRoute(factory, { id, ...matchedRoute });
     }
-    const unitRole = (!resolvedRoles.has('med-row') || !resolvedRoles.has('med-text')) && units?.classifyFactory?.(factory);
+    const unitRole = treatmentOn && (!resolvedRoles.has('med-row') || !resolvedRoles.has('med-text')) && units?.classifyFactory?.(factory);
     if (unitRole && !resolvedRoles.has('med-' + unitRole)) {
       resolvedRoles.add('med-' + unitRole);
       wrappedIds.add(key);
@@ -347,7 +352,7 @@
   nativePush([['hhr-continuous-worklists-v1'], {}, require => {
     const modules = require.m;
     if (!modules || !Object.isExtensible(modules)) return;
-    for (const route of [...routes, ...(units?.modules || []).map(id => ({id}))]) {
+    for (const route of [...activeRoutes, ...(units?.modules || []).map(id => ({id}))]) {
       const wrap = factory => {
         if (typeof factory !== 'function') return factory;
         if (route.path) {

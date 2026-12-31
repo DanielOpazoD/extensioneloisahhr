@@ -31,7 +31,11 @@
   const storage = globalThis.chrome?.storage;
   let originalOff = false;
   try { originalOff = globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { originalOff = false; }
+  const isTreatmentAllowed = () => !originalOff &&
+    (globalThis.HhrFichaPolicy ? globalThis.HhrFichaPolicy.enabled('treatment')
+      : globalThis.HhrEloisaFeaturePolicy?.isModuleEnabledInPage('treatment') !== false);
   let resizeBound = false;
+  let stopPolicy = null;
   const clearMark = () => { delete globalThis.document?.documentElement?.dataset?.hhrPlanHours; };
   const bindResize = () => {
     if (resizeBound) return;
@@ -45,30 +49,38 @@
   };
   const cleanup = () => {
     try { storage?.onChanged?.removeListener?.(onStorage); } catch { /* invalidated context */ }
+    stopPolicy?.();
+    stopPolicy = null;
     unbindResize();
+  };
+  const syncActiveState = () => {
+    if (!isTreatmentAllowed()) { unbindResize(); clearMark(); return; }
+    bindResize();
+    apply();
   };
   const onStorage = (changes, area) => {
     if (!owned()) { cleanup(); return; }
     if (area !== 'local') return;
     if (Object.hasOwn(changes, themeKey)) {
       originalOff = changes[themeKey].newValue === 'off';
-      if (originalOff) { unbindResize(); clearMark(); return; }
-      bindResize();
-      apply();
+      syncActiveState();
     }
-    if (Object.hasOwn(changes, key)) { choice = normalize(changes[key].newValue); if (!originalOff) apply(); }
+    if (Object.hasOwn(changes, key)) { choice = normalize(changes[key].newValue); if (isTreatmentAllowed()) apply(); }
   };
   const onResize = () => {
     if (!owned()) { cleanup(); return; }
-    if (!originalOff && choice === 'auto') apply();
+    if (isTreatmentAllowed() && choice === 'auto') apply();
   };
-  if (!originalOff && storage?.local && /^\/dashboard\//.test(globalThis.location?.pathname || '')) {
-    Promise.resolve().then(() => storage.local.get(key)).then(stored => {
-      if (owned() && !originalOff) { choice = normalize(stored[key]); apply(); }
-    }).catch(() => { if (!originalOff) apply(); });
+  if (storage?.local && /^\/dashboard\//.test(globalThis.location?.pathname || '')) {
+    stopPolicy = globalThis.HhrFichaPolicy?.observe?.(() => { if (!owned()) cleanup(); else syncActiveState(); }) || null;
     storage.onChanged?.addListener(onStorage);
-    bindResize();
-    apply();
+    if (isTreatmentAllowed()) {
+      Promise.resolve().then(() => storage.local.get(key)).then(stored => {
+        if (owned() && isTreatmentAllowed()) { choice = normalize(stored[key]); apply(); }
+      }).catch(() => { if (isTreatmentAllowed()) apply(); });
+      bindResize();
+      apply();
+    }
   }
 
   globalThis.HhrPlanHours = Object.freeze({

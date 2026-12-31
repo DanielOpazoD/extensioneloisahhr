@@ -21,6 +21,10 @@
   let storageBound = false;
   let retired = false;
   let stopTheme = null;
+  let stopPolicy = null;
+  const isNursingAllowed = () => (globalThis.HhrFichaPolicy
+    ? globalThis.HhrFichaPolicy.enabled('nursing')
+    : globalThis.HhrEloisaFeaturePolicy?.isModuleEnabledInPage('nursing') !== false);
 
   const unbindRoutes = () => {
     if (!routeBound) return;
@@ -40,6 +44,8 @@
     unbindRoutes();
     stopTheme?.();
     stopTheme = null;
+    stopPolicy?.();
+    stopPolicy = null;
     if (storageBound) {
       storageBound = false;
       try { chrome.storage.onChanged.removeListener(onStorageChanged); } catch { /* Invalidated context. */ }
@@ -87,7 +93,7 @@
       retire();
       return;
     }
-    if (!enabled || themeOff) {
+    if (!enabled || themeOff || !isNursingAllowed()) {
       unbindRoutes();
       return;
     }
@@ -104,6 +110,7 @@
     get enabled() { return enabled; },
     openInstrument(templateId, encounter) {
       if (route() !== encounter) return 'Cambió el episodio en Eloísa.';
+      if (!isNursingAllowed()) return 'Módulo de enfermería desactivado por administración.';
       if (!enabled) return 'Activa Escalas en Centro HHR para aplicar el instrumento.';
       void ensureLoaded().then(ok => {
         if (ok && globalThis.HhrChecklistDialog && globalThis.HhrChecklistDialog !== proxy) {
@@ -139,15 +146,21 @@
       })
       .catch(() => {});
   };
+  const syncState = () => {
+    if (retired || !runtimeAlive()) { retire(); return; }
+    if (themeOff || !isNursingAllowed()) unbindRoutes();
+    else if (!storageBound) startStorage();
+    else updateEnabled(enabled);
+  };
   if (typeof globalThis.HhrFichaThemes?.observe === 'function') {
     stopTheme = globalThis.HhrFichaThemes.observe(theme => {
-      if (retired || !runtimeAlive()) { retire(); return; }
       themeOff = theme === 'off';
-      if (themeOff) unbindRoutes();
-      else if (!storageBound) startStorage();
-      else updateEnabled(enabled);
+      syncState();
     });
-  } else if (!isOriginalOff()) {
-    startStorage();
+    stopPolicy = globalThis.HhrFichaPolicy?.observe?.(() => syncState()) || null;
+  } else {
+    themeOff = isOriginalOff();
+    stopPolicy = globalThis.HhrFichaPolicy?.observe?.(() => syncState()) || null;
+    if (!themeOff && isNursingAllowed()) startStorage();
   }
 })();

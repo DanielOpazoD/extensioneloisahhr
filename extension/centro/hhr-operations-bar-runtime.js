@@ -98,6 +98,8 @@
       isWorklistPath = () => false,
       isLabAvailable = () => true,
       isHeaderReplacementEnabled = () => true,
+      isModuleEnabled = () => true,
+      isBarModuleEnabled = () => true,
       fichaThemes = globalThis.HhrFichaThemes || null,
       isOriginalMode = () => fichaThemes?.cached?.() === 'off',
       canToggleView = () => '',
@@ -152,8 +154,9 @@
       const isReminders = event.code === 'KeyM' || key === 'm';
       if (!isAntecedents && !isLab && !isRecipes && !isReminders) return;
       if (isShortcutBlocked(event.target)) return;
-      if (isLab && !isLabAvailable()) return;
-      if (isReminders && typeof globalThis.HhrFichaReminders?.open !== 'function') return;
+      if (isLab && (!isLabAvailable() || !isBarModuleEnabled('exams'))) return;
+      if ((isAntecedents || isRecipes) && !isBarModuleEnabled('documents')) return;
+      if (isReminders && (!isModuleEnabled('nursing') || typeof globalThis.HhrFichaReminders?.open !== 'function')) return;
       event.preventDefault();
       if (isReminders) {
         globalThis.HhrFichaReminders.open();
@@ -232,11 +235,14 @@
     const renderHomeCenter = (modalRoot, encId) => {
       const main = modalRoot.querySelector('.hhr-center-main');
       const externalLinks = globalThis.HhrFavoriteLinks?.items || DEFAULT_EXTERNAL_SHORTCUTS;
+      const visibleShortcuts = HOME_SHORTCUTS.filter(item =>
+        isBarModuleEnabled(item.module === 'lab' || item.module === 'imaging' ? 'exams' : 'documents')
+      );
       main.innerHTML = `
         <div class="hhr-center-toolbar"><h2 class="hhr-center-heading">Inicio</h2></div>
         <div class="hhr-center-content">
           <div class="hhr-home-grid">
-            ${HOME_SHORTCUTS.map(item => `
+            ${visibleShortcuts.map(item => `
               <button class="hhr-home-card" type="button" aria-label="${item.label}" data-module="${item.module}"
                 ${item.flow ? 'data-flow="' + item.flow + '"' : ''}>
                 <span class="hhr-home-card-icon" aria-hidden="true">${ui.icons[item.icon]}</span>
@@ -416,6 +422,25 @@
     };
 
     // Unpacked installs do not auto-update: surface newly published releases directly in the bar.
+    const syncPolicyVisibility = bar => {
+      if (!bar) return;
+      const docsOn = isBarModuleEnabled('documents');
+      const examsOn = isBarModuleEnabled('exams');
+      const nursingOn = !isOriginalMode() && isModuleEnabled('nursing');
+      const antBtn = barPart(bar, '.hhr-ops-antecedents');
+      const rxBtn = barPart(bar, '.hhr-ops-recipes');
+      const exBtn = barPart(bar, '.hhr-ops-exams');
+      const remBtn = barPart(bar, '.hhr-account-reminders');
+      if (antBtn) antBtn.hidden = !docsOn;
+      if (rxBtn) rxBtn.hidden = !docsOn;
+      if (exBtn) exBtn.hidden = !examsOn;
+      if (remBtn) remBtn.hidden = !nursingOn;
+      if (!examsOn) {
+        const menu = barPart(bar, '#hhr-exams-menu');
+        if (menu) menu.hidden = true;
+      }
+    };
+
     const refreshReleaseNotice = bar => {
       if (Date.now() - (bar.__hhrReleaseAskedAt || 0) < 60 * 60_000) return;
       bar.__hhrReleaseAskedAt = Date.now();
@@ -687,6 +712,7 @@
         setAttribute(labButton, 'title', labDisabled ? 'Recarga la extensión para activar laboratorio' : '');
       });
       if (!standbyOff) refreshReleaseNotice(bar);
+      syncPolicyVisibility(bar);
       updateOperationsBarPosition(bar);
       const latestReport = getLatestHealthPushReport();
       if (!standbyOff || latestReport) {
@@ -713,6 +739,7 @@
       barPart,
       renderHomeCenter,
       updateOperationsBarPosition,
+      syncPolicyVisibility,
       refreshReleaseNotice,
       ensureOperationsBar,
       triggerNativeAccountAction,

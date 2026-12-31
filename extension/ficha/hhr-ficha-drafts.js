@@ -109,7 +109,12 @@
     heading?.after(bar);
   }
   // With the view off («Eloísa original») nothing is kept nor offered: Eloísa as Rayen draws it.
-  const viewOn = () => Boolean(document.documentElement.dataset.hhrFichaTheme && document.documentElement.dataset.hhrFichaTheme !== 'off');
+  const viewOn = () => Boolean(
+    document.documentElement.dataset.hhrFichaTheme &&
+    document.documentElement.dataset.hhrFichaTheme !== 'off' &&
+    document.documentElement.getAttribute('data-hhr-mod-evolution') !== 'off' &&
+    globalThis.HhrEloisaFeaturePolicy?.isModuleEnabledInPage('evolution') !== false
+  );
   function watch(paper) {
     const encId = encIdOf();
     if (!viewOn()) return;
@@ -454,7 +459,7 @@
   const token = String(Date.now()) + '-' + Math.random().toString(36).slice(2, 8);
   const hadRuntimeId = Boolean(globalThis.chrome?.runtime?.id);
   document.documentElement.dataset[OWNER] = token;
-  let disposed = false, stopBodyWatch = null, stopThemeWatch = null, rafId = 0;
+  let disposed = false, stopBodyWatch = null, stopThemeWatch = null, stopModWatch = null, rafId = 0;
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const sig = (capture = false) => (controller ? { capture, signal: controller.signal } : capture);
   const owned = () => !disposed && document.documentElement.dataset[OWNER] === token &&
@@ -467,6 +472,8 @@
     stopBodyWatch = null;
     stopThemeWatch?.();
     stopThemeWatch = null;
+    stopModWatch?.();
+    stopModWatch = null;
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     frames = 0;
     for (const state of open.values()) if (state.timer) { clearTimeout(state.timer); state.timer = 0; }
@@ -766,6 +773,7 @@
   function start() {
     if (!owned()) return;
     stopThemeWatch = globalThis.HhrDomObserverHub?.watchRootAttribute?.('data-hhr-ficha-theme', syncThemeWatch) || null;
+    stopModWatch = globalThis.HhrDomObserverHub?.watchRootAttribute?.('data-hhr-mod-evolution', syncThemeWatch) || null;
     if (viewOn()) {
       stopBodyWatch = globalThis.HhrDomObserverHub.watchBodyChildren(onBodyChildren);
       scan();

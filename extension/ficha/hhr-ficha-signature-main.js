@@ -102,7 +102,10 @@
 
   let originalOff = false;
   try { originalOff = globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { originalOff = false; }
-  if (!originalOff) {
+  const policyApi = globalThis.HhrEloisaFeaturePolicy || null;
+  const allowSignatureWatch = !originalOff &&
+    (!policyApi || policyApi.isModuleEnabledInPage('chart') || policyApi.isModuleEnabledInPage('evolution'));
+  if (allowSignatureWatch) {
     window.fetch = function (input, init) {
       const result = fetchBefore.apply(this, arguments);
       const root = document.documentElement;

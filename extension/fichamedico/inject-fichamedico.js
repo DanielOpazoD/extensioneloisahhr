@@ -11,7 +11,7 @@
  */
 (() => {
   'use strict';
-  const INJECT_VERSION = '0.48.975';
+  const INJECT_VERSION = '0.48.976';
   // Install the bridge probe separately so an older, compatible MAIN reader can keep its
   // captured session when this script is re-injected after an extension update.
   const bridgeRuntime = globalThis.HhrBridgeGeneration.createMain({ version: INJECT_VERSION });
@@ -102,6 +102,7 @@
   const sessionHelpers = globalThis.HhrFichaMedicoSessionDomHelpers;
   let capturedApiOrigin = null;
   let capturedIdentityKey = '';
+  let lastEmittedClinicalRole = '';
   let bindingClearRevision = 0;
   let lastSessionFailureReason = 'session_expired';
   let epicrisisCapture = null;
@@ -292,12 +293,21 @@
   // session object can contain credentials and identifiers that the extension does not need, so
   // it is deliberately reduced here before crossing out of MAIN world. The token remains only in
   // this page's memory and is refreshed from Eloísa's own session endpoint after full route loads.
+  const emitClinicalRole = role => {
+    const normalized = role === 'medical' || role === 'nursing' ? role : 'unknown';
+    if (normalized === lastEmittedClinicalRole) return;
+    lastEmittedClinicalRole = normalized;
+    try {
+      window.postMessage({ type: 'HHR_CLINICAL_ROLE_RESOLVED', role: normalized }, window.location.origin);
+    } catch (_) {}
+  };
   const clearClinicalBinding = () => {
     bindingClearRevision += 1;
     capturedAuth = null;
     capturedListUrl = null;
     capturedApiOrigin = null;
     capturedIdentityKey = '';
+    if (lastEmittedClinicalRole) emitClinicalRole('unknown');
     clearClinicalReadCache();
     try { globalThis.HhrEloisaNetOptimizer?.clear?.(); } catch (_) {}
     try {
@@ -430,6 +440,8 @@
         return null;
       }
       const role = sessionHelpers.normalizeSessionRole(session);
+      const resolvedClinicalRole = globalThis.HhrEloisaFeaturePolicy?.resolveClinicalRole?.(role, practitionerRoleId) || 'unknown';
+      emitClinicalRole(resolvedClinicalRole);
       const nextIdentityKey = `${facilityId}:${practitionerId}:${practitionerRoleId}`;
       const previousAuth = capturedAuth;
       const previousIdentityKey = capturedIdentityKey;
@@ -565,6 +577,15 @@
     if (!isOwnMessage(event)) return;
     const data = event.data;
     if (!data) return;
+
+    if (data.type === 'HHR_CLINICAL_ROLE_QUERY') {
+      if (lastEmittedClinicalRole) {
+        window.postMessage({ type: 'HHR_CLINICAL_ROLE_RESOLVED', role: lastEmittedClinicalRole }, window.location.origin);
+      } else if (!isOriginalModeOff() && !AUTH_ROUTE_RE.test(String(window.location?.pathname || ''))) {
+        void readSafeSessionIdentity({ authoritative: false });
+      }
+      return;
+    }
 
     if (data.type === 'RAYEN_EPICRISIS_PDF_CAPTURE_ARM') {
       if (isOriginalModeOff()) return;

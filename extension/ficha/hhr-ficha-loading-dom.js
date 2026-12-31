@@ -385,11 +385,13 @@
     )
   );
 
+  const isPolicyModOn = mod => !globalThis.HhrEloisaFeaturePolicy || globalThis.HhrEloisaFeaturePolicy.isModuleEnabledInPage(mod);
   function syncDashboardView(root, win, map, theme, attr) {
     const path = win.location?.pathname;
     // Worklist chrome is also enabled outside Compacto. The layout mark follows only once rows exist.
-    const view = theme && theme !== 'off' && map?.isWorklist?.(path)
-      ? 'worklist' : theme === 'compact' && map?.dashboardView?.(path);
+    const rawDash = map?.dashboardView?.(path);
+    const view = theme && theme !== 'off' && map?.isWorklist?.(path) && isPolicyModOn('worklists')
+      ? 'worklist' : theme === 'compact' && rawDash && (rawDash !== 'care-execution' || isPolicyModOn('treatment')) ? rawDash : null;
     if (view) {
       if (root.getAttribute(attr) !== view) root.setAttribute(attr, view);
     } else if (root.hasAttribute(attr)) root.removeAttribute(attr);
@@ -398,10 +400,12 @@
   function isThemeAllowedForRoute(root, themes, kind, { allowCached = false } = {}) {
     if (!kind) return false;
     if (kind === 'worklist') {
+      if (!isPolicyModOn('worklists')) return false;
       const cached = themes?.cached?.();
       if (cached) return cached !== 'off';
       return root.getAttribute('data-hhr-ficha-theme') === 'compact';
     }
+    if (!isPolicyModOn('chart')) return false;
     const attr = root.getAttribute('data-hhr-ficha-theme');
     if (attr) return attr === 'compact';
     if (!allowCached) return false;
@@ -490,6 +494,8 @@
 
   function requestWarmBundle({ bundle, loadedGlobal, requestedBundles, win, root, themes, runtimeMessages, chromeApi }) {
     if (requestedBundles.has(bundle) || win[loadedGlobal] || themes?.cached?.() === 'off') return false;
+    const bundleMod = globalThis.HhrEloisaFeaturePolicy?.bundleModuleFor?.(bundle);
+    if (bundleMod && !isPolicyModOn(bundleMod)) return false;
     const loadType = runtimeMessages?.LOAD_CENTER_BUNDLE;
     const send = chromeApi?.runtime?.sendMessage;
     if (!loadType || typeof send !== 'function') return false;

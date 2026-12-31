@@ -24,13 +24,19 @@
   let listenersBound = false;
   let disposed = false;
   let stopTheme = null;
+  let stopPolicy = null;
+  let themeOff = false;
   let off = false;
 
   const isOriginalOff = () => {
     if (globalThis.HhrFichaThemes?.cached?.() === 'off') return true;
     try { return globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { return false; }
   };
-  off = isOriginalOff();
+  const isNursingAllowed = () => (globalThis.HhrFichaPolicy
+    ? globalThis.HhrFichaPolicy.enabled('nursing')
+    : globalThis.HhrEloisaFeaturePolicy?.isModuleEnabledInPage('nursing') !== false);
+  themeOff = isOriginalOff();
+  off = themeOff || !isNursingAllowed();
 
   const mountNow = (field, hadInput) => {
     if (disposed || off) return null;
@@ -121,6 +127,8 @@
     disposed = true;
     stopTheme?.();
     stopTheme = null;
+    stopPolicy?.();
+    stopPolicy = null;
     detach();
     mounted?.dispose?.();
     mounted = null;
@@ -141,8 +149,13 @@
   };
 
   if (typeof globalThis.HhrFichaThemes?.observe === 'function') {
-    stopTheme = globalThis.HhrFichaThemes.observe(theme => syncMode(theme === 'off'));
+    stopTheme = globalThis.HhrFichaThemes.observe(theme => {
+      themeOff = theme === 'off';
+      syncMode(themeOff || !isNursingAllowed());
+    });
+    stopPolicy = globalThis.HhrFichaPolicy?.observe?.(() => syncMode(themeOff || !isNursingAllowed())) || null;
   } else {
+    stopPolicy = globalThis.HhrFichaPolicy?.observe?.(() => syncMode(themeOff || !isNursingAllowed())) || null;
     syncMode(off);
   }
 })();

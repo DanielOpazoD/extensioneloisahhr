@@ -140,10 +140,10 @@
     }
   };
   // DEC-059. Capture before React can launch the native recetón in another tab.
-  function bindChartPrinter({ signal, uiLifecycle, openCenterModule }) {
+  function bindChartPrinter({ signal, uiLifecycle, openCenterModule, isAllowed = () => true }) {
     document.addEventListener('click', event => {
       const button = event.target.closest?.('#medicationEntrySection button[data-hhr-rx-episode]');
-      if (!button || !uiLifecycle.owns() || document.documentElement.dataset.hhrFichaTheme !== 'compact') return;
+      if (!button || !uiLifecycle.owns() || !isAllowed() || document.documentElement.dataset.hhrFichaTheme !== 'compact') return;
       event.preventDefault();
       event.stopPropagation();
       if (!event.isTrusted || button.matches(':disabled,[aria-disabled="true"]') || root.HhrEloisaMap.isNursingFicha(location)) return;
