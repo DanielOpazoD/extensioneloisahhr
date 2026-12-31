@@ -1,5 +1,8 @@
 export const extensionDirectory: string;
-export function packageRayenExtension(root: string): {
+export function packageRayenExtension(
+  root: string,
+  options?: { store?: boolean; stripKey?: boolean },
+): {
   zip: Uint8Array;
   fileName: string;
   version: string;

@@ -8,14 +8,36 @@ export const extensionDirectory = fileURLToPath(
   new URL("../extension/", import.meta.url),
 );
 
-/** Package runtime code plus explicitly declared assets, never arbitrary local files. */
-export function packageRayenExtension(root) {
-  const directory = path.join(root, "extension");
-  const manifest = JSON.parse(
-    fs.readFileSync(path.join(directory, "manifest.json"), "utf8"),
-  );
+const isStoreExcludedOrigin = pattern =>
+  /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\//.test(pattern) ||
+  pattern === "https://*.netlify.app/*";
+
+function prepareManifest(rawManifest, { store = false, stripKey = false } = {}) {
+  const manifest = structuredClone(rawManifest);
   // Derived metadata must never survive a source edit or change the input fingerprint.
   delete manifest.version_name;
+  if (!store) return manifest;
+  if (Array.isArray(manifest.host_permissions)) {
+    manifest.host_permissions = manifest.host_permissions.filter(p => !isStoreExcludedOrigin(p));
+  }
+  if (Array.isArray(manifest.content_scripts)) {
+    manifest.content_scripts = manifest.content_scripts.map(entry => (
+      Array.isArray(entry.matches)
+        ? { ...entry, matches: entry.matches.filter(p => !isStoreExcludedOrigin(p)) }
+        : entry
+    ));
+  }
+  if (stripKey) delete manifest.key;
+  return manifest;
+}
+
+/** Package runtime code plus explicitly declared assets, never arbitrary local files. */
+export function packageRayenExtension(root, options = {}) {
+  const directory = path.join(root, "extension");
+  const manifest = prepareManifest(
+    JSON.parse(fs.readFileSync(path.join(directory, "manifest.json"), "utf8")),
+    options,
+  );
   const files = new Set([
     "manifest.json",
     "vendor-lock.json",

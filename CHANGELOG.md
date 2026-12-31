@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.981
+
+- **Distribución y actualización automática sin copiar ZIPs para los PCs del hospital + empaquetado listo para Chrome Web Store (`DEC-215`; 0 permisos nuevos, 0-PHI, fail-closed):**
+  - **Actualizadores verificados cero-dependencias para Windows y macOS (`scripts/distribucion/actualizar-eloisa-hhr.ps1`, `Actualizar-Eloisa-HHR.cmd`, `actualizar-eloisa-hhr.sh`, `.github/workflows/release.yml`):** se publican automáticamente en cada release oficial; descargan `release.json` + `eloisa-hhr.zip`, verifican `sourceRepository`, huella `SHA-256`, `version_name`, rutas seguras del ZIP y estabilidad de `manifest.key`, preservan `_metadata/` y permiten registrar auto-actualización silenciosa al iniciar sesión (Scheduled Task en Windows / LaunchAgent en macOS, sin permisos de administrador ni Node/Git/`gh`).
+  - **Empaquetado limpio para Chrome Web Store *No listado* (`scripts/package-extension.mjs`, `scripts/build-store-package.mjs`, `package.json` → `npm run build:store`):** genera un ZIP limpio excluyendo orígenes de desarrollo (`localhost`, `127.0.0.1` y el comodín `*.netlify.app/*`) mientras mantiene todos los orígenes clínicos productivos y de pruebas nombrados.
+  - **Guía simplificada (`docs/instalacion/README.md`, `extension/installation.html`):** incorpora descarga directa de los actualizadores y la ruta institucional para Chrome Web Store o GPO/MDM.
+
 ## 0.48.980
 
 - **Pulido visual integral estilo flagship de Centro HHR y barra superior + sincronización en vivo del indicador de conexión (`DEC-214`; 0 permisos nuevos, 0-PHI, fail-closed):**
