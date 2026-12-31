@@ -314,4 +314,96 @@ describe('health tab events runtime (extension)', () => {
       vi.useRealTimers();
     }
   });
+
+  it('re-verifica el indicador al volver a la pestaña o recuperar red cuando estaba desconectado, sin sondear en OFF ni en cambio breve ya listo (DEC-214)', async () => {
+    vi.useFakeTimers();
+    const badgeModule = (
+      globalThis as unknown as {
+        HhrConnectionBadgeRuntime: {
+          create: (deps: Record<string, unknown>) => {
+            refreshOperationsConnectionBadge: (bar: unknown, force?: boolean, report?: unknown) => Promise<unknown>;
+            dispose: () => void;
+          };
+        };
+        HhrConnectionPresentation?: unknown;
+      }
+    ).HhrConnectionBadgeRuntime;
+    const prevPresentation = (globalThis as unknown as { HhrConnectionPresentation?: unknown }).HhrConnectionPresentation;
+    const renderBadgeReport = vi.fn((bar: { dataset: Record<string, string> }, report: { gestionCamas?: { status?: string } }) => {
+      bar.dataset.connectionState = report?.gestionCamas?.status === 'ready' ? 'ready' : 'degraded';
+      return report;
+    });
+    (globalThis as unknown as { HhrConnectionPresentation?: unknown }).HhrConnectionPresentation = {
+      renderBadgeReport,
+      renderBadgeUnavailable: vi.fn(() => null),
+    };
+    const visListeners: Array<() => void> = [];
+    const onlineListeners: Array<() => void> = [];
+    const fakeDoc = {
+      visibilityState: 'visible',
+      addEventListener: vi.fn((event: string, fn: () => void) => { if (event === 'visibilitychange') visListeners.push(fn); }),
+      removeEventListener: vi.fn(),
+    };
+    const fakeWin = {
+      addEventListener: vi.fn((event: string, fn: () => void) => { if (event === 'online') onlineListeners.push(fn); }),
+      removeEventListener: vi.fn(),
+    };
+    let clock = 10_000;
+    const sendMessage = vi.fn(async () => ({
+      fichaMedico: { status: 'ready' },
+      gestionCamas: { status: 'ready' },
+    }));
+    const bar = { isConnected: true, dataset: {} as Record<string, string>, __hhrRoot: { querySelector: () => ({}) } };
+    const badge = badgeModule.create({
+      runtimeMessages: { EXTENSION_HEALTH_REQUEST: 'RAYEN_EXTENSION_HEALTH_REQUEST' },
+      sendMessage,
+      connectionInitials: () => 'DO',
+      connectionTimeLabel: () => '09:00',
+      documentRef: fakeDoc,
+      windowRef: fakeWin,
+      now: () => clock,
+    });
+    try {
+      // Arranca en estado degradado (Gestión de Camas pendiente).
+      await badge.refreshOperationsConnectionBadge(bar, true, {
+        fichaMedico: { status: 'ready' },
+        gestionCamas: { status: 'missing' },
+      });
+      expect(bar.dataset.connectionState).toBe('degraded');
+      expect(sendMessage).not.toHaveBeenCalled();
+
+      // El usuario cambia a otra pestaña y vuelve 3 s después: re-verifica automáticamente y pasa a ready.
+      fakeDoc.visibilityState = 'hidden';
+      visListeners[0]?.();
+      clock += 3000;
+      fakeDoc.visibilityState = 'visible';
+      visListeners[0]?.();
+      await vi.advanceTimersByTimeAsync(260);
+      expect(sendMessage).toHaveBeenCalledTimes(1);
+      expect(bar.dataset.connectionState).toBe('ready');
+
+      // Ya estando ready, un cambio breve (< 15 s) no genera ningún IPC extra.
+      fakeDoc.visibilityState = 'hidden';
+      visListeners[0]?.();
+      clock += 4000;
+      fakeDoc.visibilityState = 'visible';
+      visListeners[0]?.();
+      await vi.advanceTimersByTimeAsync(260);
+      expect(sendMessage).toHaveBeenCalledTimes(1);
+
+      // En standby OFF no dispara re-sondeos automáticos en segundo plano.
+      bar.dataset.connectionState = 'degraded';
+      bar.dataset.hhrOpsStandby = 'off';
+      clock += 5000;
+      onlineListeners[0]?.();
+      await vi.advanceTimersByTimeAsync(260);
+      expect(sendMessage).toHaveBeenCalledTimes(1);
+    } finally {
+      badge.dispose();
+      expect(fakeDoc.removeEventListener).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
+      expect(fakeWin.removeEventListener).toHaveBeenCalledWith('online', expect.any(Function));
+      (globalThis as unknown as { HhrConnectionPresentation?: unknown }).HhrConnectionPresentation = prevPresentation;
+      vi.useRealTimers();
+    }
+  });
 });

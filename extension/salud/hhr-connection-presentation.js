@@ -63,6 +63,10 @@
     const state = ficha.status !== 'ready'
       ? 'is-offline'
       : camas.status === 'ready' ? 'is-ready' : 'is-degraded';
+    const tone = state.slice(3);
+    if (bar.dataset) bar.dataset.connectionState = tone;
+    const modal = bar.ownerDocument?.getElementById?.('hhr-prescription-print-modal');
+    if (modal) modal.dataset.connectionState = tone;
     button.classList.remove('is-ready', 'is-degraded', 'is-offline');
     button.classList.add(state);
     button.querySelector('.hhr-ops-avatar').textContent = connectionInitials(fullName);
@@ -106,6 +110,9 @@
     const part = selector => bar.__hhrRoot?.querySelector(selector);
     const button = part('.hhr-ops-session');
     if (!button) return null;
+    if (bar.dataset) bar.dataset.connectionState = 'offline';
+    const modal = bar.ownerDocument?.getElementById?.('hhr-prescription-print-modal');
+    if (modal) modal.dataset.connectionState = 'offline';
     button.classList.remove('is-ready', 'is-degraded');
     button.classList.add('is-offline');
     const appBarSlot = bar.dataset.hhrOpsSlot === 'appbar';

@@ -44,6 +44,10 @@ html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-own
   --hhr-ficha-flag:#b5793f;
   /* The flag of the handoff: a blue of the same weight as the amber of the alerts. */
   --hhr-ficha-handoff-flag:#4f7aa6;
+  /* Clinical laboratory tube cap colours for pre-attentive scanning. */
+  --hhr-ficha-tube-yellow:#ca8a04;
+  --hhr-ficha-tube-purple:#7c3aed;
+  --hhr-ficha-tube-blue:#0284c7;
   /* A tooltip, Eloísa's own and the ones of Centro HHR: one dark surface and its light ink (13:1). */
   --hhr-ficha-tip:#17322d;
   --hhr-ficha-tip-ink:#f6faf8;

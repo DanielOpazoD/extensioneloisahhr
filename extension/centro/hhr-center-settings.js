@@ -125,6 +125,7 @@
         <div class="hhr-settings-list hhr-settings-grid">
           <section class="hhr-settings-card hhr-settings-card-wide" aria-labelledby="hhr-set-card-ficha">
             <h3 class="hhr-settings-card-title" id="hhr-set-card-ficha">Ficha clínica</h3>
+            <div class="hhr-settings-group">
             <div class="hhr-setting-row"><label for="hhr-setting-ficha-theme">Vista de la ficha clínica</label>
               <select id="hhr-setting-ficha-theme" class="hhr-center-select" disabled></select></div>
             <small class="hhr-setting-status" role="status" data-ficha-theme-status></small>
@@ -148,9 +149,11 @@
               </span>
             </div>
             <small class="hhr-setting-status" role="status" data-care-usage-status></small>
+            </div>
           </section>
           <section class="hhr-settings-card" aria-labelledby="hhr-set-card-modules">
             <h3 class="hhr-settings-card-title" id="hhr-set-card-modules">Módulos clínicos</h3>
+            <div class="hhr-settings-group">
             <div class="hhr-setting-row hhr-setting-toggle">
               <div class="hhr-setting-copy">
                 <label for="hhr-setting-handoff">Entrega de turno en Gestión de cuidados</label>
@@ -178,9 +181,11 @@
               </small>
             </div>
             <div class="hhr-admin-drift" data-admin-drift role="status" hidden></div>
+            </div>
           </section>
           <section class="hhr-settings-card" aria-labelledby="hhr-set-card-window">
             <h3 class="hhr-settings-card-title" id="hhr-set-card-window">Ventana y barra HHR</h3>
+            <div class="hhr-settings-group">
             <div class="hhr-setting-row hhr-setting-toggle">
               <div class="hhr-setting-copy">
                 <label for="hhr-setting-collapsed">Contraer barra a HHR</label>
@@ -198,6 +203,7 @@
                 <div><dt><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd></dt><dd>Documentos y recetas</dd></div>
                 <div><dt><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd></dt><dd>Mis recordatorios del turno</dd></div>
               </dl>
+            </div>
             </div>
           </section>
         </div>

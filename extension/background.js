@@ -253,6 +253,7 @@ const readExtensionHealthUncached = async (targets = {}) => {
     hhr,
   };
   healthRelaySelfRepair.schedule(report);
+  healthHeartbeat?.notifyIfChanged?.(report);
   return report;
 };
 const { healthReportCache, handleExtensionHealth } = self.HhrHealthRequestRuntime.create({ readHealth: readExtensionHealthUncached, ttlMs: 3000 });

@@ -549,6 +549,7 @@
             row.classList.toggle('is-checked', Boolean(row.querySelector('input')?.checked));
           });
           const count = selectedCheckboxes().length;
+          clearSelection.hidden = count === 0;
           selectedText.textContent =
             count === 1 ? '1 paciente seleccionado' : count + ' pacientes seleccionados';
           submit.disabled = count === 0;

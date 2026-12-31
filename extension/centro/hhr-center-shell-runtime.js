@@ -71,10 +71,11 @@
           icon: '<circle cx="12" cy="12" r="3"/><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/>',
         },
       ].filter(item => isCenterModuleAllowed(item.key));
+      const dot = '<i class="hhr-nav-status-dot" aria-hidden="true"></i>';
       const navButton = item => `
         <button class="hhr-center-nav-button${item.session ? ' hhr-center-nav-session' : ''}" type="button" data-module="${item.key}"
           title="${item.title}" aria-label="${item.title}" ${item.key === activeModule ? 'aria-current="page"' : ''}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">${item.icon}</svg><span>${item.label}</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true">${item.icon}</svg><span>${item.label}</span>${item.session ? dot : ''}
         </button>
       `;
       const settingsMarkup = isAdminSession() ? navButton({
@@ -213,6 +214,8 @@
         });
       }
       if (isNew) root.dataset.encounterId = /^\d+$/.test(String(encId || '')) ? String(encId) : '';
+      const barState = document.getElementById('hhr-clinical-operations-bar')?.dataset?.connectionState;
+      if (barState) root.dataset.connectionState = barState;
       root.dataset.activeModule = activeModule;
       if (typeof onCenterModuleChange === 'function') onCenterModuleChange(activeModule);
       root.innerHTML = centerShellMarkup(activeModule, encId);

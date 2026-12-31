@@ -428,9 +428,15 @@
               <div class="hhr-labreq-column">
                 ${column.map(id => {
                   const category = categories.find(candidate => candidate.id === id);
+                  const tubeTone = /lila/i.test(category.tube || '') ? 'purple'
+                    : /celeste/i.test(category.tube || '') ? 'blue'
+                      : /amarillo|rojo/i.test(category.tube || '') ? 'yellow' : '';
+                  const tubeTag = category.tube
+                    ? `<small${tubeTone ? ' data-tube="' + tubeTone + '"' : ''}>${category.tube}</small>`
+                    : '';
                   return `
                     <section class="hhr-labreq-section">
-                      <header>${category.name}${category.tube ? `<small>${category.tube}</small>` : ''}</header>
+                      <header>${category.name}${tubeTag}</header>
                       ${category.exams.map(exam => `
                         <label class="hhr-labreq-exam"><input type="checkbox" data-key="${category.id}|${exam.replace(/"/g, '&quot;')}">${exam}</label>
                       `).join('')}
@@ -475,6 +481,9 @@
         main.querySelectorAll('.hhr-labreq-chip').forEach(chip => {
           const input = chip.querySelector('input[type="radio"],input[type="checkbox"]');
           if (input) chip.classList.toggle('is-checked', input.checked);
+        });
+        main.querySelectorAll('.hhr-labreq-exam').forEach(item => {
+          item.classList.toggle('is-checked', Boolean(item.querySelector('input')?.checked));
         });
         printButton.disabled = !printablePatient();
       };

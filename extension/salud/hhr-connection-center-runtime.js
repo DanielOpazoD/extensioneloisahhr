@@ -103,6 +103,7 @@
       if (root.__hhrConnectionDispose === controller.dispose) {
         delete root.__hhrConnectionDispose;
       }
+      delete root.__hhrConnectionSync;
       if (invalidateBadgeCache) invalidateBadge();
     };
 
@@ -299,6 +300,9 @@
       controller.dispose = () => disposePanel(root);
       panelControllers.set(root, controller);
       root.__hhrConnectionDispose = controller.dispose;
+      root.__hhrConnectionSync = report => {
+        if (isPanelCurrent(controller, controller.epoch) && report) void load({ report });
+      };
 
       const hero = main.querySelector('.hhr-connection-capabilities');
       const detailsBox = main.querySelector('.hhr-connection-details');

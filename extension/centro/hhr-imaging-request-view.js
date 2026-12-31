@@ -63,14 +63,29 @@
         </div>
       `;
   const reports = () => `
-    <div class="hhr-labreq-patient-source hhr-census-anchor">
-      <strong>Paciente</strong>
-      ${globalThis.HhrLabRequestPatient.pickerButtonHtml()}
-      ${globalThis.HhrLabRequestPatient.routeNoticeHtml}
-    </div>
-    <div class="hhr-imaging-reports">
-      <a class="hhr-center-action hhr-center-action-primary" href="${globalThis.HhrFavoriteLinks.mmradUrl}"
-        target="_blank" rel="noopener noreferrer">Abrir MMRAD <span aria-hidden="true">↗</span></a>
+    <div class="hhr-imaging-reports-card">
+      <div class="hhr-imaging-reports-head">
+        <span class="hhr-imaging-reports-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/>
+            <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/>
+          </svg>
+        </span>
+        <div>
+          <strong>Informes radiológicos · MMRAD</strong>
+          <p>Selecciona un paciente del censo y abre el visor de informes en una pestaña segura.</p>
+        </div>
+      </div>
+      <div class="hhr-imaging-reports-row">
+        <div class="hhr-labreq-patient-source hhr-census-anchor">
+          <strong>Paciente</strong>
+          ${globalThis.HhrLabRequestPatient.pickerButtonHtml()}
+          ${globalThis.HhrLabRequestPatient.routeNoticeHtml}
+        </div>
+        <div class="hhr-imaging-reports">
+          <a class="hhr-center-action hhr-center-action-primary" href="${globalThis.HhrFavoriteLinks.mmradUrl}"
+            target="_blank" rel="noopener noreferrer">Abrir MMRAD <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
     </div>`;
   const bindSheet = (main, patient, onEdit) => {
     const stage = main.querySelector('.hhr-imaging-stage');

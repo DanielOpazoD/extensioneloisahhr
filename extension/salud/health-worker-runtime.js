@@ -343,6 +343,13 @@
     let standbyState = null;
     let alarmActive = null;
     let pendingRecreate = false;
+    let lastPushedSignature = '';
+    let readingForPush = false;
+    const signatureOf = report => [
+      report?.fichaMedico?.status || '', report?.fichaMedico?.reason || '',
+      report?.gestionCamas?.status || '', report?.gestionCamas?.reason || '',
+      report?.hhr?.status || '', report?.hhr?.reason || '',
+    ].join('|');
     const nextPublicationSequence = root.HhrHealthPushOrderingRuntime
       .createAllocator(chromeApi.storage && chromeApi.storage.session);
 
@@ -474,12 +481,17 @@
       if (!publicationSequence) return { pushed: 0 };
       if (generation !== pushGeneration) return { pushed: 0 };
       try {
-        report ||= await readHealth();
+        if (!report) {
+          readingForPush = true;
+          try { report = await readHealth(); }
+          finally { readingForPush = false; }
+        }
       } catch (error) {
         log('[HHR] El latido no pudo leer el estado de la extensión:', error);
         return { pushed: 0 };
       }
       if (generation !== pushGeneration) return { pushed: 0 };
+      lastPushedSignature = signatureOf(report);
       let pushed = 0;
       await Promise.all(
         targetTabs.map(async tab => {
@@ -545,7 +557,17 @@
         throw error;
       });
 
-    return { start, pushNow, pushAfter };
+    /** Emite un push inmediato sin re-sondear cuando otra lectura detecta un cambio real de estado. */
+    const notifyIfChanged = (report, reason = 'health-changed') => {
+      if (!report || readingForPush) return false;
+      const signature = signatureOf(report);
+      if (signature === lastPushedSignature) return false;
+      lastPushedSignature = signature;
+      void pushNow(reason, report);
+      return true;
+    };
+
+    return { start, pushNow, pushAfter, notifyIfChanged };
   };
 
   root.HhrHealthHeartbeatRuntime = Object.freeze({ create: createHeartbeat, HEALTH_PUSH_MESSAGE_TYPE });

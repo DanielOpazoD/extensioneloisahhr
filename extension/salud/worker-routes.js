@@ -103,7 +103,7 @@
         hb.pushAfter(() => { ctx.recentBedsSlot.clear(); return ctx.handleDisconnectGestionCamas(); }, 'gc-disconnected'),
         'No se pudo olvidar la conexión de Gestión de Camas.'
       ),
-      [M.HHR_SESSION_CHANGED]: runtimeRoute(async (_message, sender) => {
+      [M.HHR_SESSION_CHANGED]: runtimeRoute(hb.pushAfter(async (_message, sender) => {
         ctx.invalidateFetchInfoCache?.();
         ctx.clearClaimsCache?.();
         ctx.clearPatientContextCaches?.();
@@ -115,7 +115,7 @@
           await ctx.pabellonAuth?.revoke?.();
           ctx.pabellonClient?.clearCaches?.();
         }
-      }, ''),
+      }, 'hhr-session-changed'), ''),
 
       // --- Census sync, Gestão de Camas & discharge reports ---
       [M.SNAPSHOT_REQUEST]: runtimeRoute(
