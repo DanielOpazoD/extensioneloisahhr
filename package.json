@@ -1,6 +1,6 @@
 {
   "name": "@hhr/eloisa-extension",
-  "version": "0.48.980",
+  "version": "0.48.981",
   "private": true,
   "type": "module",
   "description": "Extensión Eloísa HHR: código, pruebas y releases independientes.",
@@ -39,6 +39,7 @@
     "test:runtime": "node scripts/smoke-rayen-extension-runtime.mjs && node scripts/smoke-exalab-connect-runtime.mjs",
     "test:dau": "node scripts/smoke-urgency-dau-login.mjs",
     "build": "node scripts/build-release.mjs",
+    "build:store": "node scripts/build-store-package.mjs",
     "base:update": "git fetch origin main && git rebase origin/main",
     "version:next": "node scripts/next-version.mjs",
     "prepare:publication": "npm run base:update && npm run version:next"

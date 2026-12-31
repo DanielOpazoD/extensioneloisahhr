@@ -63,4 +63,11 @@ jobs:
           current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
           test "$current" = "$GITHUB_SHA" || { echo "main avanzó; vuelve a ejecutar la publicación."; exit 1; }
           cp "dist/${asset}" dist/eloisa-hhr.zip
-          gh release create "v${version}" "dist/${asset}" dist/eloisa-hhr.zip dist/release.json --target "$GITHUB_SHA" --title "Puente Eloísa HHR ${version}" --notes-file dist/NOTES.md
+          gh release create "v${version}" \
+            "dist/${asset}" \
+            dist/eloisa-hhr.zip \
+            dist/release.json \
+            scripts/distribucion/actualizar-eloisa-hhr.ps1 \
+            scripts/distribucion/Actualizar-Eloisa-HHR.cmd \
+            scripts/distribucion/actualizar-eloisa-hhr.sh \
+            --target "$GITHUB_SHA" --title "Puente Eloísa HHR ${version}" --notes-file dist/NOTES.md
