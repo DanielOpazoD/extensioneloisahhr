@@ -341,11 +341,11 @@
       }
       #hhr-prescription-print-modal .hhr-imaging-edit { flex: none; margin-left: auto; }
       #hhr-prescription-print-modal .hhr-imaging-controls {
-        position: sticky; top: 0; z-index: 4; display: grid; align-items: center; gap: 4px 8px;
+        position: sticky; top: 0; z-index: 4; display: grid; align-items: center; gap: 4px 6px;
         grid-template-columns: auto minmax(0,1fr) auto; padding: 3px 0 4px;
         border-bottom: 1px solid var(--hhr-ficha-line-soft, #e1e9e6); background: var(--hhr-surface);
       }
-      #hhr-prescription-print-modal .hhr-imaging-document-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+      #hhr-prescription-print-modal .hhr-imaging-document-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
       #hhr-prescription-print-modal .hhr-imaging-fit {
         display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--hhr-ficha-line-soft, #e1e9e6);
         border-radius: var(--hhr-radius-sm); background: var(--hhr-ficha-band, #f2f6f4);
@@ -379,7 +379,7 @@
       }
       #hhr-prescription-print-modal .hhr-imaging-controls .hhr-imaging-physician { width: 100%; min-width: 0; box-sizing: border-box; }
       #hhr-prescription-print-modal .hhr-imaging-tools { display: flex; align-items: center; gap: 3px; }
-      #hhr-prescription-print-modal .hhr-imaging-tools button { padding-inline: 7px; }
+      #hhr-prescription-print-modal .hhr-imaging-tools button { padding-inline: 6px; }
       #hhr-prescription-print-modal[data-active-module="imaging"] .hhr-labreq-manual-fields label { gap: 2px; }
       #hhr-prescription-print-modal[data-active-module="imaging"] .hhr-labreq-manual-fields input { height: 28px; box-sizing: border-box; }
       #hhr-prescription-print-modal .hhr-imaging-tool.is-active {
