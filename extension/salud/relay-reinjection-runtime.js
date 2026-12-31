@@ -28,6 +28,7 @@
       main: Object.freeze([
         'contratos/shared-text-dom.js',
         'contratos/eloisa-map-main.js',
+        'contratos/eloisa-feature-policy-main.js',
         'fichamedico/fichamedico-session-dom-helpers.js',
         'fichamedico/fichamedico-treating-physician-dom.js',
         'contratos/clinical-read-error-contract.js',
@@ -41,6 +42,7 @@
       isolated: Object.freeze([
         'contratos/message-contract.js',
         'contratos/eloisa-map.js',
+        'contratos/eloisa-feature-policy.js',
         'salud/bridge-generation.js',
         'contenido/content-fichamedico.js',
         'ficha/hhr-ficha-themes.js',

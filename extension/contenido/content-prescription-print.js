@@ -40,6 +40,14 @@
     const events = new AbortController();
     const { signal } = events;
     let fichaTheme = globalThis.HhrFichaThemes?.cached?.() || null;
+    const isMod = key => (fichaTheme === 'off' ? false : globalThis.HhrFichaPolicy ? globalThis.HhrFichaPolicy.enabled(key) : true);
+    const isBarMod = key => (globalThis.HhrFichaPolicy ? globalThis.HhrFichaPolicy.enabled(key, { allowInOff: true }) : true);
+    const isBundleAllowedByPolicy = name => {
+      const mod = globalThis.HhrEloisaFeaturePolicy?.bundleModuleFor?.(name);
+      if (!mod) return true;
+      if (name === 'ficha-reference') return isMod('chart') || isMod('evolution') || isMod('treatment');
+      return isMod(mod);
+    };
     const speedTiming = globalThis.HhrPrescriptionContentRuntime.createLazySpeedTiming(() => globalThis.HhrEloisaSpeed.watch());
     const sendMessage = globalThis.HhrPrescriptionContentRuntime.createSendMessage({
       runtimeMessages, chromeApi: chrome, windowRef: window,
@@ -196,20 +204,25 @@
       isStandby:() => fichaTheme === 'off',
       refresh:() => scheduleEnsureButton(),
     });
-    const ensureMenuActionsBundle = () => (globalThis.HhrDischargeActionsRuntime && globalThis.HhrMedicationActionsRuntime
-      ? Promise.resolve(true)
-      : loadDeferredRoute('menu-actions', () => Boolean(globalThis.HhrDischargeActionsRuntime && globalThis.HhrMedicationActionsRuntime)));
-    const ensureCareExecutionBundle = () => (careExecution || globalThis.HhrCareExecution
-      ? Promise.resolve(careExecution ||= globalThis.HhrCareExecution?.create?.() || null)
-      : loadDeferredRoute('care-execution', () => (careExecution ||= globalThis.HhrCareExecution?.create?.() || null)));
-    const ensureFichaView = () => (fichaTheme === 'off'
+    const ensureMenuActionsBundle = () => (!isMod('documents')
+      ? Promise.resolve(false)
+      : globalThis.HhrDischargeActionsRuntime && globalThis.HhrMedicationActionsRuntime
+        ? Promise.resolve(true)
+        : loadDeferredRoute('menu-actions', () => isMod('documents') &&
+          Boolean(globalThis.HhrDischargeActionsRuntime && globalThis.HhrMedicationActionsRuntime)));
+    const ensureCareExecutionBundle = () => (!isMod('treatment')
+      ? Promise.resolve(null)
+      : careExecution || globalThis.HhrCareExecution
+        ? Promise.resolve(careExecution ||= globalThis.HhrCareExecution?.create?.() || null)
+        : loadDeferredRoute('care-execution', () => (isMod('treatment') ? (careExecution ||= globalThis.HhrCareExecution?.create?.() || null) : null)));
+    const ensureFichaView = () => (fichaTheme === 'off' || !isMod('chart')
       ? Promise.resolve(null)
       : fichaView || initFichaView()
         ? Promise.resolve(fichaView)
-        : loadDeferredRoute('ficha-view', () => (fichaTheme === 'off' ? null : initFichaView())));
+        : loadDeferredRoute('ficha-view', () => (fichaTheme === 'off' || !isMod('chart') ? null : initFichaView())));
     const ensureTabBundle = name => {
       const bundle = centerBundleContract.getBundle(name);
-      if (!bundle || !fichaView || fichaTheme === 'off') return Promise.resolve(false);
+      if (!bundle || !fichaView || fichaTheme === 'off' || !isBundleAllowedByPolicy(name)) return Promise.resolve(false);
       if (bundle.isLoaded(globalThis)) { if (name === 'ficha-history') ensureHistoryNavigation(); return Promise.resolve(true); }
       return loadDeferredRoute(name, () => {
         if (name === 'ficha-history') ensureHistoryNavigation();
@@ -235,17 +248,17 @@
       return false;
     };
     const ensureWorklistBundle = () => {
-      if (fichaTheme === 'off') return Promise.resolve(null);
+      if (fichaTheme === 'off' || !isMod('worklists')) return Promise.resolve(null);
       if (worklistPresentation) return Promise.resolve(worklistPresentation);
       if (globalThis.HhrNativeWorklistPresentation) return Promise.resolve(worklistPresentation = createWorklistPresentation());
       return loadDeferredRoute('worklist', () => {
-        if (fichaTheme === 'off' || !globalThis.HhrNativeWorklistPresentation) return null;
+        if (fichaTheme === 'off' || !isMod('worklists') || !globalThis.HhrNativeWorklistPresentation) return null;
         worklistPresentation ||= createWorklistPresentation();
         if (document.body) flushWorklist(window.location.pathname);
         return worklistPresentation;
       });
     };
-    initFichaView();
+    if (isMod('chart')) initFichaView();
 
     // Lazy Centro HHR initialization: ~310 KB of modal workflows + 64 KB CSS stay unloaded until first click.
     let centerBundle = null;
@@ -276,6 +289,7 @@
         operationsBarRuntime,
         renderConnectionCenter,
         getFichaTheme: () => fichaTheme,
+        isBarModuleEnabled: isBarMod,
         speedTiming,
         clearActiveOperationsModule,
         setActiveOperationsModule,
@@ -312,6 +326,8 @@
       isWorklistPath: pathname => globalThis.HhrEloisaMap.isWorklist(pathname),
       isLabAvailable: () => Boolean(globalThis.HhrLabViewer || runtimeMessages.LOAD_CENTER_BUNDLE),
       isHeaderReplacementEnabled: () => fichaTheme !== 'off',
+      isModuleEnabled: isMod,
+      isBarModuleEnabled: isBarMod,
       fichaThemes: globalThis.HhrFichaThemes,
       isOriginalMode: () => fichaTheme === 'off',
       canToggleView,
@@ -336,7 +352,7 @@
     }) : null;
     const leftDrawerLists = globalThis.HhrEloisaMap.select.leftDrawer.split(',')
       .map(s => document.getElementsByClassName(s.trim().slice(1)));
-    const needsWorklist = pathname => !worklistPresentation && fichaTheme !== 'off' &&
+    const needsWorklist = pathname => !worklistPresentation && fichaTheme !== 'off' && isMod('worklists') &&
       (globalThis.HhrEloisaMap.isWorklist(pathname) || leftDrawerLists.some(list => list.length > 0));
     const present = () => globalThis.HhrExtensionCost.page.measure(presentView);
     const presentView = () => {
@@ -355,32 +371,34 @@
         }
       }
       const encId = helper.resolveEncounterId(window.location.href);
-      if (encId && !fichaView && fichaTheme !== 'off') void ensureFichaView();
-      if (fichaView || !encId) uiLifecycle.takeFicha();
+      const chartOn = isMod('chart');
+      if (encId && !fichaView && fichaTheme !== 'off' && chartOn) void ensureFichaView();
+      if (fichaView || !encId || !chartOn) uiLifecycle.takeFicha();
       if (fichaView) {
-        if (fichaTheme !== 'off') {
+        if (fichaTheme !== 'off' && chartOn) {
           if (window.location.hash.startsWith('#hhr-ultima-publicacion')) void ensureTabBundle('ficha-history');
           const activeTab = document.querySelector(globalThis.HhrEloisaMap.select.chartTab + '[aria-selected="true"]') ||
             [...document.querySelectorAll('[role="tab"][aria-selected="true"]')].find(tabBundleFor);
           const tabBundle = tabBundleFor(activeTab);
           if (tabBundle) void ensureTabBundle(tabBundle);
-          if (encId && !globalThis.HhrExamRequestPrint) {
+          if (encId && isMod('exams') && !globalThis.HhrExamRequestPrint) {
             const examSection = document.getElementById('diagnosisTestEntrySection');
             if (examSection && examSection.querySelectorAll('tbody tr').length >= 2) void ensureTabBundle('exam-request-print');
           }
         }
-        fichaView.evolutions.refresh(encId, fichaTheme, page, prepareColumns => {
-          if (fichaTheme !== null) fichaView.nativePresentation.refresh(encId, fichaTheme, prepareColumns);
+        const effectiveChartTheme = chartOn ? fichaTheme : 'off';
+        fichaView.evolutions.refresh(encId, effectiveChartTheme, page, prepareColumns => {
+          if (fichaTheme !== null) fichaView.nativePresentation.refresh(encId, effectiveChartTheme, prepareColumns);
         });
-        if (fichaTheme !== 'off') (fichaView.historyNavigation || ensureHistoryNavigation())?.refresh(encId);
-        fichaView.patientSwitcher?.refresh(encId, fichaTheme === 'compact' && Boolean(encId));
+        if (fichaTheme !== 'off' && chartOn) (fichaView.historyNavigation || ensureHistoryNavigation())?.refresh(encId);
+        fichaView.patientSwitcher?.refresh(encId, chartOn && fichaTheme === 'compact' && Boolean(encId));
       }
       if (needsWorklist(window.location.pathname)) void ensureWorklistBundle();
       const pendingBatch = worklistQueue.takePending(window.location.pathname);
       worklistPresentation?.refresh(window.location.pathname, resized ? undefined : pendingBatch);
       const onCareExecution = globalThis.HhrEloisaMap.dashboardView(window.location.pathname) === 'care-execution';
-      if (onCareExecution && fichaTheme === 'compact' && !careExecution) void ensureCareExecutionBundle();
-      careExecution?.refresh(page, { pathname: window.location.pathname, compact: fichaTheme === 'compact' });
+      if (onCareExecution && fichaTheme === 'compact' && isMod('treatment') && !careExecution) void ensureCareExecutionBundle();
+      careExecution?.refresh(page, { pathname: window.location.pathname, compact: fichaTheme === 'compact' && isMod('treatment') });
       resized = false;
     };
     const schedulePresentation = () => {
@@ -424,7 +442,7 @@
       const hasOpenMenu = Boolean(document.querySelector('[role="menu"],.MuiMenu-list,[class*="MuiMenu-paper"],[class*="MuiPopover-paper"]'));
       if (stale) present();
       ensureOperationsBar(encId);
-      if (hasOpenMenu) {
+      if (hasOpenMenu && isMod('documents')) {
         if (!globalThis.HhrDischargeActionsRuntime || !globalThis.HhrMedicationActionsRuntime) {
           void ensureMenuActionsBundle();
         } else {
@@ -537,7 +555,7 @@
     });
     const remindersProxy = globalThis.HhrPrescriptionContentRuntime.createLazyRemindersProxy({
       chromeApi: chrome, isOwned: () => active && uiLifecycle.owns(),
-      isStandby: () => fichaTheme === 'off',
+      isStandby: () => fichaTheme === 'off' || !isMod('nursing'),
       loadBundle: () => sendMessage({ type: runtimeMessages.LOAD_CENTER_BUNDLE, bundle: 'reminders' }),
     });
     const syncWatchMode = standby => {
@@ -577,7 +595,9 @@
       globalThis.HhrPrescriptionContentRuntime.bindWorklistInteractions({
         signal: modeSignal, uiLifecycle, sendMessage, runtimeMessages, sharedUtils, showPageNotice, isActive: () => active,
       });
-      globalThis.HhrPrescriptionContentRuntime.bindChartPrinter({ signal: modeSignal, uiLifecycle, openCenterModule });
+      globalThis.HhrPrescriptionContentRuntime.bindChartPrinter({
+        signal: modeSignal, uiLifecycle, openCenterModule, isAllowed: () => isMod('documents'),
+      });
       watchText = uiLifecycle.watchFicha({
         hub: globalThis.HhrDomObserverHub, signal: modeSignal, refresh: scheduleEnsureButton,
         resize: () => { resized = true; scheduleEnsureButton(); },
@@ -643,6 +663,21 @@
       globalThis.HhrPrescriptionContentRuntime.syncSettingsModalTheme(MODAL_ID, theme);
       scheduleEnsureButton();
     });
+    const stopPolicy = globalThis.HhrFichaPolicy?.observe?.(() => {
+      if (!active || !uiLifecycle.owns()) return;
+      if (!isMod('worklists')) { worklistPresentation?.dispose(); worklistPresentation = null; }
+      if (!isMod('chart')) { fichaView?.patientSwitcher?.clear?.(); fichaView?.historyNavigation?.dispose?.(); }
+      if (!isMod('treatment')) { careExecution?.clear?.(); globalThis.HhrFichaPrescriptionDialog?.clearAll?.(); }
+      if (!isMod('exams')) globalThis.HhrExamRequestPrint?.dispose?.();
+      if (!isMod('documents')) disposeMenuActions();
+      if (!isMod('nursing')) remindersProxy.stopBackground();
+      else if (fichaTheme !== 'off') remindersProxy.armBackground();
+      globalThis.HhrFichaLoadingStage?.live?.syncDashboard?.(fichaTheme);
+      const bar = document.getElementById(OPERATIONS_BAR_ID);
+      if (bar) operationsBarRuntime.syncPolicyVisibility?.(bar);
+      stale = true;
+      scheduleEnsureButton();
+    }) || null;
 
     const dispose = ({ superseded = false } = {}) => {
       const modal = superseded ? null : document.getElementById(MODAL_ID);
@@ -661,7 +696,7 @@
         () => events.abort(), () => window.clearTimeout(scheduled),
         () => chrome.runtime.onMessage?.removeListener?.(onRuntimeMessage),
         adapters.disposeConnectionCenter, () => connectionBadgeRuntime.dispose(), driftWatch.stop,
-        stopTheme,
+        stopTheme, () => stopPolicy?.(),
         () => globalThis.HhrFichaExperienceLifecycle?.setActive(false),
         () => globalThis.HhrNursingHandoffPreference?.setActive?.(false, { keepMarks: superseded }),
         () => fichaView?.evolutions.dispose(superseded),
@@ -699,6 +734,9 @@
       return needsWorklist(window.location.pathname);
     };
     if (!isAuthRoute()) {
+      if (fichaTheme !== 'off') {
+        try { window.postMessage({ type: 'HHR_CLINICAL_ROLE_QUERY' }, window.location.origin); } catch {}
+      }
       if (fichaTheme === 'off') {
         if (previousBar && document.body) ensureOperationsBar(currentRouteEncounterId(), previousBar);
         standbyBar.sync();

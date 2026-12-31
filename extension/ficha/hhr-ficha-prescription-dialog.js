@@ -30,7 +30,8 @@
   const { select, words, episodeOf } = globalThis.HhrEloisaMap;
   const marks = globalThis.HhrFichaMarks.owner('prescription-dialog');
   const plain = globalThis.HhrSharedUtils.plain;
-  const compact = () => document.documentElement.dataset.hhrFichaTheme === 'compact';
+  const compact = () => document.documentElement.dataset.hhrFichaTheme === 'compact' &&
+    globalThis.HhrEloisaFeaturePolicy?.isModuleEnabledInPage('treatment') !== false;
   const visible = el => Boolean(el && el.isConnected && !el.closest(FOREIGN) && (!el.getClientRects || el.getClientRects().length));
   const isMenuVisible = el => {
     if (!el || !el.isConnected || el.closest(FOREIGN)) return false;

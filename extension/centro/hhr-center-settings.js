@@ -35,6 +35,40 @@
     }).catch(() => {});
   };
 
+  const showPolicyStatus = container => {
+    const policyApi = globalThis.HhrEloisaFeaturePolicy;
+    if (!container || !policyApi) { if (container) container.hidden = true; return; }
+    const metaEl = container.querySelector('[data-policy-meta]');
+    const chipsEl = container.querySelector('[data-policy-chips]');
+    const paint = data => {
+      if (!container.isConnected) return;
+      const eff = data?.effective || globalThis.HhrFichaPolicy?.get?.();
+      if (!eff) { metaEl.textContent = 'Política estándar activa.'; return; }
+      const roleLabel = policyApi.ROLE_LABELS[eff.role] || 'Otro / sin rol';
+      const revLabel = eff.revision > 0 ? 'Política rev. ' + eff.revision : 'Política estándar';
+      const modeLabel = eff.isOff
+        ? ' · OFF activo (solo sincronización y barra)'
+        : eff.adminPilot
+          ? ' · Modo piloto admin'
+          : '';
+      metaEl.textContent = revLabel + ' · Rol: ' + roleLabel + modeLabel;
+      chipsEl.textContent = '';
+      for (const key of policyApi.MODULE_KEYS) {
+        const chip = document.createElement('span');
+        const active = eff.modules[key] === true;
+        chip.className = 'hhr-policy-chip' + (active ? ' is-on' : ' is-off');
+        chip.textContent = (active ? '✓ ' : '— ') + policyApi.MODULE_LABELS[key];
+        chipsEl.append(chip);
+      }
+    };
+    paint(null);
+    const type = globalThis.HhrRayenMessageContract?.types?.EXTENSION_POLICY_STATUS;
+    if (!type || !globalThis.chrome?.runtime?.id) return;
+    try {
+      Promise.resolve(chrome.runtime.sendMessage({ type })).then(res => { if (res?.ok) paint(res); }).catch(() => {});
+    } catch (_error) { /* Ignore invalidated context. */ }
+  };
+
   const render = ({ root, operationsBar, speedTiming }) => {
     const preferences = globalThis.HhrCenterPreferences;
     const main = root.querySelector('.hhr-center-main');
@@ -98,6 +132,14 @@
                 aria-describedby="hhr-setting-checklist-hint" disabled>
             </div>
             <small class="hhr-setting-status" role="status" data-checklist-status></small>
+            <div class="hhr-policy-box" data-policy-card>
+              <span class="hhr-policy-heading">Política del hospital (solo lectura)</span>
+              <p class="hhr-policy-meta" role="status" data-policy-meta>Consultando política…</p>
+              <div class="hhr-policy-chips" data-policy-chips></div>
+              <small class="hhr-setting-hint">
+                Configurada únicamente por administración en HHR Hospitalizados. El botón ON/OFF siempre mantiene prioridad.
+              </small>
+            </div>
           </section>
           <section class="hhr-settings-card" aria-labelledby="hhr-set-card-window">
             <h3 class="hhr-settings-card-title" id="hhr-set-card-window">Ventana y barra HHR</h3>
@@ -158,6 +200,7 @@
     });
     main.querySelector('.hhr-settings-list').append(globalThis.HhrFavoriteLinks.create());
     showRelease(main.querySelector('[data-release-status]'), main.querySelector('[data-release-bar]'));
+    showPolicyStatus(main.querySelector('[data-policy-card]'));
     const theme = main.querySelector('#hhr-setting-ficha-theme');
     const themeStatus = main.querySelector('[data-ficha-theme-status]');
     const themes = globalThis.HhrFichaThemes;

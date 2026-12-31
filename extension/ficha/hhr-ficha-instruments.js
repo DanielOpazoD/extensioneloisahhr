@@ -693,20 +693,23 @@
           lastEpisode = encounter;
         }
         const compact = theme === 'compact' ? encounter : null;
+        const policyApi = globalThis.HhrEloisaFeaturePolicy || null;
+        const evoCompact = compact && (!policyApi || policyApi.isModuleEnabledInPage('evolution')) ? compact : null;
+        const examsCompact = compact && (!policyApi || policyApi.isModuleEnabledInPage('exams')) ? compact : null;
         isolate(instruments, () => instruments?.refresh(theme && theme !== 'off' ? encounter : null, main));
         // Read author toolbar geometry once right before nativePresentation's read phase (DEC-186).
-        const authorSnapshot = compact ? isolate(authors, () => authors?.measure?.(compact)) : null;
+        const authorSnapshot = evoCompact ? isolate(authors, () => authors?.measure?.(evoCompact)) : null;
         // Mark the desktop layout once the note is identified, before measuring
         // the columns. Keep the actual note read after authors and vitals.
         let prepared;
-        isolate(stack, () => layoutSummary?.(() => { prepared = stack?.prepareColumns(compact); }));
+        isolate(stack, () => layoutSummary?.(() => { prepared = stack?.prepareColumns(evoCompact); }));
         isolate(vitalsRescue, () => vitalsRescue?.refresh(theme && theme !== 'off' ? encounter : null, main));
         isolate(historyAccess, () => historyAccess.refresh(compact, main));
-        isolate(authors, () => authors?.refresh(compact, authorSnapshot));
-        const surgicalHost = compact && (stack?.otherSlot?.() || globalThis.HhrEloisaMap?.evolutionCardOf?.(main));
-        isolate(surgical, () => surgical?.refresh(compact, main, surgicalHost));
-        isolate(stack, () => stack?.refresh(compact, prepared));
-        isolate(labs, () => labs?.refresh(compact, main));
+        isolate(authors, () => authors?.refresh(evoCompact, authorSnapshot));
+        const surgicalHost = evoCompact && (stack?.otherSlot?.() || globalThis.HhrEloisaMap?.evolutionCardOf?.(main));
+        isolate(surgical, () => surgical?.refresh(evoCompact, main, surgicalHost));
+        isolate(stack, () => stack?.refresh(evoCompact, prepared));
+        isolate(labs, () => labs?.refresh(examsCompact, main));
       },
       dispose(superseded) {
         lastEpisode = null;

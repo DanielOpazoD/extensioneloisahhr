@@ -56,6 +56,18 @@
         (message, sender) => ctx.handleEloisaDriftReport(message, sender),
         'No se pudo registrar el reporte estructural de Eloísa.'
       ),
+      [M.EXTENSION_POLICY_SYNC]: runtimeRoute(
+        message => ctx.featurePolicy.syncFromHhr({ policy: message.policy, adminPilot: message.adminPilot === true }),
+        'No se pudo actualizar la política de módulos de la extensión.'
+      ),
+      [M.EXTENSION_POLICY_STATUS]: runtimeRoute(
+        (message, sender) => ctx.featurePolicy.getStatus(message, sender),
+        'No se pudo leer la política de módulos de la extensión.'
+      ),
+      [M.EXTENSION_ROLE_REPORT]: runtimeRoute(
+        (message, sender) => ctx.featurePolicy.reportTabRole(sender?.tab?.id, message.role),
+        'No se pudo registrar el rol clínico de la pestaña.'
+      ),
       [M.CARE_USAGE_AUDIT_REQUEST]: runtimeRoute(
         (message, sender) => ctx.careUsageAuditRuntime.handleRequest(message, sender),
         'No se pudo generar la estadística de cuidados.'
@@ -89,6 +101,7 @@
         ctx.clearClaimsCache?.();
         ctx.clearPatientContextCaches?.();
         ctx.auditDocumentsRuntime.cancelAll();
+        await ctx.featurePolicy?.clearAdminPilot?.();
         try { return await ctx.patientFlowRuntime.revokeAuthorization(sender); }
         finally {
           await ctx.urgencyAuth.revoke(sender);

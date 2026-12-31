@@ -19,6 +19,7 @@
       openPrescriptionCenter,
       openHospitalizedDocuments,
       openOperationsCenter,
+      isBarModuleEnabled = () => true,
       onCenterDismiss,
       onCenterModuleChange,
     } = dependencies || {};
@@ -43,6 +44,12 @@
 
     let lastCenterModule = 'home';
 
+    const isCenterModuleAllowed = key => {
+      if (key === 'recipes' || key === 'indications' || key === 'antecedents') return isBarModuleEnabled('documents');
+      if (key === 'lab' || key === 'imaging') return isBarModuleEnabled('exams');
+      return true;
+    };
+
     const centerNavMarkup = activeModule => {
       const items = [
         {
@@ -65,7 +72,7 @@
           key: 'imaging', label: 'Imágenes', title: 'Imágenes',
           icon: '<circle cx="12" cy="12" r="3"/><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/>',
         },
-      ];
+      ].filter(item => isCenterModuleAllowed(item.key));
       const navButton = item => `
         <button class="hhr-center-nav-button${item.session ? ' hhr-center-nav-session' : ''}" type="button" data-module="${item.key}"
           title="${item.title}" aria-label="${item.title}" ${item.key === activeModule ? 'aria-current="page"' : ''}>
@@ -114,7 +121,8 @@
     };
 
     const openCenterModule = (module, encId, trigger, flow) => {
-      const targetModule = module || lastCenterModule;
+      const requested = module || lastCenterModule;
+      const targetModule = isCenterModuleAllowed(requested) ? requested : 'home';
       const existing = document.getElementById(modalId);
       if (existing?.querySelector('.hhr-center-shell') && existing.dataset.encounterId === (currentRouteEncounterId() || '')) {
         runClinicalTransition(existing, () => switchCenterModule(existing, targetModule, encId, trigger, flow));
@@ -127,13 +135,14 @@
     };
 
     const switchCenterModule = (root, module, encId, focusReturnTarget, flow) => {
+      const safeModule = isCenterModuleAllowed(module) ? module : 'home';
       if (root && typeof root.__hhrConnectionDispose === 'function') {
         root.__hhrConnectionDispose();
       }
-      if (module === 'recipes') openPrescriptionCenter(encId, '', root);
-      else if (module === 'indications') {
-        openHospitalizedDocuments(module, encId, root);
-      } else openOperationsCenter(module, encId, focusReturnTarget, root, flow);
+      if (safeModule === 'recipes') openPrescriptionCenter(encId, '', root);
+      else if (safeModule === 'indications') {
+        openHospitalizedDocuments(safeModule, encId, root);
+      } else openOperationsCenter(safeModule, encId, focusReturnTarget, root, flow);
     };
 
     const wireCenterNavButtons = (root, activeModule, encId, focusReturnTarget) => {

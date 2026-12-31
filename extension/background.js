@@ -4,6 +4,7 @@
 // MV3 requires initial imports. Heavy Excel/PDF vendors load on demand in syslab-offscreen.html.
 importScripts(
   'contratos/message-contract.js', 'contratos/clinical-read-error-contract.js', 'contratos/shared-text-dom.js', 'contratos/eloisa-map.js',
+  'contratos/eloisa-feature-policy.js', 'estado/eloisa-feature-policy-runtime.js',
   'contratos/clinical-formatters.js', 'contratos/center-bundle-contract.js', 'estado/build-identity.js',
   'estado/extension-diagnostic-snapshot.js', 'estado/eloisa-drift-reporter.js', 'contratos/hhr-origin-policy.js',
   'exalab/exalab-session-transport.js', 'exalab/exalab-background.js', 'contratos/eloisa-patient-code-contract.js',
@@ -113,13 +114,14 @@ const {
   getFetchInfo: getFichaFetchInfo,
   invalidateFetchInfoCache,
 } = fichaMedicoTransportRuntime;
-chrome.tabs?.onRemoved?.addListener(tabId => invalidateFetchInfoCache(tabId));
+chrome.tabs?.onRemoved?.addListener(tabId => { invalidateFetchInfoCache(tabId); featurePolicyRuntime?.clearTabRole?.(tabId); });
 chrome.tabs?.onUpdated?.addListener((tabId, changeInfo, tab) => {
   const url = changeInfo?.url || tab?.url || '';
   let isAuth = false;
   try { isAuth = Boolean(url) && new URL(url).pathname.startsWith('/auth/'); } catch (_e) {}
   if (changeInfo?.status === 'loading' || (changeInfo?.url && (!self.HhrEloisaMap.isFichaMedico(url) || isAuth))) {
     invalidateFetchInfoCache(tabId);
+    if (!self.HhrEloisaMap.isFichaMedico(url) || isAuth) featurePolicyRuntime?.clearTabRole?.(tabId);
   }
 });
 
@@ -693,8 +695,14 @@ const getCareUsageAuditRuntime = lazy(() => self.HhrCareUsageAuditRuntime.create
 }));
 const careUsageAuditRuntime = lazyApi(getCareUsageAuditRuntime);
 let originalModeOff = false;
+const featurePolicyRuntime = self.HhrEloisaFeaturePolicyRuntime.create({
+  chromeApi: chrome, fetchImpl: (...args) => fetch(...args),
+  policyContract: self.HhrEloisaFeaturePolicy, installedVersion: chrome.runtime.getManifest().version,
+  isOff: () => originalModeOff,
+});
 const syncOriginalMode = theme => {
   originalModeOff = theme === 'off';
+  featurePolicyRuntime.onOriginalModeChanged(originalModeOff);
   try {
     void chrome.declarativeNetRequest?.updateEnabledRulesets?.(
       originalModeOff ? { disableRulesetIds: ['eloisa-preflight'] } : { enableRulesetIds: ['eloisa-preflight'] }
@@ -711,10 +719,11 @@ const handleLoadCenterBundle = self.HhrExtensionRuntime.createDeferredBundleLoad
   getChrome: () => chrome,
   getContract: () => self.HhrCenterBundleContract,
   onDegradation: code => extensionDiagnosticTracker.recordDegradation(code),
-  isBundleAllowed: bundleName => !originalModeOff || bundleName === 'center',
+  isBundleAllowed: (bundleName, sender) => featurePolicyRuntime.checkBundleAccess(bundleName, sender),
 });
 const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
   messages: RUNTIME_MESSAGES, healthHeartbeat, clinicalHandlers, evolutionNotes, clinicalChecklists,
+  featurePolicy: featurePolicyRuntime,
   evolutionReference: self.HhrFichaMedicoFluidBalanceRuntime.references({
     ...episodeReadOptions, fetchDeviceEvidence, calendarDayAt:self.HhrClinicalDayRuntime.calendarDayAt,
   }),

@@ -231,6 +231,7 @@
     operationsBarRuntime,
     renderConnectionCenter,
     getFichaTheme,
+    isBarModuleEnabled = () => true,
     speedTiming,
     clearActiveOperationsModule,
     setActiveOperationsModule,
@@ -324,6 +325,7 @@
       openPrescriptionCenter: (...args) => createModal(...args),
       openHospitalizedDocuments: (...args) => createHospitalizedDocumentsModal(...args),
       openOperationsCenter: (...args) => createOperationsCenterModal(...args),
+      isBarModuleEnabled,
       onCenterDismiss: clearActiveOperationsModule,
       onCenterModuleChange: setActiveOperationsModule,
     });

@@ -7,6 +7,7 @@
   const episodes = new WeakMap(), savedCarets = new WeakMap();
 
   function editor(paper, episode, currentField) {
+    if (globalThis.HhrEloisaFeaturePolicy?.isModuleEnabledInPage('evolution') === false) return;
     if (!paper.parentElement?.matches('.MuiDialog-container') || isMinimizedDialog?.(paper) ||
         paper.matches('.MuiDialog-paperFullScreen,[data-hhr-plan-dialog],[data-hhr-discharge]') ||
         paper.closest('[hidden],.MuiModal-hidden,[data-hhr-templates-ui]')) return;

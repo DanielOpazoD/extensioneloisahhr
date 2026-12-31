@@ -97,7 +97,10 @@
 
   let originalOff = false;
   try { originalOff = globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { originalOff = false; }
-  if (!originalOff) {
+  const policyApi = globalThis.HhrEloisaFeaturePolicy || null;
+  const allowCaretGuard = !originalOff &&
+    (!policyApi || policyApi.isModuleEnabledInPage('chart') || policyApi.isModuleEnabledInPage('evolution'));
+  if (allowCaretGuard) {
     if (typeof HTMLTextAreaElement !== 'undefined') patchValueSetter(HTMLTextAreaElement.prototype);
     if (typeof HTMLInputElement !== 'undefined') patchValueSetter(HTMLInputElement.prototype);
   }

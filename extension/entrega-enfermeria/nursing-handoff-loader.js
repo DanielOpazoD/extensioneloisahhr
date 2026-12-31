@@ -14,6 +14,16 @@
   let bound = false;
   let retired = false;
   let stopTheme = null;
+  let stopPolicy = null;
+  let themeOff = false;
+  const isNursingAllowed = () => (globalThis.HhrFichaPolicy
+    ? globalThis.HhrFichaPolicy.enabled('nursing')
+    : globalThis.HhrEloisaFeaturePolicy?.isModuleEnabledInPage('nursing') !== false);
+  const syncBinding = () => {
+    if (retired || !runtimeAlive()) { retire(); return; }
+    if (themeOff || !isNursingAllowed()) unbind();
+    else bind();
+  };
   const isNursingWorklist = () =>
     globalThis.HhrEloisaMap.isWorklist(location) &&
     location.pathname.replace(/\/$/, '') === '/dashboard/encounter-list-nurse';
@@ -34,6 +44,8 @@
     unbind();
     stopTheme?.();
     stopTheme = null;
+    stopPolicy?.();
+    stopPolicy = null;
   };
 
   const ensureLoaded = () => {
@@ -64,6 +76,7 @@
     }
     if (
       !event.isTrusted ||
+      !isNursingAllowed() ||
       globalThis.HhrNursingHandoffPreference?.get() === false ||
       !isNursingWorklist()
     ) {
@@ -96,11 +109,13 @@
 
   if (typeof globalThis.HhrFichaThemes?.observe === 'function') {
     stopTheme = globalThis.HhrFichaThemes.observe(theme => {
-      if (retired || !runtimeAlive()) { retire(); return; }
-      if (theme === 'off') unbind();
-      else bind();
+      themeOff = theme === 'off';
+      syncBinding();
     });
-  } else if (!isOriginalOff()) {
-    bind();
+    stopPolicy = globalThis.HhrFichaPolicy?.observe?.(() => syncBinding()) || null;
+  } else {
+    themeOff = isOriginalOff();
+    stopPolicy = globalThis.HhrFichaPolicy?.observe?.(() => syncBinding()) || null;
+    syncBinding();
   }
 })();
