@@ -376,7 +376,7 @@
       #hhr-prescription-print-modal .hhr-imaging-tabs { justify-self: start; max-width: 100%; margin: 0; padding: 2px; gap: 2px; }
       #hhr-prescription-print-modal[data-active-module="lab"] .hhr-flow-tabs .hhr-rx-tab,
       #hhr-prescription-print-modal[data-active-module="imaging"] :is(.hhr-flow-tabs,.hhr-imaging-tabs) .hhr-rx-tab {
-        flex: 0 0 auto; min-height: 24px; padding: 1px 10px; font-size: var(--hhr-ficha-text-meta, .75rem); white-space: nowrap;
+        flex: 0 0 auto; min-height: 24px; padding: 1px 8px; font-size: var(--hhr-ficha-text-meta, .75rem); white-space: nowrap;
       }
       #hhr-prescription-print-modal .hhr-imaging-controls .hhr-imaging-physician { width: 100%; min-width: 0; box-sizing: border-box; }
       #hhr-prescription-print-modal .hhr-imaging-tools { display: flex; align-items: center; gap: 4px; }
