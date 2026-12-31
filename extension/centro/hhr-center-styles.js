@@ -391,7 +391,7 @@
       #hhr-prescription-print-modal .hhr-route-change-state.is-synced { color: ${r.completeInk}; }
       #hhr-prescription-print-modal .hhr-route-change-state.is-error,
       #hhr-prescription-print-modal .hhr-route-change-state.is-uncertain { color: ${r.alarm}; }
-      #hhr-prescription-print-modal .hhr-center-shell { display: grid; grid-template-columns: 172px minmax(0,1fr); min-height: 0; flex: 1; }
+      #hhr-prescription-print-modal .hhr-center-shell { display: grid; grid-template-columns: 160px minmax(0,1fr); min-height: 0; flex: 1; }
       #hhr-prescription-print-modal .hhr-center-nav {
         padding: 6px 10px 12px; border-right: 1px solid ${r.lineSoft}; background: ${r.rail}; display: flex;
         flex-direction: column; gap: 2px; overflow-y: auto; scrollbar-width: thin;

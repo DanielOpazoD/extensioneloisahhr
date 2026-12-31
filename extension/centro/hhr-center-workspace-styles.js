@@ -9,8 +9,8 @@
     #hhr-prescription-print-modal .hhr-center-header {
       grid-area: 1 / 1 / 2 / -1; display: grid; grid-template-columns: subgrid; height: auto; min-height: 48px; padding: 0; gap: 0;
       border-bottom: 0; pointer-events: none;
-      background: linear-gradient(90deg, var(--hhr-ficha-rail, #f7f9f8) 0, var(--hhr-ficha-rail, #f7f9f8) 171px,
-        var(--hhr-ficha-line-soft, #e1e9e6) 171px, var(--hhr-ficha-line-soft, #e1e9e6) 172px, var(--hhr-surface) 172px);
+      background: linear-gradient(90deg, var(--hhr-ficha-rail, #f7f9f8) 0, var(--hhr-ficha-rail, #f7f9f8) 159px,
+        var(--hhr-ficha-line-soft, #e1e9e6) 159px, var(--hhr-ficha-line-soft, #e1e9e6) 160px, var(--hhr-surface) 160px);
     }
     #hhr-prescription-print-modal .hhr-center-brand {
       grid-column: 1 / 3; display: flex; align-items: center; gap: 8px; padding: 0 14px; min-width: 0;
@@ -391,7 +391,7 @@
     /* The shell and main retain their event/DOM scopes. Their children share the layout grid
        so every module's own toolbar sits between the sidebar brand and the window controls. */
     #hhr-prescription-print-modal .hhr-center-layout {
-      flex: 1; min-height: 0; display: grid; grid-template-columns: 34px 138px minmax(0,1fr) minmax(44px, auto);
+      flex: 1; min-height: 0; display: grid; grid-template-columns: 34px 126px minmax(0,1fr) minmax(44px, auto);
       grid-template-rows: [toolbar] auto [patient] auto [navigation] auto [format] auto [content] minmax(0,1fr) [footer] auto;
     }
     #hhr-prescription-print-modal .hhr-center-layout :is(.hhr-center-shell,.hhr-center-main) { display: contents; }
