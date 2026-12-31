@@ -21,7 +21,7 @@ try {
   replaceOnce('background.js', 'const readerPilot = null;',
     "importScripts('pilot/reader.js');\nconst readerPilot = self.HhrReaderPilot;");
   replaceOnce('extension-status.html', '</body>', '<script src="pilot/status.js"></script>\n</body>');
-  replaceOnce('estado/extension-release-status.js', 'El paquete publicado es distinto',
+  replaceOnce('estado/extension-status.js', 'El paquete publicado es distinto',
     'Piloto activo · Versión oficial disponible');
   replaceOnce('extension-status.html', '>Descargar</a>', '>Descargar oficial</a>');
   const { zip, version, buildId } = packageRayenExtension(root);

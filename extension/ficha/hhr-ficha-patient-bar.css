@@ -82,7 +82,7 @@
         text-decoration-thickness:1px; text-underline-offset:4px;
       }
       &:hover::before { text-decoration-style:solid; text-decoration-color:currentColor; }
-      &:focus-visible { outline:2px solid #fff; outline-offset:1px; }
+      &:focus-visible { outline:2px solid var(--hhr-ficha-surface, #fff); outline-offset:1px; }
       &[data-hhr-copied]::after { content:' · Copiado' / ''; font:var(--hhr-ficha-font-caption); }
     }
     /* The identifier is its value alone (owner, 30-11-2026): its label, «Número de Identificación» or «RUN», is not
@@ -98,19 +98,19 @@
     }
     [data-hhr-bar-age]::after {
       content:attr(data-hhr-bar-age); display:inline-block; margin-inline-start:.45em;
-      font:400 var(--hhr-ficha-text-meta)/1.25 var(--hhr-ficha-sans); color:#e5f7f2;
+      font:400 var(--hhr-ficha-text-meta)/1.25 var(--hhr-ficha-sans); color:var(--hhr-ficha-on-topbar-muted, #e5f7f2);
       text-decoration:none; white-space:nowrap;
     }
     [data-hhr-bar-allergy], [data-hhr-bar-dnr], [data-hhr-bar-unvalidated] {
       grid-row:2; align-self:center; display:inline-flex; align-items:center; gap:5px;
       box-sizing:border-box; block-size:22px; margin:0; padding:0 8px;
-      border:1px solid rgb(255 255 255 / 55%); border-radius:var(--hhr-ficha-radius-pill);
+      border:1px solid var(--hhr-ficha-on-topbar-pill-line, rgb(255 255 255 / 55%)); border-radius:var(--hhr-ficha-radius-pill);
       cursor:pointer; white-space:nowrap;
       font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1 var(--hhr-ficha-sans);
       @media (prefers-reduced-motion:no-preference) { animation:hhr-bar-pill-in var(--hhr-motion-fade) var(--hhr-motion-ease); }
     }
     [data-hhr-bar-allergy]:focus-visible, [data-hhr-bar-dnr]:focus-visible,
-    [data-hhr-bar-unvalidated]:focus-visible { outline:2px solid #fff; outline-offset:1px; }
+    [data-hhr-bar-unvalidated]:focus-visible { outline:2px solid var(--hhr-ficha-surface, #fff); outline-offset:1px; }
     @media (forced-colors:active) {
       [data-hhr-bar-allergy], [data-hhr-bar-dnr], [data-hhr-bar-unvalidated] { border-color:ButtonText; }
       [data-hhr-bar-allergy]::before, [data-hhr-bar-dnr]::before, [data-hhr-bar-unvalidated]::before {
@@ -123,36 +123,40 @@
       margin-inline-start:6px;
     }
     [data-hhr-bar-allergy] {
-      background:#fdecea; color:#8c1d18;
+      background:var(--hhr-ficha-alarm-band, #fdecea); color:var(--hhr-ficha-alarm-ink, #8c1d18);
       &::before {
         content:''; flex:none; inline-size:11px; block-size:11px; background:currentColor;
         mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' \
 viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E\
 %3Cpath d='M12 3 2.5 20h19z'/%3E%3Cpath d='M12 9v5M12 17h.01'/%3E%3C/svg%3E") center / contain no-repeat;
       }
-      &:hover { background:#fff; }
+      &:hover { background:var(--hhr-ficha-surface, #fff); }
     }
     [data-hhr-bar-dnr] {
-      border-color:rgb(255 255 255 / 48%); background:#b42318; color:#fff;
+      border-color:var(--hhr-ficha-on-topbar-pill-line-soft, rgb(255 255 255 / 48%));
+      background:var(--hhr-ficha-alarm-fill, #b42318); color:var(--hhr-ficha-surface, #fff);
       &::before {
         content:''; flex:none; inline-size:11px; block-size:11px; background:currentColor;
         mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' \
 viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E\
 %3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M5.6 5.6l12.8 12.8'/%3E%3C/svg%3E") center / contain no-repeat;
       }
-      &:hover { background:#9a1c17; }
+      &:hover { background:var(--hhr-ficha-alarm-fill-hover, #9a1c17); }
     }
     [data-hhr-bar-unvalidated] {
       background:var(--hhr-ficha-attention-band); color:var(--hhr-ficha-attention-ink);
-      &::before { content:''; flex:none; inline-size:6px; block-size:6px; border-radius:var(--hhr-ficha-radius-pill); background:#b45309; }
-      &:hover { background:#fff; }
+      &::before {
+        content:''; flex:none; inline-size:6px; block-size:6px;
+        border-radius:var(--hhr-ficha-radius-pill); background:var(--hhr-ficha-attention-dot, #b45309);
+      }
+      &:hover { background:var(--hhr-ficha-surface, #fff); }
     }
   }
   html[data-hhr-ficha-theme="compact"] [data-hhr-bar-flash="alarm"] > .MuiCard-root {
     outline:2px solid var(--hhr-ficha-alarm); outline-offset:2px;
   }
   html[data-hhr-ficha-theme="compact"] [data-hhr-bar-flash="attention"] > .MuiCard-root {
-    outline:2px solid #b45309; outline-offset:2px;
+    outline:2px solid var(--hhr-ficha-attention-dot, #b45309); outline-offset:2px;
   }
   /* Hide duplicated native DNR icon, social name in the green bar (DEC-119, DEC-140), and relocate traceability. */
   html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar-native-dnr],
@@ -172,15 +176,15 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap
   html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar-tool] {
     position:relative; display:inline-flex; align-items:center; justify-content:center; flex:none; box-sizing:border-box;
     inline-size:var(--hhr-ficha-control-large); block-size:var(--hhr-ficha-control-large); margin:0; padding:0;
-    border:1px solid transparent; border-radius:var(--hhr-ficha-radius); color:#fff;
+    border:1px solid transparent; border-radius:var(--hhr-ficha-radius); color:var(--hhr-ficha-surface, #fff);
     > svg, > .MuiBadge-root > svg { opacity:0; }
     &::after {
       content:''; position:absolute; inset:0; margin:auto; inline-size:18px; block-size:18px; pointer-events:none;
       background:currentColor; mask:var(--hhr-bar-icon) center / contain no-repeat;
     }
-    &:hover { background:rgb(255 255 255 / 16%); border-color:rgb(255 255 255 / 18%); }
-    &:active { background:rgb(255 255 255 / 24%); }
-    &:focus-visible { outline:2px solid #fff; outline-offset:1px; }
+    &:hover { background:var(--hhr-ficha-on-topbar-hover, rgb(255 255 255 / 16%)); border-color:var(--hhr-ficha-on-topbar-edge, rgb(255 255 255 / 18%)); }
+    &:active { background:var(--hhr-ficha-on-topbar-pressed, rgb(255 255 255 / 24%)); }
+    &:focus-visible { outline:2px solid var(--hhr-ficha-surface, #fff); outline-offset:1px; }
     /* Subtle vertical separator between Eloísa's tool icons and the account/operations capsule (DEC-131, DEC-132). */
     &[data-hhr-bar-tool="alarm"]:not(:last-child)::before {
       content:''; position:absolute; inset-block:0; inset-inline-end:-9px; margin-block:auto;
@@ -192,7 +196,7 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap
       z-index:var(--hhr-layer-content); inset-block-start:-4px; inset-inline-end:-5px; transform:none;
       display:inline-flex; align-items:center; justify-content:center;
       box-sizing:border-box; min-inline-size:16px; block-size:16px; padding:0 4px;
-      border:1px solid rgb(255 255 255 / 80%); border-radius:var(--hhr-ficha-radius-pill);
+      border:1px solid var(--hhr-ficha-on-topbar-badge-line, rgb(255 255 255 / 80%)); border-radius:var(--hhr-ficha-radius-pill);
       background:var(--hhr-ficha-attention-band); color:var(--hhr-ficha-attention-ink);
       font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1 var(--hhr-ficha-sans);
     }
@@ -201,7 +205,7 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap
       content:attr(data-hhr-bar-count) / ''; position:absolute; z-index:var(--hhr-layer-content); inset-block-start:0; inset-inline-end:-1px;
       display:inline-flex; align-items:center; justify-content:center;
       box-sizing:border-box; min-inline-size:16px; block-size:16px; padding:0 4px; border-radius:var(--hhr-ficha-radius-pill);
-      background:#fff; color:#0f6b60;
+      background:var(--hhr-ficha-surface, #fff); color:var(--hhr-ficha-topbar-ink, #0f6b60);
       font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1 var(--hhr-ficha-sans); text-align:center;
     }
     @media (forced-colors:active) { &::after { forced-color-adjust:none; background:ButtonText; } }

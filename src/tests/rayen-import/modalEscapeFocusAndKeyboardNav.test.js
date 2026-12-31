@@ -24,7 +24,7 @@ import '../../../extension/clinico/clinical-assessment-clock.js';
 import '../../../extension/clinico/clinical-checklist-note-format.js';
 import '../../../extension/clinico/clinical-checklist-braden-templates.js';
 import '../../../extension/clinico/clinical-checklist-braden.js';
-import '../../../extension/clinico/clinical-checklist-actions.js';
+import '../../../extension/clinico/clinical-checklist-views.js';
 
 // DEC-158 (docs/decisiones.md)
 describe('Escape jerárquico, foco, cierre por ruta y navegación por teclado (DEC-158)', () => {

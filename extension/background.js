@@ -48,10 +48,10 @@ importScripts(
   'syslab/syslab-session-transport.js',
   'syslab/episode-labs.js',
   'syslab/syslab-runtime.js', 'centro/exam-request-print.js', 'clinico/worker-clinical-handlers.js', 'salud/worker-routes.js',
-  'fichamedico/fichamedico-session-dom-helpers.js', 'fichamedico/fichamedico-isolation-normalization.js',
+  'fichamedico/fichamedico-session-dom-helpers.js',
   'fichamedico/fichamedico-treating-physician-sources.js', 'fichamedico/fichamedico-diagnosis-coding.js',
-  'fichamedico/fichamedico-treating-physician-normalization.js', 'fichamedico/fichamedico-normalization.js', 'fichamedico/fichamedico-read-resilience.js',
-  'fichamedico/fichamedico-capture-cache.js', 'fichamedico/fichamedico-census-runtime.js', 'fichamedico/fichamedico-worker-census-runtime.js',
+  'fichamedico/fichamedico-normalization.js', 'fichamedico/fichamedico-read-resilience.js',
+  'fichamedico/fichamedico-census-runtime.js', 'fichamedico/fichamedico-worker-census-runtime.js',
   'salud/runtime-loader.js',
 );
 const hasFn = (mod, method = 'create') => typeof mod?.[method] === 'function';

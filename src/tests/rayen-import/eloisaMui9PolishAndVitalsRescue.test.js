@@ -387,7 +387,7 @@ describe('DEC-136 — Rescate de Signos vitales (worker + UI + plantillas)', () 
     loadInWindow('ficha/hhr-ficha-evolution-reader.js');
     loadInWindow('ficha/hhr-ficha-instruments.js');
     loadInWindow('plantillas/nurse-templates-model.js');
-    loadInWindow('plantillas/hhr-nurse-templates-fields.js');
+    loadInWindow('plantillas/hhr-nurse-templates-context.js');
 
     document.documentElement.dataset.hhrFichaTheme = 'compact';
     vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{ width: 120, height: 24 }]);

@@ -14,11 +14,10 @@ await mkdir(directory, { recursive: true });
 const source = extensionSource(revision);
 // Shared utilities and Eloísa map first, as the manifest and the worker load them.
 const files = ['contratos/shared-text-dom.js', 'contratos/eloisa-map.js', 'plantillas/nurse-templates-model.js', 'plantillas/nurse-templates-clinical.js', 'plantillas/nurse-templates-runtime.js',
-  'plantillas/hhr-nurse-templates-fields.js', 'plantillas/hhr-nurse-templates-channel.js', 'plantillas/hhr-nurse-templates-styles.js',
-  'plantillas/hhr-nurse-templates-tokens.js', 'plantillas/hhr-nurse-templates-insert.js', 'plantillas/hhr-nurse-templates-patient.js',
-  'plantillas/hhr-nurse-templates-confirm.js', 'plantillas/hhr-nurse-templates-manager.js', 'plantillas/hhr-nurse-templates-picker.js'];
+  'plantillas/hhr-nurse-templates-styles.js', 'plantillas/hhr-nurse-templates-context.js', 'plantillas/hhr-nurse-templates-apply.js',
+  'plantillas/hhr-nurse-templates-manager.js', 'plantillas/hhr-nurse-templates-picker.js'];
 // A revision from before the extension's own confirmation (DEC-127) has no confirm file, and asks with the browser's.
-const CONFIRM = 'plantillas/hhr-nurse-templates-confirm.js';
+const CONFIRM = 'plantillas/hhr-nurse-templates-apply.js';
 
 const tile = (name, value) => `<div class="MuiPaper-root"><div class="MuiCardContent-root"><p>${name}</p>${value}<p>15-04-2026 08:15</p></div></div>`;
 const html = `<!doctype html><html lang="es"><body style="margin:0;font:14px system-ui;background:#f4f6f5">

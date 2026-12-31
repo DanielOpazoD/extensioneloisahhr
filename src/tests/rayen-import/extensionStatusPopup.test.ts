@@ -5,13 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readExtensionAsset, readExtensionManifest } from '../support/extensionAssets.js';
 import { loadWorker } from '../support/workerHarness.js';
 
-const workerSource = readExtensionAsset('estado/extension-worker-status.js');
+const workerSource = readExtensionAsset('estado/extension-status.js');
 const currentManifest = readExtensionManifest();
 const renderWorker = (sendMessage: () => Promise<unknown>) => {
   const worker = { textContent: '', dataset: { state: '' } };
   vm.runInNewContext(workerSource, {
     chrome: { runtime: { getManifest: () => currentManifest, sendMessage } },
-    document: { getElementById: () => worker },
+    document: { title: '', getElementById: (id: string) => (id === 'worker-status' ? worker : null) },
     setTimeout,
     clearTimeout,
   });
@@ -86,9 +86,9 @@ describe('extension version popup', () => {
         default_popup: 'extension-status.html',
       });
       expect(html).toContain('href="installation.html"');
-      expect(html).toContain('src="estado/extension-release-status.js"');
+      expect(html).toContain('id="release-status"');
       expect(html).toContain('id="worker-status"');
-      expect(html).toContain('src="estado/extension-worker-status.js"');
+      expect(html).toContain('src="estado/extension-status.js"');
       expect(versionElement.textContent).toBe(`v${manifest.version}`);
       expect(documentObject.title).toBe(`Puente Eloísa → HHR · v${manifest.version}`);
     }

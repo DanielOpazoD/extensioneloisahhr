@@ -25,7 +25,7 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     });
     await mountFicha(page, assets);
     await page.addScriptTag({content:await assets.source('contratos/message-contract.js')});
-    await page.addScriptTag({content:await assets.source('clinico/clinical-checklist-actions.js')});
+    await page.addScriptTag({content:await assets.source('clinico/clinical-checklist-views.js')});
     await page.evaluate(() => {
       window.chrome ||= {}; window.chrome.runtime ||= {id:'test'};
       window.chrome.runtime.getURL = () => 'about:blank';
@@ -42,9 +42,9 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
       window.HhrChecklistDialog = {};
       window.HhrNurseTemplatesChannel = {ask:async () => ({items:[{title:'Control',body:'Texto de prueba',id:'abc123456'}]})};
     });
-    for (const part of ['nurse-templates-model','nurse-templates-clinical','hhr-nurse-templates-fields',
-      'hhr-nurse-templates-styles','hhr-nurse-templates-tokens','hhr-nurse-templates-insert',
-      'hhr-nurse-templates-confirm','hhr-nurse-templates-manager','hhr-nurse-templates-picker','hhr-nurse-templates-entry']) {
+    for (const part of ['nurse-templates-model','nurse-templates-clinical','hhr-nurse-templates-styles',
+      'hhr-nurse-templates-context','hhr-nurse-templates-apply',
+      'hhr-nurse-templates-manager','hhr-nurse-templates-picker','hhr-nurse-templates-entry']) {
       await page.addScriptTag({content:await assets.source('plantillas/'+part+'.js')});
     }
     await page.addStyleTag({content:`

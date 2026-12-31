@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.48.983
+
+- **Poda arquitectónica Ola 3 — consolidación de 7 grupos de micro-archivos e higiene de tokens de color (`DEC-217`; `379 → 359` archivos en `extension/`, `177 → 112` colores escritos a mano, 0 permisos nuevos, 0-PHI, 0 cambio visual):**
+  - **Consolidación cohesiva de 20 archivos pequeños preservando todos los globales públicos y el orden de carga:**
+    - Popup de estado (`estado/extension-status.js`, 5 → 1) y barra compacta de Gestión de Camas (`gestion-camas/gestion-camas-connection-indicator.js`, 2 → 1).
+    - Normalización y caché de captura de Ficha Médico (`fichamedico/fichamedico-normalization.js`, 4 → 1, −3 `importScripts()` en arranque del worker y en respaldo `MAIN`).
+    - Auxiliares de Centro HHR (`centro/hhr-center-helpers.js`, 3 → 1), contexto y acciones de Plantillas de enfermería (`plantillas/hhr-nurse-templates-context.js` y `hhr-nurse-templates-apply.js`, 6 → 2) y vistas de Escalas HHR (`clinico/clinical-checklist-views.js`, 3 → 1).
+    - Hojas estáticas accesorias de Ficha (`ficha/hhr-ficha-accessories.css`, 5 → 1, manteniendo `ficha/hhr-ficha-transitions.css` independiente al final de `fichaViewCss`).
+  - **Tokenización semántica de color sin alteración visual (`ficha/hhr-ficha-tokens.css`, `hhr-ficha-patient-bar.css`, `hhr-ficha-loading.css`, `hhr-ficha-chrome.css`, `hhr-ficha-accessories.css`):** agrega tokens exactos de barra superior, alarma, atención, bordes de scroll y cabecera de lista (con respaldos de fotograma 0), bajando los literales de color de `177 → 112` (−65 literales) y bloqueando la mejora en `scripts/style-literals-baseline.json` y `scripts/code-shape-baseline.json`.
+
 ## 0.48.982
 
 - **Poda arquitectónica Ola 2 — retiro de 14 rutas muertas del service worker y 10 módulos históricos sin invocadores vivos (`DEC-216`; −6.690 líneas netas, 0 permisos nuevos, 0-PHI, fail-closed):**

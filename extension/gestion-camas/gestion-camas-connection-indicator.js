@@ -371,4 +371,21 @@
   };
 
   root.HhrGestionCamasConnectionIndicator = Object.freeze({ create, HOST_ID });
+
+  // Auto-mount on Gestión de Camas content script load without growing the clinical relay.
+  const runtimeMessages = root.HhrRayenMessageContract?.types;
+  const actionModel = root.HhrConnectionActionModel;
+  if (
+    typeof document !== 'undefined' && typeof window !== 'undefined' &&
+    typeof chrome !== 'undefined' && chrome.runtime &&
+    runtimeMessages && actionModel
+  ) {
+    root.HhrGestionCamasConnectionIndicator.create({
+      documentRef: document,
+      windowRef: window,
+      chromeApi: chrome,
+      runtimeMessages,
+      actionModel,
+    }).mount();
+  }
 })(typeof self !== 'undefined' ? self : globalThis);

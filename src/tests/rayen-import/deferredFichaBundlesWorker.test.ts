@@ -64,16 +64,16 @@ describe('deferred Ficha Médico bundles in service worker', () => {
     });
 
     const templates = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'templates' }, sender);
-    expect(templates).toEqual({ ok: true, bundle: 'templates', count: 11 });
+    expect(templates).toEqual({ ok: true, bundle: 'templates', count: 7 });
     expect(cssCalls).toHaveLength(0);
     const templateFiles = scriptCalls[1].files as string[];
     expect(templateFiles.at(-1)).toBe('plantillas/hhr-nurse-templates-picker.js');
-    // The manager asks with the extension's own dialog (DEC-127): it is loaded before the manager that calls it.
-    expect(templateFiles.indexOf('plantillas/hhr-nurse-templates-confirm.js')).toBeGreaterThan(-1);
-    expect(templateFiles.indexOf('plantillas/hhr-nurse-templates-confirm.js')).toBeLessThan(templateFiles.indexOf('plantillas/hhr-nurse-templates-manager.js'));
+    // The manager asks with the extension's own dialog (DEC-127, consolidated in DEC-217): loaded before the manager.
+    expect(templateFiles.indexOf('plantillas/hhr-nurse-templates-apply.js')).toBeGreaterThan(-1);
+    expect(templateFiles.indexOf('plantillas/hhr-nurse-templates-apply.js')).toBeLessThan(templateFiles.indexOf('plantillas/hhr-nurse-templates-manager.js'));
 
     const checklists = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'checklists' }, sender);
-    expect(checklists).toEqual({ ok: true, bundle: 'checklists', count: 4 });
+    expect(checklists).toEqual({ ok: true, bundle: 'checklists', count: 2 });
     expect(cssCalls[0]).toEqual({
       target: { tabId: 42, frameIds: [0] },
       files: ['clinico/clinical-checklist.css'],
@@ -111,8 +111,12 @@ describe('deferred Ficha Médico bundles in service worker', () => {
     expect(fichaA).toEqual({ ok: true, bundle: 'ficha-view', count: 42 });
     expect(fichaB).toEqual(fichaA);
     expect(cssCalls).toHaveLength(4);
-    expect((cssCalls[3].files as string[])).toHaveLength(18);
+    expect((cssCalls[3].files as string[])).toHaveLength(14);
     expect(cssCalls[3].files).toContain('ficha/hhr-ficha-windows.css');
+    expect((cssCalls[3].files as string[]).slice(-2)).toEqual([
+      'ficha/hhr-ficha-accessories.css',
+      'ficha/hhr-ficha-transitions.css',
+    ]);
     expect(cssCalls[3].files).not.toContain('ficha/hhr-ficha-surgical-protocol.css');
     expect(cssCalls[3].files).not.toContain('ficha/hhr-ficha-evolution-workspace.css');
     expect(cssCalls[3].files).not.toContain('ficha/hhr-ficha-vital-history.css');

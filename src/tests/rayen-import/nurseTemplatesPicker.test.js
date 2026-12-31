@@ -1,7 +1,7 @@
 // The «/» of the nursing templates in a field of Eloísa: when it opens, and how a template goes in.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../../extension/plantillas/nurse-templates-model.js';
-import '../../../extension/plantillas/hhr-nurse-templates-fields.js';
+import '../../../extension/plantillas/hhr-nurse-templates-context.js';
 import '../../../extension/plantillas/hhr-nurse-templates-picker.js';
 import '../../../extension/plantillas/nurse-templates-runtime.js';
 

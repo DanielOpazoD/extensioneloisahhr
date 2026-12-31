@@ -35,8 +35,30 @@ html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-own
   --hhr-ficha-action-fill-hover:#1f4d48;
   --hhr-ficha-focus:#086b63;
   --hhr-ficha-accent:#31877c;
+  --hhr-ficha-topbar-start:#0f7b6e;
+  --hhr-ficha-topbar-end:#12887b;
+  --hhr-ficha-topbar-ink:#0f6b60;
   --hhr-worklist-topbar-bg:#12887b linear-gradient(105deg,#0f7b6e,#12887b);
   --hhr-worklist-topbar-edge:inset 0 -1px 0 rgb(255 255 255 / 14%);
+  --hhr-ficha-on-topbar-faint:rgb(255 255 255 / 12%);
+  --hhr-ficha-on-topbar-soft:rgb(255 255 255 / 14%);
+  --hhr-ficha-on-topbar-hover:rgb(255 255 255 / 16%);
+  --hhr-ficha-on-topbar-edge:rgb(255 255 255 / 18%);
+  --hhr-ficha-on-topbar-hover-strong:rgb(255 255 255 / 20%);
+  --hhr-ficha-on-topbar-strong:rgb(255 255 255 / 22%);
+  --hhr-ficha-on-topbar-pressed:rgb(255 255 255 / 24%);
+  --hhr-ficha-on-topbar-pill-line-soft:rgb(255 255 255 / 48%);
+  --hhr-ficha-on-topbar-pill-line:rgb(255 255 255 / 55%);
+  --hhr-ficha-on-topbar-guard-line:rgb(255 255 255 / 72%);
+  --hhr-ficha-on-topbar-badge-line:rgb(255 255 255 / 80%);
+  --hhr-ficha-on-topbar-subtle:rgb(255 255 255 / 84%);
+  --hhr-ficha-on-topbar-muted:#e5f7f2;
+  --hhr-ficha-surface-fade:rgb(255 255 255 / 82%);
+  --hhr-ficha-scroll-edge:rgb(17 38 34 / 14%);
+  --hhr-ficha-scroll-edge-soft:rgb(17 38 34 / 12%);
+  --hhr-ficha-loading-shimmer:rgb(237 243 240 / 62%);
+  --hhr-ficha-scrollbar:#9cb3ac;
+  --hhr-ficha-worklist-head:#eaf1ee;
   --hhr-ficha-now-head:rgb(13 116 104 / 12%);
   --hhr-ficha-now-head-edge:rgb(13 116 104 / 22%);
   --hhr-ficha-now-slot:rgb(13 116 104 / 5%);
@@ -125,6 +147,10 @@ html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-own
   --hhr-motion-ease-exit:ease-in;
   /* A value out of its range, in a red that reads on a light surface (5.6:1). */
   --hhr-ficha-alarm:#c62828;
+  --hhr-ficha-alarm-band:#fdecea;
+  --hhr-ficha-alarm-ink:#8c1d18;
+  --hhr-ficha-alarm-fill:#b42318;
+  --hhr-ficha-alarm-fill-hover:#9a1c17;
   /* A tool of a row, quiet until it is pointed at: 3.1:1, enough for an icon (WCAG 1.4.11). */
   --hhr-ficha-tool:#8a9692;
   /* One set of icons (owner, 29-11-2026): an icon alone measures 16 px, in a box of 24 px in a row and of 28 px in
@@ -133,6 +159,7 @@ html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-own
   /* A state that asks for attention (suspended, pending of validation): a warm tag, 6.8:1 on its band. */
   --hhr-ficha-attention-band:#fbeedd;
   --hhr-ficha-attention-ink:#7a4510;
+  --hhr-ficha-attention-dot:#b45309;
   --hhr-ficha-icon-word:14px;
   /* Layers (DEC-125). Inside its own box, a part over its neighbours (a heading or footer that stays while its own box
      scrolls, the line that frames the round), and one more for a part over such a part. What stays while the page
