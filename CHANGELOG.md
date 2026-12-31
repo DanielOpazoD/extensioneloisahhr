@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.48.980
+
+- **Pulido visual integral estilo flagship de Centro HHR y barra superior + sincronización en vivo del indicador de conexión (`DEC-214`; 0 permisos nuevos, 0-PHI, fail-closed):**
+  - **Indicador de conexión siempre al día sin tener que abrir la barra (`background.js`, `salud/health-worker-runtime.js`, `salud/worker-routes.js`, `salud/hhr-connection-badge-runtime.js`, `salud/hhr-connection-presentation.js`, `salud/hhr-connection-center-runtime.js`, `centro/hhr-operations-bar-runtime.js`, `contenido/content-prescription-print.js`):** el worker difunde de inmediato (`notifyIfChanged`) cualquier transición real de estado detectada en lecturas de salud sin re-sondeos adicionales y tras cambios de sesión en HHR; la barra re-verifica automáticamente al volver a la pestaña (`visibilitychange`) o recuperar red (`online`) cuando el estado estaba degradado/desconectado (con 0 actividad en modo `OFF` y 0 IPC en cambios breves ya listos), revalida tras hidratar el encabezado nativo de Eloísa, refleja el estado vivo en `data-connection-state` (tanto en la barra como en un discreto punto junto a `Conexiones` en la barra lateral) y actualiza en vivo el panel de `Conexiones` si está abierto.
+  - **Controles propios, correcciones ópticas y micro-craft en todos los módulos (`ficha/hhr-ficha-tokens.css`, `centro/hhr-ui-styles.js`, `centro/hhr-center-shell-runtime.js`, `centro/hhr-center-styles.js`, `centro/hhr-center-workspace-styles.js`, `centro/hhr-center-modules-styles.js`, `centro/hhr-lab-request-styles.js`, `centro/hhr-lab-center.js`, `centro/hhr-imaging-request-view.js`, `centro/hhr-prescription-center.js`, `centro/hhr-hospitalized-documents-center.js`, `centro/hhr-center-settings.js`):**
+    - Checkboxes, radios y chevrons de despliegue propios en CSS puro (respetando `prefers-reduced-motion`), tarjeta agrupada única en `Receta actual` sin bordes curvos, corrección del badge de cama en filas seleccionadas, cifras alineadas con `tabular-nums`, retiro del doble borde en `ON/OFF` de la barra superior y ocultamiento condicional de `Quitar selección`/`Limpiar` cuando no hay selección.
+    - En `Laboratorio`: micro-chips táctiles sin radios nativos en `Procedencia`, `FONASA` y `PRAIS`, puntos clínicos por color de tubo (`--hhr-ficha-tube-*`), resaltado de exámenes marcados y contador en píldora.
+    - En `Imágenes`, `Conexiones` y `Ajustes`: tarjeta serena para `Imágenes → Informes` (MMRAD), `Deshacer` deshabilitado más discreto, títulos de sección externos sobre tarjetas agrupadas en `Ajustes` y lista unificada por filas en `Conexiones`, con sidebar sereno, geometría concéntrica (`16 px` → `10 px` → `8 px` → `999 px`) y separador fino bajo la barra superior.
+
 ## 0.48.979
 
 - **Unificación visual completa estilo Antigravity y máximo minimalismo en Centro HHR (`DEC-213`; 0 permisos nuevos, 0-PHI, fail-closed):**

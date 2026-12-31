@@ -37,7 +37,10 @@
       }
       #hhr-prescription-print-modal .hhr-labreq-content { padding: 10px clamp(12px,2vw,26px) 22px; }
       #hhr-prescription-print-modal .hhr-labreq-count {
-        color: var(--hhr-ink-500); font-size: var(--hhr-ficha-text-meta, .75rem); white-space: nowrap;
+        padding: 2px 8px; border-radius: var(--hhr-ficha-radius-pill, 999px);
+        background: var(--hhr-teal-050); color: var(--hhr-teal-ink);
+        font-size: var(--hhr-ficha-text-tag, .6875rem); font-weight: var(--hhr-ficha-weight-strong, 600);
+        font-variant-numeric: tabular-nums; white-space: nowrap;
       }
       #hhr-prescription-print-modal .hhr-labreq-copies {
         display: inline-flex; align-items: center; gap: 4px; margin-inline-end: 6px;
@@ -127,7 +130,19 @@
         outline: 2px solid var(--hhr-ficha-focus, #086b63); outline-offset: 1px;
       }
       #hhr-prescription-print-modal .hhr-labreq-meta .hhr-labreq-chip {
-        min-height: 21px; border: 0; border-radius: var(--hhr-ficha-radius-small, 4px); padding: 1px 3px; gap: 3px; line-height: 1.2;
+        position: relative; min-height: 21px; padding: 0 7px; gap: 0; border: 1px solid transparent;
+        border-radius: var(--hhr-ficha-radius-pill, 999px); background: transparent;
+        color: var(--hhr-ink-700); font-weight: 400; line-height: 1.2;
+      }
+      #hhr-prescription-print-modal .hhr-labreq-meta .hhr-labreq-chip input {
+        position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer;
+      }
+      #hhr-prescription-print-modal .hhr-labreq-meta .hhr-labreq-chip:hover {
+        border-color: transparent; background: var(--hhr-ficha-band, #f2f6f4); color: var(--hhr-ink-900);
+      }
+      #hhr-prescription-print-modal .hhr-labreq-meta .hhr-labreq-chip.is-checked {
+        border-color: var(--hhr-ficha-button-line, #c4d8d1); background: var(--hhr-teal-050);
+        color: var(--hhr-teal-ink); font-weight: var(--hhr-ficha-weight-strong, 600);
       }
       #hhr-prescription-print-modal .hhr-labreq-meta .hhr-labreq-chip:focus-within {
         outline: 2px solid var(--hhr-ficha-focus, #086b63); outline-offset: 1px;
@@ -144,15 +159,31 @@
         font-weight: var(--hhr-ficha-weight-strong, 600);
       }
       #hhr-prescription-print-modal .hhr-labreq-section header small {
+        display: inline-flex; align-items: center; gap: 4px;
         color: var(--hhr-ink-500); font-size: var(--hhr-ficha-text-tag, .6875rem); font-weight: 400;
       }
+      #hhr-prescription-print-modal .hhr-labreq-section header small[data-tube]::before {
+        content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%;
+      }
+      #hhr-prescription-print-modal .hhr-labreq-section header small[data-tube="yellow"]::before {
+        background: var(--hhr-ficha-tube-yellow, #ca8a04);
+      }
+      #hhr-prescription-print-modal .hhr-labreq-section header small[data-tube="purple"]::before {
+        background: var(--hhr-ficha-tube-purple, #7c3aed);
+      }
+      #hhr-prescription-print-modal .hhr-labreq-section header small[data-tube="blue"]::before {
+        background: var(--hhr-ficha-tube-blue, #0284c7);
+      }
       #hhr-prescription-print-modal .hhr-labreq-exam {
-        box-sizing: border-box; display: flex; align-items: center; gap: 6px;
+        box-sizing: border-box; display: flex; align-items: center; gap: 7px;
         min-height: var(--hhr-ficha-control-small, 24px); padding: 2px 8px; cursor: pointer;
         color: var(--hhr-ink-900); font-size: var(--hhr-ficha-text-body, .8125rem); line-height: 1.2;
       }
-      #hhr-prescription-print-modal .hhr-labreq-exam:hover { background: var(--hhr-teal-050); }
-      #hhr-prescription-print-modal .hhr-labreq-exam input { width: 14px; height: 14px; margin: 0; flex: 0 0 auto; }
+      #hhr-prescription-print-modal .hhr-labreq-exam:hover { background: var(--hhr-ficha-band, #f2f6f4); }
+      #hhr-prescription-print-modal .hhr-labreq-exam.is-checked {
+        background: var(--hhr-teal-050); color: var(--hhr-teal-ink); font-weight: var(--hhr-ficha-weight-strong, 600);
+      }
+      #hhr-prescription-print-modal .hhr-labreq-exam input { margin: 0; flex: 0 0 auto; }
       #hhr-prescription-print-modal .hhr-labreq-footer { display: flex; gap: 8px; margin-top: 12px; }
       #hhr-prescription-print-modal .hhr-labreq-footer input { flex: 1; }
       @media (max-width: 900px) {

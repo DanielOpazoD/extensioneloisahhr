@@ -480,4 +480,60 @@ describe('health heartbeat runtime (extension)', () => {
     await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(1));
     expect(query).toHaveBeenCalledTimes(1);
   });
+
+  it('notifyIfChanged difunde un reporte ya leído cuando cambia el estado sin re-sondear y omite firmas repetidas (DEC-214)', async () => {
+    const readHealth = vi.fn(async () => REPORT);
+    const sendMessage = vi.fn(async () => undefined);
+    const sessionValues: Record<string, unknown> = {};
+    const chromeApi = {
+      alarms: { get: vi.fn(async () => ({ periodInMinutes: 3 })), create: vi.fn(), clear: vi.fn(), onAlarm: { addListener: vi.fn() } },
+      runtime: { onInstalled: { addListener: vi.fn() } },
+      storage: {
+        session: {
+          get: vi.fn(async (key: string) => ({ [key]: sessionValues[key] })),
+          set: vi.fn(async (values: Record<string, unknown>) => Object.assign(sessionValues, values)),
+        },
+      },
+      tabs: {
+        query: vi.fn(async () => [{ id: 10, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list' }]),
+        sendMessage,
+      },
+    };
+    const runtime = runtimeModule.create({
+      chromeApi,
+      readHealth,
+      targetMatchPatterns: ['https://fichamedico.rayensalud.cl/*'],
+      log: vi.fn(),
+    }) as unknown as {
+      notifyIfChanged: (report: unknown, reason?: string) => boolean;
+    };
+
+    const degraded = {
+      fichaMedico: { status: 'ready', reason: 'connected' },
+      gestionCamas: { status: 'missing', reason: 'not_connected' },
+      hhr: { status: 'missing', reason: 'not_connected' },
+    };
+    const ready = {
+      fichaMedico: { status: 'ready', reason: 'connected' },
+      gestionCamas: { status: 'ready', reason: 'connected' },
+      hhr: { status: 'ready', reason: 'connected' },
+    };
+
+    expect(runtime.notifyIfChanged(degraded)).toBe(true);
+    await vi.waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+    expect(readHealth).not.toHaveBeenCalled();
+
+    // La misma firma no vuelve a emitir push.
+    expect(runtime.notifyIfChanged(degraded)).toBe(false);
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+
+    // Al conectarse Gestión de Camas/HHR, difunde el reporte ya calculado de inmediato.
+    expect(runtime.notifyIfChanged(ready)).toBe(true);
+    await vi.waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2));
+    expect(sendMessage).toHaveBeenLastCalledWith(
+      10,
+      expect.objectContaining({ type: 'RAYEN_EXTENSION_HEALTH_PUSH', report: ready, reason: 'health-changed' })
+    );
+    expect(readHealth).not.toHaveBeenCalled();
+  });
 });

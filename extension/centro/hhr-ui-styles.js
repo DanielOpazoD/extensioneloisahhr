@@ -241,21 +241,21 @@
       width:18px; height:18px; flex:0 0 auto;
     }
     .view-toggle {
-      display:inline-flex; align-items:center; gap:4px; height:28px; padding:0 6px 0 5px;
-      border:1px solid ${r.line}; border-radius:7px; background:${r.rail}; color:${r.muted};
+      display:inline-flex; align-items:center; gap:5px; height:28px; padding:0 7px 0 6px;
+      border:1px solid transparent; border-radius:7px; background:transparent; color:${r.muted};
       cursor:pointer; flex:0 0 auto; white-space:nowrap;
       transition-property:background-color,border-color,color,box-shadow;
       transition-duration:var(--hhr-motion-fast, 120ms);
       transition-timing-function:var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1));
     }
     .view-toggle:hover {
-      background:${r.surface}; border-color:${r.buttonLine};
+      background:${r.band}; border-color:transparent; color:${r.inkSoft};
     }
     .view-toggle[aria-checked="true"] {
-      background:${r.band}; border-color:${r.buttonLine}; color:${r.action};
+      background:transparent; border-color:transparent; color:${r.action};
     }
     .view-toggle[aria-checked="true"]:hover {
-      background:${r.surface}; border-color:${r.buttonLineHover};
+      background:${r.actionHover}; border-color:transparent;
     }
     .view-toggle:disabled {
       opacity:.65; cursor:progress;
@@ -419,7 +419,7 @@
     .account-menu {
       position:absolute; top:calc(100% + 10px); right:-4px; z-index:8;
       min-width:268px; max-width:min(312px,calc(100vw - 16px));
-      border:1px solid ${r.line}; border-radius:8px; background:${r.surface};
+      border:1px solid ${r.line}; border-radius:12px; background:${r.surface};
       box-shadow:${r.floatingShadow}; color:${r.ink}; overflow:hidden;
     }
     .account-menu[hidden] {
@@ -450,7 +450,7 @@
     }
     .account-item {
       display:grid; grid-template-columns:16px minmax(0,1fr); align-items:center; gap:1px 10px;
-      width:100%; min-height:32px; padding:6px 10px; border-radius:6px;
+      width:100%; min-height:32px; padding:6px 10px; border-radius:8px;
       color:${r.ink}; text-align:left; cursor:pointer; font-size:${r.textBody}; line-height:1.35;
     }
     .account-item:hover,
@@ -513,7 +513,7 @@
     .logout-confirm {
       position:absolute; top:calc(100% + 10px); right:-4px; z-index:9;
       width:min(268px,calc(100vw - 16px)); padding:12px 14px;
-      border:1px solid ${r.line}; border-radius:8px; background:${r.surface};
+      border:1px solid ${r.line}; border-radius:12px; background:${r.surface};
       box-shadow:${r.floatingShadow}; color:${r.ink};
     }
     .logout-confirm[hidden] {

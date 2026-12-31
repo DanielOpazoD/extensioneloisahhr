@@ -46,6 +46,8 @@ describe('Centro HHR Ajustes, Velocidad e Inicio (DEC-106)', () => {
       globalThis.HhrCenterSettings.render({ root, speedTiming });
       const titles = [...root.querySelectorAll('.hhr-settings-card-title')].map(node => node.textContent);
       expect(titles).toEqual(['Ficha clínica', 'Módulos clínicos', 'Ventana y barra HHR']);
+      // Títulos externos sobre tarjetas agrupadas estilo Antigravity (DEC-214).
+      expect(root.querySelectorAll('.hhr-settings-group')).toHaveLength(3);
       // Presentación y Densidad de Centro HHR fueron retiradas para mantener la vista uniforme predeterminada (DEC-212).
       expect(root.querySelector('[data-setting="mode"]')).toBeNull();
       expect(root.querySelector('[data-setting="density"]')).toBeNull();

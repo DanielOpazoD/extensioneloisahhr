@@ -191,6 +191,7 @@
       const nativeHeader = nativeTrigger?.closest('header.MuiAppBar-root') || null;
       const nativeSlot = nativeTrigger?.parentElement || null;
       if (nativeTrigger && nativeHeader && nativeSlot) {
+        const wasAppBar = bar.dataset.hhrOpsSlot === 'appbar';
         clearHeaderWait();
         if (replacedTrigger && replacedTrigger !== nativeTrigger) {
           replacedTrigger.removeAttribute('data-hhr-ops-replaced-account');
@@ -225,6 +226,9 @@
         const logout = barPart(bar, '.hhr-ops-logout');
         logout?.removeAttribute('hidden');
         syncNativeAccountUi(bar, nativeTrigger);
+        if (!wasAppBar && bar.dataset.connectionState && bar.dataset.connectionState !== 'ready') {
+          void refreshOperationsConnectionBadge(bar, true);
+        }
         return;
       }
       if (replacedTrigger || bar.dataset.hhrOpsSlot === 'appbar') {
@@ -548,7 +552,8 @@
             if (typeof onEnsureAdminSession === 'function') {
               void Promise.resolve(onEnsureAdminSession()).then(() => syncPolicyVisibility(bar));
             }
-            if (isOriginalMode()) void refreshOperationsConnectionBadge(bar);
+            const notReady = bar.dataset.connectionState !== 'ready';
+            if (isOriginalMode() || notReady) void refreshOperationsConnectionBadge(bar, notReady);
           },
         });
         // On reinjection keep the last resolved layout until storage answers, without writing it back.

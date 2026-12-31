@@ -173,6 +173,7 @@
       latestHealthPushReport = message.report;
       const bar = document.getElementById(OPERATIONS_BAR_ID);
       if (bar) void refreshOperationsConnectionBadge(bar, true, message.report);
+      document.getElementById(MODAL_ID)?.__hhrConnectionSync?.(message.report);
     };
     chrome.runtime.onMessage?.addListener(onRuntimeMessage);
 
