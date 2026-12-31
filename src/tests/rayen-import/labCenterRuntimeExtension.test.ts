@@ -191,7 +191,7 @@ describe('Centro HHR Laboratorio runtime', () => {
     remote = false;
     root.querySelector<HTMLButtonElement>('.hhr-center-refresh')?.click();
     await vi.waitFor(() => expect(root.querySelector<HTMLButtonElement>('.hhr-lab-analyze')?.disabled).toBe(false));
-    expect(root.querySelector('.hhr-lab-status')?.textContent).toContain('directamente');
+    expect(root.querySelector('.hhr-lab-status')?.textContent).toBe('Syslab');
   });
 
   it('prints an unmarked request and keeps one root while navigating to results', async () => {

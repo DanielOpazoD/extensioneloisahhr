@@ -181,14 +181,6 @@
           </section>
           <section class="hhr-settings-card" aria-labelledby="hhr-set-card-window">
             <h3 class="hhr-settings-card-title" id="hhr-set-card-window">Ventana y barra HHR</h3>
-            <div class="hhr-setting-row"><label for="hhr-setting-mode">Presentación</label>
-              <select id="hhr-setting-mode" class="hhr-center-select" data-setting="mode">
-                <option value="floating">Cuadro centrado</option><option value="docked">Panel lateral</option>
-              </select></div>
-            <div class="hhr-setting-row"><label for="hhr-setting-density">Densidad de Centro HHR</label>
-              <select id="hhr-setting-density" class="hhr-center-select" data-setting="density">
-                <option value="normal">Normal</option><option value="compact">Compacta</option>
-              </select></div>
             <div class="hhr-setting-row hhr-setting-toggle">
               <div class="hhr-setting-copy">
                 <label for="hhr-setting-collapsed">Contraer barra a HHR</label>
@@ -385,10 +377,9 @@
     handoff.load().then(() => { refreshHandoff(); checkbox.disabled = false; })
       .catch(() => { status.textContent = 'No se pudo leer el ajuste.'; checkbox.disabled = false; });
     const update = () => {
-      if (!main.querySelector('[data-setting]') || !main.isConnected) return;
-      const state = preferences.get();
-      ['mode', 'density'].forEach(key => { main.querySelector('[data-setting="' + key + '"]').value = state[key]; });
-      main.querySelector('[data-setting="collapsed"]').checked = operationsBar?.classList.contains('is-collapsed') || false;
+      const collapsed = main.querySelector('[data-setting="collapsed"]');
+      if (!collapsed || !main.isConnected) return;
+      collapsed.checked = operationsBar?.classList.contains('is-collapsed') || false;
     };
     main.querySelectorAll('[data-setting]').forEach(input => input.addEventListener('change', () => {
       if (input.dataset.setting === 'collapsed') operationsBar?.__hhrUi?.setCollapsed(input.checked);
@@ -399,9 +390,10 @@
           refreshHandoff();
           status.textContent = 'No se pudo guardar el ajuste.';
         }).finally(() => { checkbox.disabled = false; });
-      } else preferences.save({ [input.dataset.setting]: input.value });
+      }
     }));
-    update(); preferences.load().then(update);
+    update();
+    if (preferences?.load) preferences.load().then(update);
   };
   globalThis.HhrCenterSettings = Object.freeze({ render });
 })();

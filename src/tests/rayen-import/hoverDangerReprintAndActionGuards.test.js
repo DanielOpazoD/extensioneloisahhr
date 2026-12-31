@@ -148,7 +148,7 @@ describe('contraste en hover/peligro, reimpresión de indicaciones y guardas de 
 
     // Al reintentar tras expiración, renueva el lote y completa la impresión con el nuevo batchId.
     submit.click();
-    await vi.waitFor(() => expect(root.querySelector('.hhr-rx-status.hhr-rx-print-feedback')?.textContent).toContain('Puedes imprimir nuevamente'));
+    await vi.waitFor(() => expect(root.querySelector('.hhr-rx-status.hhr-rx-print-feedback')?.textContent).toContain('PDF abierto con indicaciones'));
     expect(optionsCount).toBe(2);
     expect(sendMessage).toHaveBeenLastCalledWith({ type: 'PRINT', batchId: 'batch-2', encIds: ['901'] });
   });

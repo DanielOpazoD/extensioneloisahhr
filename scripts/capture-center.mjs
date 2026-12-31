@@ -217,7 +217,7 @@ async function mountWindow(browser, width) {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
           </button>
           <div class="hhr-center-layout">
-            <header class="hhr-center-header"><img alt="" aria-hidden="true" src="${logo}"></header>
+            <header class="hhr-center-header"><span class="hhr-center-brand"><img alt="" aria-hidden="true" src="${logo}"><span class="hhr-center-brand-name">Centro HHR</span></span></header>
             <div class="hhr-center-shell">
               <nav class="hhr-center-nav" aria-label="Herramientas de Eloísa">${nav.map(([key, label, icon]) => `
                 <button class="hhr-center-nav-button${key === 'connection' ? ' hhr-center-nav-session' : ''}" type="button" data-module="${key}"

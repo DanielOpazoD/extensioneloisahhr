@@ -46,6 +46,9 @@ describe('Centro HHR Ajustes, Velocidad e Inicio (DEC-106)', () => {
       globalThis.HhrCenterSettings.render({ root, speedTiming });
       const titles = [...root.querySelectorAll('.hhr-settings-card-title')].map(node => node.textContent);
       expect(titles).toEqual(['Ficha clínica', 'Módulos clínicos', 'Ventana y barra HHR']);
+      // Presentación y Densidad de Centro HHR fueron retiradas para mantener la vista uniforme predeterminada (DEC-212).
+      expect(root.querySelector('[data-setting="mode"]')).toBeNull();
+      expect(root.querySelector('[data-setting="density"]')).toBeNull();
 
       // Ajustes solo elige densidad activa; el único encendido/apagado visual vive en la barra principal (DEC-151).
       const themeSelect = root.querySelector('#hhr-setting-ficha-theme');

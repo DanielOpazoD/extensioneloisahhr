@@ -34,13 +34,6 @@ const capture = async (page, name) => {
   await page.locator('#hhr-prescription-print-modal .hhr-center-dialog').screenshot({ path: path.join(process.env.HHR_VISUAL_ARTIFACT_DIR, name + '.png'), animations: 'disabled' });
 };
 
-export const selectPanelView = async (root, action) => {
-  const view = root.getByRole('button', { name: 'Vista', exact: true });
-  await view.click();
-  await root.locator('[data-panel="' + action + '"]').click();
-  assert.equal(await view.getAttribute('aria-expanded'), 'false');
-};
-
 export const verifyCompactOperationsBar = async page => {
   const viewport = page.viewportSize();
   const bar = page.locator('#hhr-clinical-operations-bar');
@@ -396,66 +389,26 @@ export const verifyReleaseNotice = async (page, serviceWorker, installed) => {
   }
 };
 
-export const verifyDockedPanel = async page => {
+export const verifyCenterPanel = async page => {
   const root = page.locator('#hhr-prescription-print-modal');
   assert.equal(await root.getAttribute('data-panel-mode'), 'floating');
   assert.equal(await root.getByRole('dialog').getAttribute('aria-modal'), 'true');
+  assert.equal(await root.locator('[data-panel="view"], .hhr-view-options, .hhr-window-sep, .hhr-center-resize').count(), 0);
   const initial = await root.getByRole('dialog').boundingBox();
   assert.ok(Math.abs(initial.x + initial.width / 2 - page.viewportSize().width / 2) < 2);
-  const view = root.getByRole('button', { name: 'Vista', exact: true });
-  const dock = root.locator('[data-panel="dock"]');
-  const focusedPanel = () => page.evaluate(() => document.activeElement?.dataset.panel);
-  await view.press('ArrowUp');
-  assert.equal(await focusedPanel(), 'expand');
-  for (const [key, choice] of [['ArrowDown','density'], ['ArrowDown','dock'], ['End','expand'], ['Home','density']]) {
-    await page.keyboard.press(key);
-    assert.equal(await focusedPanel(), choice);
+  // Uniform dialog dimensions across every module (DEC-212): zero layout jump when switching tabs.
+  for (const mod of ['recipes', 'lab', 'imaging', 'connection', 'home']) {
+    await root.locator(`.hhr-center-nav-button[data-module="${mod}"]`).click();
+    const box = await root.getByRole('dialog').boundingBox();
+    assert.ok(Math.abs(box.width - initial.width) <= 1 && Math.abs(box.height - initial.height) <= 1,
+      `El cuadro cambió de tamaño al abrir ${mod}: ${JSON.stringify({ initial, box })}`);
   }
-  await page.keyboard.press('Escape');
-  assert.equal(await focusedPanel(), 'view');
-  assert.deepEqual(await root.getByRole('dialog').boundingBox(), initial);
-  await view.press('Enter');
-  await dock.waitFor();
-  assert.equal(await view.getAttribute('aria-expanded'), 'true');
-  await page.keyboard.press('Escape');
-  assert.equal(await dock.isVisible(), false);
-  assert.equal(await view.evaluate(node => node === document.activeElement), true);
-  await view.click();
-  await root.locator('.hhr-center-content').click({ position: { x: 2, y: 2 } });
-  assert.equal(await dock.isVisible(), false);
   await capture(page, 'workspace-default-dialog');
-  await selectPanelView(root, 'dock');
-  assert.equal(await root.getAttribute('data-panel-mode'), 'docked');
-  await page.evaluate(() => {
-    const style = document.createElement('style'); style.id = 'workspace-native-header-style';
-    style.textContent = '.MuiAppBar-root{position:fixed;top:0;left:0;width:100%;height:48px;background:#128e86;color:white;z-index:4}';
-    document.head.append(style);
-    const header = document.createElement('header'); header.id = 'workspace-native-header';
-    header.className = 'MuiAppBar-root'; header.textContent = 'Ficha clínica sintética'; document.body.prepend(header);
-  });
-  const available = await page.evaluate(() => innerWidth - Number.parseFloat(document.documentElement.style.getPropertyValue('--hhr-center-reserved')));
-  assert.ok(Math.abs((await page.locator('#workspace-native-header').boundingBox()).width - available) < 2);
-  await page.locator('#native-validate').evaluate(button => button.onclick = () => { button.dataset.clicked = 'true'; });
-  await page.locator('#native-validate').click();
-  assert.equal(await page.locator('#native-validate').getAttribute('data-clicked'), 'true');
-  assert.equal(await root.isVisible(), true);
-  await selectPanelView(root, 'dock');
-  assert.equal(await root.getAttribute('data-panel-mode'), 'floating');
-  assert.ok(Math.abs((await page.locator('#workspace-native-header').boundingBox()).width - page.viewportSize().width) < 2);
-  assert.equal(await root.getByRole('dialog').getAttribute('aria-modal'), 'true');
   await root.locator('[data-panel="minimize"]').click();
   await page.keyboard.press('Tab');
   assert.equal(await page.evaluate(() => document.querySelector('#hhr-prescription-print-modal').contains(document.activeElement)), false);
   await root.getByRole('button', { name: 'Restaurar Centro HHR', exact: true }).click();
-  await selectPanelView(root, 'expand');
-  assert.equal(await root.getAttribute('data-expanded'), 'true');
-  await selectPanelView(root, 'dock');
-  assert.equal(await root.getAttribute('data-panel-mode'), 'docked');
-  await selectPanelView(root, 'density');
-  assert.equal(await root.getAttribute('data-density'), 'compact');
-  await selectPanelView(root, 'density');
-  await page.locator('#workspace-native-header').evaluate(node => node.remove());
-  await page.locator('#workspace-native-header-style').evaluate(node => node.remove());
+  assert.equal(await root.getByRole('dialog').getAttribute('aria-modal'), 'true');
 };
 
 export const verifyLabWorkspace = async (page, worker) => {
@@ -470,14 +423,6 @@ export const verifyLabWorkspace = async (page, worker) => {
   assert.equal(await page.evaluate(() => Boolean(document.documentElement.dataset.hhrCenterDocked)), false);
   await root.getByRole('button', { name: 'Restaurar Centro HHR', exact: true }).click();
   assert.equal(await name.inputValue(), 'Paciente de prueba');
-  const resize = root.getByRole('separator');
-  const beforeWidth = Number(await resize.getAttribute('aria-valuenow'));
-  const rect = await resize.boundingBox();
-  await page.mouse.move(rect.x + 3, rect.y + 180);
-  await page.mouse.down();
-  await page.mouse.move(rect.x - 37, rect.y + 180);
-  await page.mouse.up();
-  assert.ok(Number(await resize.getAttribute('aria-valuenow')) > beforeWidth + 30);
   const search = root.getByRole('searchbox', { name: 'Buscar exámenes para solicitar' });
   assert.equal(await root.locator('.hhr-labreq-group-editor').isVisible(), false);
   assert.equal(await root.locator('.hhr-labreq-selection-tools').getByRole('button').count(), 0);

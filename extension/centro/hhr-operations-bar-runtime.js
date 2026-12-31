@@ -11,28 +11,28 @@
       module: 'recipes',
       icon: 'recipes',
       label: 'Recetas',
-      desc: 'Recetas e indicaciones del paciente o por sala.',
+      desc: 'Paciente actual o por sala',
     },
     {
       module: 'lab',
       flow: 'results',
       icon: 'results',
       label: 'Resultados de laboratorio',
-      desc: 'Exámenes recientes y tendencias en SysLab.',
+      desc: 'Informes y tendencias SysLab',
     },
     {
       module: 'lab',
       flow: 'request',
       icon: 'lab',
       label: 'Solicitar laboratorio',
-      desc: 'Orden de exámenes con perfiles frecuentes.',
+      desc: 'Orden de exámenes',
     },
     {
       module: 'imaging',
       flow: 'request',
       icon: 'imaging',
       label: 'Solicitar imágenes',
-      desc: 'Órdenes de radiología, escáner y ecografía.',
+      desc: 'Radiología, escáner y eco',
     },
   ]);
 

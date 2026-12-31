@@ -54,10 +54,10 @@
         border-color: var(--hhr-teal-500); outline: 2px solid color-mix(in srgb, var(--hhr-ficha-focus, #086b63) 22%, transparent);
       }
       #hhr-prescription-print-modal .hhr-labreq-copies input:invalid { border-color: var(--hhr-red-600); }
-      #hhr-prescription-print-modal .hhr-labreq-patient { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; margin-bottom: 3px; }
-      #hhr-prescription-print-modal .hhr-labreq-patient-source { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+      #hhr-prescription-print-modal .hhr-labreq-patient { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-bottom: 2px; }
+      #hhr-prescription-print-modal .hhr-labreq-patient-source { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
       #hhr-prescription-print-modal .hhr-labreq-diagnosis {
-        display: flex; align-items: center; gap: 5px; flex: 1 1 140px; min-width: 0;
+        display: flex; align-items: center; gap: 5px; flex: 1 1 115px; min-width: 0;
         color: var(--hhr-ink-700); font-size: var(--hhr-ficha-text-meta, .75rem); font-weight: var(--hhr-ficha-weight-strong, 600);
       }
       #hhr-prescription-print-modal .hhr-labreq-diagnosis[hidden] { display: none; }
@@ -83,7 +83,7 @@
         color: var(--hhr-ink-900); font: inherit; font-size: var(--hhr-ficha-text-meta, .75rem);
       }
       #hhr-prescription-print-modal .hhr-labreq-meta {
-        display: flex; flex-wrap: wrap; gap: 1px 12px; padding: 0; margin: 0 0 3px;
+        display: flex; flex-wrap: wrap; gap: 1px 8px; padding: 0; margin: 0 0 2px;
       }
       #hhr-prescription-print-modal .hhr-labreq-meta-group { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
       #hhr-prescription-print-modal .hhr-labreq-meta-label {
@@ -104,7 +104,7 @@
       }
       #hhr-prescription-print-modal .hhr-labreq-chip input { width: 13px; height: 13px; margin: 0; accent-color: var(--hhr-teal-500); }
       #hhr-prescription-print-modal .hhr-labreq-meta .hhr-labreq-chip {
-        min-height: 22px; border: 0; border-radius: var(--hhr-ficha-radius-small, 4px); padding: 1px 5px; gap: 4px; line-height: 1.2;
+        min-height: 22px; border: 0; border-radius: var(--hhr-ficha-radius-small, 4px); padding: 1px 4px; gap: 3px; line-height: 1.2;
       }
       #hhr-prescription-print-modal .hhr-labreq-meta .hhr-labreq-chip:focus-within {
         outline: 2px solid var(--hhr-ficha-focus, #086b63); outline-offset: 1px;

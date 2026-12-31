@@ -9,7 +9,7 @@ import { unzipSync } from "fflate";
 import { packageRayenExtension } from "./package-extension.mjs";
 import {
   verifyCompactOperationsBar,
-  verifyDockedPanel,
+  verifyCenterPanel,
   verifyHeaderAccountReplacement,
   verifyLabWorkspace,
   verifyReleaseNotice,
@@ -757,8 +757,8 @@ try {
     assert.equal(await home.getAttribute('data-active-module'), module);
     await home.locator('.hhr-center-nav-button[data-module="home"]').click();
   }
-  phase("panel lateral y recetas");
-  await verifyDockedPanel(page);
+  phase("panel uniforme y recetas");
+  await verifyCenterPanel(page);
   await home.locator(".hhr-rx-close").click();
   await verifyPrescriptionFormats(page, extensionPath);
 

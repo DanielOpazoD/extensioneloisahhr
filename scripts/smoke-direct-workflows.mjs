@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import { printedLabPage, selectPanelView } from './smoke-center-workspace.mjs';
+import { printedLabPage } from './smoke-center-workspace.mjs';
 
 const imageAnnotation = { text: 'MARCA DE PRUEBA', x: 0.27, y: 0.33 };
 
 async function verifyImagingToolbar(page, root) {
   const viewport = page.viewportSize();
-  const wasDocked = await root.getAttribute('data-panel-mode') === 'docked';
-  if (wasDocked) await selectPanelView(root, 'dock');
   try {
     const tabs = root.getByRole('tablist', { name: 'Documento' });
     const consent = tabs.getByRole('tab', { name: 'Consentimiento Informado' });
@@ -23,7 +21,7 @@ async function verifyImagingToolbar(page, root) {
         const docs = box('.hhr-imaging-tabs'), doctor = box('.hhr-imaging-physician'), tools = box('.hhr-imaging-tools');
         return {
           abovePaper: Math.round(box('.hhr-imaging-canvas').top - box('.hhr-center-toolbar').top),
-          headerCenters: ['.hhr-center-header img', '.hhr-center-heading', '.hhr-flow-tabs', '.hhr-imaging-print', '[data-panel="view"]']
+          headerCenters: ['.hhr-center-header img', '.hhr-center-heading', '.hhr-flow-tabs', '.hhr-imaging-print', '[data-panel="minimize"]']
             .map(selector => { const item = box(selector); return item.top + item.height / 2; }),
           overflow: pane.scrollWidth - pane.clientWidth, inputWidth: doctor.width,
           docsInline: Math.abs(docs.y + docs.height / 2 - doctor.y - doctor.height / 2) < 2,
@@ -42,7 +40,6 @@ async function verifyImagingToolbar(page, root) {
     await verifyImagingSheet(root);
   } finally {
     await page.setViewportSize(viewport);
-    if (wasDocked) await selectPanelView(root, 'dock');
   }
 }
 
@@ -166,10 +163,13 @@ async function verifyLocalOrders(page, worker, root, nav) {
     const picker = root.getByRole('button', { name: 'De Eloísa', exact: true });
     await choose('manual');
     const hint = root.locator('.hhr-labreq-patient-summary');
+    const printBtn = root.locator('.hhr-request-actions').getByRole('button', { name: 'Imprimir', exact: true });
     await root.locator('[data-manual="name"]').fill(name);
     assert.equal(await hint.isVisible(), false);
+    assert.equal(await printBtn.isDisabled(), false);
     await root.locator('[data-manual="name"]').fill('');
-    assert.equal(await hint.isVisible(), true);
+    assert.equal(await hint.isVisible(), false);
+    assert.equal(await printBtn.isDisabled(), true);
     await root.locator('[data-manual="name"]').fill(name);
     await root.locator('[data-manual="run"]').fill(run);
     await picker.click();
@@ -345,9 +345,8 @@ export const verifyDirectWorkflows = async (page, worker) => {
     assert.deepEqual(await favorites.getByRole('link').allTextContents(), ['SysLab', 'MMRAD', 'Gmail']);
     assert.equal(await favorites.getByRole('textbox').count(), 0);
     assert.equal(await favorites.getByRole('button').count(), 0);
-    await root.getByLabel('Densidad de Centro HHR', { exact: true }).selectOption('compact');
-    assert.equal(await root.getAttribute('data-density'), 'compact');
-    await root.getByLabel('Densidad de Centro HHR', { exact: true }).selectOption('normal');
+    assert.equal(await root.locator('[data-setting="mode"], [data-setting="density"]').count(), 0);
+    assert.equal(await root.getAttribute('data-panel-mode'), 'floating');
     await nav('lab'); await labReady();
     assert.equal(await root.getByRole('checkbox', { name: 'CREATININA', exact: true }).isChecked(), true);
     assert.equal(await root.getByRole('textbox', { name: 'Otros exámenes' }).inputValue(), 'Borrador de prueba');

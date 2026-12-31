@@ -245,7 +245,7 @@
                   <div><h3>Gestión de Camas</h3><span class="hhr-connection-status">Comprobando…</span></div>
                 </div>
                 <div class="hhr-connection-user">Cuenta Rayen
-                  <span class="hhr-connection-detail">Necesaria para egresos, Alta Administrativa e historial CUDYR.</span>
+                  <span class="hhr-connection-detail">Egresos y CUDYR.</span>
                 </div>
                 <div class="hhr-connection-actions">
                   <a class="hhr-center-action hhr-connection-open" data-open-card="camas"
@@ -396,8 +396,7 @@
           reason: 'connected',
           message: 'Generación ' + repairControls.shortGeneration(report.runtimeGeneration),
         }, 'Versión ' + String(report.version || 'desconocida'));
-        extensionCard.querySelector('.hhr-connection-detail').textContent =
-          'Extensión disponible en este navegador.';
+        extensionCard.querySelector('.hhr-connection-detail').textContent = 'Activa';
         const fichaName = ficha.identity && ficha.identity.fullName || 'Sesión de Ficha Hospitalizados';
         renderSource(fichaCard, ficha, fichaName);
         renderSource(camasCard, camas, 'Cuenta autenticada en Gestión de Camas');

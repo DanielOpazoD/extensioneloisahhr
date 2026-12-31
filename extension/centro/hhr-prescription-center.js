@@ -72,9 +72,8 @@
       </div>
       <div class="hhr-rx-format-bar" hidden></div>
       <div class="hhr-center-content hhr-center-embed">
-        <p class="hhr-rx-subtitle">Elige qué recetas necesitas y abre un único diálogo de impresión.</p>
         <div class="hhr-rx-body" id="hhr-rx-tabpanel" role="tabpanel" aria-labelledby="hhr-rx-tab-current">
-          <div class="hhr-rx-status">Buscando recetas disponibles…</div>
+          <div class="hhr-rx-status">Cargando recetas…</div>
         </div>
       </div>
       <footer class="hhr-rx-footer">
@@ -89,7 +88,6 @@
       const formatBar = root.querySelector('.hhr-rx-format-bar');
       const submit = root.querySelector('.hhr-rx-submit');
       const cancel = root.querySelector('.hhr-rx-cancel');
-      const subtitle = root.querySelector('.hhr-rx-subtitle');
       root.querySelector('[data-rx-module="indications"]').addEventListener('click', () => {
         runClinicalTransition(root, () => openHospitalizedDocuments('indications', encId, root));
       });
@@ -360,7 +358,7 @@
             return;
           }
           showPrintFeedback(
-            'La receta está en el visor de esta ficha.',
+            'Receta abierta para impresión.',
             updateSubmitText
           );
         };
@@ -373,7 +371,7 @@
         submit.textContent = 'Selecciona pacientes';
         if (!hospitalizedResponse) {
           body.innerHTML =
-            '<div class="hhr-rx-status">Revisando pacientes hospitalizados y sus recetas activas…</div>';
+            '<div class="hhr-rx-status">Cargando hospitalizados…</div>';
           if (!hospitalizedRequest) {
             const req = sendMessage({
               type: runtimeMessages.HOSPITALIZED_PRESCRIPTION_OPTIONS_REQUEST,
@@ -599,22 +597,17 @@
             ? result.compactFallbacks.length
             : 0;
           showPrintFeedback(
-            'Se abrió un PDF con ' +
+            'Se abrió el PDF con ' +
               result.count +
-              (result.count === 1 ? ' receta' : ' recetas') +
-              ' y el diálogo de impresión.' +
+              (result.count === 1 ? ' receta.' : ' recetas.') +
               (skipped
-                ? ' No se pudieron incluir ' +
-                  skipped +
-                  (skipped === 1 ? ' paciente.' : ' pacientes.')
+                ? ' ' + skipped + (skipped === 1 ? ' omitido.' : ' omitidos.')
                 : '') +
               (compactFallbackCount
                 ? ' ' +
                   compactFallbackCount +
-                  (compactFallbackCount === 1 ? ' receta conservó' : ' recetas conservaron') +
-                  ' el formato oficial para evitar omitir contenido clínico.'
-                : '') +
-              ' Puedes ajustar la selección e imprimir nuevamente.',
+                  (compactFallbackCount === 1 ? ' en formato oficial.' : ' en formato oficial.')
+                : ''),
             updateSelection
           );
         };
@@ -636,10 +629,6 @@
         formatBar.replaceChildren();
         formatBar.hidden = true;
         body.setAttribute('aria-labelledby', requestedTab.id || '');
-        subtitle.textContent =
-          tabName === 'current'
-            ? 'Elige la receta completa o solamente los fármacos indicados por un profesional.'
-            : 'Selecciona uno, varios o todos. Se abrirá un único PDF, con fecha, hora y prescriptor por paciente.';
         if (tabName === 'current') renderCurrentPatient(generation);
         else renderHospitalized(generation);
       };
