@@ -80,8 +80,6 @@
     const prescriptionPdf = Object.freeze({
       generateProfessionalPrescriptionPdf: options =>
         dispatchPdfBuffer({ op: 'prescription-professional', options }),
-      generateIntegratedRegimenPdf: options =>
-        dispatchPdfBuffer({ op: 'prescription-regimen', options }),
     });
 
     const examRequestPdf = Object.freeze({

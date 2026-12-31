@@ -19,18 +19,15 @@
     OPEN_ENCOUNTER_REQUEST: 'RAYEN_OPEN_ENCOUNTER_REQUEST', PATIENT_DOCUMENT_MANAGER_REQUEST: 'RAYEN_PATIENT_DOCUMENT_MANAGER_REQUEST',
     EGRESO_LOOKUP_REQUEST: 'RAYEN_EGRESO_LOOKUP_REQUEST',
     MONTHLY_CUDYR_REPORT_REQUEST: 'RAYEN_MONTHLY_CUDYR_REPORT_REQUEST', EGRESO_REPORT_REQUEST: 'RAYEN_EGRESO_REPORT_REQUEST',
-    EGRESO_REPORT_SAVE: 'RAYEN_EGRESO_REPORT_SAVE',
     STATISTICAL_DISCHARGE_REPORT_REQUEST: 'RAYEN_STATISTICAL_DISCHARGE_REPORT_REQUEST',
     STATISTICAL_DISCHARGE_EVIDENCE_REQUEST: 'RAYEN_STATISTICAL_DISCHARGE_EVIDENCE_REQUEST',
     DEVICE_REPORT_REQUEST: 'RAYEN_DEVICE_REPORT_REQUEST',
     PATIENT_FLOW_REPORT_REQUEST: 'RAYEN_PATIENT_FLOW_REPORT_REQUEST',
-    DEVICE_REPORT_SAVE: 'RAYEN_DEVICE_REPORT_SAVE',
     SCALES_REPORT_REQUEST: 'RAYEN_SCALES_REPORT_REQUEST',
-    PATIENT_HEADER_REQUEST: 'RAYEN_PATIENT_HEADER_REQUEST', MANUAL_PATIENT_CODE_REQUEST: 'RAYEN_MANUAL_PATIENT_CODE_REQUEST',
+    PATIENT_HEADER_REQUEST: 'RAYEN_PATIENT_HEADER_REQUEST',
     EVOLUTION_REFERENCE: 'RAYEN_EVOLUTION_REFERENCE',
     EVOLUTION_NOTES_REQUEST: 'RAYEN_EVOLUTION_NOTES_REQUEST',
     CENSUS_LIST_REQUEST: 'RAYEN_CENSUS_LIST_REQUEST',
-    VITALS_CENSUS_REQUEST: 'RAYEN_VITALS_CENSUS_REQUEST',
     LOCAL_IMAGING_FORM_PRINT_REQUEST: 'RAYEN_LOCAL_IMAGING_FORM_PRINT_REQUEST',
     IMAGING_FORM_PRINT_REQUEST: 'RAYEN_IMAGING_FORM_PRINT_REQUEST',
     HISTORY_SCALES_REQUEST: 'RAYEN_HISTORY_SCALES_REQUEST',
@@ -75,16 +72,6 @@
       'RAYEN_HOSPITALIZED_INDICATIONS_OPTIONS_REQUEST',
     HOSPITALIZED_INDICATIONS_PRINT_REQUEST:
       'RAYEN_HOSPITALIZED_INDICATIONS_PRINT_REQUEST',
-    HOSPITALIZED_REGIMEN_OPTIONS_REQUEST: 'RAYEN_HOSPITALIZED_REGIMEN_OPTIONS_REQUEST',
-    HOSPITALIZED_REGIMEN_PRINT_REQUEST: 'RAYEN_HOSPITALIZED_REGIMEN_PRINT_REQUEST',
-    HANDOFF_OPTIONS_REQUEST: 'RAYEN_HANDOFF_OPTIONS_REQUEST',
-    HANDOFF_SAVE_REQUEST: 'RAYEN_HANDOFF_SAVE_REQUEST',
-    HANDOFF_REPORT_REQUEST: 'RAYEN_HANDOFF_REPORT_REQUEST',
-    SCORES_OPTIONS_REQUEST: 'RAYEN_SCORES_OPTIONS_REQUEST',
-    SCORE_FORM_REQUEST: 'RAYEN_SCORE_FORM_REQUEST',
-    SCORE_SAVE_REQUEST: 'RAYEN_SCORE_SAVE_REQUEST',
-    CLINICAL_WRITE_ACK: 'RAYEN_CLINICAL_WRITE_ACK',
-    CLINICAL_WRITE_RECOVERY_REQUEST: 'RAYEN_CLINICAL_WRITE_RECOVERY_REQUEST',
     CUDYR_CATEGORIES_REQUEST: 'RAYEN_CUDYR_CATEGORIES_REQUEST',
     LOAD_CENTER_BUNDLE: 'RAYEN_LOAD_CENTER_BUNDLE',
     EXTENSION_DIAGNOSTIC_REQUEST: 'RAYEN_EXTENSION_DIAGNOSTIC_REQUEST',
@@ -122,21 +109,18 @@
     [types.EGRESO_LOOKUP_REQUEST]: { reqId: 'id', runs: 'array', targets: 'array?' },
     [types.MONTHLY_CUDYR_REPORT_REQUEST]: { month: 'string', censusDate: 'string?' },
     [types.EGRESO_REPORT_REQUEST]: { dateStart: 'string?', dateEnd: 'string?' },
-    [types.EGRESO_REPORT_SAVE]: { dateStart: 'string?', dateEnd: 'string?' },
     [types.STATISTICAL_DISCHARGE_REPORT_REQUEST]: { encId: 'id' },
     [types.STATISTICAL_DISCHARGE_EVIDENCE_REQUEST]: { encId: 'id' },
     [types.DEVICE_REPORT_REQUEST]: { encId: 'id', fecha: 'string?', acceptEntries: 'boolean?' },
     [types.PATIENT_FLOW_REPORT_REQUEST]: { encId: 'id' },
-    [types.DEVICE_REPORT_SAVE]: { encId: 'id', fecha: 'string?' },
     [types.SCALES_REPORT_REQUEST]: { encId: 'id' },
-    [types.PATIENT_HEADER_REQUEST]: { encId: 'id' }, [types.MANUAL_PATIENT_CODE_REQUEST]: { encId: 'id' },
+    [types.PATIENT_HEADER_REQUEST]: { encId: 'id' },
     [types.EVOLUTION_REFERENCE]: { encId:'id', section:'string' },
     [types.EVOLUTION_NOTES_REQUEST]: {
       encId: 'id', lookbackDays: 'number?', includeVitals: 'boolean?', vitalFallback: 'boolean?',
       vitalAnalysis: 'boolean?', vitalControls: 'boolean?', verifyEvent: 'id?', requireNote: 'boolean?',
     },
     [types.CENSUS_LIST_REQUEST]: { currentEncId: 'id?' },
-    [types.VITALS_CENSUS_REQUEST]: { currentEncId: 'id?' },
     [types.DOCUMENT_PREVIEW_REQUEST]: { jobId: 'string', operation: 'string' },
     [types.LOCAL_IMAGING_FORM_PRINT_REQUEST]: { source: 'string', patient: 'object', doc: 'string', physician: 'string?', marks: 'array?' },
     [types.IMAGING_FORM_PRINT_REQUEST]: {
@@ -211,33 +195,6 @@
     [types.HOSPITALIZED_INDICATIONS_PRINT_REQUEST]: {
       batchId: 'string',
       encIds: 'array',
-    },
-    [types.HOSPITALIZED_REGIMEN_OPTIONS_REQUEST]: { currentEncId: 'id?' },
-    [types.HANDOFF_OPTIONS_REQUEST]: { currentEncId: 'id?' },
-    [types.HANDOFF_SAVE_REQUEST]: {
-      batchId: 'string',
-      encId: 'id',
-      observation: 'string',
-    },
-    [types.HANDOFF_REPORT_REQUEST]: { nurseStationId: 'id' },
-    [types.SCORES_OPTIONS_REQUEST]: { currentEncId: 'id?' },
-    [types.SCORE_FORM_REQUEST]: { batchId: 'string', encId: 'id', instrument: 'string' },
-    [types.SCORE_SAVE_REQUEST]: {
-      batchId: 'string',
-      encId: 'id',
-      instrument: 'string',
-      answers: 'object',
-    },
-    [types.CLINICAL_WRITE_ACK]: {
-      key: 'string',
-      generationId: 'string',
-      receiptId: 'string',
-    },
-    [types.CLINICAL_WRITE_RECOVERY_REQUEST]: {
-      key: 'string',
-      generationId: 'string',
-      phase: 'string',
-      recoveryToken: 'string?',
     },
   });
   // Mirrors the extension-owned editor, the source list, and the HHR portal relay.
@@ -377,10 +334,6 @@
       .some(url => sources?.isHhrUrl(url));
     if (type === types.EXTENSION_POLICY_SYNC) return fromHhr;
     if (type === types.EXTENSION_ROLE_REPORT) {
-      return !fromHhr && sender?.frameId === 0 && sources?.isFichaMedico(sender.url) &&
-        sources.isFichaMedico(sender.tab?.url);
-    }
-    if (type === types.HANDOFF_SAVE_REQUEST || type === types.SCORE_SAVE_REQUEST) {
       return !fromHhr && sender?.frameId === 0 && sources?.isFichaMedico(sender.url) &&
         sources.isFichaMedico(sender.tab?.url);
     }

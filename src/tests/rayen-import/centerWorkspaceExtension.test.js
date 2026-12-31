@@ -94,15 +94,15 @@ describe('Centro HHR workspace (DEC-212)', () => {
   it('saves presentation keys and exam groups, while discarding unrelated values', async () => {
     const { preferences, stored } = setupPreferences();
     await preferences.load();
-    expect(await preferences.save({ density: 'compact', width: 640, printFormat: 'compact',
+    expect(await preferences.save({ printFormat: 'compact',
       patient: { name: 'Paciente de prueba' }, unsupportedSetting: 'discard-me' })).toBe(true);
     await preferences.saveGroup({ name: 'Grupo de prueba', keys: ['hemato|HEMOGRAMA'] });
     const saved = preferences.get();
-    expect(Object.keys(saved).sort()).toEqual(['density', 'labGroups', 'mode', 'printFormat', 'width']);
+    expect(Object.keys(saved).sort()).toEqual(['labGroups', 'printFormat']);
     expect(JSON.stringify(stored)).not.toContain('Paciente de prueba');
     expect(JSON.stringify(stored)).not.toContain('discard-me');
     const next = preferencesOwner.create({ get: async () => stored, set: async () => {} });
-    expect(await next.load()).toMatchObject({ density: 'compact', width: 640, printFormat: 'compact', labGroups: saved.labGroups });
+    expect(await next.load()).toMatchObject({ printFormat: 'compact', labGroups: saved.labGroups });
   });
 
   it('can save a group after an initial storage read failure is retried', async () => {
@@ -121,11 +121,11 @@ describe('Centro HHR workspace (DEC-212)', () => {
     const set = vi.fn(async () => {});
     const preferences = preferencesOwner.create({ get: () => pending, set });
     const loading = preferences.load();
-    const saving = preferences.save({ width: 680 });
-    resolve({ 'hhr-center-presentation-v1-width': 400, 'hhr-center-presentation-v1-density': 'compact' });
+    const saving = preferences.save({ printFormat: 'compact' });
+    resolve({ 'hhr-center-presentation-v1-printFormat': 'standard' });
     await loading; await saving;
-    expect(preferences.get()).toMatchObject({ width: 680, density: 'compact' });
-    expect(set.mock.calls[0][0]['hhr-center-presentation-v1-width']).toBe(680);
+    expect(preferences.get()).toMatchObject({ printFormat: 'compact' });
+    expect(set.mock.calls[0][0]['hhr-center-presentation-v1-printFormat']).toBe('compact');
   });
 
   it('keeps selected exams through filtering and adds a group without losing existing selections', async () => {

@@ -271,8 +271,7 @@
 
       const centerModal = eventTarget.closest('#hhr-prescription-print-modal');
       if (centerModal) {
-        if (centerModal.dataset.panelMode === 'docked' || centerModal.dataset.minimized === 'true' ||
-            centerModal.dataset.expanded === 'true') return null;
+        if (centerModal.dataset.minimized === 'true' || centerModal.dataset.expanded === 'true') return null;
         const dialog = eventTarget.closest('.hhr-rx-dialog, .hhr-center-dialog');
         if (!dialog) return null;
         const header = eventTarget.closest(CENTER_HEADER);
@@ -463,7 +462,7 @@
       if (hasModalLock()) return null;
       const ae = document.activeElement;
       const centerModal = document.getElementById('hhr-prescription-print-modal');
-      const floatingCenter = centerModal && centerModal.dataset.panelMode !== 'docked' &&
+      const floatingCenter = centerModal &&
         centerModal.dataset.minimized !== 'true' && centerModal.dataset.expanded !== 'true'
         ? centerModal.querySelector('.hhr-rx-dialog, .hhr-center-dialog') : null;
       const fromFocus = ae?.closest?.(select.dialogPaper) || ae?.closest?.('dialog[open]') ||

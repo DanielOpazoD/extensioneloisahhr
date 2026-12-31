@@ -133,10 +133,6 @@
           const out = prescriptionPdf.generateProfessionalPrescriptionPdf(payload.options, getJsPDF());
           return { base64: bytesToBase64(out) };
         }
-        if (op === 'prescription-regimen') {
-          const out = prescriptionPdf.generateIntegratedRegimenPdf(payload.options, getJsPDF());
-          return { base64: bytesToBase64(out) };
-        }
         if (op === 'exam-request-integrated') {
           const out = examRequestPdf.generateIntegratedExamRequestPdf(payload.options, getJsPDF());
           return { base64: bytesToBase64(out) };

@@ -164,10 +164,6 @@
         'No se pudo leer el reporte de dispositivos.'
       ),
       [M.PATIENT_FLOW_REPORT_REQUEST]: ctx.patientFlowRuntime.route,
-      [M.DEVICE_REPORT_SAVE]: runtimeRoute(
-        message => ctx.clinicalHandlers.handleDeviceReportSave({ encId: message.encId, fecha: message.fecha }),
-        'No se pudo guardar el reporte de dispositivos.'
-      ),
       [M.SCALES_REPORT_REQUEST]: runtimeRoute(
         (message, sender) => ctx.clinicalHandlers.handleScalesReportRequest({ encId: message.encId, sender }),
         'No se pudo leer el reporte de escalas.'
@@ -176,17 +172,9 @@
         (message, sender) => ctx.handlePatientHeaderRequest({ encId: message.encId, sender }),
         'No se pudo identificar al paciente.'
       ),
-      [M.MANUAL_PATIENT_CODE_REQUEST]: runtimeRoute(
-        (message, sender) => ctx.handleManualPatientCodeRequest({ encId: message.encId, sender }),
-        'No se pudo preparar el código manual del paciente.'
-      ),
       [M.CENSUS_LIST_REQUEST]: runtimeRoute(
         (message, sender) => ctx.handleCensusListRequest({ currentEncId: message.currentEncId, sender }),
         'No se pudo leer el censo de hospitalizados.'
-      ),
-      [M.VITALS_CENSUS_REQUEST]: runtimeRoute(
-        (message, sender) => ctx.handleVitalsCensusRequest({ currentEncId: message.currentEncId, sender }),
-        'No se pudieron leer los signos vitales del censo.'
       ),
       [M.HISTORY_SCALES_REQUEST]: runtimeRoute(
         message => ctx.clinicalHandlers.handleHistoryScalesRequest({
@@ -321,56 +309,6 @@
           batchId: message.batchId, encIds: message.encIds, sender,
         }),
         'No se pudo generar la impresión de indicaciones.'
-      ),
-      [M.HOSPITALIZED_REGIMEN_OPTIONS_REQUEST]: runtimeRoute(
-        message => ctx.handleHospitalizedRegimenOptionsRequest({ currentEncId: message.currentEncId }),
-        'No se pudieron revisar los regímenes hospitalizados.'
-      ),
-      [M.HOSPITALIZED_REGIMEN_PRINT_REQUEST]: runtimeRoute(
-        (_message, sender) => ctx.handleHospitalizedRegimenPrintRequest(sender),
-        'No se pudo generar el reporte de regímenes.'
-      ),
-
-      // --- Clinical writes (handoff, scores & write recovery) ---
-      [M.HANDOFF_OPTIONS_REQUEST]: runtimeRoute(
-        message => ctx.handleHandoffOptionsRequest({ currentEncId: message.currentEncId }),
-        'No se pudo cargar la entrega de turno.'
-      ),
-      [M.HANDOFF_SAVE_REQUEST]: runtimeRoute(
-        message => ctx.handleHandoffSaveRequest({ batchId: message.batchId, encId: message.encId, observation: message.observation }),
-        'No se pudo completar el guardado de la entrega de turno.'
-      ),
-      [M.HANDOFF_REPORT_REQUEST]: runtimeRoute(
-        (message, sender) => ctx.handleHandoffReportRequest({ sender, nurseStationId: message.nurseStationId }),
-        'No se pudo preparar el reporte de turno.'
-      ),
-      [M.SCORES_OPTIONS_REQUEST]: runtimeRoute(
-        (message, sender) => ctx.handleScoresOptionsRequest({ currentEncId: message.currentEncId, sender }),
-        'No se pudieron cargar los instrumentos clínicos.'
-      ),
-      [M.SCORE_FORM_REQUEST]: runtimeRoute(
-        (message, sender) => ctx.handleScoreFormRequest({
-          batchId: message.batchId, encId: message.encId, instrument: message.instrument, sender,
-        }),
-        'No se pudo cargar el formulario clínico.'
-      ),
-      [M.SCORE_SAVE_REQUEST]: runtimeRoute(
-        (message, sender) => ctx.handleScoreSaveRequest({
-          batchId: message.batchId, encId: message.encId, instrument: message.instrument, answers: message.answers, sender,
-        }),
-        'No se pudo completar el guardado del instrumento.'
-      ),
-      [M.CLINICAL_WRITE_ACK]: runtimeRoute(
-        message => ctx.acknowledgeClinicalWrite({
-          key: message.key, generationId: message.generationId, receiptId: message.receiptId,
-        }),
-        'No se pudo confirmar localmente el guardado clínico.'
-      ),
-      [M.CLINICAL_WRITE_RECOVERY_REQUEST]: runtimeRoute(
-        message => ctx.handleClinicalWriteRecoveryRequest({
-          key: message.key, generationId: message.generationId, phase: message.phase, recoveryToken: message.recoveryToken,
-        }),
-        'No se pudo revisar el estado del guardado clínico.'
       ),
     });
   };

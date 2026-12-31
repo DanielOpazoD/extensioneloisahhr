@@ -116,7 +116,22 @@
         item && item.claim === claimName && Number(item.moduleId) === Number(moduleId)
       ));
 
-    const resolveSessionHandoffKind = info => self.HhrPrescriptionPrint.resolveHandoffKind(
+    const resolveHandoffKind = (role, practitionerRoleId) => {
+      const roleName = String(role || '').trim();
+      const normalizedRole = roleName.toLowerCase().replace(/\s+/g, ' ');
+      const nameKind = /^(m[eé]dico|m[eé]dico cirujano|cirujano)$/.test(normalizedRole)
+        ? 'medical'
+        : /^enfermer(?:a|o|a\(o\)|o\(a\))?$/.test(normalizedRole)
+          ? 'nursing'
+          : '';
+      const rawRoleId = String(practitionerRoleId == null ? '' : practitionerRoleId).trim();
+      const roleId = Number(rawRoleId);
+      const idKind = roleId === 1 ? 'medical' : roleId === 2 ? 'nursing' : '';
+      if (rawRoleId) return idKind && (!roleName || nameKind === idKind) ? idKind : '';
+      return nameKind;
+    };
+
+    const resolveSessionHandoffKind = info => resolveHandoffKind(
       info && info.role,
       info && info.practitionerRoleId
     );

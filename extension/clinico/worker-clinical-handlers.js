@@ -1,4 +1,4 @@
-/** Extracted clinical handlers and write-recovery authorization for the MV3 service worker. */
+/** Extracted clinical read and imaging print handlers for the MV3 service worker. */
 (function (root) {
   'use strict';
 
@@ -8,23 +8,15 @@
       fetchWithTimeout,
       bufferToBase64,
       fetchDeviceEvidence,
-      fetchDeviceReportBuffer,
       fetchScalesReportWithInfo,
       fetchHistoryScales,
       resolveFichaClinicalSession,
       getClinicalReportContext,
-      getFichaFetchInfo,
-      verifyEncounterStillHospitalized,
-      fetchFichaClaims,
-      hasFichaClaim,
-      resolveSessionHandoffKind,
       patientFlowRuntime,
       requestForms,
       prescriptionPrint,
       imagingPrint,
       openPdfPrintDialog,
-      getClinicalHandoffRuntime,
-      getClinicalScoreWriteRuntime,
     } = deps || {};
 
     const handleDeviceReportRequest = async args => {
@@ -42,52 +34,6 @@
         base64: bufferToBase64(result.buffer),
         source: 'pdf',
       };
-    };
-
-    const handleDeviceReportSave = async args => {
-      const result = await fetchDeviceReportBuffer(args);
-      if (result.error) return { error: result.error };
-      const dataUrl = 'data:application/pdf;base64,' + bufferToBase64(result.buffer);
-      const filename = `Resumen_diario_${args.encId}_${args.fecha}.pdf`;
-      try {
-        const id = await chromeApi.downloads.download({
-          url: dataUrl,
-          filename,
-          saveAs: false,
-          conflictAction: 'overwrite',
-        });
-        const downloadOutcome = await new Promise(resolve => {
-          const deadline = Date.now() + 30_000;
-          let missingTicks = 0;
-          const poll = () =>
-            chromeApi.downloads.search({ id }, items => {
-              if (chromeApi.runtime?.lastError) {
-                resolve({ error: chromeApi.runtime.lastError.message || 'Error al consultar la descarga.' });
-                return;
-              }
-              const item = items && items[0];
-              if (item && item.state === 'complete') {
-                resolve({ ok: true, path: item.filename });
-                return;
-              }
-              if (item && item.state === 'interrupted') {
-                resolve({ error: 'La descarga del PDF fue interrumpida.' });
-                return;
-              }
-              if (!item) missingTicks += 1;
-              if (missingTicks >= 10 || Date.now() >= deadline) {
-                resolve({ error: 'La descarga del PDF excedió el tiempo de espera.' });
-                return;
-              }
-              setTimeout(poll, 200);
-            });
-          poll();
-        });
-        if (!downloadOutcome.ok) return { error: downloadOutcome.error };
-        return { ok: true, id, path: downloadOutcome.path, length: result.buffer.byteLength };
-      } catch (error) {
-        return { error: 'No se pudo guardar el PDF: ' + String((error && error.message) || error) };
-      }
     };
 
     const handleScalesReportRequest = async ({ encId, sender }) => {
@@ -166,50 +112,11 @@
       return fetchHistoryScales({ encId, censusDate, lookbackDays, info: infoResult.info });
     };
 
-    const authorizeClinicalWriteRecovery = async ({ kind, encId, requiredHandoffKind }) => {
-      const infoResult = await getFichaFetchInfo();
-      if (infoResult.error) return infoResult;
-      const info = infoResult.info;
-      const sessionHandoffKind = resolveSessionHandoffKind(info);
-      const roleMatchesRecovery = kind === 'handoff'
-        ? sessionHandoffKind === requiredHandoffKind
-        : sessionHandoffKind === 'nursing';
-      if (!info.identityVerified || !/^\d+$/.test(String(info.practitionerRoleId || '')) || !roleMatchesRecovery) {
-        return {
-          error: kind === 'handoff'
-            ? 'No se pudo verificar una sesión médica o de enfermería.'
-            : 'No se pudo verificar una sesión activa de enfermería.',
-        };
-      }
-      const activeEncounter = await verifyEncounterStillHospitalized(encId, info);
-      if (activeEncounter.error) return activeEncounter;
-      const claimsResult = await fetchFichaClaims(info);
-      if (claimsResult.error) return claimsResult;
-      if (kind === 'handoff') {
-        if (!hasFichaClaim(claimsResult, 'Ver_Cambio_Turno')) {
-          return { error: 'El perfil no tiene permiso para verificar entregas de turno.' };
-        }
-      } else if (!hasFichaClaim(claimsResult, 'Ver_Instrumento_Evaluacion')) {
-        return { error: 'El perfil no tiene permiso para verificar instrumentos.' };
-      }
-      return { info };
-    };
-
-    const readClinicalWriteRecoveryReview = async ({ kind, encId, instrument, info }) => {
-      if (kind === 'handoff') {
-        return getClinicalHandoffRuntime().readRecoveryReview({ encId, info });
-      }
-      return getClinicalScoreWriteRuntime().readRecoveryReview({ encId, instrument, info });
-    };
-
     return Object.freeze({
       handleDeviceReportRequest,
-      handleDeviceReportSave,
       handleScalesReportRequest,
       handleImagingFormPrintRequest,
       handleHistoryScalesRequest,
-      authorizeClinicalWriteRecovery,
-      readClinicalWriteRecoveryReview,
     });
   };
 

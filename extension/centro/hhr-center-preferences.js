@@ -3,9 +3,6 @@
   'use strict';
   const KEY = 'hhr-center-presentation-v1';
   const normalize = value => ({
-    mode: value?.mode === 'docked' ? 'docked' : 'floating',
-    width: Math.max(400, Math.min(900, Number(value?.width) || 560)),
-    density: value?.density === 'compact' ? 'compact' : 'normal',
     printFormat: value?.printFormat === 'compact' ? 'compact' : 'standard',
     labGroups: (Array.isArray(value?.labGroups) ? value.labGroups : [])
       .filter(group => group && typeof group.name === 'string' && Array.isArray(group.keys))
@@ -13,9 +10,8 @@
         .filter(key => typeof key === 'string' && key.length < 160))].slice(0, 100) }))
       .filter(group => group.name && group.keys.length),
   });
-  const FIELDS = ['mode', 'width', 'density', 'printFormat'];
-  // Reset the previous docked default once, preserving all other preferences.
-  const fieldKey = key => key === 'mode' ? 'hhr-center-presentation-v2-mode' : KEY + '-' + key;
+  const FIELDS = ['printFormat'];
+  const fieldKey = key => KEY + '-' + key;
   const GROUP_PREFIX = 'hhr-center-lab-group-v1:';
   const groupId = name => GROUP_PREFIX + encodeURIComponent(String(name || '').trim().normalize('NFC').toLocaleLowerCase('es'));
   const create = storage => {

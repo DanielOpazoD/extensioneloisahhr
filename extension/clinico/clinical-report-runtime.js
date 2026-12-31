@@ -46,7 +46,6 @@
       !prescriptionPrint ||
       typeof prescriptionPrint.buildPrescriptionReportUrl !== 'function' ||
       typeof prescriptionPrint.buildIndicationsReportUrl !== 'function' ||
-      typeof prescriptionPrint.buildRegimenReportUrl !== 'function' ||
       typeof prescriptionPrint.buildClinicalReportUrl !== 'function' ||
       typeof prescriptionPrint.buildPrescriptionFilename !== 'function' ||
       typeof prescriptionPrint.extractOfficialPrescriptionContent !== 'function' ||
@@ -144,20 +143,6 @@
         url,
         token: info.token,
         label: 'el reporte de indicaciones',
-      });
-      return result.buffer ? { buffer: result.buffer } : { error: result.error };
-    };
-
-    const fetchRegimenReportBuffer = async ({ info: knownInfo }) => {
-      const infoResult = knownInfo ? { info: knownInfo } : await getFichaFetchInfo();
-      if (infoResult.error) return infoResult;
-      const info = infoResult.info;
-      const url = prescriptionPrint.buildRegimenReportUrl(info.apiOrigin, info.facId);
-      if (!url) return { error: 'No se pudo construir la solicitud del reporte de regímenes.' };
-      const result = await fetchOfficialPdf({
-        url,
-        token: info.token,
-        label: 'el reporte de regímenes para Nutrición',
       });
       return result.buffer ? { buffer: result.buffer } : { error: result.error };
     };
@@ -528,7 +513,6 @@
       fetchOfficialPdf,
       fetchPrescriptionReportBuffer,
       fetchIndicationsReportBuffer,
-      fetchRegimenReportBuffer,
       downloadPdfBuffer,
       openPdfPrintDialog,
       printWorklistDocument,

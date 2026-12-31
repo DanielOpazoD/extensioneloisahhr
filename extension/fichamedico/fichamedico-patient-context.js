@@ -142,10 +142,6 @@
       deps.fetchActiveEncounterRows,
       'fetchActiveEncounterRows'
     );
-    const fetchScalesReportWithInfo = assertFunction(
-      deps.fetchScalesReportWithInfo,
-      'fetchScalesReportWithInfo'
-    );
     const prescriptionPrint = asObject(deps.prescriptionPrint);
     const formatAgeLabel = assertFunction(prescriptionPrint.formatAgeLabel, 'formatAgeLabel');
     const formatRun = assertFunction(prescriptionPrint.formatRun, 'formatRun');
@@ -413,28 +409,6 @@
       };
     };
 
-    const handleVitalsCensusRequest = async ({ currentEncId, sender }) => {
-      const infoResult = await resolveSession({ sender });
-      if (infoResult.error) return infoResult;
-      const result = await fetchActiveHospitalizedPatients(infoResult.info, { sender, useHeaderCache: true });
-      if (result.error) return result;
-      const patients = await mapWithConcurrency(result.patients || [], 4, async patient => {
-        const report = await fetchScalesReportWithInfo(patient.encounterId, infoResult.info);
-        return {
-          encounterId: String(patient.encounterId),
-          name: patient.name,
-          run: formatIdentifier(patient),
-          bed: patient.bed || patient.room || '',
-          service: patient.service || '',
-          birthDate: patient.birthDate || '',
-          isCurrent: String(patient.encounterId) === String(currentEncId || ''),
-          forms: report.error ? [] : report.forms,
-          unavailableReason: report.error || '',
-        };
-      });
-      return { ok: true, patients };
-    };
-
     return Object.freeze({
       buildClinicalPatient,
       normalizeHospitalizedEncounter,
@@ -447,7 +421,6 @@
       verifySelectedEncountersStillHospitalized,
       handlePatientHeaderRequest,
       handleCensusListRequest,
-      handleVitalsCensusRequest,
       clearCaches,
     });
   };

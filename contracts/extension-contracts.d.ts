@@ -161,7 +161,6 @@ export interface HhrOffscreenDocumentClientInstance {
   };
   readonly prescriptionPdf: {
     generateProfessionalPrescriptionPdf(options: Record<string, unknown>): Promise<ArrayBuffer>;
-    generateIntegratedRegimenPdf(options: Record<string, unknown>): Promise<ArrayBuffer>;
   };
   readonly examRequestPdf: {
     generateIntegratedExamRequestPdf(options: Record<string, unknown>): Promise<ArrayBuffer>;

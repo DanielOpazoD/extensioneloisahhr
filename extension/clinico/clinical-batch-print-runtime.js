@@ -1,8 +1,8 @@
 /**
  * Hospitalized clinical-document batch owner for the MV3 background worker.
  *
- * Owns option discovery and batch printing for prescriptions, indications and the integrated
- * regimen report. Active-census reads are shared with other clinical modules and remain injected
+ * Owns option discovery and batch printing for prescriptions and indications.
+ * Active-census reads are shared with other clinical modules and remain injected
  * by background.js; this runtime owns every batch session, allowlist and print policy.
  */
 (function (root) {
@@ -14,19 +14,6 @@
   const INDICATIONS_BATCH_LIMIT = 24;
   const INDICATIONS_BATCH_TTL_MS = 30 * 60 * 1000;
   const MAX_SELECTED_PATIENTS = 120;
-  const EASTER_ISO_DATE = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Pacific/Easter', year: 'numeric', month: '2-digit', day: '2-digit',
-  });
-  const EASTER_DT_PARTS = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Pacific/Easter', year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
-  });
-  const easterLocalIso = date => {
-    const p = {};
-    for (const part of EASTER_DT_PARTS.formatToParts(date)) if (part.type !== 'literal') p[part.type] = part.value;
-    const hh = p.hour === '24' ? '00' : p.hour;
-    return `${p.year}-${p.month}-${p.day}T${hh}:${p.minute}:${p.second}`;
-  };
 
   const create = dependencies => {
     const {
@@ -37,9 +24,6 @@
       handleSnapshotRequest,
       mapWithConcurrency,
       fetchPrescriptionEvents,
-      fetchBradenHistoryEvents,
-      fetchEvaluationForms,
-      fetchNutritionOrderEntry,
       verifySelectedEncountersStillHospitalized,
       fichaSessionCacheKey,
       createCompletePrescriptionPdf,
@@ -48,7 +32,6 @@
       extensionRuntime,
       pdfPrint,
       prescriptionPrint,
-      prescriptionPdf,
       now,
     } = dependencies || {};
 
@@ -62,9 +45,6 @@
       typeof fetchActiveHospitalizedPatients !== 'function' ||
       typeof handleSnapshotRequest !== 'function' || typeof mapWithConcurrency !== 'function' ||
       typeof fetchPrescriptionEvents !== 'function' ||
-      typeof fetchBradenHistoryEvents !== 'function' ||
-      typeof fetchEvaluationForms !== 'function' ||
-      typeof fetchNutritionOrderEntry !== 'function' ||
       typeof verifySelectedEncountersStillHospitalized !== 'function' ||
       typeof fichaSessionCacheKey !== 'function' ||
       typeof createCompletePrescriptionPdf !== 'function' ||
@@ -74,16 +54,12 @@
       !pdfPrint || typeof pdfPrint.mergePdfBuffers !== 'function' ||
       !prescriptionPrint ||
       typeof prescriptionPrint.activeHospitalizedEncounters !== 'function' ||
-      typeof prescriptionPrint.deriveLatestBraden !== 'function' ||
-      typeof prescriptionPrint.deriveLatestNutritionOrder !== 'function' ||
       typeof prescriptionPrint.applyProfessionalValidationDates !== 'function' ||
       typeof prescriptionPrint.deriveProfessionalPrescriptionGroups !== 'function' ||
       typeof prescriptionPrint.buildHospitalizedPrescriptionSummary !== 'function' ||
       typeof prescriptionPrint.isPrescriptionBatchSessionValid !== 'function' ||
       typeof prescriptionPrint.buildBatchPrescriptionFilename !== 'function' ||
       typeof prescriptionPrint.buildBatchIndicationsFilename !== 'function' ||
-      typeof prescriptionPrint.buildRegimenFilename !== 'function' ||
-      !prescriptionPdf || typeof prescriptionPdf.generateIntegratedRegimenPdf !== 'function' ||
       typeof now !== 'function'
     ) {
       throw new Error('No se pudo inicializar el runtime batch de documentos hospitalizados.');
@@ -96,30 +72,6 @@
       return Array.from(new Set(Array.isArray(encIds) ? encIds.map(String) : []))
         .filter(encId => /^\d+$/.test(encId) && allowed.has(encId));
     };
-
-    const fetchHospitalizedRegimenSummaries = async (patients, info, currentEncId) =>
-      mapWithConcurrency(patients, 4, async patient => {
-        const [nutrition, history, forms] = await Promise.all([
-          fetchNutritionOrderEntry(patient.encounterId, info),
-          fetchBradenHistoryEvents(patient.encounterId, info),
-          fetchEvaluationForms(patient.encounterId, info),
-        ]);
-        const bradenReadErrors = [history.error, forms.error].filter(Boolean).join(' ');
-        const braden = bradenReadErrors ? null : prescriptionPrint.deriveLatestBraden(
-          history.error ? [] : history.events,
-          forms.error ? [] : forms.forms
-        );
-        return {
-          ...patient,
-          regimen: nutrition.error
-            ? null
-            : prescriptionPrint.deriveLatestNutritionOrder(nutrition.entry),
-          regimenUnavailableReason: nutrition.error || '',
-          braden,
-          isCurrent: String(patient.encounterId) === String(currentEncId || ''),
-          bradenUnavailableReason: bradenReadErrors,
-        };
-      });
 
     const getActiveHospitalizedPatientsWithFallback = async info => {
       const patientResult = await fetchActiveHospitalizedPatients(info);
@@ -374,91 +326,11 @@
       return { ...opened, count: completed.length, skipped };
     };
 
-    const handleHospitalizedRegimenOptionsRequest = async ({ currentEncId }) => {
-      const infoResult = await getFichaFetchInfo();
-      if (infoResult.error) return infoResult;
-      const patientResult = await fetchActiveHospitalizedPatients(infoResult.info);
-      if (patientResult.error) return patientResult;
-      const patients = await fetchHospitalizedRegimenSummaries(
-        patientResult.patients,
-        infoResult.info,
-        currentEncId
-      );
-      return {
-        ok: true,
-        patients,
-        bradenCount: patients.filter(patient => patient.braden).length,
-        regimenCount: patients.filter(patient => patient.regimen).length,
-        regimenErrorCount: patients.filter(patient => patient.regimenUnavailableReason).length,
-        unavailableCount: patients.filter(patient => patient.bradenUnavailableReason).length,
-      };
-    };
-
-    const handleHospitalizedRegimenPrintRequest = async (sender) => {
-      const infoResult = await getFichaFetchInfo();
-      if (infoResult.error) return infoResult;
-      const patientResult = await fetchActiveHospitalizedPatients(infoResult.info);
-      if (patientResult.error) return patientResult;
-      if (patientResult.patients.length === 0) {
-        return { error: 'No hay pacientes hospitalizados para imprimir.' };
-      }
-
-      const patients = await fetchHospitalizedRegimenSummaries(
-        patientResult.patients,
-        infoResult.info,
-        ''
-      );
-      const regimenErrors = patients.filter(patient => patient.regimenUnavailableReason);
-      const bradenErrors = patients.filter(patient => patient.bradenUnavailableReason);
-      if (regimenErrors.length || bradenErrors.length) {
-        const failures = [];
-        if (regimenErrors.length) {
-          failures.push(
-            'el régimen de ' + regimenErrors.length +
-            (regimenErrors.length === 1 ? ' paciente' : ' pacientes')
-          );
-        }
-        if (bradenErrors.length) {
-          failures.push(
-            'BRADEN de ' + bradenErrors.length +
-            (bradenErrors.length === 1 ? ' paciente' : ' pacientes')
-          );
-        }
-        return {
-          error: 'No se imprimió: Eloísa no permitió verificar ' + failures.join(' ni ') +
-            '. Reintenta la consulta.',
-        };
-      }
-      let integrated;
-      const generatedAt = new Date(now());
-      try {
-        integrated = await prescriptionPdf.generateIntegratedRegimenPdf({ patients, generatedAt: easterLocalIso(generatedAt) });
-      } catch (error) {
-        return {
-          error: 'No se pudo generar el régimen integrado: ' +
-            String((error && error.message) || error),
-        };
-      }
-      const opened = await openPdfPrintDialog({
-        buffer: integrated, sender,
-        filename: prescriptionPrint.buildRegimenFilename(EASTER_ISO_DATE.format(generatedAt)),
-      });
-      if (opened.error) return opened;
-      return {
-        ...opened,
-        count: patients.length,
-        regimenCount: patients.filter(patient => patient.regimen).length,
-        bradenCount: patients.filter(patient => patient.braden).length,
-      };
-    };
-
     return Object.freeze({
       handleHospitalizedPrescriptionOptionsRequest,
       handleHospitalizedPrescriptionPrintRequest,
       handleHospitalizedIndicationsOptionsRequest,
       handleHospitalizedIndicationsPrintRequest,
-      handleHospitalizedRegimenOptionsRequest,
-      handleHospitalizedRegimenPrintRequest,
       sweepPrescriptionBatches,
       sweepIndicationsBatches,
     });

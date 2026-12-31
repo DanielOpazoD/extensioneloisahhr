@@ -157,14 +157,14 @@ describe('Rayen extension release dependency graph', () => {
   it('rejects a startup runtime that was renamed without updating importScripts', () => {
     const root = createPackageFixture();
     fs.renameSync(
-      path.join(root, 'extension/clinico/clinical-handoff-runtime.js'),
-      path.join(root, 'extension/clinical-handoff-runtime-renamed.js')
+      path.join(root, 'extension/clinico/clinical-score-runtime.js'),
+      path.join(root, 'extension/clinical-score-runtime-renamed.js')
     );
 
     const result = runChecker(root);
 
     expectCheck(result, 1,
-      'Falta la dependencia de background.js importScripts(): extension/clinico/clinical-handoff-runtime.js',
+      'Falta la dependencia de background.js importScripts(): extension/clinico/clinical-score-runtime.js',
     );
   });
 

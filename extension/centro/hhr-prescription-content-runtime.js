@@ -10,7 +10,6 @@
       runtimeMessages.SCALES_REPORT_REQUEST,
       runtimeMessages.PATIENT_HEADER_REQUEST,
       runtimeMessages.CENSUS_LIST_REQUEST,
-      runtimeMessages.VITALS_CENSUS_REQUEST,
       runtimeMessages.LOAD_CENTER_BUNDLE,
       runtimeMessages.EVOLUTION_NOTES_REQUEST,
       runtimeMessages.EXTENSION_HEALTH_REQUEST,
@@ -19,22 +18,15 @@
     const isTransient = value =>
       /message channel closed|receiving end does not exist|asynchronous response|extension context invalidated/i
         .test(String(value || ''));
-    const friendlyMessage = (error, isClinicalWrite) => {
+    const friendlyMessage = error => {
       const raw = String((error && error.message) || error || 'La extensión no respondió.');
       if (!isTransient(raw)) return raw;
-      return isClinicalWrite
-        ? 'Se perdió la conexión con la extensión durante el guardado. Verifica el dato visible antes de reintentar.'
-        : 'Se perdió temporalmente la conexión mientras se preparaban los datos. Reintenta; no se imprimió ni modificó información.';
+      return 'Se perdió temporalmente la conexión mientras se preparaban los datos. Reintenta; no se imprimió ni modificó información.';
     };
     return message => new Promise(resolve => {
-      const isClinicalWrite = message && (
-        message.type === runtimeMessages.HANDOFF_SAVE_REQUEST ||
-        message.type === runtimeMessages.SCORE_SAVE_REQUEST
-      );
       const transportFailure = error => ({
-        error: friendlyMessage(error, isClinicalWrite),
+        error: friendlyMessage(error),
         transportError: true,
-        ...(isClinicalWrite ? { writeMayHaveSucceeded: true } : {}),
       });
       const mayRetry = retryableTypes.has(String(message && message.type || ''));
       const attempt = retryCount => {
@@ -519,12 +511,10 @@
   };
 
   /** Reconciles an open Centro HHR modal when the clinician switches patient episode. */
-  const reconcileModalForRoute = ({ modal, expectedEncounterId, getClinicalGuard, freezeModal, showPageNotice, closeModal }) => {
+  const reconcileModalForRoute = ({ modal, expectedEncounterId, getClinicalGuard, showPageNotice, closeModal }) => {
     if (!modal || modal.dataset.routeIndependent === 'true' || modal.dataset.encounterId === expectedEncounterId) return;
-    if (modal.dataset.routeStale === 'true') return;
     if (typeof modal.__hhrDismiss === 'function') {
       const guard = getClinicalGuard(modal);
-      if (guard.pending.size) { freezeModal?.(modal); return; }
       if (guard.dirty.size) {
         showPageNotice(
           'El episodio cambió. Los datos sin guardar se descartaron para evitar asociarlos al paciente equivocado.',
@@ -552,25 +542,43 @@
     }
   };
 
-  /** Creates lazy singleton accessors for clinical write, discharge, medication, and connection runtimes. */
+  /** Creates lazy singleton accessors for discharge, medication, connection, and transition guard runtimes. */
   const createLazyRuntimeAdapters = ({
-    documentRef, windowRef, chromeApi, helper, runtimeMessages, sendMessage, normalizedText,
-    currentRouteEncounterId, requestPageConfirmation, showPageNotice, setRouteChangeState,
+    documentRef, windowRef, helper, runtimeMessages, sendMessage, normalizedText,
+    currentRouteEncounterId, requestPageConfirmation, showPageNotice,
     setLiveRegion, createFeedbackModal, operationsBarId, isAdminSession = () => false,
   }) => {
-    let clinicalWriteClientRuntime = null, dischargeActions = null, medicationActions = null, connectionCenterRuntime = null;
+    let dischargeActions = null, medicationActions = null, connectionCenterRuntime = null;
     let initialDischargeRun = '';
-    const ensureClinicalWriteClient = () => {
-      if (clinicalWriteClientRuntime) return clinicalWriteClientRuntime;
-      const owner = globalThis.HhrClinicalWriteClientRuntime;
-      if (typeof owner?.create !== 'function') {
-        throw new Error('No se pudo inicializar el coordinador de escrituras clínicas HHR.');
-      }
-      clinicalWriteClientRuntime = owner.create({
-        chromeApi, windowRef, helper, runtimeMessages, sendMessage,
-        requestPageConfirmation, showPageNotice, setRouteChangeState,
+    const getClinicalGuard = modal => {
+      if (!modal) return { dirty: new Set(), pending: new Set(), uncertain: new Set(), confirming: false };
+      return (modal.__hhrClinicalGuard ||= {
+        dirty: new Set(), pending: new Set(), uncertain: new Set(), confirming: false,
       });
-      return clinicalWriteClientRuntime;
+    };
+    const runClinicalTransition = (modal, action) => {
+      const guard = getClinicalGuard(modal);
+      if (guard.pending.size) {
+        showPageNotice('Espera a que la operación termine antes de cambiar de módulo.', { title: 'Operación en curso' });
+        return false;
+      }
+      if (guard.dirty.size) {
+        if (guard.confirming) return false;
+        guard.confirming = true;
+        void requestPageConfirmation({
+          title: 'Cambios sin guardar',
+          message: 'Hay cambios sin guardar. ¿Quieres descartarlos y continuar?',
+          confirmLabel: 'Descartar y continuar',
+        }).then(confirmed => {
+          guard.confirming = false;
+          if (!confirmed || guard.pending.size) return;
+          guard.dirty.clear();
+          if (modal.isConnected) action();
+        });
+        return false;
+      }
+      action();
+      return true;
     };
     const ensureDischargeActions = () => (dischargeActions ||= globalThis.HhrDischargeActionsRuntime?.create({
       documentRef, windowRef, cryptoApi: typeof crypto !== 'undefined' ? crypto : null,
@@ -596,9 +604,8 @@
       return connectionCenterRuntime;
     };
     return {
-      ensureClinicalWriteClient,
-      getClinicalGuard: modal => clinicalWriteClientRuntime?.getClinicalGuard(modal) || { pending: new Set(), dirty: new Set() },
-      freezeModal: node => clinicalWriteClientRuntime?.freezeClinicalModalForEncounterChange(node),
+      getClinicalGuard,
+      runClinicalTransition,
       ensureDischargeActions,
       ensureMedicationActions,
       ensureConnectionCenter,

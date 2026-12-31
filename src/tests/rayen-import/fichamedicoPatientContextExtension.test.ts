@@ -7,7 +7,6 @@ import { loadWorker } from '../support/workerHarness.js';
 import '../../../extension/contratos/clinical-read-error-contract.js';
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/contratos/clinical-formatters.js';
-import '../../../extension/clinico/clinical-scales-derivation.js';
 import '../../../extension/centro/official-pdf-reading.js';
 import '../../../extension/centro/prescription-print.js';
 import '../../../extension/fichamedico/fichamedico-patient-context.js';
@@ -390,9 +389,8 @@ describe('Ficha Médico patient-context owner', () => {
     expect(r1.patient.run).toBe('11111111-1');
     expect(fetchPatientHeader).toHaveBeenCalledTimes(1);
 
-    // Read-only census and vitals lists within 15 s on the same tab/session reuse the cached raw header.
+    // Read-only census lists within 15 s on the same tab/session reuse the cached raw header.
     await context.handleCensusListRequest({ currentEncId: '901', sender });
-    await context.handleVitalsCensusRequest({ currentEncId: '901', sender });
     expect(fetchPatientHeader).toHaveBeenCalledTimes(1);
 
     // Live identity verification via getClinicalReportContext NEVER serves a cached header (detects live patient change).
@@ -455,7 +453,7 @@ describe('Ficha Médico patient-context owner', () => {
     });
   });
 
-  it('keeps census and vitals response formats while marking individual read failures', async () => {
+  it('keeps census response format with normalized beds and current-patient flag', async () => {
     const rows = [
       { id: 901, bedShortName: '12-A', hospitalDepartmentShortName: 'MED' },
       { id: 902, hospitalDepartmentShortName: 'MED', roomShortName: 'B',
@@ -474,15 +472,10 @@ describe('Ficha Médico patient-context owner', () => {
         birthDate: '1990-02-03',
       },
     };
-    const fetchScalesReportWithInfo = vi
-      .fn()
-      .mockResolvedValueOnce({ forms: [{ formCodigo: 'VITAL_SIGNS' }] })
-      .mockResolvedValueOnce({ error: 'Lectura no disponible.' });
     const { context } = createHarness({
       prescriptionPrint: (globalThis as Record<string, any>).HhrPrescriptionPrint,
       fetchActiveEncounterRows: vi.fn(async () => ({ rows })),
       fetchPatientHeader: vi.fn(async (encId: string) => headers[encId]),
-      fetchScalesReportWithInfo,
     });
 
     await expect(
@@ -492,15 +485,6 @@ describe('Ficha Médico patient-context owner', () => {
       patients: [
         { encounterId: '901', name: 'Ana Rapa', bed: '12-A', isCurrent: false },
         { encounterId: '902', name: 'Ema Tuki', bed: 'B', isCurrent: true },
-      ],
-    });
-    await expect(
-      context.handleVitalsCensusRequest({ currentEncId: '901', sender: { tab: { id: 17 } } })
-    ).resolves.toMatchObject({
-      ok: true,
-      patients: [
-        { encounterId: '901', forms: [{ formCodigo: 'VITAL_SIGNS' }], unavailableReason: '' },
-        { encounterId: '902', name: 'Ema Tuki', forms: [], unavailableReason: 'Lectura no disponible.' },
       ],
     });
   });
@@ -537,17 +521,6 @@ describe('Ficha Médico patient-context owner', () => {
       sender: { tab: { id: 21 } },
     });
     expect(censusPayload.patients).toEqual([
-      expect.objectContaining({
-        encounterId: '910',
-        run: '111111111',
-      }),
-    ]);
-
-    const vitalsPayload = await context.handleVitalsCensusRequest({
-      currentEncId: '910',
-      sender: { tab: { id: 21 } },
-    });
-    expect(vitalsPayload.patients).toEqual([
       expect.objectContaining({
         encounterId: '910',
         run: '111111111',

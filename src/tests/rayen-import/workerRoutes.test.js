@@ -203,7 +203,6 @@ describe('service worker', () => {
       ['gestion-camas/gestion-camas-monthly-cudyr-runtime.js', 'HhrGestionCamasMonthlyCudyrRuntime'],
       ['clinico/clinical-batch-print-runtime.js', 'HhrClinicalBatchPrintRuntime'],
       ['clinico/clinical-score-runtime.js', 'HhrClinicalScoreRuntime'],
-      ['clinico/clinical-handoff-runtime.js', 'HhrClinicalHandoffRuntime'],
       ['pabellon/pabellon-client.js', 'HhrPabellonClient'],
     ];
     const runtime = loadWorker({
@@ -229,19 +228,16 @@ describe('service worker', () => {
 // Each runtime the worker needs is checked when it starts: a package without it stops with its own words,
 // instead of answering clinical requests half wired.
 const required = [
-  ['clinico/clinical-write-recovery-policy.js', 'No se pudo cargar el runtime de escrituras clínicas.'],
   ['gestion-camas/gestion-camas-egreso-lookup.js', 'No se pudo cargar la política de verificación de egresos.'],
   ['gestion-camas/gestion-camas-egreso-report-runtime.js', 'No se pudo cargar el runtime del reporte de egresos.'],
   ['gestion-camas/gestion-camas-clinical-cribs.js', 'No se pudo cargar el mapeo de cunas RN.'],
   ['gestion-camas/gestion-camas-discharge-report-runtime.js', 'No se pudo cargar el runtime del informe estadístico de egreso.'],
   ['fichamedico/fichamedico-worker-census-runtime.js', 'No se pudo cargar el lector de respaldo del censo de Ficha Médico.'],
-  ['clinico/clinical-handoff-runtime.js', 'No se pudo cargar el runtime clínico de entrega de turno.'],
   ['clinico/clinical-panel-runtime.js', 'No se pudo cargar el runtime de lectura del panel clínico.'],
   ['documentos/patient-document-manager-runtime.js', 'No se pudo cargar el runtime del Gestor documental.'],
   ['clinico/clinical-report-runtime.js', 'No se pudo cargar el runtime de informes clínicos.'],
   ['clinico/clinical-batch-print-runtime.js', 'No se pudo cargar el runtime batch de documentos hospitalizados.'],
   ['clinico/clinical-score-runtime.js', 'No se pudo cargar el runtime de lectura de Scores.'],
-  ['clinico/clinical-score-write-model.js', 'No se pudo cargar el runtime de escritura de Scores.'],
   ['fichamedico/fichamedico-transport-runtime.js', 'No se pudo cargar el runtime de transporte de Ficha Médico.'],
   ['fichamedico/fichamedico-history-read-model.js', 'No se pudieron cargar los modelos de lectura clínica de Ficha Médico.'],
   ['fichamedico/fichamedico-clinical-client.js', 'No se pudo cargar el cliente clínico de lectura de Ficha Médico.'],
@@ -251,7 +247,7 @@ const required = [
   ['salud/runtime-generation.js', 'No se pudo cargar la generación de ejecución de la extensión.'],
   ['salud/connection-repair-runtime.js', 'No se pudo cargar la reparación limpia de conexiones.'],
 ];
-describe('arranque del service worker', () => {
+describe('arranque del service worker (DEC-216)', () => {
   it.each(required)('sin %s se detiene y lo dice', (file, words) => {
     expect(() => loadWorker({ without: [file] })).toThrow(words);
   });

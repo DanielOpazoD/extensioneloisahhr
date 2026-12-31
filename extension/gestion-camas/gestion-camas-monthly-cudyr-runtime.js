@@ -77,7 +77,7 @@
       },
     };
   };
-  const routes = ({ types, route, monthly, readDischarges, saveDischarges }) => ({
+  const routes = ({ types, route, monthly, readDischarges }) => ({
     [types.MONTHLY_CUDYR_REPORT_REQUEST]: route(
       message => monthly.request({ month: message.month, censusDate: message.censusDate }),
       'No se pudo recuperar el informe mensual CUDYR.'
@@ -85,10 +85,6 @@
     [types.EGRESO_REPORT_REQUEST]: route(
       message => readDischarges({ dateStart: message.dateStart, dateEnd: message.dateEnd }),
       'No se pudo leer el reporte de egresos.'
-    ),
-    [types.EGRESO_REPORT_SAVE]: route(
-      message => saveDischarges({ dateStart: message.dateStart, dateEnd: message.dateEnd }),
-      'No se pudo guardar el reporte de egresos.'
     ),
   });
   root.HhrGestionCamasMonthlyCudyrRuntime = Object.freeze({ create, routes });

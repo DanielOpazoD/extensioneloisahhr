@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.982
+
+- **Poda arquitectónica Ola 2 — retiro de 14 rutas muertas del service worker y 10 módulos históricos sin invocadores vivos (`DEC-216`; −6.690 líneas netas, 0 permisos nuevos, 0-PHI, fail-closed):**
+  - **Retiro limpio de 14 rutas muertas del worker (`93 → 79` rutas totales; `98 → 84` tipos en `contratos/message-contract.js`):** elimina `HANDOFF_*`, `SCORES_OPTIONS_REQUEST`, `SCORE_FORM_REQUEST`, `SCORE_SAVE_REQUEST`, `CLINICAL_WRITE_ACK`, `CLINICAL_WRITE_RECOVERY_REQUEST`, `HOSPITALIZED_REGIMEN_*`, `MANUAL_PATIENT_CODE_REQUEST`, `VITALS_CENSUS_REQUEST`, `DEVICE_REPORT_SAVE` y `EGRESO_REPORT_SAVE`, preservando intactos el puente HHR Hospitalizados (`CLINICAL_ANTECEDENTS_REQUEST`, sincronización, CUDYR, dispositivos y escalas) y el aislamiento `OFF`.
+  - **Retiro de 10 archivos JS muertos y sus fragmentos asociados:** elimina `clinico/clinical-handoff-runtime.js`, `clinico/clinical-score-write-runtime.js`, `clinico/clinical-score-write-model.js`, `clinico/clinical-write-runtime.js`, `clinico/clinical-write-recovery-policy.js`, `clinico/clinical-timestamps.js`, `clinico/clinical-scales-derivation.js` (trasladando su único helper vivo `resolveHandoffKind` a `fichamedico/fichamedico-claims.js`), `centro/hhr-clinical-write-client-runtime.js` (reemplazado por guardia ligera en `centro/hhr-prescription-content-runtime.js`), `fichamedico/fichamedico-manual-patient-code-runtime.js` y `contratos/eloisa-patient-code-contract.js`.
+  - **Arranque más liviano y limpieza posterior a `DEC-212`:** reduce `background.js` de `784 → 673` líneas (−9 `importScripts()` en arranque), `clinical-score-runtime.js` de `769 → 433` líneas, `prescription-pdf.js` (−258 líneas), `clinical-batch-print-runtime.js` (−128 líneas) y retira preferencias y ramas `docked` sin uso en `hhr-center-preferences.js` y `hhr-ficha-windows*`.
+
 ## 0.48.981
 
 - **Distribución y actualización automática sin copiar ZIPs para los PCs del hospital + empaquetado listo para Chrome Web Store (`DEC-215`; 0 permisos nuevos, 0-PHI, fail-closed):**

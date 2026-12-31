@@ -2,8 +2,7 @@
  * prescription-print.js (UMD: service worker + Vitest)
  *
  * Prescription grouping, clinical report URLs, and hospitalized batch summaries.
- * Shared formatters live in contratos/clinical-formatters.js; scale/handoff/CUDYR
- * derivations live in clinico/clinical-scales-derivation.js; official PDF parsing
+ * Shared formatters live in contratos/clinical-formatters.js; official PDF parsing
  * lives in centro/official-pdf-reading.js.
  */
 (function (root) {
@@ -11,10 +10,8 @@
 
   var INDICATIONS_REPORT_FILE = 'Reporte_Indicaciones_Paciente.pdf';
   var PRESCRIPTION_REPORT_FILE = 'Reporte_Receta_Medica.pdf';
-  var REGIMEN_REPORT_FILE = 'Reporte_Regimen.pdf';
 
   var fmt = root.HhrClinicalFormatters;
-  var scales = root.HhrClinicalScalesDerivation;
   var toIsoDate = fmt.toIsoDate;
   var toDateTime = fmt.toDateTime;
   var normalizeClinicalDateTime = fmt.normalizeClinicalDateTime;
@@ -383,20 +380,6 @@
     );
   };
 
-  var buildRegimenReportUrl = function (apiOrigin, facilityId) {
-    var safeFacility = /^\d+$/.test(String(facilityId || '')) ? String(facilityId) : '';
-    if (!safeFacility) return '';
-    var origin;
-    try {
-      origin = new URL(String(apiOrigin || '')).origin;
-    } catch (_error) {
-      return '';
-    }
-    var url = new URL('/api/report/' + REGIMEN_REPORT_FILE, origin);
-    url.searchParams.set('fac_id', safeFacility);
-    return url.toString();
-  };
-
   var buildPrescriptionFilename = function (encId, professional, printFormat) {
     var safeEncounter = /^\d+$/.test(String(encId || '')) ? String(encId) : 'episodio';
     return 'Receta_medica_' + safeEncounter + '_' +
@@ -529,18 +512,12 @@
     return 'Indicaciones médicas ' + formatHospitalDateTimeStamp(date) + '.pdf';
   };
 
-  var buildRegimenFilename = function (date) {
-    var safeDate = toHospitalIsoDate(date);
-    return 'Regimenes_hospitalizados_BRADEN_' + safeDate + '.pdf';
-  };
-
   // Official PDF parsing lives in centro/official-pdf-reading.js, loaded before this file.
   var officialPdf = root.HhrOfficialPdfReading.create({ formatRun: formatRun });
 
   var api = {
     INDICATIONS_REPORT_FILE: INDICATIONS_REPORT_FILE,
     PRESCRIPTION_REPORT_FILE: PRESCRIPTION_REPORT_FILE,
-    REGIMEN_REPORT_FILE: REGIMEN_REPORT_FILE,
     resolveNursingEncounterId: fmt.resolveNursingEncounterId,
     resolveEncounterId: fmt.resolveEncounterId,
     isNursingRouteUrl: fmt.isNursingRouteUrl,
@@ -562,22 +539,12 @@
     buildClinicalReportUrl: buildClinicalReportUrl,
     buildPrescriptionReportUrl: buildPrescriptionReportUrl,
     buildIndicationsReportUrl: buildIndicationsReportUrl,
-    buildRegimenReportUrl: buildRegimenReportUrl,
-    deriveScaleHistory: scales.deriveScaleHistory,
-    deriveLatestBraden: scales.deriveLatestBraden,
-    deriveLatestNutritionOrder: scales.deriveLatestNutritionOrder,
-    resolveHandoffKind: scales.resolveHandoffKind,
-    handoffEncounterEventTypeId: scales.handoffEncounterEventTypeId,
-    entryMatchesHandoffKind: scales.entryMatchesHandoffKind,
-    deriveLatestShiftChange: scales.deriveLatestShiftChange,
-    calculateCudyrCategory: scales.calculateCudyrCategory,
     buildPrescriptionFilename: buildPrescriptionFilename,
     activeHospitalizedEncounters: activeHospitalizedEncounters,
     buildHospitalizedPrescriptionSummary: buildHospitalizedPrescriptionSummary,
     isPrescriptionBatchSessionValid: isPrescriptionBatchSessionValid,
     buildBatchPrescriptionFilename: buildBatchPrescriptionFilename,
     buildBatchIndicationsFilename: buildBatchIndicationsFilename,
-    buildRegimenFilename: buildRegimenFilename,
   };
 
   root.HhrPrescriptionPrint = api;
