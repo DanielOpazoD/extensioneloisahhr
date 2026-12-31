@@ -101,8 +101,8 @@
     [types.LOAD_CENTER_BUNDLE]: { bundle: 'string?', skipPrereqs: 'boolean?' },
     [types.REPORT_DEGRADATION]: { code: 'string' },
     [types.ELOISA_DRIFT_REPORT]: { report: 'object' },
-    [types.EXTENSION_POLICY_SYNC]: { policy: 'object', adminPilot: 'boolean?' },
-    [types.EXTENSION_POLICY_STATUS]: { refresh: 'boolean?' },
+    [types.EXTENSION_POLICY_SYNC]: { policy: 'object', adminPilot: 'boolean?', adminSession: 'boolean?' },
+    [types.EXTENSION_POLICY_STATUS]: { refresh: 'boolean?', clearDrift: 'boolean?' },
     [types.EXTENSION_ROLE_REPORT]: { role: 'string' },
     [types.TREATMENT_VALIDATION]: { encId: 'id' },
     [types.NURSE_TEMPLATES]: {

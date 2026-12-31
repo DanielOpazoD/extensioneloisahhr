@@ -24,27 +24,6 @@
       '<path d="M14 11a5 5 0 0 0-7.1 0l-2.8 2.8a5 5 0 0 0 7.1 7.1l1.6-1.6"/></svg>',
   });
 
-  const renderDriftNotice = (node, drift) => {
-    if (!node) return;
-    if (!drift || !drift.failureCode) {
-      node.hidden = true;
-      node.replaceChildren();
-      return;
-    }
-    node.hidden = false;
-    node.replaceChildren();
-    const title = node.ownerDocument.createElement('strong');
-    title.textContent = 'Respaldo estructural de Eloísa activo. ';
-    const detail = node.ownerDocument.createTextNode('Se registró deriva 0-PHI: ');
-    const code = node.ownerDocument.createElement('code');
-    code.textContent = [
-      String(drift.failureCode),
-      drift.target ? String(drift.target) : '',
-      drift.eloisaBuildId ? 'build ' + String(drift.eloisaBuildId) : '',
-    ].filter(Boolean).join(' · ');
-    node.append(title, detail, code);
-  };
-
   const create = dependencies => {
     const {
       documentRef,
@@ -55,6 +34,7 @@
       connectionInitials,
       connectionTimeLabel,
       operationsBarId,
+      isAdminSession = () => false,
     } = dependencies || {};
 
     if (
@@ -232,68 +212,76 @@
       main.innerHTML = `
         <div class="hhr-center-toolbar">
           <h2 class="hhr-center-heading">Conexiones</h2>
-          <button class="hhr-center-action hhr-connection-refresh" type="button">Actualizar estado</button>
+          <button class="hhr-center-action hhr-connection-refresh" type="button">Actualizar</button>
         </div>
         <div class="hhr-center-content">
           <section class="hhr-connection-capabilities" aria-label="Conexiones activas">
-            <strong>Comprobando Ficha Hospitalizados y Gestión de Camas…</strong><p></p>
+            <div class="hhr-connection-hero-copy">
+              <strong>Comprobando conexiones…</strong>
+              <p></p>
+            </div>
+            <div class="hhr-connection-hero-actions">
+              <button class="hhr-center-action hhr-center-action-primary hhr-connection-connect" type="button" hidden></button>
+              <button class="hhr-center-action hhr-center-action-primary hhr-connection-repair" type="button" hidden></button>
+            </div>
           </section>
-          <div class="hhr-connection-drift" data-connection-drift role="status" hidden></div>
-          <div class="hhr-connection-grid">
-            <section class="hhr-connection-card hhr-connection-extension">
-              <div class="hhr-connection-card-header">
-                <span class="hhr-connection-icon">${CONNECTION_ICONS.ext}</span>
-                <div><h3>Extensión</h3><span class="hhr-connection-status">Comprobando…</span></div>
-              </div>
-              <div class="hhr-connection-user">Puente Eloísa → HHR<span class="hhr-connection-detail">Leyendo versión vigente…</span></div>
-            </section>
-            <section class="hhr-connection-card hhr-connection-ficha">
-              <div class="hhr-connection-card-header">
-                <span class="hhr-connection-icon">${CONNECTION_ICONS.ficha}</span>
-                <div><h3>Ficha Hospitalizados</h3><span class="hhr-connection-status">Comprobando…</span></div>
-              </div>
-              <div class="hhr-connection-user">Sesión clínica<span class="hhr-connection-detail">Leyendo identidad vigente…</span></div>
-              <div class="hhr-connection-actions">
-                <a class="hhr-center-action hhr-connection-open" data-open-card="ficha"
-                  href="https://fichamedico.rayensalud.cl/" target="_blank" rel="noopener noreferrer" hidden>Abrir página ↗</a>
-              </div>
-            </section>
-            <section class="hhr-connection-card hhr-connection-camas">
-              <div class="hhr-connection-card-header">
-                <span class="hhr-connection-icon">${CONNECTION_ICONS.camas}</span>
-                <div><h3>Gestión de Camas</h3><span class="hhr-connection-status">Comprobando…</span></div>
-              </div>
-              <div class="hhr-connection-user">Cuenta Rayen
-                <span class="hhr-connection-detail">Necesaria para egresos, Alta Administrativa e historial CUDYR.</span>
-              </div>
-              <div class="hhr-connection-actions">
-                <button class="hhr-center-action hhr-center-action-primary hhr-connection-connect" type="button" hidden></button>
-                <a class="hhr-center-action hhr-connection-open" data-open-card="camas"
-                  href="https://hospitalizado.rayensalud.cl/" target="_blank" rel="noopener noreferrer" hidden>Abrir página ↗</a>
-                <button class="hhr-center-action hhr-connection-forget" type="button" hidden>Olvidar</button>
-              </div>
-            </section>
-            <section class="hhr-connection-card hhr-connection-hhr">
-              <div class="hhr-connection-card-header">
-                <span class="hhr-connection-icon">${CONNECTION_ICONS.hhr}</span>
-                <div><h3>Aplicación HHR</h3><span class="hhr-connection-status">Comprobando…</span></div>
-              </div>
-              <div class="hhr-connection-user">Enlace con el censo<span class="hhr-connection-detail">Comprobando el relé HHR…</span></div>
-              <div class="hhr-connection-actions">
-                <a class="hhr-center-action hhr-connection-open" data-open-card="hhr"
-                  href="https://hhr-hospitalizados.app/" target="_blank" rel="noopener noreferrer" hidden>Abrir página ↗</a>
-              </div>
-            </section>
-          </div>
-          <div class="hhr-connection-tools">
-            <button class="hhr-center-action hhr-center-action-primary hhr-connection-repair" type="button" hidden></button>
-            <button class="hhr-center-action hhr-connection-copy" type="button">Copiar diagnóstico</button>
-          </div>
-          <div class="hhr-connection-privacy">
-            <strong>Acceso protegido.</strong> La contraseña se ingresa únicamente en la página oficial de Rayen.
-            La extensión conserva temporalmente el token de acceso durante esta sesión de Chrome y lo elimina al
-            olvidar la conexión, recargar la extensión o cerrar el navegador.
-          </div>
+          <details class="hhr-connection-details">
+            <summary class="hhr-connection-details-summary">Ver detalle</summary>
+            <div class="hhr-connection-grid">
+              <section class="hhr-connection-card hhr-connection-ficha">
+                <div class="hhr-connection-card-header">
+                  <span class="hhr-connection-icon">${CONNECTION_ICONS.ficha}</span>
+                  <div><h3>Ficha Hospitalizados</h3><span class="hhr-connection-status">Comprobando…</span></div>
+                </div>
+                <div class="hhr-connection-user">Sesión clínica<span class="hhr-connection-detail">Leyendo identidad vigente…</span></div>
+                <div class="hhr-connection-actions">
+                  <a class="hhr-center-action hhr-connection-open" data-open-card="ficha"
+                    href="https://fichamedico.rayensalud.cl/" target="_blank" rel="noopener noreferrer" hidden>Abrir página ↗</a>
+                </div>
+              </section>
+              <section class="hhr-connection-card hhr-connection-camas">
+                <div class="hhr-connection-card-header">
+                  <span class="hhr-connection-icon">${CONNECTION_ICONS.camas}</span>
+                  <div><h3>Gestión de Camas</h3><span class="hhr-connection-status">Comprobando…</span></div>
+                </div>
+                <div class="hhr-connection-user">Cuenta Rayen
+                  <span class="hhr-connection-detail">Necesaria para egresos, Alta Administrativa e historial CUDYR.</span>
+                </div>
+                <div class="hhr-connection-actions">
+                  <a class="hhr-center-action hhr-connection-open" data-open-card="camas"
+                    href="https://hospitalizado.rayensalud.cl/" target="_blank" rel="noopener noreferrer" hidden>Abrir página ↗</a>
+                  <button class="hhr-center-action hhr-connection-forget" type="button" hidden>Desconectar</button>
+                  <div class="hhr-connection-forget-confirm" hidden>
+                    <span>¿Desconectar?</span>
+                    <button class="hhr-center-action hhr-connection-forget-cancel" type="button">Cancelar</button>
+                    <button class="hhr-center-action hhr-connection-forget-proceed" type="button">Sí, desconectar</button>
+                  </div>
+                </div>
+              </section>
+              <section class="hhr-connection-card hhr-connection-hhr">
+                <div class="hhr-connection-card-header">
+                  <span class="hhr-connection-icon">${CONNECTION_ICONS.hhr}</span>
+                  <div><h3>Aplicación HHR</h3><span class="hhr-connection-status">Comprobando…</span></div>
+                </div>
+                <div class="hhr-connection-user">Enlace HHR<span class="hhr-connection-detail">Comprobando enlace…</span></div>
+                <div class="hhr-connection-actions">
+                  <a class="hhr-center-action hhr-connection-open" data-open-card="hhr"
+                    href="https://hhr-hospitalizados.app/" target="_blank" rel="noopener noreferrer" hidden>Abrir página ↗</a>
+                </div>
+              </section>
+              <section class="hhr-connection-card hhr-connection-extension">
+                <div class="hhr-connection-card-header">
+                  <span class="hhr-connection-icon">${CONNECTION_ICONS.ext}</span>
+                  <div><h3>Extensión</h3><span class="hhr-connection-status">Comprobando…</span></div>
+                </div>
+                <div class="hhr-connection-user">Eloísa HHR<span class="hhr-connection-detail">Leyendo versión vigente…</span></div>
+              </section>
+            </div>
+            <div class="hhr-connection-tools"${isAdminSession() ? '' : ' hidden'}>
+              <button class="hhr-center-action hhr-connection-copy" type="button">Copiar diagnóstico</button>
+            </div>
+          </details>
+          <p class="hhr-connection-privacy">La contraseña se ingresa únicamente en la página oficial de Rayen.</p>
           <div class="hhr-connection-feedback" role="status" aria-live="polite" aria-atomic="true"></div>
         </div>
       `;
@@ -312,22 +300,34 @@
       panelControllers.set(root, controller);
       root.__hhrConnectionDispose = controller.dispose;
 
+      const hero = main.querySelector('.hhr-connection-capabilities');
+      const detailsBox = main.querySelector('.hhr-connection-details');
+      const toolsBox = main.querySelector('.hhr-connection-tools');
       const fichaCard = main.querySelector('.hhr-connection-ficha');
       const camasCard = main.querySelector('.hhr-connection-camas');
       const extensionCard = main.querySelector('.hhr-connection-extension');
       const hhrCard = main.querySelector('.hhr-connection-hhr');
       const connect = main.querySelector('.hhr-connection-connect');
       const forget = main.querySelector('.hhr-connection-forget');
+      const forgetConfirm = main.querySelector('.hhr-connection-forget-confirm');
+      const forgetCancel = main.querySelector('.hhr-connection-forget-cancel');
+      const forgetProceed = main.querySelector('.hhr-connection-forget-proceed');
       const openFicha = main.querySelector('[data-open-card="ficha"]');
       const openCamas = main.querySelector('[data-open-card="camas"]');
       const openHhr = main.querySelector('[data-open-card="hhr"]');
       const refresh = main.querySelector('.hhr-connection-refresh');
       const repair = main.querySelector('.hhr-connection-repair');
       const copy = main.querySelector('.hhr-connection-copy');
-      const driftNotice = main.querySelector('[data-connection-drift]');
       const feedback = main.querySelector('.hhr-connection-feedback');
       let latestReport = null;
 
+      const setHeroTone = tone => {
+        hero.classList.remove('is-ready', 'is-degraded', 'is-offline');
+        if (tone) hero.classList.add(tone);
+      };
+      const resetForgetConfirm = () => {
+        if (forgetConfirm) forgetConfirm.hidden = true;
+      };
       const setFeedback = (message, error = false) => {
         feedback.className = 'hhr-connection-feedback' + (error ? ' is-error' : '');
         setLiveRegion(feedback, message, error ? 'error' : '');
@@ -341,7 +341,7 @@
           card.querySelector('.hhr-connection-status').textContent = index === 0 && transportFailed
             ? 'Sin respuesta' : 'No comprobado';
         });
-        [[fichaCard, 'Sesión clínica'], [camasCard, 'Cuenta Rayen'], [hhrCard, 'Enlace con el censo']]
+        [[fichaCard, 'Sesión clínica'], [camasCard, 'Cuenta Rayen'], [hhrCard, 'Enlace HHR']]
           .forEach(([card, label]) => {
             const user = card.querySelector('.hhr-connection-user');
             user.childNodes[0].nodeValue = label;
@@ -352,11 +352,13 @@
         connect.hidden = true;
         repair.hidden = true;
         forget.hidden = true;
+        resetForgetConfirm();
         [openFicha, openCamas, openHhr].forEach(link => { if (link) link.hidden = true; });
         latestReport = null;
-        renderDriftNotice(driftNotice, null);
+        setHeroTone('is-offline');
+        if (detailsBox) detailsBox.open = true;
         main.querySelector('.hhr-connection-capabilities strong').textContent = 'No se pudo comprobar la conexión';
-        main.querySelector('.hhr-connection-capabilities p').textContent = 'Actualiza el estado para ver las herramientas disponibles.';
+        main.querySelector('.hhr-connection-capabilities p').textContent = 'Pulsa Actualizar para reintentar.';
       };
       const load = async options => {
         const epoch = controller.epoch;
@@ -364,6 +366,7 @@
         controller.loadRequestId = requestId;
         if (!isPanelRequestCurrent(controller, epoch, 'loadRequestId', requestId)) return null;
         refresh.disabled = true;
+        if (toolsBox) toolsBox.hidden = !isAdminSession();
         const { report, transportFailed } = await presentation.readHealth(
           () => readReport(reportOption(options))
         );
@@ -373,7 +376,7 @@
           const connectionFailed = presentation.isTransportFailure(report, transportFailed);
           renderPanelUnavailable(connectionFailed);
           setFeedback(connectionFailed
-            ? 'La extensión no responde. Comprueba su estado en Chrome y pulsa Actualizar estado.'
+            ? 'La extensión no responde. Comprueba su estado en Chrome y pulsa Actualizar.'
             : (report && report.error) || 'No se pudo comprobar la conexión.', true);
           return null;
         }
@@ -381,10 +384,13 @@
         const camas = report.gestionCamas || {};
         const hhr = report.hhr || {};
         latestReport = report;
-        renderDriftNotice(driftNotice, report.eloisaDrift);
         const capability = presentation.capabilities(report);
         main.querySelector('.hhr-connection-capabilities strong').textContent = capability.summary;
         main.querySelector('.hhr-connection-capabilities p').textContent = capability.details.join(' ');
+        const allReady = ficha.status === 'ready' && camas.status === 'ready' && hhr.status === 'ready';
+        const clinicalReady = ficha.status === 'ready' && camas.status === 'ready';
+        setHeroTone(ficha.status !== 'ready' ? 'is-offline' : clinicalReady ? 'is-ready' : 'is-degraded');
+        if (detailsBox) detailsBox.open = !allReady;
         renderSource(extensionCard, {
           status: 'ready',
           reason: 'connected',
@@ -397,14 +403,16 @@
         renderSource(camasCard, camas, 'Cuenta autenticada en Gestión de Camas');
         renderSource(hhrCard, hhr, 'Enlace HHR');
         hhrCard.querySelector('.hhr-connection-detail').textContent =
-          String(hhr.message || 'La pestaña HHR no está disponible.');
+          String(hhr.message || 'Abre HHR Hospitalizados para enlazar.');
         const nextAction = actionModel.derive(report);
         controller.shouldRenewSession = nextAction.renewGestionCamas === true;
         connect.hidden = nextAction.action !== 'connect-gc';
         connect.textContent = nextAction.actionLabel;
         repair.hidden = nextAction.action !== 'repair';
         repair.textContent = nextAction.actionLabel;
-        forget.hidden = camas.status !== 'ready' && camas.status !== 'stale';
+        const canForget = camas.status === 'ready' || camas.status === 'stale';
+        forget.hidden = !canForget;
+        if (!canForget) resetForgetConfirm();
         if (openFicha) openFicha.hidden = ficha.status === 'ready';
         if (openCamas) openCamas.hidden = camas.status === 'ready';
         if (openHhr) openHhr.hidden = hhr.status === 'ready';
@@ -488,23 +496,38 @@
         setFeedback(response.message || 'Completa el acceso en la ventana oficial de Rayen.');
         pollUntilConnected(epoch);
       });
-      forget.addEventListener('click', async () => {
+      forget.addEventListener('click', () => {
+        if (!forgetConfirm) return;
+        forget.hidden = true;
+        forgetConfirm.hidden = false;
+        forgetCancel?.focus();
+      });
+      forgetCancel?.addEventListener('click', () => {
+        resetForgetConfirm();
+        forget.hidden = false;
+        forget.focus();
+      });
+      forgetProceed?.addEventListener('click', async () => {
         const epoch = resetPanelWork(controller);
         refresh.disabled = false;
         const requestId = ++nextRequestId;
         controller.actionRequestId = requestId;
         if (!isPanelRequestCurrent(controller, epoch, 'actionRequestId', requestId)) return;
-        forget.disabled = true;
+        forgetProceed.disabled = true;
+        forgetCancel.disabled = true;
         connect.disabled = true;
         const response = await sendMessage({ type: runtimeMessages.GC_DISCONNECT_REQUEST });
         if (!isPanelRequestCurrent(controller, epoch, 'actionRequestId', requestId)) return;
-        forget.disabled = false;
+        forgetProceed.disabled = false;
+        forgetCancel.disabled = false;
         connect.disabled = false;
+        resetForgetConfirm();
         if (!response || response.error) {
-          setFeedback((response && response.error) || 'No se pudo olvidar la conexión.', true);
+          forget.hidden = false;
+          setFeedback((response && response.error) || 'No se pudo desconectar Gestión de Camas.', true);
           return;
         }
-        setFeedback('La sesión temporal de Gestión de Camas fue eliminada de la extensión.');
+        setFeedback('Sesión de Gestión de Camas desconectada.');
         await load();
       });
       void load();

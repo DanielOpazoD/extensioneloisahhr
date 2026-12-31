@@ -57,13 +57,20 @@
         'No se pudo registrar el reporte estructural de Eloísa.'
       ),
       [M.EXTENSION_POLICY_SYNC]: runtimeRoute(
-        message => ctx.featurePolicy.syncFromHhr({ policy: message.policy, adminPilot: message.adminPilot === true }),
+        message => ctx.featurePolicy.syncFromHhr({
+          policy: message.policy,
+          adminPilot: message.adminPilot === true,
+          ...(typeof message.adminSession === 'boolean' ? { adminSession: message.adminSession } : {}),
+        }),
         'No se pudo actualizar la política de módulos de la extensión.'
       ),
-      [M.EXTENSION_POLICY_STATUS]: runtimeRoute(
-        (message, sender) => ctx.featurePolicy.getStatus(message, sender),
-        'No se pudo leer la política de módulos de la extensión.'
-      ),
+      [M.EXTENSION_POLICY_STATUS]: runtimeRoute(async (message, sender) => {
+        if (message?.clearDrift === true) {
+          await ctx.featurePolicy.ready;
+          if (ctx.featurePolicy.isAdminSession?.()) await ctx.clearEloisaDrift?.();
+        }
+        return ctx.featurePolicy.getStatus(message, sender);
+      }, 'No se pudo leer la política de módulos de la extensión.'),
       [M.EXTENSION_ROLE_REPORT]: runtimeRoute(
         (message, sender) => ctx.featurePolicy.reportTabRole(sender?.tab?.id, message.role),
         'No se pudo registrar el rol clínico de la pestaña.'

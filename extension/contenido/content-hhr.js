@@ -60,7 +60,7 @@
           bridgeVersion: version,
           bridgeGeneration: runtimeContext && runtimeContext.runtimeGeneration,
           message: current
-            ? 'Pestaña HHR enlazada. Mis plantillas requiere vinculación personal.'
+            ? 'Enlace activo con HHR.'
             : 'La pestaña HHR pertenece a una generación anterior de la extensión.',
         });
       });
@@ -169,6 +169,7 @@
         type: runtimeMessages.EXTENSION_POLICY_SYNC,
         policy: data.policy,
         adminPilot: data.adminPilot === true,
+        ...(typeof data.adminSession === 'boolean' ? { adminSession: data.adminSession } : {}),
       }).catch(() => undefined);
       return;
     }

@@ -85,7 +85,7 @@
 
   /** Left/Right arrow navigation between the bar's enabled buttons (roving focus). */
   const enableRovingFocus = root => {
-    const anyPopupOpen = () => ['.exams-menu', '.account-menu', '.logout-confirm'].some(sel => {
+    const anyPopupOpen = () => ['.account-menu', '.logout-confirm'].some(sel => {
       const panel = root.querySelector(sel);
       return panel && !panel.hidden;
     });
@@ -93,9 +93,7 @@
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
       if (root.host?.classList.contains('is-collapsed') || anyPopupOpen()) return;
       const items = Array.from(
-        root.querySelectorAll(
-          '.brand, .modules > button:not(:disabled):not(.is-disabled), .view-toggle, .session, .logout, .update, .collapse'
-        )
+        root.querySelectorAll('.brand, .view-toggle, .session, .logout, .update, .collapse')
       ).filter(item => !item.hidden && window.getComputedStyle(item).display !== 'none');
       const index = items.indexOf(root.activeElement);
       if (index === -1 || items.length < 2) return;
@@ -110,7 +108,6 @@
     host,
     storageArea,
     onOpenBrand,
-    onExamSelect,
     onSessionClick,
     onOpenConnections,
     onOpenSettings,
@@ -123,7 +120,6 @@
     const listen = (el, type, fn) => el?.addEventListener(type, fn, { signal:life.signal });
     let focusTimer;
     const brand = root.querySelector('.brand'), collapse = root.querySelector('.collapse');
-    const exams = root.querySelector('.hhr-ops-exams'), menu = root.querySelector('.exams-menu');
     const session = root.querySelector('.hhr-ops-session');
     const accountMenu = root.querySelector('.account-menu');
     const logoutBtn = root.querySelector('.hhr-ops-logout');
@@ -134,12 +130,6 @@
     const isAppBarSlot = () => host.dataset.hhrOpsSlot === 'appbar';
     const enabledItemsOf = container => Array.from(container?.querySelectorAll('[role="menuitem"]') || [])
       .filter(item => !item.closest('[hidden], [inert]') && !item.matches(':disabled, [aria-disabled="true"]'));
-    const closeExamsMenu = (restoreFocus = false) => {
-      if (!menu) return;
-      menu.hidden = true;
-      exams?.setAttribute('aria-expanded', 'false');
-      if (restoreFocus) exams?.focus();
-    };
     const closeAccountMenu = (restoreFocus = false) => {
       if (!accountMenu) return;
       accountMenu.hidden = true;
@@ -153,30 +143,14 @@
       if (restoreFocus) logoutBtn?.focus();
     };
     const closeMenu = (restoreFocus = false) => {
-      const wasExams = menu && !menu.hidden;
       const wasAccount = accountMenu && !accountMenu.hidden;
       const wasLogout = logoutConfirm && !logoutConfirm.hidden;
-      closeExamsMenu(restoreFocus && wasExams);
       closeAccountMenu(restoreFocus && wasAccount);
       closeLogoutConfirm(restoreFocus && wasLogout);
       scheduleIdle();
     };
-    const openMenu = (focusFirst = false) => {
-      closeAccountMenu();
-      closeLogoutConfirm();
-      menu.hidden = false;
-      menu.classList.toggle(
-        'is-above',
-        !isAppBarSlot() &&
-          (window.innerWidth <= 560 || host.getBoundingClientRect().bottom + 160 > window.innerHeight)
-      );
-      exams.setAttribute('aria-expanded', 'true');
-      host.classList.remove('is-idle');
-      if (focusFirst) enabledItemsOf(menu)[0]?.focus();
-    };
     const openAccountMenu = (focusFirst = false) => {
       if (!accountMenu) return;
-      closeExamsMenu();
       closeLogoutConfirm();
       onBeforeOpenAccountMenu?.();
       accountMenu.hidden = false;
@@ -186,7 +160,6 @@
     };
     const openLogoutConfirm = (focusAction = false) => {
       if (!logoutConfirm) return;
-      closeExamsMenu();
       closeAccountMenu();
       logoutConfirm.hidden = false;
       logoutBtn?.setAttribute('aria-expanded', 'true');
@@ -194,7 +167,7 @@
       if (focusAction) (logoutCancel || logoutProceed)?.focus();
     };
     const anyPopupOpen = () => Boolean(
-      (menu && !menu.hidden) || (accountMenu && !accountMenu.hidden) || (logoutConfirm && !logoutConfirm.hidden)
+      (accountMenu && !accountMenu.hidden) || (logoutConfirm && !logoutConfirm.hidden)
     );
     const idleBlocked = () => isAppBarSlot() || anyPopupOpen() || host.matches(':hover') ||
       root.activeElement || root.querySelector('.session.is-offline');
@@ -215,12 +188,12 @@
       scheduleIdle();
     };
     const setActive = moduleKey => {
-      root.querySelectorAll('.module.is-active, .session.is-active').forEach(item => {
+      root.querySelectorAll('.brand.is-active, .session.is-active').forEach(item => {
         item.classList.remove('is-active');
         item.removeAttribute('aria-current');
       });
-      const barKey = ({ lab: 'exams', imaging: 'exams', connection: 'session' })[moduleKey] || moduleKey;
-      const button = barKey && root.querySelector('.hhr-ops-' + barKey);
+      if (!moduleKey) return;
+      const button = moduleKey === 'connection' ? session : brand;
       button?.classList?.add('is-active');
       button?.setAttribute?.('aria-current', 'page');
     };
@@ -251,7 +224,6 @@
       if (!preferenceReady) { queuedBrandOpen = true; return; }
       activateBrand();
     });
-    listen(exams, 'click', event => menu.hidden ? openMenu(event.detail === 0) : closeMenu());
     const bindPopupKeys = (trigger, panel, open, enabled = () => true) => {
       if (!panel || !trigger) return;
       const escape = event => {
@@ -272,16 +244,8 @@
         else if (open) moveMenuFocus(panel, event);
       });
     };
-    bindPopupKeys(exams, menu, openMenu);
     bindPopupKeys(session, accountMenu, openAccountMenu, isAppBarSlot);
     bindPopupKeys(logoutBtn, logoutConfirm);
-    listen(menu, 'click', event => {
-      const item = event.target.closest('[role="menuitem"]');
-      if (!item || item.getAttribute('aria-disabled') === 'true') return;
-      closeMenu();
-      if (item.dataset.flow) onExamSelect(item.dataset.module, exams, item.dataset.flow);
-      else onExamSelect(item.dataset.module, exams);
-    });
     listen(session, 'click', event => {
       if (!isAppBarSlot() || !accountMenu) {
         onSessionClick?.();
@@ -324,7 +288,6 @@
       onNativeAccountAction?.('logout');
     });
     listen(root, 'click', event => {
-      if (!event.target.closest('.hhr-ops-exams, .exams-menu')) closeExamsMenu();
       if (!event.target.closest('.hhr-ops-session, .account-menu')) closeAccountMenu();
       if (!event.target.closest('.hhr-ops-logout, .logout-confirm')) closeLogoutConfirm();
     });
@@ -343,7 +306,6 @@
     });
     const settleFocus = () => {
       const active = root.activeElement;
-      if (menu && !menu.hidden && !menu.contains(active) && active !== exams) closeExamsMenu();
       if (accountMenu && !accountMenu.hidden && !accountMenu.contains(active) && active !== session) {
         closeAccountMenu();
       }
@@ -358,15 +320,18 @@
     });
     if (!preferenceReady) {
       host.setAttribute('data-hhr-ops-awaiting-preference', '');
+      let applied = false;
       const applyPreference = value => {
-        if (life.signal.aborted) return;
+        if (applied || life.signal.aborted) return;
+        applied = true;
         if (!preferenceDirty) setCollapsed(Boolean(value?.hhrOperationsBarCollapsed), false);
         preferenceReady = true;
         host.removeAttribute('data-hhr-ops-awaiting-preference');
         if (queuedBrandOpen) activateBrand();
       };
       try {
-        storageArea.get('hhrOperationsBarCollapsed', applyPreference);
+        const result = storageArea.get('hhrOperationsBarCollapsed', applyPreference);
+        if (result && typeof result.then === 'function') result.then(applyPreference, () => applyPreference());
       } catch (_error) {
         applyPreference();
       }

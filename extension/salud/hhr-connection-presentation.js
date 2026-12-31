@@ -29,16 +29,18 @@
               : expiring(camas)
                 ? 'Renueva Gestión de Camas'
                 : camasReady
-                  ? 'Ficha Hospitalizados y Gestión de Camas conectadas'
-                  : 'Ficha Hospitalizados conectada · Gestión de Camas pendiente',
+                  ? 'Todo conectado'
+                  : 'Gestión de Camas pendiente',
       details: [
         networkOffline
-          ? 'Este equipo está sin conexión a la red local. Revisa la red antes de reintentar.'
+          ? 'Revisa la red del equipo antes de reintentar.'
           : serverDown
-            ? 'El servidor de Eloísa no responde (5xx o tiempo agotado); tu equipo y la extensión están operativos.'
-            : fichaReady ? 'Ficha Hospitalizados conectada.' : 'Inicia sesión en Ficha Hospitalizados.',
-        camasReady ? 'Gestión de Camas conectada.' : 'Conecta Gestión de Camas.',
-        'Syslab se comprueba al abrir resultados de laboratorio.',
+            ? 'Tu equipo y la extensión están operativos; reintenta en unos instantes.'
+            : !fichaReady
+              ? 'Inicia sesión en Ficha Hospitalizados para activar las herramientas.'
+              : camasReady
+                ? 'Ficha Hospitalizados y Gestión de Camas listas.'
+                : 'Ficha Hospitalizados lista. Conecta Gestión de Camas para sincronizar egresos y CUDYR.',
       ],
     };
   };

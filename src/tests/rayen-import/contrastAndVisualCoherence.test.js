@@ -18,8 +18,7 @@ describe('contraste WCAG AA y coherencia visual unificada (DEC-156)', () => {
     document.getElementById('hhr-prescription-print-styles')?.remove();
   });
 
-  it('usa el ícono de resultados (gráfico) en «Ver resultados» del menú de exámenes', () => {
-    window.matchMedia = () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} });
+  it('usa el ícono de resultados (gráfico) en «Resultados de laboratorio» de Inicio', () => {
     const runtime = globalThis.HhrOperationsBarRuntime.create({
       ui: globalThis.HhrUI,
       uiLifecycle: { takeBar: id => document.getElementById(id), markBar: () => {} },
@@ -29,9 +28,11 @@ describe('contraste WCAG AA y coherencia visual unificada (DEC-156)', () => {
       openCenterModule: () => {},
       refreshOperationsConnectionBadge: async () => {},
     });
-    const bar = runtime.ensureOperationsBar('101');
-    const resultsIcon = bar.shadowRoot.querySelector('.hhr-exams-results svg')?.outerHTML || '';
-    const labIcon = bar.shadowRoot.querySelector('.hhr-exams-lab svg')?.outerHTML || '';
+    const modal = document.createElement('div');
+    modal.innerHTML = '<main class="hhr-center-main"></main>';
+    runtime.renderHomeCenter(modal, '101');
+    const resultsIcon = modal.querySelector('[data-module="lab"][data-flow="results"] svg')?.outerHTML || '';
+    const labIcon = modal.querySelector('[data-module="lab"][data-flow="request"] svg')?.outerHTML || '';
     expect(resultsIcon).toContain('M8 13h2l2-4 2 6 1-2h1');
     expect(resultsIcon).not.toBe(labIcon);
   });

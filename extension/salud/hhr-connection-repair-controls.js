@@ -55,7 +55,7 @@
       ? 'Deriva Eloísa: ' + [
         drift.failureCode,
         drift.target || '',
-        drift.eloisaBuildId ? 'build ' + drift.eloisaBuildId : '',
+        drift.eloisaBuildId && drift.eloisaBuildId !== 'unknown' ? 'build ' + drift.eloisaBuildId : '',
       ].filter(Boolean).join(' · ')
       : '';
     return [

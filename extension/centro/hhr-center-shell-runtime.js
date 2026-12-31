@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  const PATIENT_BOUND_MODULES = new Set(['antecedents', 'lab', 'imaging']);
+  const PATIENT_BOUND_MODULES = new Set(['lab', 'imaging']);
 
   const create = dependencies => {
     const {
@@ -20,6 +20,7 @@
       openHospitalizedDocuments,
       openOperationsCenter,
       isBarModuleEnabled = () => true,
+      isAdminSession = () => false,
       onCenterDismiss,
       onCenterModuleChange,
     } = dependencies || {};
@@ -45,7 +46,9 @@
     let lastCenterModule = 'home';
 
     const isCenterModuleAllowed = key => {
-      if (key === 'recipes' || key === 'indications' || key === 'antecedents') return isBarModuleEnabled('documents');
+      if (key === 'antecedents') return false;
+      if (key === 'settings') return Boolean(isAdminSession());
+      if (key === 'recipes' || key === 'indications') return isBarModuleEnabled('documents');
       if (key === 'lab' || key === 'imaging') return isBarModuleEnabled('exams');
       return true;
     };
@@ -57,15 +60,11 @@
           icon: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
         },
         {
-          key: 'antecedents', label: 'Antec.', title: 'Antecedentes clínicos (APS, UEA y Secundaria)',
-          icon: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
-        },
-        {
-          key: 'recipes', label: 'Rx', title: 'Recetas',
+          key: 'recipes', label: 'Recetas', title: 'Recetas',
           icon: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/>',
         },
         {
-          key: 'lab', label: 'Lab', title: 'Exámenes de laboratorio',
+          key: 'lab', label: 'Laboratorio', title: 'Exámenes de laboratorio',
           icon: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3M8 15h8"/>',
         },
         {
@@ -79,17 +78,22 @@
           <svg viewBox="0 0 24 24" aria-hidden="true">${item.icon}</svg><span>${item.label}</span>
         </button>
       `;
-      return items.map(navButton).join('') + navButton({
+      const settingsMarkup = isAdminSession() ? navButton({
         key: 'settings', label: 'Ajustes', title: 'Ajustes',
         icon: '<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/>',
-      }) + navButton({
-        key: 'connection', label: 'Sesión', title: 'Conexiones y sesión', session: true,
+      }) : '';
+      return items.map(navButton).join('') + settingsMarkup + navButton({
+        key: 'connection', label: 'Conexiones', title: 'Conexiones y sesión', session: true,
         icon: '<circle cx="12" cy="12" r="3"/>' +
           '<path d="M12 4.5V3M12 21v-1.5M19.5 12H21M3 12h1.5M17.3 6.7l1.1-1.1M5.6 18.4l1.1-1.1M17.3 17.3l1.1 1.1M5.6 5.6l1.1 1.1"/>',
       });
     };
 
-    const centerShellMarkup = activeModule => `
+    const showPatientBarFor = (activeModule, encId) =>
+      !(PATIENT_BOUND_MODULES.has(activeModule) || activeModule === 'settings' || activeModule === 'connection' ||
+        (activeModule === 'home' && !/^\d+$/.test(String(encId || ''))));
+
+    const centerShellMarkup = (activeModule, encId) => `
       <div class="hhr-rx-backdrop" aria-hidden="true"></div>
       <section class="hhr-rx-dialog hhr-center-dialog" role="dialog" aria-modal="true" aria-label="Centro HHR">
         <button class="hhr-rx-close" type="button" aria-label="Cerrar">
@@ -97,12 +101,12 @@
         </button>
         <div class="hhr-center-layout">
           <header class="hhr-center-header"><img alt="" aria-hidden="true"></header>
-          ${PATIENT_BOUND_MODULES.has(activeModule) || activeModule === 'settings' ? '' : `<div class="hhr-center-patientbar" hidden>
+          ${showPatientBarFor(activeModule, encId) ? `<div class="hhr-center-patientbar" hidden>
             <span class="hhr-patientbar-tag">Paciente</span>
             <strong class="hhr-patientbar-name">—</strong>
             <span class="hhr-patientbar-meta"></span>
             <span class="hhr-patientbar-route" hidden>Distinto al episodio abierto en Eloísa</span>
-          </div>`}
+          </div>` : ''}
           <div class="hhr-center-shell">
             <nav class="hhr-center-nav" aria-label="Herramientas de Eloísa">${centerNavMarkup(activeModule)}</nav>
             <main class="hhr-center-main"></main>
@@ -156,7 +160,6 @@
           );
         });
       });
-
     };
 
     const CHECKED_HOST = '.hhr-rx-option-card,.hhr-rx-format-option,.hhr-rx-patient,.hhr-lab-exam-row,.hhr-labreq-chip';
@@ -212,7 +215,7 @@
       if (isNew) root.dataset.encounterId = /^\d+$/.test(String(encId || '')) ? String(encId) : '';
       root.dataset.activeModule = activeModule;
       if (typeof onCenterModuleChange === 'function') onCenterModuleChange(activeModule);
-      root.innerHTML = centerShellMarkup(activeModule);
+      root.innerHTML = centerShellMarkup(activeModule, encId);
       applyCenterShellLogo(root);
       globalThis.HhrCenterPanelRuntime?.attach(root);
       globalThis.HhrCenterPatientContext?.prepare(root, {
@@ -382,11 +385,7 @@
       });
     };
 
-    return Object.freeze({
-      openCenterModule,
-      prepareCenterModalRoot,
-      setupCenterPatientContext,
-    });
+    return Object.freeze({ openCenterModule, switchCenterModule, prepareCenterModalRoot, setupCenterPatientContext });
   };
 
   globalThis.HhrCenterShellRuntime = Object.freeze({ create });

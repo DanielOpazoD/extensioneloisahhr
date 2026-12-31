@@ -113,7 +113,8 @@ describe('Centro HHR style owner', () => {
     expect(Object.isFrozen(globalThis.HhrCenterModulesStyles)).toBe(true);
     globalThis.HhrCenterStyles.ensureCenterStyles(document, globalThis.HhrUI);
     const centerCss = document.getElementById('hhr-prescription-print-styles')?.textContent || '';
-    expect(centerCss).toContain('.hhr-connection-drift');
+    expect(centerCss).toContain('.hhr-connection-details');
+    expect(centerCss).toContain('.hhr-admin-drift');
     expect(centerCss).toContain('.hhr-imaging-fit');
     expect(centerCss).toContain('.hhr-lab-comparison');
 

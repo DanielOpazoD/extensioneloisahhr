@@ -111,9 +111,6 @@
       '<rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'
     ),
     update: strokeIcon('<path d="M12 3v12m-5-5 5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>'),
-    antecedents: strokeIcon(
-      '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>'
-    ),
     recipes: strokeIcon(
       '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/>' +
       '<path d="M14 3v6h6M8 17v-6h2a2 2 0 0 1 0 4H8m2 0 4 5m0-5-4 5"/>'
@@ -181,14 +178,12 @@
     :host(.is-collapsed) {
       height:36px; padding:3px; border-radius:999px;
     }
-    :host(.is-collapsed) .modules,
     :host(.is-collapsed) .view-toggle,
     :host(.is-collapsed) .divider,
     :host(.is-collapsed) .account-wrap,
     :host(.is-collapsed) .session,
     :host(.is-collapsed) .logout,
     :host(.is-collapsed) .collapse,
-    :host(.is-collapsed) .exams-menu,
     :host(.is-collapsed) .account-menu,
     :host(.is-collapsed) .logout-confirm {
       display:none;
@@ -214,46 +209,35 @@
       transition-timing-function:var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1));
     }
     .brand:hover,.update:hover { background:${r.actionHover}; color:${r.action}; }
+    .brand.is-active { background:${r.actionHover}; color:${r.action}; box-shadow:inset 0 -2px ${r.accent}; }
     .brand svg { width:17px; height:17px; }
     .update { color:${r.inkSoft}; }
     .update svg { width:16px; height:16px; }
     .brand-status {
-      position:absolute; right:4px; bottom:3px; width:7px; height:7px; border:1.5px solid ${r.surface}; border-radius:50%; background:${r.flag};
+      display:none; position:absolute; right:4px; bottom:3px; width:7px; height:7px;
+      border:1.5px solid ${r.surface}; border-radius:50%; background:${r.alarm};
     }
-    :host([data-connection-state="ready"]) .brand-status {
-      background:${r.accent};
-    }
-    :host([data-connection-state="offline"]) .brand-status {
-      background:${r.alarm};
+    :host(.is-collapsed[data-connection-state="offline"]) .brand-status {
+      display:block;
     }
     .divider{width:1px;height:18px;flex:0 0 auto;background:${r.line}}
-    .modules{position:relative;display:flex;align-items:center;gap:2px;padding:1px;border-radius:7px;background:${r.band}}
-    .module,.collapse {
+    .collapse {
       display:inline-flex; align-items:center; justify-content:center; gap:4px; width:28px; height:28px; padding:0; border-radius:6px;
       color:${r.action}; cursor:pointer; font-size:${r.textBody}; font-weight:${r.strong}; white-space:nowrap;
       transition-property:background-color,color,transform,box-shadow;
       transition-duration:var(--hhr-motion-fast, 120ms);
       transition-timing-function:var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1));
     }
-    .module:hover,.collapse:hover {
+    .collapse:hover {
       background:${r.surface}; color:${r.action}; box-shadow:0 1px 4px rgba(17,38,34,.12);
     }
-    .module:active,.collapse:active {
+    .collapse:active {
       transform:none;
     }
-    .module.is-active,.session.is-active {
+    .session.is-active {
       background:${r.surface}; color:${r.action}; box-shadow:inset 0 -2px ${r.accent},0 1px 5px rgba(17,38,34,.09);
     }
-    .module:disabled,.module.is-disabled {
-      opacity:.38; cursor:not-allowed;
-    }
-    .module:disabled:hover,.module.is-disabled:hover {
-      background:transparent; color:${r.action}; box-shadow:none; transform:none;
-    }
-    .module-icon {
-      padding:0;
-    }
-    .module svg,.collapse svg {
+    .collapse svg {
       width:18px; height:18px; flex:0 0 auto;
     }
     .view-toggle {
@@ -300,38 +284,6 @@
     }
     .collapse svg {
       width:16px; height:16px;
-    }
-    .exams-menu {
-      position:absolute; top:calc(100% + 8px); right:0; z-index:6; min-width:198px; padding:5px; border:1px solid ${r.line};
-      border-radius:8px; background:${r.surface}; box-shadow:${r.floatingShadow};
-    }
-    .exams-menu[hidden] {
-      display:none;
-    }
-    .exams-menu.is-above {
-      top:auto; bottom:calc(100% + 8px);
-    }
-    .exam-item {
-      display:grid; grid-template-columns:16px minmax(0,1fr); align-items:center; gap:1px 10px;
-      width:100%; min-height:32px; padding:6px 10px; border-radius:6px; cursor:pointer; text-align:left;
-    }
-    .exam-item:not([aria-disabled="true"]):is(:hover,:focus-visible) {
-      background:${r.actionHover}; color:${r.action};
-    }
-    .exam-item svg {
-      grid-row:1/3; width:16px; height:16px;
-    }
-    .exam-item strong {
-      font-size:${r.textBody}; font-weight:${r.strong}; color:${r.ink};
-    }
-    .exam-item:not([aria-disabled="true"]):is(:hover,:focus-visible) strong {
-      color:${r.action};
-    }
-    .exam-item small {
-      color:${r.muted}; font-size:${r.textMeta};
-    }
-    .exam-item[aria-disabled="true"] {
-      opacity:.42; cursor:not-allowed;
     }
     .session {
       display:flex; align-items:center; gap:5px; height:28px; padding:2px 4px; border-radius:6px; cursor:pointer; text-align:left;
@@ -436,18 +388,6 @@
     }
     .logout[hidden] {
       display:none;
-    }
-    :host([data-hhr-ops-slot="appbar"]:not(.is-collapsed)) .brand-status {
-      display:none;
-    }
-    :host([data-hhr-ops-slot="appbar"]) .modules {
-      padding:1px; gap:2px; border-radius:7px;
-    }
-    :host([data-hhr-ops-slot="appbar"]) .module {
-      width:28px; height:26px; border-radius:6px;
-    }
-    :host([data-hhr-ops-slot="appbar"]) .module:hover {
-      box-shadow:0 1px 3px rgba(17,38,34,.12); transform:none;
     }
     :host([data-hhr-ops-slot="appbar"]) .divider {
       height:18px;
@@ -619,12 +559,10 @@
       :host(:not([data-hhr-ops-slot="appbar"])) { right:10px; }
     }
     @media(max-width:600px) {
-      /* Use the entire toolbar as the anchor. The small module group cannot fit its own popup. */
-      .modules,.account-wrap { position:static; }
-      .exams-menu { left:0; right:auto; }
+      .account-wrap { position:static; }
       .account-menu,.logout-confirm { right:0; }
     }
-    .exams-menu,.account-menu,.logout-confirm {
+    .account-menu,.logout-confirm {
       max-height:calc(100dvh - 100px); overflow-y:auto; overscroll-behavior:contain;
       scroll-padding-block:6px; scrollbar-width:thin; overflow-wrap:anywhere;
     }
@@ -633,7 +571,6 @@
         top:auto; right:auto; left:16px; bottom:calc(16px + env(safe-area-inset-bottom,0px));
         max-width:calc(100vw - 32px);
       }
-      :host(:not([data-hhr-ops-slot="appbar"])) .exams-menu { top:auto; bottom:calc(100% + 8px); }
       .view-toggle { padding:0 4px; }
       .view-toggle-state { display:none; }
       .tip { display:none; }
@@ -642,38 +579,34 @@
       :host([data-hhr-ops-slot="appbar"]) { gap:2px; padding:2px 3px; }
       :host([data-hhr-ops-slot="appbar"]) .brand,
       :host([data-hhr-ops-slot="appbar"]) .logout { width:24px; }
-      :host([data-hhr-ops-slot="appbar"]) .module { width:24px; }
       .update { width:24px; }
     }
     @media(max-width:340px) {
       :host { gap:2px; padding:2px 3px; }
       .divider,.collapse { display:none; }
       .brand,.logout { width:24px; }
-      .modules { gap:1px; padding:1px; }
-      .module { width:24px; padding:0; }
-      .module svg { width:16px; height:16px; }
       .view-toggle { padding:0 3px; }
     }
-    .account-item:focus-visible,.exam-item:focus-visible { outline-offset:-2px; }
+    .account-item:focus-visible { outline-offset:-2px; }
     @media(prefers-reduced-motion:no-preference) {
       @keyframes hhr-ops-reveal { from { opacity:.6; } to { opacity:1; } }
-      :is(.exams-menu,.account-menu,.logout-confirm):not([hidden]) {
+      :is(.account-menu,.logout-confirm):not([hidden]) {
         animation:hhr-ops-reveal var(--hhr-motion-fast, 120ms) var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1));
       }
-      .account-item,.exam-item,.exam-item strong,.account-item svg {
+      .account-item,.account-item svg {
         transition-property:background-color,color;
         transition-duration:var(--hhr-motion-fast, 120ms); transition-timing-function:var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1));
       }
     }
     @media(prefers-reduced-motion:reduce) {
-      :host,.brand,.update,.module,.view-toggle,.view-toggle-track,.view-toggle-knob,.collapse,.session,.session-caret,.logout,.account-item,.logout-btn,.tip {
+      :host,.brand,.update,.view-toggle,.view-toggle-track,.view-toggle-knob,.collapse,.session,.session-caret,.logout,.account-item,.logout-btn,.tip {
         animation:none; transition:none;
       }
     }
     @media(forced-colors:active) {
-      :host,.exams-menu,.account-menu,.logout-confirm { border:1px solid CanvasText; background:Canvas; }
+      :host,.account-menu,.logout-confirm { border:1px solid CanvasText; background:Canvas; }
       :host(.is-idle) { opacity:1; filter:none; }
-      .module.is-active,.session.is-active { outline:2px solid Highlight; box-shadow:none; }
+      .brand.is-active,.session.is-active { outline:2px solid Highlight; box-shadow:none; }
       .view-toggle-track { border:1px solid ButtonText; }
       .view-toggle-knob { background:ButtonText; }
       .view-toggle[aria-checked="true"] .view-toggle-track { background:Highlight; }

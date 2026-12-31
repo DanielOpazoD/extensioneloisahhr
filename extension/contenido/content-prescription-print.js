@@ -42,6 +42,7 @@
     let fichaTheme = globalThis.HhrFichaThemes?.cached?.() || null;
     const isMod = key => (fichaTheme === 'off' ? false : globalThis.HhrFichaPolicy ? globalThis.HhrFichaPolicy.enabled(key) : true);
     const isBarMod = key => (globalThis.HhrFichaPolicy ? globalThis.HhrFichaPolicy.enabled(key, { allowInOff: true }) : true);
+    const isOwned = () => active && uiLifecycle.owns();
     const isBundleAllowedByPolicy = name => {
       const mod = globalThis.HhrEloisaFeaturePolicy?.bundleModuleFor?.(name);
       if (!mod) return true;
@@ -116,12 +117,17 @@
     document.addEventListener('hhr-clinical-notice', onClinicalNotice, { signal });
 
     document.documentElement.dataset.hhrPrescriptionPrintScript = uiLifecycle.version;
-    const isOwned = () => active && uiLifecycle.owns();
+    const adminSync = globalThis.HhrPrescriptionContentRuntime.createAdminSessionSync({
+      chromeApi: chrome, runtimeMessages, sendMessage, isOwned, isOff: () => fichaTheme === 'off',
+      operationsBarId: OPERATIONS_BAR_ID, modalId: MODAL_ID,
+      getOperationsBarRuntime: () => operationsBarRuntime, getCenterBundle: () => centerBundle, currentRouteEncounterId,
+    });
+    const { isAdminSession, ensureAdminSession } = adminSync;
     const adapters = globalThis.HhrPrescriptionContentRuntime.createLazyRuntimeAdapters({
       documentRef: document, windowRef: window, chromeApi: chrome, helper, runtimeMessages,
       sendMessage, normalizedText, currentRouteEncounterId, requestPageConfirmation,
       showPageNotice, setRouteChangeState, setLiveRegion, createFeedbackModal,
-      operationsBarId: OPERATIONS_BAR_ID,
+      operationsBarId: OPERATIONS_BAR_ID, isAdminSession,
     });
     const {
       ensureClinicalWriteClient, getClinicalGuard, ensureDischargeActions, ensureMedicationActions,
@@ -154,6 +160,7 @@
         globalThis.HhrPrescriptionContentRuntime.showHandoffConfirmed(message, _sender);
         return;
       }
+      if (message?.type === 'RAYEN_EXTENSION_ADMIN_SESSION') { adminSync.onPush(message.adminSession); return; }
       if (message?.type === 'RAYEN_EXTENSION_FICHA_UI_PING') {
         sendResponse({ uiReady: Boolean(chrome.runtime?.id && isOwned()), uiBuildVersion: uiLifecycle.version });
         return false;
@@ -290,6 +297,7 @@
         renderConnectionCenter,
         getFichaTheme: () => fichaTheme,
         isBarModuleEnabled: isBarMod,
+        isAdminSession,
         speedTiming,
         clearActiveOperationsModule,
         setActiveOperationsModule,
@@ -298,7 +306,7 @@
     };
     const { ensureCenterBundle, openCenterModule, cancelPendingOpen } = globalThis.HhrPrescriptionContentRuntime.createCenterBundleGate({
       centerBundleContract, sendMessage, runtimeMessages, isOwned,
-      initCenterBundle, currentRouteEncounterId, showPageNotice,
+      initCenterBundle, currentRouteEncounterId, showPageNotice, ensureAdminSession,
     });
     const canToggleView = () => {
       const modal = document.getElementById(MODAL_ID);
@@ -328,6 +336,8 @@
       isHeaderReplacementEnabled: () => fichaTheme !== 'off',
       isModuleEnabled: isMod,
       isBarModuleEnabled: isBarMod,
+      isAdminSession,
+      onEnsureAdminSession: ensureAdminSession,
       fichaThemes: globalThis.HhrFichaThemes,
       isOriginalMode: () => fichaTheme === 'off',
       canToggleView,
@@ -696,7 +706,7 @@
         () => events.abort(), () => window.clearTimeout(scheduled),
         () => chrome.runtime.onMessage?.removeListener?.(onRuntimeMessage),
         adapters.disposeConnectionCenter, () => connectionBadgeRuntime.dispose(), driftWatch.stop,
-        stopTheme, () => stopPolicy?.(),
+        stopTheme, () => stopPolicy?.(), adminSync.stop,
         () => globalThis.HhrFichaExperienceLifecycle?.setActive(false),
         () => globalThis.HhrNursingHandoffPreference?.setActive?.(false, { keepMarks: superseded }),
         () => fichaView?.evolutions.dispose(superseded),
@@ -756,6 +766,9 @@
             scheduleEnsureButton();
           }
         }, delay)));
+        startupTimers.push(window.setTimeout(() => {
+          if (active && uiLifecycle.owns() && !isAuthRoute() && fichaTheme !== 'off') void ensureAdminSession();
+        }, 250));
       }
     }
   };

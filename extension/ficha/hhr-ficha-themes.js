@@ -203,8 +203,23 @@
       });
     }
     syncRootAttrs(effectiveState);
+    let adminSessionState = false;
+    const adminListeners = new Set();
+    const setAdminSession = value => {
+      const next = value === true;
+      if (next === adminSessionState) return;
+      adminSessionState = next;
+      for (const fn of adminListeners) { try { fn(next); } catch { /* Isolate listener errors. */ } }
+    };
     globalThis.HhrFichaPolicy = Object.freeze({
       get: () => effectiveState,
+      isAdminSession: () => adminSessionState,
+      setAdminSession,
+      observeAdminSession: fn => {
+        if (typeof fn !== 'function') return () => {};
+        adminListeners.add(fn);
+        return () => { adminListeners.delete(fn); };
+      },
       enabled: (mod, opts) => {
         const allowInOff = opts?.allowInOff === true;
         if (!allowInOff && effectiveState.isOff) return false;

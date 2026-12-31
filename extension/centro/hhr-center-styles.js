@@ -266,7 +266,7 @@
         max-height: calc(100vh - 28px); margin: 14px auto; border-radius: 8px;
       }
       #hhr-prescription-print-modal[data-active-module="home"] .hhr-center-dialog {
-        width: min(980px, calc(100vw - 28px)); height: min(510px, calc(100vh - 28px));
+        width: min(980px, calc(100vw - 28px)); height: min(450px, calc(100vh - 28px));
       }
       #hhr-prescription-print-modal .hhr-center-layout { display: flex; flex: 1; flex-direction: column; min-height: 0; }
       #hhr-prescription-print-modal .hhr-center-header {

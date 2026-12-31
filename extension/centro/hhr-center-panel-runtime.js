@@ -232,6 +232,7 @@
     renderConnectionCenter,
     getFichaTheme,
     isBarModuleEnabled = () => true,
+    isAdminSession = () => false,
     speedTiming,
     clearActiveOperationsModule,
     setActiveOperationsModule,
@@ -241,7 +242,6 @@
     const hospitalizedDocumentsCenterOwner = globalThis.HhrHospitalizedDocumentsCenterRuntime;
     const labCenterOwner = globalThis.HhrLabCenterRuntime;
     const imagingCenterOwner = globalThis.HhrImagingCenterRuntime;
-    const antecedentsCenterOwner = globalThis.HhrAntecedentsCenterRuntime;
     const labHelper = globalThis.HhrLabViewer;
     const requestForms = globalThis.HhrRequestForms;
     if (
@@ -263,7 +263,8 @@
       const focusReturnTarget = existingRoot && existingRoot.__hhrFocusReturnTarget
         ? existingRoot.__hhrFocusReturnTarget
         : returnFocusTarget || document.activeElement;
-      const activeModule = ['connection', 'antecedents', 'lab', 'imaging', 'home', 'settings'].includes(module) ? module : 'home';
+      const requested = ['connection', 'lab', 'imaging', 'home', 'settings'].includes(module) ? module : 'home';
+      const activeModule = requested === 'settings' && !isAdminSession() ? 'home' : requested;
       const root = prepareCenterModalRoot({
         existingRoot,
         activeModule,
@@ -273,16 +274,7 @@
       if (!root) return;
       if (flow === 'results' || flow === 'request') root.dataset.labFlow = flow;
       const renderModule = (targetEncId, selectedFlow) => {
-        if (activeModule === 'antecedents') {
-          if (!antecedentsCenterRuntime) {
-            root.querySelector('.hhr-center-main').innerHTML =
-              '<div class="hhr-center-toolbar"><h2 class="hhr-center-heading">Antecedentes</h2></div>' +
-              '<div class="hhr-center-content"><div class="hhr-rx-error">' +
-              'El Centro de Antecedentes no quedó cargado. Recarga la extensión y la pestaña.</div></div>';
-            return;
-          }
-          antecedentsCenterRuntime.renderAntecedentsCenter(root, targetEncId);
-        } else if (activeModule === 'lab') {
+        if (activeModule === 'lab') {
           if (root.dataset.labFlow === 'results') labCenterRuntime.renderLabCenter(root, targetEncId);
           else labCenterRuntime.renderLabRequestView(root, targetEncId);
         } else if (activeModule === 'imaging') {
@@ -326,6 +318,7 @@
       openHospitalizedDocuments: (...args) => createHospitalizedDocumentsModal(...args),
       openOperationsCenter: (...args) => createOperationsCenterModal(...args),
       isBarModuleEnabled,
+      isAdminSession,
       onCenterDismiss: clearActiveOperationsModule,
       onCenterModuleChange: setActiveOperationsModule,
     });
@@ -371,16 +364,6 @@
       ? imagingCenterOwner.create({
           requestForms,
           runtimeMessages,
-          sendMessage,
-          setLiveRegion,
-          fetchPatientHeaderView,
-        })
-      : null;
-
-    const antecedentsCenterRuntime = antecedentsCenterOwner
-      ? antecedentsCenterOwner.create({
-          runtimeMessages,
-          normalizedText,
           sendMessage,
           setLiveRegion,
           fetchPatientHeaderView,

@@ -48,19 +48,16 @@ export const verifyCompactOperationsBar = async page => {
     await page.setViewportSize({ width, height: 900 });
     const geometry = await bar.evaluate(host => {
       const root = host.shadowRoot, rect = host.getBoundingClientRect();
+      const brandDot = root.querySelector('.brand-status');
       return { width: rect.width, height: rect.height,
-        labels: ['.hhr-ops-recipes', '.hhr-ops-exams'].map(selector => root.querySelector(selector).textContent.trim()),
-        icons: ['.hhr-ops-recipes', '.hhr-ops-exams'].every(selector => root.querySelector(selector).querySelector('svg')),
+        retired: ['.hhr-ops-antecedents', '.hhr-ops-recipes', '.hhr-ops-exams', '.exams-menu'].every(s => !root.querySelector(s)),
+        brandDotHidden: !brandDot || getComputedStyle(brandDot).display === 'none',
         subtitle: Boolean(root.querySelector('.session-state')) };
     });
     assert.ok(geometry.width <= 320 && geometry.height <= 40);
-    assert.deepEqual(geometry.labels, ['', '']); assert.equal(geometry.icons, true); assert.equal(geometry.subtitle, false);
-    assert.equal(await bar.locator('.brand,.hhr-ops-recipes,.hhr-ops-exams,.hhr-ops-session').filter({ visible: true }).count(), 4);
+    assert.equal(geometry.retired, true); assert.equal(geometry.brandDotHidden, true); assert.equal(geometry.subtitle, false);
+    assert.equal(await bar.locator('.brand,.hhr-ops-view-toggle,.hhr-ops-session').filter({ visible: true }).count(), 3);
     assert.equal(await bar.locator('.hhr-ops-favorites,.collapse').count(), 0);
-    await bar.getByRole('button', { name: 'Exámenes: laboratorio e imágenes', exact: true }).click();
-    await bar.getByRole('menuitem', { name: /Laboratorio/ }).waitFor();
-    await page.keyboard.press('Escape');
-    assert.equal(await bar.getByRole('menu', { name: 'Tipos de exámenes' }).isVisible(), false);
   }
   await page.setViewportSize(viewport);
   await bar.locator('.brand').hover();
@@ -74,6 +71,7 @@ export const verifyCompactOperationsBar = async page => {
   await session.press('Enter');
   const panel = page.locator('#hhr-prescription-print-modal[data-active-module="connection"]');
   await panel.locator('.hhr-connection-capabilities').waitFor();
+  assert.equal(await panel.locator('.hhr-center-patientbar').count(), 0);
   await panel.locator('[data-module="home"]').click();
   await page.locator('#hhr-prescription-print-modal .hhr-rx-close').click();
 };
@@ -304,10 +302,18 @@ const ready = page => page.waitForFunction(() => document.documentElement.datase
 /** With a later version published the bar says so and Ajustes explains it. With the installed one, the bar is the usual one. */
 export const verifyReleaseNotice = async (page, serviceWorker, installed) => {
   const bar = page.locator('#hhr-clinical-operations-bar'), update = bar.locator('.hhr-ops-update');
-  await publish(serviceWorker, '99.0.0');
-  await page.reload();
-  await ready(page);
-  await update.waitFor();
+  const setAdmin = enabled => serviceWorker.evaluate(on => (on
+    ? featurePolicyRuntime.syncFromHhr({ policy: self.HhrEloisaFeaturePolicy.DEFAULT_POLICY, adminSession: true, adminPilot: false })
+    : featurePolicyRuntime.clearAdminPilot()), enabled);
+  try {
+    await publish(serviceWorker, '99.0.0');
+    await setAdmin(false);
+    await page.reload();
+    await ready(page);
+    await bar.locator('.hhr-ops-session').waitFor();
+    assert.equal(await update.isVisible(), false, 'Sin sesión admin, la barra no muestra el aviso técnico de ZIP (DEC-211)');
+    await setAdmin(true);
+    await update.waitFor();
   assert.deepEqual([await update.textContent(), await update.getAttribute('aria-label'), await bar.getAttribute('data-update')],
     ['', 'Actualizar extensión en Ajustes', '99.0.0']);
   assert.ok(await update.locator('svg[aria-hidden="true"]').isVisible());
@@ -385,6 +391,9 @@ export const verifyReleaseNotice = async (page, serviceWorker, installed) => {
   await settings.locator('[data-release-status]').getByText('Versión instalada: ' + installed + ', la misma que la última publicada.', { exact: true }).waitFor();
   assert.equal(await settings.locator('[data-release-status]').getAttribute('data-state'), null);
   await page.locator('#hhr-prescription-print-modal .hhr-rx-close').click();
+  } finally {
+    await setAdmin(false);
+  }
 };
 
 export const verifyDockedPanel = async page => {
@@ -517,10 +526,7 @@ export const verifyLabWorkspace = async (page, worker) => {
   assert.equal(await name.inputValue(), 'Paciente de prueba');
   assert.equal(await root.locator('.hhr-labreq-selected button').count(), 2);
   await root.locator('.hhr-rx-close').click();
-  await page.locator('#hhr-clinical-operations-bar').evaluate(bar => {
-    bar.shadowRoot.querySelector('.hhr-ops-exams').click();
-    bar.shadowRoot.querySelector('.hhr-exams-lab').click();
-  });
+  await page.locator('#hhr-clinical-operations-bar .brand').click();
   await page.locator('.hhr-labreq-print').waitFor();
   assert.equal(await page.locator('.hhr-labreq-selected button').count(), 0);
   assert.equal(await page.getByRole('combobox', { name: 'Grupos de exámenes guardados' }).locator('option').filter({ hasText: 'Grupo de prueba' }).count(), 1);
