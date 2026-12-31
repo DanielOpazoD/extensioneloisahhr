@@ -52,7 +52,7 @@
       font: var(--hhr-ficha-weight-strong, 600) var(--hhr-ficha-text-body, .8125rem) var(--hhr-font);
     }
     #hhr-prescription-print-modal .hhr-center-content { scrollbar-gutter: stable; }
-    #hhr-prescription-print-modal .hhr-labreq-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; margin-bottom: 3px; }
+    #hhr-prescription-print-modal .hhr-labreq-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; margin-bottom: 2px; }
     #hhr-prescription-print-modal .hhr-labreq-search { flex: 1 1 155px; min-width: 0; box-sizing: border-box; min-height: 28px; height: 28px; }
     #hhr-prescription-print-modal .hhr-labreq-selection-tools { display: flex; min-width: 0; max-width: 100%; align-items: center; flex-wrap: wrap; gap: 4px; }
     #hhr-prescription-print-modal .hhr-labreq-selection-tools select {
