@@ -204,11 +204,10 @@ async function mountWindow(browser, width) {
     window.HhrCenterStyles.ensureCenterStyles(document, ui);
     window.HhrCenterWorkspaceStyles?.ensure();
     // The shell as centro/hhr-center-shell-runtime.js writes it.
-    const nav = [['home', 'Inicio', '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>'],
-      ['recipes', 'Recetas', '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/>'],
+    const nav = [['recipes', 'Documentos', '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/>'],
       ['lab', 'Laboratorio', '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3M8 15h8"/>'],
       ['imaging', 'Imágenes', '<circle cx="12" cy="12" r="3"/><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6"/>'],
-      ['connection', 'Conexiones', '<circle cx="12" cy="12" r="3"/><path d="M12 4.5V3M12 21v-1.5M19.5 12H21M3 12h1.5"/>']];
+      ['connection', 'Conexiones', '<path d="M10 13a5 5 0 0 0 7.1 0l2.8-2.8a5 5 0 0 0-7.1-7.1L11.2 4.7"/><path d="M14 11a5 5 0 0 0-7.1 0l-2.8 2.8a5 5 0 0 0 7.1 7.1l1.6-1.6"/>']];
     const show = active => {
       modal.dataset.activeModule = active;
       modal.innerHTML = `<div class="hhr-rx-backdrop" aria-hidden="true"></div>
@@ -252,7 +251,6 @@ async function mountWindow(browser, width) {
     const row = (name, meta, exam, state) => `<tr><td data-label="Paciente"><span class="hhr-center-patient">${name}</span>
       <span class="hhr-center-meta">${meta}</span></td><td data-label="Examen">${exam}</td><td data-label="Estado">${state}</td></tr>`;
     window.__centro = {
-      home:() => runtime.renderHomeCenter(show('home'), '901'),
       recipes:() => prescriptions.open('901'),
       census:() => {
         prescriptions.open('901');
@@ -310,7 +308,7 @@ async function mountWindow(browser, width) {
 /** Draws one state of the window and waits until it is drawn and still. */
 async function drawWindow(tab, state) {
   await tab.evaluate(name => window.__centro[name](), state);
-  const ready = {home:'.hhr-home-card', recipes:'.hhr-rx-option-card', census:'.hhr-rx-patient', picker:'.hhr-patientbar-option',
+  const ready = {recipes:'.hhr-rx-option-card', census:'.hhr-rx-patient', picker:'.hhr-patientbar-option',
     table:'.hhr-center-table td'}[state];
   await tab.locator('#hhr-prescription-print-modal ' + ready).first().waitFor();
   if (state === 'recipes') await tab.evaluate(() => { document.querySelector('.hhr-rx-medication-preview').open = true; });
@@ -442,8 +440,8 @@ try {
   await floating.context.close();
 
   // The window: each module at 1440, and at 400 where its narrow layout (760 px and less) changes what it draws.
-  const states = [['home', 'inicio'], ['recipes', 'recetas'], ['census', 'hospitalizados'], ['picker', 'selector'], ['table', 'tabla']];
-  for (const [width, names] of [[1440, states.map(([state]) => state)], [400, ['home', 'census', 'table']]]) {
+  const states = [['recipes', 'recetas'], ['census', 'hospitalizados'], ['picker', 'selector'], ['table', 'tabla']];
+  for (const [width, names] of [[1440, states.map(([state]) => state)], [400, ['recipes', 'census', 'table']]]) {
     const view = await mountWindow(browser, width);
     // From DEC-129 on the window reads the roles of the ficha (HhrUiStyles.roles names its button line).
     const roles = await view.tab.evaluate(() => Boolean(window.HhrUiStyles?.roles?.buttonLine));

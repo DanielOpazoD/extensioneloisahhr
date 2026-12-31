@@ -42,10 +42,12 @@
             <input class="hhr-center-search hhr-imaging-physician" type="text" maxlength="120"
               placeholder="Médico solicitante" aria-label="Médico solicitante">
             <div class="hhr-imaging-tools" role="group" aria-label="Herramientas de marcado">
-              <button class="hhr-center-action hhr-imaging-tool is-active" type="button" data-tool="cross"
-                aria-pressed="true" aria-label="Cruz" title="Cruz"><span>Cruz</span></button>
-              <button class="hhr-center-action hhr-imaging-tool" type="button" data-tool="text"
-                aria-pressed="false" aria-label="Texto" title="Texto"><span>Texto</span></button>
+              <div class="hhr-imaging-tool-group" role="group" aria-label="Tipo de marca">
+                <button class="hhr-imaging-tool is-active" type="button" data-tool="cross"
+                  aria-pressed="true" aria-label="Cruz" title="Cruz"><span>Cruz</span></button>
+                <button class="hhr-imaging-tool" type="button" data-tool="text"
+                  aria-pressed="false" aria-label="Texto" title="Texto"><span>Texto</span></button>
+              </div>
               <button class="hhr-center-action hhr-imaging-undo" type="button" aria-label="Deshacer" title="Deshacer"><span>Deshacer</span></button>
             </div>
           </div>

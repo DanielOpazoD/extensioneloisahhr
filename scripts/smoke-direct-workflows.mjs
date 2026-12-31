@@ -311,7 +311,7 @@ export const verifyDirectWorkflows = async (page, worker) => {
     : featurePolicyRuntime.clearAdminPilot()), enabled);
   try {
     await setAdmin(true);
-    await nav('home'); await verifyLocalOrders(page, worker, root, nav); await nav('lab'); await labReady();
+    await nav('recipes'); await verifyLocalOrders(page, worker, root, nav); await nav('lab'); await labReady();
     assert.equal(await root.locator('.hhr-labreq-patient-summary').isVisible(), false);
     assert.match(await root.locator('.hhr-request-source').innerText(), /Paciente sintético/);
     await root.getByRole('checkbox', { name: 'CREATININA', exact: true }).check();
@@ -395,16 +395,19 @@ export const verifyDirectWorkflows = async (page, worker) => {
     await root.getByText('Se abrió el PDF', { exact: false }).waitFor();
     assert.equal(await root.locator('.hhr-document-preview').count(), 0);
     await root.locator('.hhr-rx-close').click();
-    for (const [label, selector] of [
-      ['Resultados de laboratorio', '.hhr-lab-filter'],
-      ['Solicitar laboratorio', '.hhr-labreq-print'],
-      ['Solicitar imágenes', '.hhr-imaging-print'],
+    for (const [module, flow, selector] of [
+      ['lab', 'results', '.hhr-lab-filter'],
+      ['lab', 'request', '.hhr-labreq-print'],
+      ['imaging', 'request', '.hhr-imaging-print'],
     ]) {
       await bar.locator('.brand').click();
-      await nav('home');
-      await root.locator('.hhr-home-grid').getByRole('button', { name: label, exact: true }).click();
+      await nav(module);
+      if (flow) {
+        const tab = root.locator(`.hhr-flow-tabs [data-flow="${flow}"]`);
+        if (await tab.isVisible()) await tab.click();
+      }
       await root.locator(selector).waitFor();
-      if (label === 'Solicitar laboratorio') assert.equal(await root.locator('.hhr-labreq-exam input:checked').count(), 0);
+      if (module === 'lab' && flow === 'request') assert.equal(await root.locator('.hhr-labreq-exam input:checked').count(), 0);
       await root.locator('.hhr-rx-close').click();
     }
     const calls = await worker.evaluate(async tabId => {

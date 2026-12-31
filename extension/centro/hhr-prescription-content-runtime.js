@@ -726,7 +726,7 @@
       if (!modal?.isConnected) return;
       if (!isAdmin && modal.dataset.activeModule === 'settings') {
         getCenterBundle?.()?.centerShellRuntime?.switchCenterModule?.(
-          modal, 'home', modal.dataset.selectedEncounterId || currentRouteEncounterId()
+          modal, '', modal.dataset.selectedEncounterId || currentRouteEncounterId()
         );
       } else {
         const tools = modal.querySelector('.hhr-connection-tools');

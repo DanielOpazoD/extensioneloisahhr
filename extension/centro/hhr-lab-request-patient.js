@@ -55,13 +55,15 @@
             <div class="hhr-labreq-patient-source hhr-census-anchor">
               <strong id="hhr-labreq-patient-title">Paciente</strong>
               <input type="radio" name="${SOURCE_FIELD}" value="current" hidden ${episode ? 'checked' : 'disabled'}>
-              ${pickerButtonHtml(episode)}
-              <label class="hhr-labreq-chip">
-                <input type="radio" name="${SOURCE_FIELD}" value="manual" ${episode ? '' : 'checked'}>Personalizados
-              </label>
-              <label class="hhr-labreq-chip">
-                <input type="radio" name="${SOURCE_FIELD}" value="blank">Sin identificación
-              </label>
+              <div class="hhr-source-group" role="group" aria-label="Origen del paciente">
+                ${pickerButtonHtml(episode)}
+                <label class="hhr-labreq-chip">
+                  <input type="radio" name="${SOURCE_FIELD}" value="manual" ${episode ? '' : 'checked'}>Personalizados
+                </label>
+                <label class="hhr-labreq-chip">
+                  <input type="radio" name="${SOURCE_FIELD}" value="blank">Sin identificación
+                </label>
+              </div>
             </div>
             <label class="hhr-labreq-diagnosis" hidden>
               <span>Diagnóstico</span>

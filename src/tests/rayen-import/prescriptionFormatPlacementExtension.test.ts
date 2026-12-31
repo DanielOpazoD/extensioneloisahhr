@@ -19,7 +19,18 @@ const setup = () => {
     };
     if (message.type === 'census') return {
       batchId: 'synthetic',
-      patients: [{ encounterId: '2', name: 'Paciente de prueba', medicationCount: 1 }],
+      patients: [
+        {
+          encounterId: '2',
+          name: 'Paciente de prueba',
+          medicationCount: 3,
+          prescribers: [
+            { professional: 'Dra. Uno', count: 1 },
+            { professional: 'Dra. Uno', count: 2 },
+          ],
+        },
+        { encounterId: '3', name: 'Paciente sin medicamentos', medicationCount: 0 },
+      ],
     };
     return { count: 1 };
   });
@@ -29,7 +40,7 @@ const setup = () => {
     currentRouteEncounterId: () => '1',
     prepareCenterModalRoot: () => root,
     runClinicalTransition: vi.fn(),
-    normalizedText: String,
+    normalizedText: (value: unknown) => String(value || '').toLowerCase(),
     sendMessage,
     setLiveRegion: vi.fn(),
     attachPatientListFilter: vi.fn(),
@@ -48,14 +59,16 @@ const click = (root: HTMLElement, selector: string) => {
   node.click();
 };
 
-describe('Prescription format in the upper toolbar', () => {
+describe('Prescription format in the footer and clean hospitalized rows (DEC-213)', () => {
   afterEach(() => { document.body.replaceChildren(); });
 
-  it('keeps both formats above the scroll content and sends the compact current-patient selection', async () => {
+  it('keeps both formats fixed in the footer outside scroll content and sends the compact current-patient selection', async () => {
     const { root, sendMessage } = setup();
     await vi.waitFor(() => expect(root.querySelectorAll('.hhr-rx-format-bar input')).toHaveLength(2));
     const bar = root.querySelector('.hhr-rx-format-bar');
-    expect(bar?.nextElementSibling?.classList.contains('hhr-center-content')).toBe(true);
+    expect(bar?.closest('.hhr-rx-footer')).not.toBeNull();
+    expect(bar?.closest('.hhr-center-content')).toBeNull();
+    expect(root.querySelector('.hhr-rx-cancel')).toBeNull();
     expect(input(root, '[value="standard"]').checked).toBe(true);
     input(root, '[value="compact"]').click();
     click(root, '.hhr-rx-submit');
@@ -66,13 +79,17 @@ describe('Prescription format in the upper toolbar', () => {
     expect(sendMessage.mock.calls.filter(([message]) => message.type === 'print')).toHaveLength(1);
   });
 
-  it('replaces the formats when switching scope and prints the selected hospitalized patient', async () => {
+  it('consolidates duplicate prescribers, hides Abrir on unprintable rows and prints selected hospitalized patient', async () => {
     const { root, sendMessage } = setup();
     await vi.waitFor(() => expect(root.querySelectorAll('.hhr-rx-format-bar input')).toHaveLength(2));
     click(root, '[data-tab="hospitalized"]');
     expect(root.querySelector('.hhr-rx-format-bar')?.hasAttribute('hidden')).toBe(true);
     await vi.waitFor(() => expect(root.querySelectorAll('[name="hhr-bulk-prescription-format"]')).toHaveLength(2));
     expect(root.querySelectorAll('.hhr-rx-format-bar input')).toHaveLength(2);
+    const rows = [...root.querySelectorAll('.hhr-rx-patient')];
+    expect(rows[0].querySelector('.hhr-rx-prescribers')?.textContent).toBe('Dra. Uno (3)');
+    expect(rows[0].querySelector('.hhr-rx-open-patient')).not.toBeNull();
+    expect(rows[1].querySelector('.hhr-rx-open-patient')).toBeNull();
     input(root, '[name="hhr-bulk-patient"]').click();
     input(root, '[value="compact"]').click();
     click(root, '.hhr-rx-submit');

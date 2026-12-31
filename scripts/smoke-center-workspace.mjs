@@ -65,7 +65,7 @@ export const verifyCompactOperationsBar = async page => {
   const panel = page.locator('#hhr-prescription-print-modal[data-active-module="connection"]');
   await panel.locator('.hhr-connection-capabilities').waitFor();
   assert.equal(await panel.locator('.hhr-center-patientbar').count(), 0);
-  await panel.locator('[data-module="home"]').click();
+  await panel.locator('[data-module="recipes"]').click();
   await page.locator('#hhr-prescription-print-modal .hhr-rx-close').click();
 };
 
@@ -396,8 +396,8 @@ export const verifyCenterPanel = async page => {
   assert.equal(await root.locator('[data-panel="view"], .hhr-view-options, .hhr-window-sep, .hhr-center-resize').count(), 0);
   const initial = await root.getByRole('dialog').boundingBox();
   assert.ok(Math.abs(initial.x + initial.width / 2 - page.viewportSize().width / 2) < 2);
-  // Uniform dialog dimensions across every module (DEC-212): zero layout jump when switching tabs.
-  for (const mod of ['recipes', 'lab', 'imaging', 'connection', 'home']) {
+  // Uniform dialog dimensions across every module (DEC-212, DEC-213): zero layout jump when switching tabs.
+  for (const mod of ['lab', 'imaging', 'connection', 'recipes']) {
     await root.locator(`.hhr-center-nav-button[data-module="${mod}"]`).click();
     const box = await root.getByRole('dialog').boundingBox();
     assert.ok(Math.abs(box.width - initial.width) <= 1 && Math.abs(box.height - initial.height) <= 1,

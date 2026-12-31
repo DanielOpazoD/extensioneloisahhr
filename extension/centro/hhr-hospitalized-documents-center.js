@@ -50,17 +50,15 @@
         <div class="hhr-rx-body"><div class="hhr-rx-status">Cargando hospitalizados…</div></div>
       </div>
       <footer class="hhr-rx-footer">
-        <button class="hhr-rx-action hhr-rx-cancel" type="button">Cancelar</button>
         <button class="hhr-rx-action hhr-rx-action-primary hhr-rx-submit" type="button" disabled></button>
       </footer>
     `;
       const title = root.querySelector('.hhr-rx-title');
       const body = root.querySelector('.hhr-rx-body');
       const submit = root.querySelector('.hhr-rx-submit');
-      const cancel = root.querySelector('.hhr-rx-cancel');
       title.textContent = 'Documentos';
       submit.textContent = 'Imprimir indicaciones';
-      cancel.addEventListener('click', root.__hhrDismiss);
+      globalThis.HhrCenterPatientContext?.set(root, { encId, bulk: true });
       root.querySelector('[data-rx-module="recipes"]').addEventListener('click', () => {
         runClinicalTransition(root, () => openPrescriptionCenter(encId, '', root));
       });
@@ -81,8 +79,6 @@
           body.prepend(status);
         }
         setLiveRegion(status, message);
-        cancel.disabled = false;
-        cancel.textContent = 'Cerrar';
         submit.disabled = false;
         if (typeof restoreSubmitState === 'function')
           restoreSubmitState();
@@ -98,7 +94,6 @@
           body.prepend(banner);
         }
         setLiveRegion(banner, message, 'error');
-        cancel.disabled = false;
         if (typeof restoreSubmitState === 'function') restoreSubmitState();
         submit.disabled = false;
         submit.textContent = 'Reintentar impresión';
@@ -223,7 +218,6 @@
           if (!selected.length)
             return;
           submit.disabled = true;
-          cancel.disabled = true;
           submit.textContent =
             'Preparando ' +
               selected.length +

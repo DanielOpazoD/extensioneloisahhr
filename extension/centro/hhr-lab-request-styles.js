@@ -44,8 +44,8 @@
         color: var(--hhr-ink-700); font-size: var(--hhr-ficha-text-meta, .75rem);
       }
       #hhr-prescription-print-modal .hhr-labreq-copies input {
-        box-sizing: border-box; width: 5ch; min-width: 42px; height: 28px; padding-inline-start: 5px;
-        border: 1px solid var(--hhr-ficha-button-line, #c4d8d1); border-radius: var(--hhr-radius-sm);
+        box-sizing: border-box; width: 5ch; min-width: 42px; height: 28px; padding-inline-start: 7px;
+        border: 1px solid var(--hhr-line-200); border-radius: var(--hhr-radius);
         background: var(--hhr-surface); color: var(--hhr-ink-900); font: inherit;
       }
       #hhr-prescription-print-modal .hhr-labreq-copies input:focus,
@@ -55,7 +55,12 @@
       }
       #hhr-prescription-print-modal .hhr-labreq-copies input:invalid { border-color: var(--hhr-red-600); }
       #hhr-prescription-print-modal .hhr-labreq-patient { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-bottom: 2px; }
-      #hhr-prescription-print-modal .hhr-labreq-patient-source { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+      #hhr-prescription-print-modal .hhr-labreq-patient-source { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+      #hhr-prescription-print-modal .hhr-source-group {
+        display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 2px;
+        border: 1px solid var(--hhr-ficha-line-soft, #e1e9e6); border-radius: var(--hhr-ficha-radius-pill, 999px);
+        background: var(--hhr-ficha-band, #f2f6f4);
+      }
       #hhr-prescription-print-modal .hhr-labreq-diagnosis {
         display: flex; align-items: center; gap: 5px; flex: 1 1 115px; min-width: 0;
         color: var(--hhr-ink-700); font-size: var(--hhr-ficha-text-meta, .75rem); font-weight: var(--hhr-ficha-weight-strong, 600);
@@ -63,8 +68,8 @@
       #hhr-prescription-print-modal .hhr-labreq-diagnosis[hidden] { display: none; }
       #hhr-prescription-print-modal .hhr-labreq-diagnosis span { flex: 0 0 auto; white-space: nowrap; }
       #hhr-prescription-print-modal .hhr-labreq-diagnosis-input {
-        flex: 1 1 0; width: 0; min-width: 0; height: 26px; box-sizing: border-box;
-        border: 1px solid var(--hhr-ficha-button-line, #c4d8d1); border-radius: var(--hhr-radius-sm); padding: 0 8px;
+        flex: 1 1 0; width: 0; min-width: 0; height: 28px; box-sizing: border-box;
+        border: 1px solid var(--hhr-line-200); border-radius: var(--hhr-radius); padding: 0 9px;
         background: var(--hhr-surface); color: var(--hhr-ink-900); font: 400 var(--hhr-ficha-text-meta, .75rem)/1 var(--hhr-font);
       }
       #hhr-prescription-print-modal .hhr-labreq-patient-summary {
@@ -74,18 +79,18 @@
         display: grid; flex-basis: 100%; grid-template-columns: repeat(auto-fit, minmax(min(128px, 100%), 1fr)); gap: 4px 8px;
       }
       #hhr-prescription-print-modal .hhr-labreq-manual-fields label {
-        display: grid; gap: 4px; min-width: 0; color: var(--hhr-ink-700);
+        display: grid; gap: 3px; min-width: 0; color: var(--hhr-ink-700);
         font-size: var(--hhr-ficha-text-tag, .6875rem); font-weight: var(--hhr-ficha-weight-strong, 600);
       }
       #hhr-prescription-print-modal .hhr-labreq-manual-fields input {
-        min-width: 0; height: 30px; border: 1px solid var(--hhr-ficha-button-line, #c4d8d1);
-        border-radius: var(--hhr-radius-sm); padding: 0 9px; background: var(--hhr-surface);
+        min-width: 0; height: 30px; border: 1px solid var(--hhr-line-200);
+        border-radius: var(--hhr-radius); padding: 0 10px; background: var(--hhr-surface);
         color: var(--hhr-ink-900); font: inherit; font-size: var(--hhr-ficha-text-meta, .75rem);
       }
       #hhr-prescription-print-modal .hhr-labreq-meta {
-        display: flex; flex-wrap: wrap; gap: 1px 8px; padding: 0; margin: 0 0 2px;
+        display: flex; flex-wrap: wrap; gap: 1px 6px; padding: 0; margin: 0 0 2px;
       }
-      #hhr-prescription-print-modal .hhr-labreq-meta-group { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+      #hhr-prescription-print-modal .hhr-labreq-meta-group { display: flex; flex-wrap: wrap; align-items: center; gap: 1px; }
       #hhr-prescription-print-modal .hhr-labreq-meta-label {
         margin-right: 2px; color: var(--hhr-ink-700); font-size: var(--hhr-ficha-text-meta, .75rem);
         font-weight: var(--hhr-ficha-weight-strong, 600);
@@ -103,8 +108,26 @@
         border-color: var(--hhr-teal-500); background: var(--hhr-teal-050); color: var(--hhr-teal-ink);
       }
       #hhr-prescription-print-modal .hhr-labreq-chip input { width: 13px; height: 13px; margin: 0; accent-color: var(--hhr-teal-500); }
+      #hhr-prescription-print-modal .hhr-source-group .hhr-labreq-chip {
+        position: relative; min-height: 22px; padding: 0 10px; border: 0; border-radius: var(--hhr-ficha-radius-pill, 999px);
+        background: transparent; color: var(--hhr-ink-700); font-weight: 400;
+      }
+      #hhr-prescription-print-modal .hhr-source-group .hhr-labreq-chip:hover {
+        background: transparent; color: var(--hhr-ink-900);
+      }
+      #hhr-prescription-print-modal .hhr-source-group .hhr-labreq-chip input {
+        position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer;
+      }
+      #hhr-prescription-print-modal .hhr-source-group .hhr-labreq-chip:is(.is-checked, [aria-pressed="true"]) {
+        background: var(--hhr-surface); color: var(--hhr-ink-900); font-weight: var(--hhr-ficha-weight-strong, 600);
+        box-shadow: var(--hhr-ficha-raised-shadow, 0 1px 2px rgb(17 38 34 / 10%));
+      }
+      #hhr-prescription-print-modal .hhr-source-group .hhr-labreq-chip:focus-within,
+      #hhr-prescription-print-modal .hhr-source-group .hhr-census-trigger:focus-visible {
+        outline: 2px solid var(--hhr-ficha-focus, #086b63); outline-offset: 1px;
+      }
       #hhr-prescription-print-modal .hhr-labreq-meta .hhr-labreq-chip {
-        min-height: 22px; border: 0; border-radius: var(--hhr-ficha-radius-small, 4px); padding: 1px 4px; gap: 3px; line-height: 1.2;
+        min-height: 21px; border: 0; border-radius: var(--hhr-ficha-radius-small, 4px); padding: 1px 3px; gap: 3px; line-height: 1.2;
       }
       #hhr-prescription-print-modal .hhr-labreq-meta .hhr-labreq-chip:focus-within {
         outline: 2px solid var(--hhr-ficha-focus, #086b63); outline-offset: 1px;
@@ -115,9 +138,9 @@
         border: 1px solid var(--hhr-line-200); border-radius: var(--hhr-radius); background: var(--hhr-surface); overflow: hidden;
       }
       #hhr-prescription-print-modal .hhr-labreq-section header {
-        display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 6px; padding: 3px 8px;
-        border-bottom: 1px solid var(--hhr-ficha-line-soft, #e1e9e6); background: var(--hhr-ficha-band, #f2f6f4);
-        color: var(--hhr-teal-ink); font-size: var(--hhr-ficha-text-meta, .75rem); line-height: 1.25;
+        display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 6px; padding: 4px 9px;
+        border-bottom: 1px solid var(--hhr-ficha-line-soft, #e1e9e6); background: var(--hhr-ficha-rail, #f7f9f8);
+        color: var(--hhr-ink-900); font-size: var(--hhr-ficha-text-meta, .75rem); line-height: 1.25;
         font-weight: var(--hhr-ficha-weight-strong, 600);
       }
       #hhr-prescription-print-modal .hhr-labreq-section header small {

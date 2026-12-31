@@ -182,40 +182,17 @@ describe('Centro HHR Ajustes, Velocidad e Inicio (DEC-106)', () => {
     }
   });
 
-  it('renders Home with 4 balanced cards and external shortcuts (DEC-211)', () => {
-    const openCenterModule = vi.fn();
+  it('retires redundant Inicio and Accesos from operations bar runtime (DEC-211, DEC-213)', () => {
     const runtime = globalThis.HhrOperationsBarRuntime.create({
       ui: globalThis.HhrUI,
       uiLifecycle: { isContextInvalidated: () => false },
       runtimeMessages: {},
       sendMessage: vi.fn(),
-      openCenterModule,
+      openCenterModule: vi.fn(),
       refreshOperationsConnectionBadge: vi.fn(),
     });
-    const modalRoot = document.createElement('div');
-    modalRoot.innerHTML = '<main class="hhr-center-main"></main>';
-    document.body.append(modalRoot);
-
-    runtime.renderHomeCenter(modalRoot, '141121');
-
-    const cards = [...modalRoot.querySelectorAll('.hhr-home-card')];
-    expect(cards.map(card => card.querySelector('strong')?.textContent)).toEqual([
-      'Recetas',
-      'Resultados de laboratorio',
-      'Solicitar laboratorio',
-      'Solicitar imágenes',
-    ]);
-    expect(cards.map(card => card.getAttribute('aria-label'))).toEqual([
-      'Recetas',
-      'Resultados de laboratorio',
-      'Solicitar laboratorio',
-      'Solicitar imágenes',
-    ]);
-    expect(cards.every(card => card.querySelector('.hhr-home-card-desc')?.getAttribute('aria-hidden') === 'true')).toBe(true);
-
-    const shortcuts = [...modalRoot.querySelectorAll('.hhr-home-shortcut')];
-    expect(shortcuts.map(link => link.textContent.replace('↗', '').trim())).toEqual(['SysLab', 'MMRAD', 'Gmail']);
-    expect(modalRoot.querySelector('[data-home-module="connection"]')).toBeNull();
+    expect(runtime.renderHomeCenter).toBeUndefined();
+    expect(globalThis.HhrOperationsBarRuntime.HOME_SHORTCUTS).toBeUndefined();
   });
 
   it('binds Alt+Shift+L and Alt+Shift+R outside inputs/dialogs and ignores retired Alt+Shift+A (DEC-110, DEC-211)', () => {

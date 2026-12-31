@@ -99,11 +99,11 @@ export async function verifyChartPrinter(context, origin, worker) {
     assert.equal(await modal.locator('#hhr-rx-tab-current').getAttribute('aria-selected'), 'true');
     assert.equal(await meds.locator('.MuiCardHeader-root').getAttribute('data-action'), 'validate');
     assert.equal(context.pages().length, count);
-    await modal.locator('.hhr-rx-cancel').click();
+    await modal.locator('.hhr-rx-close').click();
     await modal.waitFor({ state:'detached', timeout:3000 });
     await printer.press('Enter');
     await modal.locator('#hhr-rx-tab-current[aria-selected="true"]').waitFor({ timeout:3000 });
-    await modal.locator('.hhr-rx-cancel').click();
+    await modal.locator('.hhr-rx-close').click();
     await modal.waitFor({ state:'detached', timeout:3000 });
     if (worker) {
       // DEC-185: after SPA navigation to another episode, Chrome keeps sender.url frozen on /141121
