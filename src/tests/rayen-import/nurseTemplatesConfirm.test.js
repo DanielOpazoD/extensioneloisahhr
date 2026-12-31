@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import '../../../extension/plantillas/hhr-nurse-templates-confirm.js';
+import '../../../extension/plantillas/hhr-nurse-templates-apply.js';
 
 const confirmDialog = globalThis.HhrNurseTemplatesConfirm;
 afterEach(() => { document.body.innerHTML = ''; });

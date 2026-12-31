@@ -75,12 +75,13 @@ describe('aviso de secciones que el catálogo no conoce', () => {
 
 describe('ventana de estado', () => {
   afterEach(() => { delete globalThis.chrome; document.body.innerHTML = ''; });
-  const source = readFileSync(path.resolve('extension/estado/eloisa-sections-status.js'), 'utf8');
+  const source = readFileSync(path.resolve('extension/estado/extension-status.js'), 'utf8');
   async function show(saved) {
     document.body.innerHTML = '<p id="eloisa-sections" hidden></p>';
     globalThis.chrome = {storage: {local: {get: async key => ({[key]: saved})}}};
-    // The script is one async function called at once: run it and wait for it.
-    await new Function(`return (\n${source.replace(/^'use strict';\n/, '').trim().replace(/;$/, '')}\n);`)();
+    new Function(source)();
+    await Promise.resolve();
+    await Promise.resolve();
     return document.getElementById('eloisa-sections');
   }
 

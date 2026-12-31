@@ -35,7 +35,7 @@ describe('DEC-135 — MUI 9 Grid v2, DatePicker v9 e IDs renombrados en ficha', 
     loadInWindow('ficha/hhr-ficha-round-layout.js');
     loadInWindow('ficha/hhr-history-date-navigation.js');
     loadInWindow('plantillas/nurse-templates-model.js');
-    loadInWindow('plantillas/hhr-nurse-templates-fields.js');
+    loadInWindow('plantillas/hhr-nurse-templates-context.js');
   }
 
   it('reconoce la ronda, oculta el riel superior, pliega reportes DatePicker v9 y diagnostica #vitalSignEntryForm sin .MuiGrid-item', () => {

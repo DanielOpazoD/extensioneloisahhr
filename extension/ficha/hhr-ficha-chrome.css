@@ -30,26 +30,27 @@
   html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view], [data-hhr-dashboard-view]) {
     header.MuiAppBar-root button[aria-controls="menu-appbar"]:not([data-hhr-ops-replaced-account]) {
       box-sizing:border-box; min-block-size:36px; padding:3px 8px 3px 5px; gap:8px;
-      border:1px solid rgb(255 255 255 / 16%); border-radius:var(--hhr-ficha-radius);
-      background:rgb(255 255 255 / 12%); color:#fff; box-shadow:none; text-transform:none;
-      &:hover { background:rgb(255 255 255 / 20%); box-shadow:none; }
-      &:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+      border:1px solid var(--hhr-ficha-on-topbar-hover, rgb(255 255 255 / 16%)); border-radius:var(--hhr-ficha-radius);
+      background:var(--hhr-ficha-on-topbar-faint, rgb(255 255 255 / 12%)); color:var(--hhr-ficha-surface, #fff);
+      box-shadow:none; text-transform:none;
+      &:hover { background:var(--hhr-ficha-on-topbar-hover-strong, rgb(255 255 255 / 20%)); box-shadow:none; }
+      &:focus-visible { outline:2px solid var(--hhr-ficha-surface, #fff); outline-offset:2px; }
       .MuiAvatar-root {
         margin:0; inline-size:26px; block-size:26px; border-radius:var(--hhr-ficha-button-radius);
-        background:rgb(255 255 255 / 22%); color:#fff;
+        background:var(--hhr-ficha-on-topbar-strong, rgb(255 255 255 / 22%)); color:var(--hhr-ficha-surface, #fff);
         font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/1 var(--hhr-ficha-sans);
       }
       .MuiStack-root { margin:0; gap:0; align-items:flex-start; text-align:start; min-inline-size:0; }
       .MuiStack-root > .MuiTypography-root:first-child {
-        margin:0; color:#fff; white-space:nowrap;
+        margin:0; color:var(--hhr-ficha-surface, #fff); white-space:nowrap;
         font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.25 var(--hhr-ficha-sans);
       }
       .MuiStack-root > .MuiTypography-root:last-child:not(:first-child) {
-        margin:0; color:rgb(255 255 255 / 84%); white-space:nowrap;
+        margin:0; color:var(--hhr-ficha-on-topbar-subtle, rgb(255 255 255 / 84%)); white-space:nowrap;
         font:400 var(--hhr-ficha-text-tag)/1.2 var(--hhr-ficha-sans);
       }
       .MuiButton-endIcon {
-        margin:0 0 0 2px; color:rgb(255 255 255 / 84%);
+        margin:0 0 0 2px; color:var(--hhr-ficha-on-topbar-subtle, rgb(255 255 255 / 84%));
         svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
       }
     }
@@ -429,10 +430,10 @@
     .MuiTooltip-popper .MuiTooltip-arrow { color:var(--hhr-ficha-tip); }
     .MuiTouchRipple-root { opacity:.28; }
     .MuiTouchRipple-child { background-color:var(--hhr-ficha-action); }
-    header.MuiAppBar-root .MuiTouchRipple-child { background-color:#fff; }
+    header.MuiAppBar-root .MuiTouchRipple-child { background-color:var(--hhr-ficha-surface, #fff); }
     .MuiButton-root .MuiCircularProgress-root { color:currentColor; }
     .MuiTableContainer-root, .MuiDialogContent-root, .MuiMenu-list, .MuiAutocomplete-listbox {
-      scrollbar-width:thin; scrollbar-color:#9cb3ac transparent;
+      scrollbar-width:thin; scrollbar-color:var(--hhr-ficha-scrollbar, #9cb3ac) transparent;
     }
   }
 
@@ -440,7 +441,7 @@
   html[data-hhr-worklist-page] [role="tabpanel"] .MuiTableContainer-root > table:not(
     [data-hhr-compact-worklist], .hhr-worklist-loading *, .hhr-care-loading *
   ) {
-    > thead > tr > th { background:#eaf1ee; }
+    > thead > tr > th { background:var(--hhr-ficha-worklist-head, #eaf1ee); }
     > tbody > tr > th, > tbody > tr > td { color:var(--hhr-ficha-ink); }
   }
 

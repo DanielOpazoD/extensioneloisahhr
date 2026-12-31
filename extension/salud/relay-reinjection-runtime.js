@@ -68,7 +68,6 @@
         'salud/hhr-connection-action-model.js',
         'salud/hhr-connection-presentation.js',
         'gestion-camas/gestion-camas-connection-indicator.js',
-        'gestion-camas/gestion-camas-connection-indicator-bootstrap.js',
         'contenido/content-gestioncamas.js',
       ]),
     }),

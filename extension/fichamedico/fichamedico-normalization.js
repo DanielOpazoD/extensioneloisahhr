@@ -1,19 +1,103 @@
 /**
- * Pure Ficha Medico normalization helpers shared by the MAIN-world reader and unit tests.
- * This file never performs network or storage operations.
+ * Pure Ficha Médico normalization helpers shared by the service worker, MAIN-world fallback
+ * reader, and unit tests. Includes isolation, treating-physician and capture-cache helpers.
+ * Never performs network or storage operations.
  */
 (function (root, factory) {
-  const api = factory();
-  root.HhrFichaMedicoNormalization = api;
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const { captureCache, isolation, treatingPhysician, normalization } = factory();
+  root.HhrFichaMedicoCaptureCache = captureCache;
+  root.HhrFichaMedicoIsolationNormalization = isolation;
+  root.HhrFichaMedicoTreatingPhysicianNormalization = treatingPhysician;
+  root.HhrFichaMedicoNormalization = normalization;
+  if (typeof module === 'object' && module.exports) module.exports = normalization;
 })(typeof globalThis !== 'undefined' ? globalThis : self, function () {
   'use strict';
+
   const text = value => (value == null ? '' : String(value).trim());
-  const record = value => value && typeof value === 'object' ? value : {};
+  const compactText = value => text(value).replace(/\s+/g, ' ');
+  const record = value => (value && typeof value === 'object' ? value : {});
+
+  // Coalesce episode reads only within one capture, so later captures always read current data.
+  const captureCache = Object.freeze({
+    create: () => {
+      const reads = new Map();
+      return (key, reader) => {
+        if (!reads.has(key)) reads.set(key, Promise.resolve().then(reader));
+        return reads.get(key);
+      };
+    },
+  });
+
+  // Isolation normalization.
+  const isolationState = value => {
+    const item = record(value);
+    const rows = [item.activeIsolation, item.isolation]
+      .concat(Array.isArray(item.isolations) ? item.isolations : [])
+      .concat(Array.isArray(item.isolationEntries) ? item.isolationEntries : [])
+      .filter(Boolean)
+      .map(record);
+    return { active: rows.find(row => !row.endIsolationDatetime && !row.deletedDatetime), rows };
+  };
+  const isolationTypeOf = entry => {
+    const type = record(entry.isolationType);
+    return compactText([
+      entry.isoTypeName, entry.isolationTypeName, entry.isolationName,
+      typeof entry.isolationType === 'string' && entry.isolationType,
+      entry.isolationDescription, type.name, type.description,
+    ].find(Boolean));
+  };
+  const microorganismOf = entry => compactText([
+    entry.microName, entry.microorganismName, entry.microorganismDescription,
+  ].find(Boolean));
+  const isolationToEncounterFields = value => {
+    const item = record(value);
+    const { active, rows } = isolationState(item);
+    const explicitlyInactive = item.isIsolated === false;
+    const historicalOnly = rows.length > 0 && !active;
+    if (explicitlyInactive || historicalOnly) return { isIsolated: false };
+    const entry = active || item;
+    const isolationType = isolationTypeOf(entry);
+    const isolationMicroorganism = microorganismOf(entry);
+    return {
+      isIsolated: [item.isIsolated, active, isolationType, isolationMicroorganism].some(Boolean),
+      isolationType: isolationType || undefined,
+      isolationMicroorganism: isolationMicroorganism || undefined,
+    };
+  };
+  const requiresIsolationDetails = value => isolationToEncounterFields(value).isIsolated === true;
+  const isolation = { requiresIsolationDetails, toEncounterFields: isolationToEncounterFields };
+
+  // Treating-physician catalog helpers.
+  const treatingPhysicianSources = globalThis.HhrFichaMedicoTreatingPhysicianSources;
+  const treatingPhysicianToEncounterFields = (item, physicianById, physicianByEncounterId) => {
+    const safeItem = record(item);
+    const renderedAssignments = record(physicianByEncounterId);
+    const encounterId = text(safeItem.id);
+    const encounterWasRendered = Object.prototype.hasOwnProperty.call(
+      renderedAssignments,
+      encounterId
+    );
+    const renderedAssignment = record(renderedAssignments[encounterId]);
+    // The rendered row is tied to the encounter id and reflects the current visible assignment.
+    // Older list responses may omit this id even though Eloísa renders it in the census table.
+    const treatingPhysicianId = encounterWasRendered
+      ? text(renderedAssignment.practitionerId)
+      : text(safeItem.healthCarePractitionerAssignedId);
+    const treatingPhysician = record(record(physicianById)[treatingPhysicianId]);
+    return {
+      treatingPhysicianId: treatingPhysicianId || undefined,
+      treatingPhysicianName: treatingPhysicianId
+        ? text(renderedAssignment.displayName) ||
+          text(treatingPhysician.displayName) ||
+          text(safeItem.healthCarePractitionerAssignedName) ||
+          undefined
+        : undefined,
+    };
+  };
+  const treatingPhysician = { ...treatingPhysicianSources, toEncounterFields: treatingPhysicianToEncounterFields };
+
+  // Core encounter and session normalization.
   const sessionDomHelpers = globalThis.HhrFichaMedicoSessionDomHelpers;
-  const isolationNormalization = globalThis.HhrFichaMedicoIsolationNormalization;
-  const treatingPhysicianFields = (item, physicianById, physicianByEncounterId) =>
-    globalThis.HhrFichaMedicoTreatingPhysicianNormalization?.toEncounterFields(item, physicianById, physicianByEncounterId) || {};
   const normalizeSessionRole = session => sessionDomHelpers.normalizeSessionRole(session);
   const normalizeSessionExpiry = (session, payload) => sessionDomHelpers.normalizeSessionExpiry(session, payload);
 
@@ -119,8 +203,8 @@
     }
     return undefined;
   };
-  const documentTypesByEncounterFromDocument = root =>
-    sessionDomHelpers.documentTypesByEncounterFromDocument(root);
+  const documentTypesByEncounterFromDocument = docRoot =>
+    sessionDomHelpers.documentTypesByEncounterFromDocument(docRoot);
   const resolveDocumentType = (item, header, run, documentTypesByEncounterId) => {
     const apiType = resolveDocumentTypeFromApi(item, header, run);
     if (apiType) return apiType;
@@ -145,7 +229,7 @@
     const patient = record(safeItem.patient);
     const safeHeader = record(header);
     const diagnosis = record(principalDiagnosis);
-    const fullName = text(safeItem.patientName || patient.patientName).replace(/\s+/g, ' ');
+    const fullName = compactText(safeItem.patientName || patient.patientName);
     const run = safeHeader.preferredIdentifierCode || patient.identifier || safeItem.patientIdentifier || '';
     const documentType = resolveDocumentType(safeItem, safeHeader, run, documentTypesByEncounterId);
     return {
@@ -175,13 +259,13 @@
       dischargeDatetime: validClinicalDate(safeHeader.encEndPeriod) ||
         validClinicalDate(safeItem.medicalDischargeDateTime),
       isDead: Boolean(safeItem.isDead),
-      ...isolationNormalization.toEncounterFields(safeItem),
-      isGes: Boolean(safeItem.isGes), ...treatingPhysicianFields(safeItem, physicianById, physicianByEncounterId),
+      ...isolationToEncounterFields(safeItem),
+      isGes: Boolean(safeItem.isGes), ...treatingPhysicianToEncounterFields(safeItem, physicianById, physicianByEncounterId),
     };
   };
 
-  return {
-    requiresIsolationDetails: isolationNormalization.requiresIsolationDetails,
+  const normalization = {
+    requiresIsolationDetails,
     documentTypesByEncounterFromDocument,
     normalizeEncounter,
     normalizeSessionExpiry,
@@ -191,4 +275,6 @@
     indexDiagnosisCatalog: diagnosisCoding.indexDiagnosisCatalog,
     validClinicalDate,
   };
+
+  return { captureCache, isolation, treatingPhysician, normalization };
 });

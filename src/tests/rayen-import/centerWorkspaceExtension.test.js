@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../../extension/centro/hhr-center-preferences.js';
 import '../../../extension/centro/hhr-center-panel-runtime.js';
 import '../../../extension/centro/hhr-center-shell-runtime.js';
-import '../../../extension/centro/hhr-center-patient-context.js';
+import '../../../extension/centro/hhr-center-helpers.js';
 import '../../../extension/centro/hhr-request-forms.js';
 import '../../../extension/centro/hhr-lab-request-patient.js';
 import '../../../extension/centro/hhr-lab-analysis-view.js';

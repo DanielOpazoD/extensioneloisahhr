@@ -31,10 +31,6 @@
   "colors": 1,
   "sizes": 0
  },
- "ficha/hhr-ficha-chrome.css": {
-  "colors": 13,
-  "sizes": 0
- },
  "ficha/hhr-ficha-controls.css": {
   "colors": 3,
   "sizes": 0
@@ -55,23 +51,7 @@
   "colors": 1,
   "sizes": 0
  },
- "ficha/hhr-ficha-loading.css": {
-  "colors": 20,
-  "sizes": 0
- },
  "ficha/hhr-ficha-order-details.css": {
-  "colors": 4,
-  "sizes": 0
- },
- "ficha/hhr-ficha-patient-bar.css": {
-  "colors": 22,
-  "sizes": 0
- },
- "ficha/hhr-ficha-patient-switcher.css": {
-  "colors": 6,
-  "sizes": 0
- },
- "ficha/hhr-ficha-reading-flow.css": {
   "colors": 4,
   "sizes": 0
  },

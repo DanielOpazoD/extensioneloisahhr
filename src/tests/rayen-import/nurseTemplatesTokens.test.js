@@ -1,7 +1,7 @@
 // The text of a template as the nurse sees it: pills in words, the same codes when saved.
 import { afterEach, describe, expect, it } from 'vitest';
 import '../../../extension/plantillas/nurse-templates-model.js';
-import '../../../extension/plantillas/hhr-nurse-templates-tokens.js';
+import '../../../extension/plantillas/hhr-nurse-templates-context.js';
 
 const tokens = globalThis.HhrNurseTemplatesTokens;
 afterEach(() => { document.body.innerHTML = ''; });

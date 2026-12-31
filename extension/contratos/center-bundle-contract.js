@@ -18,9 +18,7 @@
     'centro/hhr-center-preferences.js',
     'centro/hhr-center-panel-runtime.js',
     'centro/hhr-center-workspace-styles.js',
-    'centro/hhr-center-patient-context.js',
-    'centro/hhr-request-drafts.js',
-    'centro/hhr-read-recovery.js',
+    'centro/hhr-center-helpers.js',
     'centro/hhr-eloisa-speed-panel.js',
     'centro/hhr-center-settings.js',
     'centro/hhr-center-shell-runtime.js',
@@ -41,21 +39,15 @@
   const templatesFiles = Object.freeze([
     'plantillas/nurse-templates-model.js',
     'plantillas/nurse-templates-clinical.js',
-    'plantillas/hhr-nurse-templates-fields.js',
-    'plantillas/hhr-nurse-templates-channel.js',
     'plantillas/hhr-nurse-templates-styles.js',
-    'plantillas/hhr-nurse-templates-tokens.js',
-    'plantillas/hhr-nurse-templates-insert.js',
-    'plantillas/hhr-nurse-templates-patient.js',
-    'plantillas/hhr-nurse-templates-confirm.js',
+    'plantillas/hhr-nurse-templates-context.js',
+    'plantillas/hhr-nurse-templates-apply.js',
     'plantillas/hhr-nurse-templates-manager.js',
     'plantillas/hhr-nurse-templates-picker.js',
   ]);
 
   const checklistsFiles = Object.freeze([
-    'clinico/clinical-checklist-falls-view.js',
-    'clinico/clinical-checklist-actions.js',
-    'clinico/clinical-checklist-assessment-view.js',
+    'clinico/clinical-checklist-views.js',
     'clinico/clinical-checklist-dialog.js',
   ]);
 
@@ -145,21 +137,17 @@
   const fichaViewCss = Object.freeze([
     'ficha/hhr-ficha-themes.css',
     'ficha/hhr-ficha-controls.css',
-    'ficha/hhr-ficha-patient-switcher.css',
     'ficha/hhr-ficha-patient-bar.css',
     'ficha/hhr-ficha-order-details.css',
-    'ficha/hhr-ficha-table-axes.css',
     'ficha/hhr-ficha-reading-labels.css',
     'ficha/hhr-ficha-dialogs.css',
     'ficha/hhr-ficha-windows.css',
     'ficha/hhr-ficha-summary-actions.css',
-    'ficha/hhr-ficha-daily-reports.css',
     'ficha/hhr-ficha-round-layout.css',
     'ficha/hhr-ficha-evolution-authors.css',
     'ficha/hhr-ficha-evolution-stack.css',
-    'ficha/hhr-ficha-reading-flow.css',
     'ficha/hhr-ficha-instruments.css',
-    'ficha/hhr-ficha-folds.css',
+    'ficha/hhr-ficha-accessories.css',
     'ficha/hhr-ficha-transitions.css',
   ]);
 
@@ -178,12 +166,9 @@
   const fichaDischargeCss = Object.freeze(['ficha/hhr-ficha-discharge.css']);
 
   const mainCensusFallbackFiles = Object.freeze([
-    'fichamedico/fichamedico-isolation-normalization.js',
     'fichamedico/fichamedico-treating-physician-sources.js',
-    'fichamedico/fichamedico-treating-physician-normalization.js',
     'fichamedico/fichamedico-diagnosis-coding.js',
     'fichamedico/fichamedico-normalization.js',
-    'fichamedico/fichamedico-capture-cache.js',
     'fichamedico/fichamedico-census-runtime.js',
     'fichamedico/fichamedico-main-census-bridge.js',
   ]);

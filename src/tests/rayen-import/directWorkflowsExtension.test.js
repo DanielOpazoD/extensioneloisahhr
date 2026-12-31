@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import '../../../extension/centro/hhr-request-drafts.js';
-import '../../../extension/centro/hhr-read-recovery.js';
+import '../../../extension/centro/hhr-center-helpers.js';
 import '../../../extension/centro/hhr-request-forms.js';
 import '../../../extension/centro/hhr-lab-request-patient.js';
 import '../../../extension/centro/hhr-lab-analysis-view.js';

@@ -1,7 +1,7 @@
 // The fields a template fills from the ficha: the card «Signos vitales» as saved pages show it (structure only).
 import { afterEach, expect, it } from 'vitest';
 import '../../../extension/plantillas/nurse-templates-model.js';
-import '../../../extension/plantillas/hhr-nurse-templates-fields.js';
+import '../../../extension/plantillas/hhr-nurse-templates-context.js';
 
 const fields = globalThis.HhrNurseTemplatesFields;
 const tile = (name, value) => `<div class="MuiPaper-root"><div class="MuiCardContent-root">

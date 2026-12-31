@@ -148,7 +148,7 @@ describe('0-PHI technical diagnostic snapshot and popup action', () => {
       ok: true,
       text: 'Diagnóstico técnico Eloísa → HHR (0 PHI)\nVersión: v0.48.337',
     }));
-    const scriptSource = readExtensionAsset('estado/extension-diagnostic.js');
+    const scriptSource = readExtensionAsset('estado/extension-status.js');
     vm.runInNewContext(scriptSource, {
       document,
       chrome: { runtime: { sendMessage } },

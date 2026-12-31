@@ -64,7 +64,7 @@ Cada enfermero guarda sus plantillas de texto y las inserta en cualquier campo d
 
 - **Interfaz mínima (0.48.269):**
   - **El «/»:** solo la lista, y ⋯ con el resto.
-  - **Editor:** el texto es un `contenteditable="plaintext-only"` con pastillas (`hhr-nurse-templates-tokens.js`) que se guardan como los códigos de siempre. Los datos se agregan desde «Insertar dato ▾» (`hhr-nurse-templates-insert.js`).
+  - **Editor:** el texto es un `contenteditable="plaintext-only"` con pastillas (`hhr-nurse-templates-context.js`) que se guardan como los códigos de siempre. Los datos se agregan desde «Insertar dato ▾» (`hhr-nurse-templates-apply.js`).
   - **Datos de este paciente:** muestran solo la lectura, con «Cambiar» a pedido.
 
 Código: `extension/plantillas/`. Comprobación en Chromium: `node scripts/capture-nurse-templates.mjs WORKTREE <dir>`.
@@ -273,8 +273,7 @@ Cada archivo está en la carpeta de su tema (`ficha/`, `centro/`, `salud/`…); 
 | `centro/hhr-lab-center.js` | Superficies de Laboratorio: consulta y análisis Syslab, solicitud imprimible y navegación entre ambos flujos |
 | `salud/hhr-connection-center-runtime.js` | Ciclo de vida del panel de conexiones y su badge: solicitudes vigentes, sondeo cancelable e invalidación al cerrar o cambiar de módulo |
 | `salud/hhr-connection-action-model.js` | Deriva una única acción contextual compartida por Ficha Médico y Gestión de Camas, sin duplicar el motor de reparación |
-| `gestion-camas/gestion-camas-connection-indicator.js` | Barra compacta de estado HHR en Gestión de Camas; muestra las tres fuentes y ejecuta conexión dirigida o reparación limpia |
-| `gestion-camas/gestion-camas-connection-indicator-bootstrap.js` | Monta la barra compacta sin acoplarla al relé clínico de Gestión de Camas |
+| `gestion-camas/gestion-camas-connection-indicator.js` | Barra compacta de estado HHR en Gestión de Camas y su montaje aislado; muestra las tres fuentes y ejecuta conexión dirigida o reparación limpia |
 | `contenido/content-prescription-print.js` | Orquesta el shell, navegación, contexto de paciente y montaje de los owners del Centro HHR |
 | `background.js` | Coordina rutas, transforma respuestas para la UI y conecta los runtimes de Eloísa |
 | `contenido/content-hhr.js` | ISOLATED en el HHR: relé página (puente) ⇄ background |
