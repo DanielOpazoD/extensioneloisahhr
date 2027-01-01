@@ -226,7 +226,7 @@ const readExtensionHealthUncached = async (targets = {}) => {
     capabilities: [
       'patient-flow-report',
       'statistical-discharge-evidence',
-      'patient-clinical-bundle',
+      'patient-clinical-bundle', 'fluid-balance-entries',
       'patient-document-manager',
       'health-push', 'sync-preflight-verification',
       'clean-connection-repair', 'hhr-connection-repair-bridge',
