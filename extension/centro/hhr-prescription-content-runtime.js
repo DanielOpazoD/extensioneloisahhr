@@ -14,38 +14,80 @@
       runtimeMessages.EVOLUTION_NOTES_REQUEST,
       runtimeMessages.EXTENSION_HEALTH_REQUEST,
       runtimeMessages.PATIENT_DOCUMENT_MANAGER_REQUEST,
+      runtimeMessages.EXTENSION_POLICY_STATUS,
+      runtimeMessages.CLINICAL_ANTECEDENTS_REQUEST,
+      runtimeMessages.CLINICAL_PANEL_REQUEST,
+      runtimeMessages.EPISODE_LABS_REQUEST,
+      runtimeMessages.LAB_SEARCH_REQUEST,
+      runtimeMessages.TREATMENT_VALIDATION,
+      runtimeMessages.NURSE_TEMPLATES,
+      runtimeMessages.WORKLIST_CUDYR_LAST,
+      runtimeMessages.CUDYR_CATEGORIES_REQUEST,
+      runtimeMessages.PABELLON_SUMMARY_REQUEST,
+      runtimeMessages.RELEASE_CHECK_REQUEST,
+      runtimeMessages.EXTENSION_DIAGNOSTIC_REQUEST,
     ].filter(Boolean));
+    const longTimeoutRe = /(?:PRINT|COMBINE|EXPORT|AUDIT|BATCH|DOWNLOAD|SYNC_BUNDLE|REPORT)/i;
     const isTransient = value =>
       /message channel closed|receiving end does not exist|asynchronous response|extension context invalidated/i
+        .test(String(value || ''));
+    const isRetryableTransient = value =>
+      /message channel closed|receiving end does not exist|asynchronous response/i
         .test(String(value || ''));
     const friendlyMessage = error => {
       const raw = String((error && error.message) || error || 'La extensión no respondió.');
       if (!isTransient(raw)) return raw;
       return 'Se perdió temporalmente la conexión mientras se preparaban los datos. Reintenta; no se imprimió ni modificó información.';
     };
+    const RETRY_DELAYS = [180, 420];
     return message => new Promise(resolve => {
       const transportFailure = error => ({
         error: friendlyMessage(error),
         transportError: true,
       });
-      const mayRetry = retryableTypes.has(String(message && message.type || ''));
+      const type = String(message && message.type || '');
+      const mayRetry = retryableTypes.has(type);
+      const timeoutMs = longTimeoutRe.test(type) ? 60_000 : 25_000;
+      let settled = false;
+      const done = value => {
+        if (settled) return;
+        settled = true;
+        resolve(value);
+      };
       const attempt = retryCount => {
+        if (settled) return;
+        let replied = false;
+        let timer = null;
+        const clear = () => { if (timer != null) { try { windowRef.clearTimeout?.(timer); } catch (_) {} timer = null; } };
         try {
           chromeApi.runtime.sendMessage(message, response => {
+            if (replied || settled) return;
+            replied = true;
+            clear();
             const error = chromeApi.runtime.lastError;
             const rawError = String(error && error.message || error || '');
-            if (error && mayRetry && retryCount < 1 && isTransient(rawError)) {
-              windowRef.setTimeout(() => attempt(retryCount + 1), 180);
+            if (error && mayRetry && retryCount < RETRY_DELAYS.length && isRetryableTransient(rawError)) {
+              windowRef.setTimeout(() => attempt(retryCount + 1), RETRY_DELAYS[retryCount]);
               return;
             }
-            resolve(error ? transportFailure(error) : response || transportFailure('La extensión no respondió.'));
+            done(error ? transportFailure(error) : response || transportFailure('La extensión no respondió.'));
           });
+          if (!replied && !settled) {
+            timer = windowRef.setTimeout(() => {
+              if (replied || settled) return;
+              replied = true;
+              done(transportFailure('Tiempo de espera agotado al comunicar con la extensión.'));
+            }, timeoutMs);
+          }
         } catch (error) {
-          if (mayRetry && retryCount < 1 && isTransient(error && error.message)) {
-            windowRef.setTimeout(() => attempt(retryCount + 1), 180);
+          if (replied || settled) return;
+          replied = true;
+          clear();
+          if (mayRetry && retryCount < RETRY_DELAYS.length && isRetryableTransient(error && error.message)) {
+            windowRef.setTimeout(() => attempt(retryCount + 1), RETRY_DELAYS[retryCount]);
             return;
           }
-          resolve(transportFailure(error));
+          done(transportFailure(error));
         }
       };
       attempt(0);

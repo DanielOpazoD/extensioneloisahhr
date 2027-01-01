@@ -212,35 +212,46 @@
       /showing error page|cannot access contents|no tab with id|tab was closed|frame was removed/i
         .test(String(error?.message || error || ''));
 
-    const reinjectTab = async ({ tabId, requiredFile }) => {
+    const pendingReinjects = new Map();
+    const reinjectTab = ({ tabId, requiredFile }) => {
       const normalizedTabId = Number(tabId);
       if (!Number.isInteger(normalizedTabId) || !requiredFile) {
-        return { injected: false, reason: 'invalid_target' };
+        return Promise.resolve({ injected: false, reason: 'invalid_target' });
       }
+      const key = `${normalizedTabId}:${requiredFile}`;
+      if (pendingReinjects.has(key)) return pendingReinjects.get(key);
       const relay = resolveRelay(requiredFile);
-      if (!relay) return { injected: false, reason: 'manifest_entry_missing' };
-      try {
-        const tab = await withTimeout(
-          chromeApi.tabs.get(normalizedTabId),
-          timeoutMs,
-          'No se pudo revalidar la pestaña.'
-        );
-        if (!(relay.isolatedEntry.matches || []).some(pattern => matchesPattern(tab && tab.url, pattern))) {
-          return { injected: false, reason: 'tab_url_mismatch' };
+      if (!relay) return Promise.resolve({ injected: false, reason: 'manifest_entry_missing' });
+      const task = (async () => {
+        try {
+          const tab = await withTimeout(
+            chromeApi.tabs.get(normalizedTabId),
+            timeoutMs,
+            'No se pudo revalidar la pestaña.'
+          );
+          if (!(relay.isolatedEntry.matches || []).some(pattern => matchesPattern(tab && tab.url, pattern))) {
+            return { injected: false, reason: 'tab_url_mismatch' };
+          }
+          await injectRelay(relay, normalizedTabId, requiredFile);
+          return { injected: true };
+        } catch (error) {
+          if (isUninjectableTabError(error)) {
+            try { onDegradation?.('tab_uninjectable'); } catch (_) {}
+            return { injected: false, reason: 'tab_uninjectable' };
+          }
+          log('[HHR] No se pudo reparar el relé de la pestaña:', error);
+          return { injected: false, reason: 'injection_failed' };
         }
-        await injectRelay(relay, normalizedTabId, requiredFile);
-        return { injected: true };
-      } catch (error) {
-        if (isUninjectableTabError(error)) {
-          try { onDegradation?.('tab_uninjectable'); } catch (_) {}
-          return { injected: false, reason: 'tab_uninjectable' };
-        }
-        log('[HHR] No se pudo reparar el relé de la pestaña:', error);
-        return { injected: false, reason: 'injection_failed' };
-      }
+      })().finally(() => {
+        if (pendingReinjects.get(key) === task) pendingReinjects.delete(key);
+      });
+      pendingReinjects.set(key, task);
+      return task;
     };
 
     const verifyOrReinject = async (tab, requiredFile, relay) => {
+      // Never race Chrome's document_start vs document_end injection on a still-loading tab (DEC-219).
+      if (tab?.status === 'loading') return { injected: false, healthy: true, pendingLoad: true };
       try {
         if (await verifyRelay(tab.id, requiredFile, relay)) {
           const presentation = await verifyPresentation(tab.id, requiredFile, relay);
@@ -362,19 +373,10 @@
       }
     };
 
-    const pendingReinjects = new Map();
-    const reinjectTab = target => {
-      const key = `${target?.tabId ?? ''}:${target?.requiredFile || ''}`;
-      if (target?.tabId != null && pendingReinjects.has(key)) return pendingReinjects.get(key);
-      const task = (async () => {
-        const result = await operations.reinjectTab(target);
-        if (result.injected) notify(1);
-        return result;
-      })().finally(() => {
-        if (pendingReinjects.get(key) === task) pendingReinjects.delete(key);
-      });
-      if (target?.tabId != null) pendingReinjects.set(key, task);
-      return task;
+    const reinjectTab = async target => {
+      const result = await operations.reinjectTab(target);
+      if (result.injected) notify(1);
+      return result;
     };
     const runAndNotify = async operation => {
       const result = await operation();
@@ -391,7 +393,7 @@
     const saveSession = (session, value) => session.set({ [STORAGE_KEY]: value }).catch(error =>
       log('[HHR] No se pudo registrar la re-inyección de esta sesión:', error)
     );
-    const ensureReinjected = ({ force = false } = {}) => {
+    const ensureReinjected = ({ force = false, fromWakeup = false } = {}) => {
       if (pending) {
         if (!force) return pending;
         // An update/reload must not be swallowed by the in-flight startup check.
@@ -407,6 +409,10 @@
         if (!force && session) {
           const stored = await session.get(STORAGE_KEY).catch(() => ({}));
           const previous = stored?.[STORAGE_KEY];
+          // Avoid fleet-wide tab queries and ping storms on routine 30s MV3 SW wakeups once verified (DEC-219).
+          if (fromWakeup && previous === version) {
+            return { injectedTabs: 0, failedTabs: 0, complete: true, skipped: true };
+          }
           if (previous === version || previous?.attempted === version) {
             const checked = await operations.repairMissingRelays();
             if (checked.injectedTabs) notify(checked.injectedTabs);
@@ -486,7 +492,7 @@
           log('[HHR] No se pudo verificar la pestaña restaurada:', error)
         );
       });
-      verifyOpenTabs('despertar el worker');
+      verifyOpenTabs('despertar el worker', { fromWakeup: true });
       return true;
     };
 

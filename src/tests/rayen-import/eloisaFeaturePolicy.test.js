@@ -312,4 +312,70 @@ describe('HhrEloisaFeaturePolicyRuntime worker controller', () => {
       expect(tabMessages).toContainEqual({ tabId: 42, msg: { type: 'RAYEN_EXTENSION_ADMIN_SESSION', adminSession: false } })
     );
   });
+
+  it('persiste tabRoles en chrome.storage.session tras dormir el SW y espera waitReady antes de consultar red en OFF (DEC-219)', async () => {
+    const { ctx } = createPolicyContext();
+    const localStored = {
+      [ctx.HhrEloisaFeaturePolicy.STORAGE_KEY]: {
+        policy: makePolicy({ revision: 4 }),
+        adminPilot: false,
+        fetchedAt: 0,
+        source: 'storage',
+      },
+    };
+    const sessionStored = {};
+    const chromeApi = {
+      storage: {
+        local: {
+          get: vi.fn(async key => ({ [key]: localStored[key] })),
+          set: vi.fn(async obj => { Object.assign(localStored, obj); }),
+        },
+        session: {
+          get: vi.fn(async key => ({ [key]: sessionStored[key] })),
+          set: vi.fn(async obj => { Object.assign(sessionStored, obj); }),
+          remove: vi.fn(async key => { delete sessionStored[key]; }),
+        },
+      },
+    };
+    let off = false;
+    let resolveReady;
+    const waitReady = new Promise(resolve => { resolveReady = resolve; });
+    const fetchImpl = vi.fn(async () => ({ ok: true, json: async () => makePolicy({ revision: 4 }) }));
+
+    const first = ctx.HhrEloisaFeaturePolicyRuntime.create({
+      chromeApi,
+      fetchImpl,
+      policyContract: ctx.HhrEloisaFeaturePolicy,
+      installedVersion: '0.48.985',
+      isOff: () => off,
+      waitReady,
+    });
+    // Simula que storage.local resuelve OFF después de crear el runtime: jamás debe disparar fetch remoto.
+    off = true;
+    resolveReady();
+    await first.ready;
+    expect(fetchImpl).not.toHaveBeenCalled();
+
+    // Registra rol nursing en pestaña 77 y simula reinicio frío del SW (30 s idle).
+    off = false;
+    first.reportTabRole(77, 'nursing');
+    await Promise.resolve();
+    expect(sessionStored['hhr-eloisa-tab-roles-v1']).toEqual({ '77': 'nursing' });
+
+    const woken = ctx.HhrEloisaFeaturePolicyRuntime.create({
+      chromeApi,
+      fetchImpl,
+      policyContract: ctx.HhrEloisaFeaturePolicy,
+      installedVersion: '0.48.985',
+      isOff: () => false,
+    });
+    await woken.ready;
+    expect(woken.getTabRole(77)).toBe('nursing');
+    expect(woken.checkBundleAccess('nursing-handoff', { tab: { id: 77 } })).toEqual({ allowed: true });
+
+    woken.clearTabRole(77);
+    await Promise.resolve();
+    expect(woken.getTabRole(77)).toBe('unknown');
+    expect(sessionStored['hhr-eloisa-tab-roles-v1']).toBeUndefined();
+  });
 });

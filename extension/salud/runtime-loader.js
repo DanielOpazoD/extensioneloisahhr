@@ -246,7 +246,8 @@
       var bundle = contract.getBundle(bundleName);
       if (!bundle) return { ok: false, error: 'Paquete diferido no reconocido.' };
       if (typeof isBundleAllowed === 'function') {
-        var decision = isBundleAllowed(bundleName, sender);
+        var rawDecision = isBundleAllowed(bundleName, sender);
+        var decision = rawDecision && typeof rawDecision.then === 'function' ? await rawDecision : rawDecision;
         var allowed = typeof decision === 'object' && decision !== null ? decision.allowed !== false : Boolean(decision);
         if (!allowed) {
           var reason = (typeof decision === 'object' && decision && decision.reason) || 'original_mode_off';

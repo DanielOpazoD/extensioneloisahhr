@@ -34,9 +34,9 @@
     AbortControllerCtor = globalThis.AbortController, isDisabled = null,
   }) {
     const inFlight = new Map(), memoryStatic = new Map(), memoryQuota = new Map(), warmBuffer = new Map(), inFlightSync = new Map();
-    const waitingOnSync = new Map(), writeListeners = new Set(), requestListeners = new Set();
+    const waitingOnSync = new Map(), promotedWarmControllers = new Set(), writeListeners = new Set(), requestListeners = new Set();
     let sessionCache = null, currentAuthScope = '', lastBackRequest = null;
-    let sessionEpoch = 0, cacheEpoch = 0, quotaEpoch = 0, pendingTargetEnc = '', pendingTargetUntil = 0;
+    let sessionEpoch = 0, cacheEpoch = 0, quotaEpoch = 0, mutationEpoch = 0, pendingTargetEnc = '', pendingTargetUntil = 0;
     const metrics = emptyMetrics();
     const trackSyncWaiter = (flightKey, delta) => {
       const next = (waitingOnSync.get(flightKey) || 0) + delta;
@@ -81,6 +81,13 @@
         if (keepTag && item.tag === keepTag) { if (!speculativeOnly) item.speculative = false; continue; }
         deleteWarmSlot(key, true);
       }
+      if (!speculativeOnly) {
+        for (const item of [...promotedWarmControllers]) {
+          if (keepTag && item.tag === keepTag) continue;
+          promotedWarmControllers.delete(item);
+          try { item.controller?.abort(); } catch { /* ignore */ }
+        }
+      }
       for (const [key, entry] of [...inFlight.entries()]) {
         // Iron invariant (DEC-218): never abort or delete a real caller's inFlight entry on warm invalidation.
         // If a real caller is reading a warm stream, cancel only the speculative slot so runFetch falls back cleanly.
@@ -103,7 +110,7 @@
         entry.recovery?.abort();
         inFlight.delete(key);
       }
-      quotaEpoch += 1; memoryQuota.clear(); clearWarm();
+      quotaEpoch += 1; mutationEpoch += 1; memoryQuota.clear(); clearWarm();
     };
     const releaseSyncGates = () => { for (const gate of inFlightSync.values()) gate.forceRelease(); inFlightSync.clear(); };
     const detachPreSyncForEnc = encId => {
@@ -153,7 +160,7 @@
       return true;
     };
     const clearAll = () => {
-      sessionEpoch += 1; cacheEpoch += 1; quotaEpoch += 1;
+      sessionEpoch += 1; cacheEpoch += 1; quotaEpoch += 1; mutationEpoch += 1;
       pendingTargetEnc = ''; pendingTargetUntil = 0;
       clearWarm(); releaseSyncGates();
       for (const entry of inFlight.values()) entry.recovery?.abort();
@@ -257,8 +264,9 @@
     const rejectWaiters = (entry, error) => {
       for (const w of entry.waiters.filter(item => !item.settled)) { w.settled = true; w.cleanup(); w.reject(error); }
     };
-    const isWarmDeliveryValid = (entry, epoch) => {
+    const isWarmDeliveryValid = (entry, epoch, { checkMutation = false } = {}) => {
       if (epoch !== sessionEpoch) return false;
+      if (checkMutation && entry.mutationEpoch != null && entry.mutationEpoch !== mutationEpoch) return false;
       const curPath = String(getLocation()?.pathname || '');
       if (AUTH_ROUTE_RE.test(curPath)) return false;
       const req = entry.realReq;
@@ -399,14 +407,14 @@
         fallbackSpeculativeWaiters(flightKey, entry);
         return;
       }
-      if (!isWarmDeliveryValid(entry, epoch)) { fallbackSpeculativeWaiters(flightKey, entry); return; }
       const isSummaryPath = isSummaryWarmPath(classified.url.pathname);
+      if (!isWarmDeliveryValid(entry, epoch, { checkMutation: isSummaryPath })) { fallbackSpeculativeWaiters(flightKey, entry); return; }
       if (isSummaryPath && !isJsonContentType(response.headers)) {
         fallbackSpeculativeWaiters(flightKey, entry);
         return;
       }
       const deliver = res => {
-        if (!isWarmDeliveryValid(entry, epoch)) { fallbackSpeculativeWaiters(flightKey, entry); return; }
+        if (!isWarmDeliveryValid(entry, epoch, { checkMutation: isSummaryPath })) { fallbackSpeculativeWaiters(flightKey, entry); return; }
         if (settleWaiters(entry, res) > 0) {
           metrics.warmedHits += 1;
           emitOkReadText(classified.url, res, true);
@@ -417,9 +425,12 @@
         tag: entry.tag, postSyncEnc: entry.postSyncEnc, targetEnc: entry.targetEnc, pathname: classified.url.pathname,
       });
       const slot = { ...meta, pending: response.text(), controller: sharedController };
+      const tracked = sharedController ? { controller: sharedController, tag: entry.tag } : null;
+      if (tracked) promotedWarmControllers.add(tracked);
       readBoundedWarmBody(slot, entry, WARM_TTL_MS).then(text => {
+        if (tracked) promotedWarmControllers.delete(tracked);
         entry.pendingWarm = false;
-        if (!isWarmDeliveryValid(entry, epoch)) { fallbackSpeculativeWaiters(flightKey, entry); return; }
+        if (!isWarmDeliveryValid(entry, epoch, { checkMutation: true })) { fallbackSpeculativeWaiters(flightKey, entry); return; }
         if (text == null) { fallbackSpeculativeWaiters(flightKey, entry); return; }
         if (isEmptySummaryWarm(classified.url.pathname, text)) {
           metrics.warmEmptyDropped += 1;
@@ -468,7 +479,7 @@
       const epoch = sessionEpoch;
       const targetEnc = targetEncOf(classified.url) || postSyncEnc;
       const entry = {
-        waiters: [], controller: sharedController, warmOnly: true, speculativeWarm: true,
+        waiters: [], controller: sharedController, warmOnly: true, speculativeWarm: true, mutationEpoch,
         tag, postSyncEnc, targetEnc, afterSync: Boolean(postSyncEnc), speculative: Boolean(speculative), realReq: null,
       };
       inFlight.set(flightKey, entry);

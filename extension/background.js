@@ -85,7 +85,7 @@ const REPORT_FILE = 'Lista_Pacientes_Alta_Administrativa_Rango_Fecha.xls';
 const EXTENSION_PROTOCOL_VERSION = 5;
 const BACKEND_REQUEST_TIMEOUT_MS = 45_000;
 const TAB_MESSAGE_TIMEOUT_MS = 50_000;
-const HEALTH_PROBE_TIMEOUT_MS = 5_000;
+const HEALTH_PROBE_TIMEOUT_MS = 6_500;
 const CLINICAL_PANEL_REQUEST_TIMEOUT_MS = 15_000;
 
 const runtimeGenerationRuntime = self.HhrRuntimeGeneration.create({ chromeApi: chrome, cryptoApi: crypto });
@@ -586,31 +586,74 @@ const getCareUsageAuditRuntime = lazy(() => self.HhrCareUsageAuditRuntime.create
 }));
 const careUsageAuditRuntime = lazyApi(getCareUsageAuditRuntime);
 let originalModeOff = false;
+let originalModeRev = 0;
+let originalModeHydrated = false;
+let lastEnabledPreflight = null;
+let resolveOriginalModeReady = () => {};
+const originalModeReady = new Promise(resolve => { resolveOriginalModeReady = resolve; });
 const featurePolicyRuntime = self.HhrEloisaFeaturePolicyRuntime.create({
   chromeApi: chrome, fetchImpl: (...args) => fetch(...args),
   policyContract: self.HhrEloisaFeaturePolicy, installedVersion: chrome.runtime.getManifest().version,
-  isOff: () => originalModeOff,
+  isOff: () => originalModeOff, waitReady: originalModeReady,
 });
-const syncOriginalMode = theme => {
-  originalModeOff = theme === 'off';
-  featurePolicyRuntime.onOriginalModeChanged(originalModeOff);
-  try {
-    void chrome.declarativeNetRequest?.updateEnabledRulesets?.(
-      originalModeOff ? { disableRulesetIds: ['eloisa-preflight'] } : { enableRulesetIds: ['eloisa-preflight'] }
-    )?.catch?.(() => {});
-  } catch (_e) {}
+const syncOriginalMode = (theme, rev, { initial = false } = {}) => {
+  if (rev !== undefined && rev < originalModeRev) return;
+  const nextOff = theme === 'off';
+  const changed = nextOff !== originalModeOff;
+  originalModeOff = nextOff;
+  if (!initial && changed) featurePolicyRuntime.onOriginalModeChanged(originalModeOff);
+  const wantPreflight = !originalModeOff;
+  if (lastEnabledPreflight !== wantPreflight) {
+    lastEnabledPreflight = wantPreflight;
+    try {
+      const dnr = chrome.declarativeNetRequest;
+      const applyDnr = () => void dnr?.updateEnabledRulesets?.(
+        wantPreflight ? { enableRulesetIds: ['eloisa-preflight'] } : { disableRulesetIds: ['eloisa-preflight'] }
+      )?.catch?.(() => {});
+      if (typeof dnr?.getEnabledRulesets === 'function') {
+        void dnr.getEnabledRulesets().then(ids => {
+          const has = Array.isArray(ids) && ids.includes('eloisa-preflight');
+          if (has !== wantPreflight) applyDnr();
+        }, applyDnr);
+      } else {
+        applyDnr();
+      }
+    } catch (_e) {}
+  }
 };
 try {
-  void chrome.storage?.local?.get?.('hhr-ficha-theme-v1')?.then?.(stored => syncOriginalMode(stored?.['hhr-ficha-theme-v1']), () => {});
+  const startRev = originalModeRev;
+  const initialRead = chrome.storage?.local?.get?.('hhr-ficha-theme-v1');
+  const finishOriginalModeReady = () => {
+    originalModeHydrated = true;
+    resolveOriginalModeReady();
+  };
+  if (initialRead && typeof initialRead.then === 'function') {
+    void initialRead.then(
+      stored => { syncOriginalMode(stored?.['hhr-ficha-theme-v1'], startRev, { initial: true }); finishOriginalModeReady(); },
+      finishOriginalModeReady
+    );
+  } else {
+    finishOriginalModeReady();
+  }
   chrome.storage?.onChanged?.addListener?.((changes, area) => {
-    if (area === 'local' && Object.hasOwn(changes, 'hhr-ficha-theme-v1')) syncOriginalMode(changes['hhr-ficha-theme-v1'].newValue);
+    if (area === 'local' && Object.hasOwn(changes, 'hhr-ficha-theme-v1')) {
+      originalModeRev += 1;
+      syncOriginalMode(changes['hhr-ficha-theme-v1'].newValue, originalModeRev);
+    }
   });
-} catch (_e) {}
+} catch (_e) { originalModeHydrated = true; resolveOriginalModeReady(); }
 const handleLoadCenterBundle = self.HhrExtensionRuntime.createDeferredBundleLoader({
   getChrome: () => chrome,
   getContract: () => self.HhrCenterBundleContract,
   onDegradation: code => extensionDiagnosticTracker.recordDegradation(code),
-  isBundleAllowed: (bundleName, sender) => featurePolicyRuntime.checkBundleAccess(bundleName, sender),
+  isBundleAllowed: (bundleName, sender) => {
+    if (originalModeHydrated && featurePolicyRuntime.isHydrated()) {
+      return featurePolicyRuntime.checkBundleAccess(bundleName, sender);
+    }
+    return Promise.all([originalModeReady, featurePolicyRuntime.ready])
+      .then(() => featurePolicyRuntime.checkBundleAccess(bundleName, sender));
+  },
 });
 const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
   messages: RUNTIME_MESSAGES, healthHeartbeat, clinicalHandlers, evolutionNotes, clinicalChecklists,

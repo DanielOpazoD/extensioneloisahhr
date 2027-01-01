@@ -11,6 +11,7 @@
   const FETCH_TIMEOUT_MS = 6_000;
   const MAX_TAB_ROLES = 120;
   const SESSION_ADMIN_KEY = 'hhr-eloisa-admin-session-v1';
+  const SESSION_TAB_ROLES_KEY = 'hhr-eloisa-tab-roles-v1';
   const FICHA_TAB_PATTERN = 'https://fichamedico.rayensalud.cl/*';
 
   const create = ({
@@ -19,6 +20,7 @@
     policyContract = root.HhrEloisaFeaturePolicy,
     installedVersion = '',
     isOff = () => false,
+    waitReady = null,
     now = () => Date.now(),
     refreshIntervalMs = DEFAULT_REFRESH_MS,
   }) => {
@@ -33,6 +35,7 @@
     };
     const tabRoles = new Map();
     let inflight = null;
+    let hydrated = false;
 
     const persist = async () => {
       if (!storage || typeof storage.set !== 'function') return;
@@ -57,6 +60,21 @@
           await sessionStorage.remove(SESSION_ADMIN_KEY);
         }
       } catch (_error) { /* Session storage failure keeps in-memory state safely. */ }
+    };
+
+    const persistTabRoles = () => {
+      if (!sessionStorage) return;
+      try {
+        if (tabRoles.size === 0 && typeof sessionStorage.remove === 'function') {
+          Promise.resolve(sessionStorage.remove(SESSION_TAB_ROLES_KEY)).catch(() => {});
+          return;
+        }
+        if (typeof sessionStorage.set === 'function') {
+          const snapshot = {};
+          for (const [id, role] of tabRoles.entries()) snapshot[String(id)] = role;
+          Promise.resolve(sessionStorage.set({ [SESSION_TAB_ROLES_KEY]: snapshot })).catch(() => {});
+        }
+      } catch (_error) { /* Session storage failure keeps in-memory roles safely. */ }
     };
 
     const notifyAdminSession = () => {
@@ -85,17 +103,19 @@
     const reportTabRole = (tabId, role) => {
       const normalized = policyContract.normalizeRole(role);
       if (Number.isInteger(tabId)) {
+        const previous = tabRoles.get(tabId);
         if (!tabRoles.has(tabId) && tabRoles.size >= MAX_TAB_ROLES) {
           const oldest = tabRoles.keys().next().value;
           if (oldest !== undefined) tabRoles.delete(oldest);
         }
         tabRoles.set(tabId, normalized);
+        if (previous !== normalized) persistTabRoles();
       }
       return { ok: true, role: normalized };
     };
 
     const clearTabRole = tabId => {
-      if (Number.isInteger(tabId)) tabRoles.delete(tabId);
+      if (Number.isInteger(tabId) && tabRoles.delete(tabId)) persistTabRoles();
     };
 
     const buildStatus = sender => {
@@ -221,29 +241,40 @@
     };
 
     const ready = (async () => {
-      if (storage && typeof storage.get === 'function') {
-        try {
-          const stored = await storage.get(policyContract.STORAGE_KEY);
-          const entry = stored?.[policyContract.STORAGE_KEY];
-          if (entry && typeof entry === 'object') {
-            if (entry.policy) state.policy = policyContract.normalizePolicy(entry.policy);
-            state.adminPilot = entry.adminPilot === true;
-            state.fetchedAt = Number(entry.fetchedAt) || 0;
-            state.source = typeof entry.source === 'string' ? entry.source : 'storage';
-          }
-        } catch (_error) { /* Fall back to default policy cleanly. */ }
+      const readLocal = storage && typeof storage.get === 'function'
+        ? Promise.resolve(storage.get(policyContract.STORAGE_KEY)).catch(() => null)
+        : Promise.resolve(null);
+      const readAdmin = sessionStorage && typeof sessionStorage.get === 'function'
+        ? Promise.resolve(sessionStorage.get(SESSION_ADMIN_KEY)).catch(() => null)
+        : Promise.resolve(null);
+      const readRoles = sessionStorage && typeof sessionStorage.get === 'function'
+        ? Promise.resolve(sessionStorage.get(SESSION_TAB_ROLES_KEY)).catch(() => null)
+        : Promise.resolve(null);
+      const readWait = waitReady ? Promise.resolve(waitReady).catch(() => null) : Promise.resolve(null);
+      const [stored, adminStored, rolesStored] = await Promise.all([readLocal, readAdmin, readRoles, readWait]);
+      const entry = stored?.[policyContract.STORAGE_KEY];
+      if (entry && typeof entry === 'object') {
+        if (entry.policy) state.policy = policyContract.normalizePolicy(entry.policy);
+        state.adminPilot = entry.adminPilot === true;
+        state.fetchedAt = Number(entry.fetchedAt) || 0;
+        state.source = typeof entry.source === 'string' ? entry.source : 'storage';
       }
-      if (sessionStorage && typeof sessionStorage.get === 'function') {
-        try {
-          const sess = await sessionStorage.get(SESSION_ADMIN_KEY);
-          state.adminSession = sess?.[SESSION_ADMIN_KEY] === true;
-        } catch (_error) { state.adminSession = false; }
+      state.adminSession = adminStored?.[SESSION_ADMIN_KEY] === true;
+      const storedRoles = rolesStored?.[SESSION_TAB_ROLES_KEY];
+      if (storedRoles && typeof storedRoles === 'object') {
+        for (const [rawId, rawRole] of Object.entries(storedRoles)) {
+          const id = Number(rawId);
+          if (!Number.isInteger(id) || tabRoles.has(id) || tabRoles.size >= MAX_TAB_ROLES) continue;
+          tabRoles.set(id, policyContract.normalizeRole(rawRole));
+        }
       }
+      hydrated = true;
       if (!isOff()) void refreshRemote();
     })();
 
     return Object.freeze({
       ready,
+      isHydrated: () => hydrated,
       refreshRemote,
       syncFromHhr,
       clearAdminPilot,

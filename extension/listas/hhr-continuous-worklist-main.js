@@ -103,7 +103,12 @@
     return false;
   };
 
+  const isOriginalOff = () => {
+    try { return localStorage.getItem('hhr-eloisa-original') === '1'; } catch { return false; }
+  };
+
   const withWorklistRows = (jsx, route, nurse, react) => (type, props, ...rest) => {
+    if (isOriginalOff()) return jsx(type, props, ...rest);
     try {
       if (nurse && type === 'div' && props?.children === 'Error al cargar los datos') {
         return jsx(nurse.failure, { type, props }, rest[0]);
@@ -238,6 +243,7 @@
             if (!matchedJsx) return result;
             return { ...result, jsx: withWorklistRows(result.jsx, route, adapter),
               jsxs: (...jsxsArgs) => {
+                if (isOriginalOff()) return result.jsxs(...jsxsArgs);
                 try { return adapter.layout(result.jsxs, ...jsxsArgs); }
                 catch { reportDegradation('worklist_nursing_fallback'); return result.jsxs(...jsxsArgs); }
               } };

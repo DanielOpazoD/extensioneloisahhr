@@ -334,4 +334,44 @@ describe('HhrRelayReinjectionRuntime direct unit coverage (DEC-102)', () => {
       'ficha/hhr-ficha-text-size.js',
     ]));
   });
+
+  it('evita tormenta de sondas al despertar el SW si la versión ya fue verificada, omite pestañas loading y deduplica reinyecciones internas (DEC-219)', async () => {
+    const { runtime, chromeApi, executed } = createHarness({
+      tabs: [{ id: 81, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/42', status: 'loading' } as unknown as { id: number; url: string }],
+      sessionInitial: { [api().STORAGE_KEY]: realManifest.version },
+    });
+    const ensure = runtime.ensureReinjected as (opts?: { force?: boolean; fromWakeup?: boolean }) => Promise<Record<string, unknown>>;
+    const wake = await ensure({ fromWakeup: true });
+    expect(wake).toEqual({ injectedTabs: 0, failedTabs: 0, complete: true, skipped: true });
+    expect(chromeApi.tabs.query).not.toHaveBeenCalled();
+    expect(chromeApi.tabs.sendMessage).not.toHaveBeenCalled();
+
+    // Una pestaña aún en status='loading' no se sondea ni reinyecta en mitad de document_start/document_end.
+    const loadingCheck = await runtime.repairActivatedTab(81);
+    expect(loadingCheck).toEqual({ injected: false, healthy: true, pendingLoad: true });
+    expect(executed).toHaveLength(0);
+    expect(chromeApi.tabs.sendMessage).not.toHaveBeenCalled();
+
+    // Dos reinyecciones simultáneas (externa + repairMissingRelay) comparten el mismo lock single-flight.
+    let releaseInject!: () => void;
+    const gate = new Promise<void>(resolve => { releaseInject = resolve; });
+    const h2 = createHarness({
+      tabs: [{ id: 82, url: 'https://hospitalizado.rayensalud.cl/' }],
+      executeScript: async () => { await gate; return []; },
+      sendMessage: (_tabId, msg) => {
+        if (msg.type === 'RAYEN_EXTENSION_RELAY_PING') return h2.executed.length ? { relayReady: 'gestioncamas' } : Promise.reject(new Error('missing'));
+        if (msg.type === 'RAYEN_EXTENSION_INDICATOR_PING') return { indicatorReady: true };
+        return {};
+      },
+    });
+    const a = h2.runtime.reinjectTab({ tabId: 82, requiredFile: 'contenido/content-gestioncamas.js' });
+    const b = h2.runtime.repairMissingRelay('contenido/content-gestioncamas.js');
+    await Promise.resolve();
+    releaseInject();
+    const [resA, resB] = await Promise.all([a, b]);
+    expect(resA).toEqual({ injected: true });
+    expect(resB).toMatchObject({ complete: true });
+    // MAIN + ISOLATED ejecutados una sola vez (2 llamadas), nunca duplicados (4).
+    expect(h2.executed).toHaveLength(2);
+  });
 });

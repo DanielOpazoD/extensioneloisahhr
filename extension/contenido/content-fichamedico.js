@@ -265,8 +265,27 @@
       askMainWorld(
         'RAYEN_FM_SESSION_STATUS_REQUEST',
         'RAYEN_FM_SESSION_STATUS_RESULT',
-        4000
-      ).then(status => sendResponse(healthResponse(status)));
+        5000
+      ).then(async status => {
+        // Distinguish slow Rayen network latency from an unresponsive MAIN bridge (DEC-219).
+        if (status && status.replyReceived === false) {
+          const probe = await askMainWorld('RAYEN_FM_BRIDGE_PING', 'RAYEN_FM_BRIDGE_PONG', 800, false);
+          if (describeMainProbe(probe).mainReady === true) {
+            sendResponse(healthResponse({
+              ready: false,
+              reason: 'server_unavailable',
+              injectVersion: probe.injectVersion,
+              bridgeProtocolVersion: probe.bridgeProtocolVersion,
+              bridgeGeneration: probe.bridgeGeneration,
+              requestedRuntimeGeneration: probe.requestedRuntimeGeneration,
+              replyReceived: true,
+              message: 'Eloísa tardó demasiado en responder al verificar la sesión clínica.',
+            }));
+            return;
+          }
+        }
+        sendResponse(healthResponse(status));
+      });
       return true;
     }
     if (msg && msg.type === 'RAYEN_FM_CLEAR_READ_BLOCK') {

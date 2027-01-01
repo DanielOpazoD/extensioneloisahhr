@@ -100,14 +100,19 @@
     } catch { /* An unreadable or ambiguous result leaves the observation in place. */ }
   }
 
-  let originalOff = false;
-  try { originalOff = globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { originalOff = false; }
+  const isOriginalOff = () => {
+    try { return globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { return false; }
+  };
   const policyApi = globalThis.HhrEloisaFeaturePolicy || null;
-  const allowSignatureWatch = !originalOff &&
-    (!policyApi || policyApi.isModuleEnabledInPage('chart') || policyApi.isModuleEnabledInPage('evolution'));
-  if (allowSignatureWatch) {
+  const isPolicyAllowed = () => !policyApi || policyApi.isModuleEnabledInPage('chart') || policyApi.isModuleEnabledInPage('evolution');
+  let signatureWatchInstalled = false;
+  const installSignatureWatch = () => {
+    if (signatureWatchInstalled || !isPolicyAllowed()) return;
+    signatureWatchInstalled = true;
+    const activeFetch = window.fetch;
     window.fetch = function (input, init) {
-      const result = fetchBefore.apply(this, arguments);
+      const result = activeFetch.apply(this, arguments);
+      if (isOriginalOff()) return result;
       const root = document.documentElement;
       const handoff = root?.getAttribute('data-hhr-pending-handoff');
       if (handoff) void checkHandoff(input?.url || input, String(init?.method || input?.method || 'GET').toUpperCase(), result, handoff);
@@ -119,6 +124,17 @@
       }
       return result;
     };
+  };
+  if (!isOriginalOff()) {
+    installSignatureWatch();
+  } else {
+    const onModeChange = event => {
+      if (event.source !== window || event.origin !== location.origin) return;
+      if (event.data?.type !== 'HHR_ORIGINAL_MODE_CHANGED' || event.data.off !== false) return;
+      window.removeEventListener('message', onModeChange);
+      installSignatureWatch();
+    };
+    window.addEventListener('message', onModeChange);
   }
   globalThis.HhrFichaSignatureMain = true;
 })();
