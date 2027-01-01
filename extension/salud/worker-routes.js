@@ -28,8 +28,6 @@
       [M.NURSING_HANDOFF_EDITOR]: runtimeRoute(ctx.nursingHandoffPilot.operate, 'No se pudo acceder a la entrega.'),
       [M.WORKLIST_RETURN_CONTEXT]: runtimeRoute(ctx.worklistReturnHandle, 'No se pudo recuperar la posición de la lista.'),
       [M.WORKLIST_CUDYR_LAST]: runtimeRoute(ctx.worklistCudyrLast, 'No se pudo verificar el último CUDYR.'),
-      [M.WORKLIST_PATIENT_EDIT]: runtimeRoute(ctx.worklistPatientEditor.start, 'No se pudo abrir Gestión de Camas.'),
-      [M.WORKLIST_EDITOR_READY]: runtimeRoute(ctx.worklistPatientEditor.resume, 'No se pudo abrir el editor de Gestión de Camas.'),
       [M.WORKLIST_DOCUMENT_PRINT_REQUEST]: runtimeRoute(
         (message, sender) => ctx.clinicalReportRuntime.printWorklistDocument({ ...message, sender }),
         'No se pudo imprimir el documento de este episodio.'

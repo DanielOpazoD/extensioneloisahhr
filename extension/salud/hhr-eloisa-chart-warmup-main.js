@@ -22,11 +22,10 @@
 
   const {
     BACK_ORIGIN, BACK_HOST, FRONT_HOST, POSITIVE_ID_RE, DIGIT_PARAM_RE, AUTH_ROUTE_RE,
-    extractTemplate, materialize, prioritizePostSyncUrls, buildPostSyncSeed, validateStoredTemplate,
+    extractTemplate, materialize, validateStoredTemplate,
     extractWorklistTemplate, validateStoredWorklistUrl, worklistKindOf, extractHeaderHint,
     findNextRouter, attemptSpaNavigate,
   } = globalThis.HhrSummaryRead.warmup;
-  const MAX_POST_SYNC_TEMPLATES = 32;
   const MAX_PRE_SYNC_TEMPLATES = 8;
   const MAX_CARE_PLAN_TEMPLATES = 8;
   const DEDUPE_TRIGGER_MS = 4_000;
@@ -59,8 +58,6 @@
   }) {
     const ctx = { facId: '', hcpId: '', roleId: '', tid: '' };
     const preSyncTemplates = new Set();
-    const postSyncByRole = { medical: new Set(), nursing: new Set() };
-    const postSetFor = nursing => postSyncByRole[nursing ? 'nursing' : 'medical'];
     const tabBuckets = {
       carePlan: { map: new Map(), limit: MAX_CARE_PLAN_TEMPLATES, lastEnc: '', lastAt: 0 },
       history: { map: new Map(), limit: MAX_HISTORY_TEMPLATES, lastEnc: '', lastAt: 0 },
@@ -80,7 +77,7 @@
     let currentScope = '', restoredScope = '', activeEncId = '', syncCompletedForEnc = '', lastRouteKey = '';
     try { lastRouteKey = routeKeyOf(getLocation()); } catch { lastRouteKey = ''; }
     let pendingTabEnc = '', pendingTabKind = '';
-    const preStamp = { lastEnc: '', lastAt: 0 }, postStamp = { lastEnc: '', lastAt: 0 };
+    const preStamp = { lastEnc: '', lastAt: 0 };
 
     let persistTimer = 0;
     const cancelPersist = () => { if (persistTimer) { clearTimeout(persistTimer); persistTimer = 0; } };
@@ -98,7 +95,7 @@
       try {
         sessionStorageRef.setItem(STORAGE_KEY, JSON.stringify({
           v: 1, scope, savedAt: now(), ctx: { ...ctx },
-          pre: [...preSyncTemplates], post: [...postSyncByRole.medical], postNursing: [...postSyncByRole.nursing],
+          pre: [...preSyncTemplates],
           carePlan: [...tabBuckets.carePlan.map.values()], history: [...tabBuckets.history.map.values()],
           antecedents: [...tabBuckets.antecedents.map.values()], careExecute: [...tabBuckets.careExecute.map.values()],
           worklistMedical: [...worklistBuckets.medical.map.values()], worklistNursing: [...worklistBuckets.nursing.map.values()],
@@ -132,16 +129,10 @@
         const val = String(savedCtx[key] ?? '');
         if (!ctx[key] && DIGIT_PARAM_RE.test(val)) ctx[key] = val;
       }
-      for (const [prop, bucketKey, setRef, max] of [
-        ['pre', 'pre', preSyncTemplates, MAX_PRE_SYNC_TEMPLATES],
-        ['post', 'post', postSyncByRole.medical, MAX_POST_SYNC_TEMPLATES],
-        ['postNursing', 'post', postSyncByRole.nursing, MAX_POST_SYNC_TEMPLATES],
-      ]) {
-        for (const tpl of Array.isArray(parsed[prop]) ? parsed[prop] : []) {
-          if (setRef.size >= max) break;
-          const ok = validateStoredTemplate(bucketKey, tpl);
-          if (ok) setRef.add(ok.template);
-        }
+      for (const tpl of Array.isArray(parsed.pre) ? parsed.pre : []) {
+        if (preSyncTemplates.size >= MAX_PRE_SYNC_TEMPLATES) break;
+        const ok = validateStoredTemplate('pre', tpl);
+        if (ok) preSyncTemplates.add(ok.template);
       }
       for (const [key, bucket] of Object.entries(tabBuckets)) {
         for (const tpl of Array.isArray(parsed[key]) ? parsed[key] : []) {
@@ -164,13 +155,13 @@
 
     const resetSession = () => {
       ctx.facId = ctx.hcpId = ctx.roleId = ctx.tid = '';
-      preSyncTemplates.clear(); postSyncByRole.medical.clear(); postSyncByRole.nursing.clear();
+      preSyncTemplates.clear();
       for (const bucket of [...Object.values(tabBuckets), ...Object.values(worklistBuckets)]) {
         bucket.map.clear(); bucket.lastEnc = ''; bucket.lastAt = 0;
       }
       currentScope = restoredScope = activeEncId = syncCompletedForEnc = lastRouteKey = '';
       pendingTabEnc = pendingTabKind = '';
-      preStamp.lastEnc = postStamp.lastEnc = ''; preStamp.lastAt = postStamp.lastAt = 0;
+      preStamp.lastEnc = ''; preStamp.lastAt = 0;
       clearStorage();
     };
 
@@ -216,12 +207,6 @@
         preSyncTemplates.add(learned.template);
         return true;
       }
-      if (learned.bucket === 'post') {
-        const postSet = postSetFor(Boolean(eloisaMap?.isNursingFicha?.(getLocation())));
-        if (syncCompletedForEnc !== encId || postSet.has(learned.template) || postSet.size >= MAX_POST_SYNC_TEMPLATES) return false;
-        postSet.add(learned.template);
-        return true;
-      }
       const bucket = tabBuckets[learned.bucket];
       if (!bucket || bucket.map.get(learned.pathKey) === learned.template) return false;
       if (bucket.map.has(learned.pathKey) || bucket.map.size < bucket.limit) {
@@ -263,6 +248,7 @@
       } else if (activeEncId !== encId) {
         activeEncId = encId; syncCompletedForEnc = '';
         optimizer.clearWarm(encId);
+        optimizer.armSyncGate?.(encId);
       }
       const urls = new Set();
       if (includeHeader) urls.add(`${BACK_ORIGIN}/api/encounter/patientHeaderData/${encId}/false`);
@@ -272,13 +258,8 @@
       return runDedupeWarm(preStamp, encId, urls, { tag: encId, speculative });
     };
 
-    const warmPostSync = encId => {
-      if (!canWarmEnc(encId)) return 0;
-      const isNursing = Boolean(eloisaMap?.isNursingFicha?.(getLocation()));
-      const postSet = postSetFor(isNursing);
-      const urls = postSet.size > 0 ? [...postSet].map(tpl => materialize(tpl, encId)) : buildPostSyncSeed(encId, ctx, isNursing);
-      return runDedupeWarm(postStamp, encId, prioritizePostSyncUrls(urls), { tag: encId });
-    };
+    // Speculative post-sync entrySummary/* warming retired in DEC-218; React fetches Resumen cards directly.
+    const warmPostSync = () => 0;
 
     const warmBucket = (encId, name, fallbackUrls = null) => {
       const bucket = tabBuckets[name];
@@ -333,9 +314,6 @@
       const target = place ?? getLocation();
       const nextEnc = String(eloisaMap?.positiveEpisodeOf?.(target) || '');
       if (nextEnc) {
-        if (lastRouteKey !== 'chart:' + nextEnc && syncCompletedForEnc !== nextEnc) {
-          optimizer.armSyncGate?.(nextEnc);
-        }
         lastRouteKey = 'chart:' + nextEnc;
         warmPreSync(nextEnc, { includeHeader: true });
         return;
@@ -408,7 +386,6 @@
           if (isActiveChart(encId)) {
             activeEncId = encId;
             syncCompletedForEnc = encId;
-            warmPostSync(encId);
             warmPendingTab(encId);
             emitHint({ type: SYNC_OK_TYPE, encId });
           }
@@ -426,7 +403,7 @@
     const stats = () => Object.freeze({
       hasContext: Boolean(ctx.facId && ctx.hcpId && ctx.roleId),
       preTemplates: preSyncTemplates.size,
-      postTemplates: postSyncByRole.medical.size + postSyncByRole.nursing.size,
+      postTemplates: 0,
       carePlanTemplates: tabBuckets.carePlan.map.size,
       historyTemplates: tabBuckets.history.map.size,
       worklistMedicalTemplates: worklistBuckets.medical.map.size,
@@ -498,7 +475,6 @@
       const href = link.getAttribute('href') || '';
       const dest = eloisaMap.chartDestination(href);
       if (dest?.[2]) return { node: link, run: () => {
-        if (!speculative) optimizer.armSyncGate?.(dest[2]);
         activeController.warmPreSync(dest[2], { includeHeader: true, speculative });
       } };
       const listKind = worklistKindOf(href, eloisaMap);
@@ -576,7 +552,6 @@
           ? attemptSpaNavigate({
               href: data.href, eloisaMap, router: findNextRouter(page), locationObj: page.location,
               onWarm: encId => {
-                optimizer.armSyncGate?.(encId);
                 if (tabKey) activeController.setPendingTab(encId, tabKey);
                 activeController.warmPreSync(encId, { includeHeader: true });
               },
@@ -604,7 +579,7 @@
     }, { passive: true });
   }
   globalThis.HhrEloisaChartWarmup = Object.freeze({
-    extractTemplate, extractWorklistTemplate, extractHeaderHint, buildPostSyncSeed, findNextRouter, attemptSpaNavigate, createWarmup,
+    extractTemplate, extractWorklistTemplate, extractHeaderHint, findNextRouter, attemptSpaNavigate, createWarmup,
     stats: () => activeController ? activeController.stats() : Object.freeze({
       hasContext: false, preTemplates: 0, postTemplates: 0, carePlanTemplates: 0, historyTemplates: 0,
       worklistMedicalTemplates: 0, worklistNursingTemplates: 0, active: false,

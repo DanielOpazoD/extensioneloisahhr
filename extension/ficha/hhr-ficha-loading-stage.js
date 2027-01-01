@@ -27,6 +27,7 @@
   const MAX_ROUND_MS = 2500;
   const MAX_TAB_MS = 2500;
   const GRACE_MS = 140;
+  const REUSED_FRAME_GRACE_MS = 280;
   const FADE_MS = 160;
   const TAB_DEBOUNCE_MS = 180;
   const STYLE_CAP_MS = 900;
@@ -413,7 +414,8 @@
       });
       ensureStageMounted('worklist');
       if (!graceTimer) {
-        graceTimer = win.setTimeout(() => { graceTimer = 0; if (!disposed && active) finish({ remember: true, fade: true }); }, GRACE_MS);
+        const delay = fromRouteChange && priorFrame && frame === priorFrame && !sawNativeLoader ? REUSED_FRAME_GRACE_MS : GRACE_MS;
+        graceTimer = win.setTimeout(() => { graceTimer = 0; if (!disposed && active) finish({ remember: true, fade: true }); }, delay);
       }
     };
 
@@ -502,7 +504,8 @@
       applyChrome({ mode: chromeReady ? 'body' : 'full', header, tabsBar, topbarReady, isFicha: true });
       ensureStageMounted('ficha');
       if (!graceTimer) {
-        graceTimer = win.setTimeout(() => { graceTimer = 0; if (!disposed && active) finish({ remember: true, fade: true }); }, GRACE_MS);
+        const delay = fromRouteChange && priorFrame && frame === priorFrame && !sawNativeLoader ? REUSED_FRAME_GRACE_MS : GRACE_MS;
+        graceTimer = win.setTimeout(() => { graceTimer = 0; if (!disposed && active) finish({ remember: true, fade: true }); }, delay);
       }
     };
 

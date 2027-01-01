@@ -9,7 +9,7 @@ importScripts(
   'estado/extension-diagnostic-snapshot.js', 'estado/eloisa-drift-reporter.js', 'contratos/hhr-origin-policy.js',
   'exalab/exalab-session-transport.js', 'exalab/exalab-background.js',
   'centro/prescription-print-runtime.js', 'clinico/encounter-navigation.js',
-  'listas/worklist-return-state.js', 'gestion-camas/worklist-patient-editor.js', 'entrega-enfermeria/nursing-handoff-connection.js',
+  'listas/worklist-return-state.js', 'entrega-enfermeria/nursing-handoff-connection.js',
   'entrega-enfermeria/nursing-handoff-pilot.js', 'listas/rapa-nui-weather.js', 'listas/hhr-daily-births.js', 'estado/extension-release-check.js',
   'centro/hhr-request-forms.js', 'salud/health-check.js', 'clinico/clinical-day-runtime.js',
   'censo/rayen-sync-bundle-runtime.js', 'salud/connection-relay-recovery.js',
@@ -367,7 +367,7 @@ const handleClinicalPanelRequest = self.HhrClinicalPanelRuntime.createRequestHan
   readPanel: clinicalPanelRuntime.handleRequest, listDocuments: patientDocumentManagerRuntime.list, withTimeout,
 });
 
-const checkWorklistChartAccess = info => self.HhrWorklistPatientEditor.authorizeChart(fetchFichaClaims, info);
+const checkWorklistChartAccess = info => authorizeChart(info);
 const getClinicalReportRuntime = lazy(() => self.HhrClinicalReportRuntime.create({
   chrome,
   crypto,
@@ -455,7 +455,7 @@ const clinicalHandlers = self.HhrWorkerClinicalHandlers.create({
   imagingPrint: offscreenDocuments.imagingPrint, openPdfPrintDialog,
 });
 
-const { fetchFichaClaims, hasFichaClaim, resolveSessionHandoffKind, clearCache: clearClaimsCache } =
+const { fetchFichaClaims, hasFichaClaim, authorizeChart, resolveSessionHandoffKind, clearCache: clearClaimsCache } =
   self.HhrFichaMedicoClaims.create({ fetchWithTimeout });
 
 const getClinicalScoreRuntime = lazy(() => self.HhrClinicalScoreRuntime.create({
@@ -562,9 +562,6 @@ const handlePatientClinicalBundleRequest = self.HhrPatientClinicalBundleRuntime.
   readForms: clinicalHandlers.handleScalesReportRequest,
   readAlerts: self.HhrFichaMedicoAlertEntryRuntime.create(episodeReadOptions).fetchAlertEntries,
 });
-const worklistPatientEditor = self.HhrWorklistPatientEditor.create({
-  chrome, getContext: getClinicalReportContext, getInfo: getFichaFetchInfo, checkAccess: checkWorklistChartAccess,
-});
 const nursingHandoffPilot = self.HhrNursingHandoffPilot.create({
   chrome, getContext: getClinicalReportContext, getInfo: getFichaFetchInfo, checkAccess: checkWorklistChartAccess,
   getSessionKey: fichaSessionCacheKey,
@@ -641,7 +638,7 @@ const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
   }),
   fetchForecast: self.HhrRapaNuiWeather.fetchForecast, readDailyBirths: () => self.HhrDailyBirths.read(),
   releaseCheck, nursingHandoffPilot, worklistReturnHandle: self.HhrWorklistReturnState.handle,
-  worklistPatientEditor, clinicalReportRuntime, handleExtensionHealth,
+  clinicalReportRuntime, handleExtensionHealth,
   getRuntimeContextForSender: sender => runtimeGenerationRuntime.getContextForSender(chrome.runtime.getManifest().version, sender),
   connectionRepairRuntime, captureGestionCamasSession, handleGestionCamasDocumentReady,
   handleConnectGestionCamas, handleDisconnectGestionCamas, recentBedsSlot, auditDocumentsRuntime,

@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.48.984
+
+- **Retiro del editor remoto de Gestión de Camas desde Gestión de Cuidados y corrección de raíz de secciones ausentes en Ficha Clínica Resumen al navegar por SPA (`DEC-218`; 0 permisos nuevos, 0-PHI, aislamiento `OFF` intacto):**
+  - **Retiro limpio de edición remota de Gestión de Camas en Gestión de Cuidados (`listas/hhr-worklist-print-column.js`, `listas/hhr-native-worklist-presentation.js`, `centro/hhr-prescription-content-runtime.js`, `background.js`, `salud/worker-routes.js`, `contratos/message-contract.js`, `manifest.json`):** elimina el botón lápiz (`Modificar paciente en Gestión de Camas`), el módulo `gestion-camas/worklist-patient-editor.js`, el script destino `contenido/content-worklist-editor-destination.js` y sus 2 rutas del worker (`77 → 75` rutas; `84 → 82` tipos de contrato), conservando intactos `authorizeChart` (reubicado en `fichamedico/fichamedico-claims.js`) y el enlace de *Novedad médica*.
+  - **Estabilidad de red SPA e invariante de no-aborte (`salud/hhr-summary-read-main.js`, `salud/hhr-eloisa-net-optimizer-main.js`, `salud/hhr-eloisa-chart-warmup-main.js`):**
+    - Aísla `403 Forbidden` (RBAC normal por tarjeta) de `401 Unauthorized` para que un `403` nunca dispare `clearAll()` ni aborte en cascada las lecturas hermanas de `entrySummary/*` (como *Indicaciones farmacológicas* o *Indicaciones libres*).
+    - Retira el precalentamiento especulativo de `entrySummary/*` (`warmPostSync` / `buildPostSyncSeed`) y el estacionamiento ciego de 1200 ms (`armSyncGate`), conservando la caché de catálogos estáticos, `preconnect`, fusión en vuelo (TTL = 0), precalentamiento pre-sync de cabecera (`patientHeaderData`), compuerta pasiva solo durante un `GET /api/encounter/sync/:id` real en curso y reintento ante `5xx`/timeout/offline.
+    - Garantiza que ninguna invalidación de buffer especulativo (`clearWarm`, escritura, cambio de ficha o `400`/`404` especulativo) sintetice `AbortError` hacia React, haciendo fallback limpio a una lectura viva propia (incluyendo cancelación coordinada de `slot.controller.signal` en `waitForBody`), limpiando `entry.speculative` al promover una llamada en vuelo, depurando `Content-Type` en GET clonados y restringiendo la detección de mutaciones a rutas `/api/`.
+  - **Ciclo de vida DOM/CSS en cambios rápidos de ficha (`ficha/hhr-ficha-round-layout.js`, `ficha/hhr-native-ficha-presentation.js`, `ficha/hhr-ficha-round-map.js`, `ficha/hhr-ficha-loading-stage.js`, `contenido/content-prescription-print.js`):** limpia el resumen al cambiar de episodio y espera al marco reutilizado mientras carga, ejecuta `reset()` antes de medir la nueva ficha, impide estampar *Signos vitales* como tarjeta de fecha en fichas de enfermería, mantiene despierta la re-verificación ante mutaciones `aria-busy` y concede ventana de cortesía (`280 ms`) al contenedor reutilizado en transiciones entre pacientes.
+
 ## 0.48.983
 
 - **Poda arquitectónica Ola 3 — consolidación de 7 grupos de micro-archivos e higiene de tokens de color (`DEC-217`; `379 → 359` archivos en `extension/`, `177 → 112` colores escritos a mano, 0 permisos nuevos, 0-PHI, 0 cambio visual):**

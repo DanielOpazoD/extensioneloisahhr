@@ -116,6 +116,14 @@
         item && item.claim === claimName && Number(item.moduleId) === Number(moduleId)
       ));
 
+    const authorizeChart = async info => {
+      const result = await fetchFichaClaims(info);
+      if (result.error) return result;
+      return result.claims.some(item => item.claim === 'Acceso_Ficha_Clinica')
+        ? { ok: true }
+        : { error: 'Eloísa no autorizó el acceso a la ficha clínica.' };
+    };
+
     const resolveHandoffKind = (role, practitionerRoleId) => {
       const roleName = String(role || '').trim();
       const normalizedRole = roleName.toLowerCase().replace(/\s+/g, ' ');
@@ -135,7 +143,7 @@
       info && info.role,
       info && info.practitionerRoleId
     );
-    return { fetchFichaClaims, hasFichaClaim, resolveSessionHandoffKind, clearCache };
+    return { fetchFichaClaims, hasFichaClaim, authorizeChart, resolveSessionHandoffKind, clearCache };
   }
   root.HhrFichaMedicoClaims = Object.freeze({ create });
 })(typeof self !== 'undefined' ? self : globalThis);

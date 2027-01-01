@@ -133,15 +133,20 @@
     }
     function arrive(round) {
       checkPending(round);
-      if (!round || arrival?.round !== round || arrival.page !== location.pathname) {
+      const routeChanged = Boolean(arrival && arrival.page !== location.pathname);
+      if (!round || arrival?.round !== round || routeChanged) {
+        const reusedSameRound = Boolean(round && arrival?.round === round && routeChanged);
         if (arrival) {
           clearTimeout(arrival.timer);
           arrival.round.removeAttribute(ARRIVING);
-          // The closed control owns no clinical data. pack() always updates the counts, or removes it.
-          if (!round || arrival.round !== round || dismiss) clearOverview();
+          if (!round || arrival.round !== round) clearOverview();
+          else if (dismiss) closeOverview();
         }
-        // Only a ficha that opens loading waits: one already drawn (a return, another tab) is shown as it is.
-        arrival = round ? { round, page:location.pathname, since:Date.now(), shape:'', still:0, done:!round.querySelector(LOADING), timer:0 } : null;
+        // Only a ficha that opens loading waits; a reused frame across an SPA switch also waits while loading stage is active.
+        const stillLoading = Boolean(
+          round && (round.querySelector(LOADING) || (reusedSameRound && document.documentElement.hasAttribute('data-hhr-ficha-loading')))
+        );
+        arrival = round ? { round, page:location.pathname, since:Date.now(), shape:'', still:0, done:!stillLoading, timer:0 } : null;
         if (!arrival || arrival.done) return;
         round.setAttribute(ARRIVING, '');
       }
@@ -277,6 +282,7 @@
         else nextPlaced.push(tile);
       }
       placed = nextPlaced;
+      if (!nextPlaced.length && (overview || frame.hasAttribute(OVERVIEW))) clearOverview();
     };
     function pack() {
       // A synchronous refresh or resize supersedes a queued fallback measurement.
@@ -487,7 +493,10 @@
       const rail = before?.matches(GRID_ITEM) && before.childElementCount === 1 &&
         before.firstElementChild.matches('.MuiGrid-container') &&
         !before.querySelector('section[id],.MuiCard-root,.MuiPaper-root,table,form') ? before : null;
-      if (railed && railed !== rail) railed.removeAttribute(RAIL);
+      if (railed && railed !== rail) {
+        railed.removeAttribute(RAIL);
+        if (railed.isConnected && round) schedule();
+      }
       if (rail && rail !== railed) rail.setAttribute(RAIL, '');
       railed = rail;
       markRoundSurfaces(round);

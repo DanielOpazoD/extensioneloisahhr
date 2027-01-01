@@ -521,13 +521,15 @@
         return;
       }
       const root = document.documentElement;
+      const nextPrimary = tab.closest('.MuiTabs-root');
+      // Drop stale DOM marks before Phase 1 reads when React replaced the tab bar across an SPA transition (DEC-218).
+      if (primary && primary !== nextPrimary) reset({ keepBar: true, keepStyle: true });
       // Read visibility alongside the selected tab, before changing the page styles.
       const noteCard = page && globalThis.HhrEloisaMap.evolutionCardOf(page);
       const visibleNote = noteCard?.getClientRects().length ? noteCard : null;
       // Measure with the card. Reading geometry after marking labels forces a second style pass.
       const visibleToggles = theme === 'compact' && visibleNote &&
-        [...visibleNote.querySelectorAll('.MuiBox-root > button:only-child')].filter(button => button.getClientRects().length);
-      const nextPrimary = tab.closest('.MuiTabs-root');
+        [...noteCard.querySelectorAll('.MuiBox-root > button:only-child')].filter(button => button.getClientRects().length);
       const isSummary = tab.id === tabIds.summary || normalize(tab.textContent) === 'resumen';
       const main = isSummary ? page : null;
       const compact = theme === 'compact' ? main : null;
@@ -544,8 +546,6 @@
       // Phase 2 (writes): apply chrome, actions, surfaces, labels and round marks without interleaved reads.
       actions?.refresh(page, theme === 'compact');
       transitions?.refresh(theme === 'compact', encounterId);
-      // The stylesheet is independent of the episode. Drop only the old DOM bindings.
-      if (primary && primary !== nextPrimary) reset({ keepBar: true, keepStyle: true });
       primary = nextPrimary;
       const resizeTargets = new Set();
       if (primary) resizeTargets.add(primary);

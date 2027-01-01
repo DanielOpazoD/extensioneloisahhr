@@ -221,29 +221,6 @@
   function bindWorklistInteractions({
     signal, uiLifecycle, sendMessage, runtimeMessages, sharedUtils, showPageNotice, isActive,
   }) {
-    const onWorklistEdit = async event => {
-      const button = event.target.closest?.('button[data-hhr-edit-episode]');
-      if (!event.isTrusted || !button || !uiLifecycle.owns() ||
-          !/^\/dashboard\/encounter-list-nurse\/?$/.test(location.pathname) ||
-          !button.closest('table[data-hhr-compact-worklist]')) return;
-      event.stopPropagation();
-      if (button.disabled) return;
-      button.disabled = true;
-      try {
-        const result = await sendMessage({
-          type: runtimeMessages.WORKLIST_PATIENT_EDIT,
-          encId: button.dataset.hhrEditEpisode,
-        });
-        if (!result?.ok && isActive()) {
-          showPageNotice(
-            result?.error || 'No se pudo abrir Gestión de Camas.',
-            { title: 'Modificar paciente', error: true }
-          );
-        }
-      } finally {
-        button.disabled = false;
-      }
-    };
     const onWorklistCopyRun = async event => {
       const button = event.target.closest?.('button[data-hhr-copy-run]');
       const run = button?.dataset.hhrCopyRun;
@@ -292,7 +269,6 @@
         printer.removeAttribute('aria-busy');
       }
     };
-    document.addEventListener('click', onWorklistEdit, { capture: true, signal });
     document.addEventListener('click', onWorklistCopyRun, { capture: true, signal });
     document.addEventListener('click', onWorklistPrint, { capture: true, signal });
   }

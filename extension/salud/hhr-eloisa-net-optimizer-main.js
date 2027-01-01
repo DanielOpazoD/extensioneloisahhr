@@ -10,8 +10,8 @@
 
   const {
     RAYEN_HOST_RE, FRONT_HOST, BACK_HOST, AUTH_ROUTE_RE, SYNC_ENC_PATH_RE, SYNC_WAIT_CAP_MS, STATIC_TTL_MS,
-    postSyncEncOf, targetEncOf, pathEpisodeOf, routeStillMatches, isSummaryWarmPath, isEmptySummaryWarm, waitSync, hashScope,
-    readHeader, clonePlainHeaders, pickOption, isJsonAccept, normalizeAcceptKey, normalizeCredsKey,
+    postSyncEncOf, targetEncOf, pathEpisodeOf, routeStillMatches, isEntrySummaryPath, isSummaryWarmPath, isEmptySummaryWarm, waitSync, hashScope,
+    readHeader, cloneReadHeaders, pickOption, isJsonAccept, normalizeAcceptKey, normalizeCredsKey,
     isJsonContentType, ensureBackendPreconnect, safeClone, buildCachedResponse, abortError, classifyRequest,
     buildSharedFetchArgs, buildJsonMeta, emptyMetrics, addListener, createStaticStorage,
   } = globalThis.HhrSummaryRead.net;
@@ -24,7 +24,6 @@
   const MAX_SMALL_BYTES = 64 * 1024;
   const MAX_MEMORY_STATIC = 32;
   const MAX_WARM_ENTRIES = 48;
-  const SYNC_ARM_CAP_MS = 1_200;
   const AUTH_TOKEN_RE = /^(?:HSP|Bearer)\s+\S+/i;
   const DIGIT_ID_RE = /^\d{1,12}$/;
 
@@ -82,8 +81,16 @@
         if (keepTag && item.tag === keepTag) { if (!speculativeOnly) item.speculative = false; continue; }
         deleteWarmSlot(key, true);
       }
-      for (const [key, entry] of inFlight.entries()) {
-        if (speculativeOnly ? !entry.speculative : (!entry.warmOnly && !entry.pendingWarm)) continue;
+      for (const [key, entry] of [...inFlight.entries()]) {
+        // Iron invariant (DEC-218): never abort or delete a real caller's inFlight entry on warm invalidation.
+        // If a real caller is reading a warm stream, cancel only the speculative slot so runFetch falls back cleanly.
+        if (entry.pendingWarm && !speculativeOnly) {
+          if (keepTag && entry.tag === keepTag) continue;
+          try { entry.pendingSlot?.controller?.abort(); } catch { /* ignore */ }
+          continue;
+        }
+        if (!entry.warmOnly) continue;
+        if (speculativeOnly && !entry.speculative) continue;
         if (keepTag && entry.tag === keepTag) { if (!speculativeOnly) entry.speculative = false; continue; }
         inFlight.delete(key);
         try { entry.controller?.abort(); } catch { /* ignore */ }
@@ -104,29 +111,25 @@
       for (const [key, entry] of [...inFlight.entries()]) {
         if (entry.postSyncEnc !== encId) continue;
         if (entry.warmOnly) { inFlight.delete(key); try { entry.controller?.abort(); } catch { /* ignore */ } }
+        else if (entry.pendingWarm) { try { entry.pendingSlot?.controller?.abort(); } catch { /* ignore */ } }
         else if (!entry.afterSync) inFlight.delete(key);
       }
     };
-    const openSyncGate = (encId, started) => {
+    // Passive gate opened only when Eloísa itself starts GET /api/encounter/sync/:id (DEC-218).
+    const openSyncGate = encId => {
       detachPreSyncForEnc(encId);
-      markPendingTarget(encId, started ? SYNC_WAIT_CAP_MS : SYNC_ARM_CAP_MS);
+      markPendingTarget(encId, SYNC_WAIT_CAP_MS);
       const existing = inFlightSync.get(encId);
       if (existing) {
-        if (started) {
-          existing.started = true;
-          existing.activeCount += 1;
-          clearTimeout(existing.timer);
-          existing.timer = setTimeout(existing.forceRelease, SYNC_WAIT_CAP_MS);
-        } else if (!existing.started) {
-          clearTimeout(existing.timer);
-          existing.timer = setTimeout(existing.forceRelease, SYNC_ARM_CAP_MS);
-        }
+        existing.activeCount += 1;
+        clearTimeout(existing.timer);
+        existing.timer = setTimeout(existing.forceRelease, SYNC_WAIT_CAP_MS);
         return existing;
       }
       let resolveGate;
       const gate = {
         promise: new Promise(r => { resolveGate = r; }),
-        started, activeCount: started ? 1 : 0, timer: 0, forceRelease: () => {}, release: () => {},
+        activeCount: 1, timer: 0, forceRelease: () => {}, release: () => {},
       };
       gate.forceRelease = () => {
         clearTimeout(gate.timer);
@@ -138,14 +141,16 @@
         if (gate.activeCount > 1) { gate.activeCount -= 1; return; }
         gate.forceRelease();
       };
-      gate.timer = setTimeout(gate.forceRelease, started ? SYNC_WAIT_CAP_MS : SYNC_ARM_CAP_MS);
+      gate.timer = setTimeout(gate.forceRelease, SYNC_WAIT_CAP_MS);
       inFlightSync.set(encId, gate);
       return gate;
     };
+    // Speculative pre-sync parking was retired in DEC-218; retain only the target hint for pre-commit 5xx retry scope.
     const armSyncGate = encId => {
       const id = String(encId || '');
       if (checkDisabled() || !/^[1-9]\d{0,15}$/.test(id)) return false;
-      openSyncGate(id, false); return true;
+      markPendingTarget(id, SYNC_WAIT_CAP_MS);
+      return true;
     };
     const clearAll = () => {
       sessionEpoch += 1; cacheEpoch += 1; quotaEpoch += 1;
@@ -277,10 +282,11 @@
       const slotTargetEnc = slot.targetEnc || slot.postSyncEnc || entry.targetEnc || '';
       return readBoundedWarmBody(slot, entry, expires - now()).then(text => {
         entry.pendingWarm = false;
-        if (!current() || !sameSession() || !routeStillMatches(path, slotTargetEnc, String(getLocation()?.pathname || ''))) {
+        const curPath = String(getLocation()?.pathname || '');
+        if (!sameSession() || AUTH_ROUTE_RE.test(curPath) || !routeStillMatches(path, slotTargetEnc, curPath)) {
           throw new DOMException('Lectura sustituida', 'AbortError');
         }
-        if (text && text.length <= MAX_WARM_BYTES && now() < expires) {
+        if (current() && text && text.length <= MAX_WARM_BYTES && now() < expires) {
           if (!isEmptySummaryWarm(slot.pathname, text)) {
             entry.fromWarm = true;
             metrics.warmedHits++;
@@ -289,11 +295,11 @@
           metrics.warmEmptyDropped += 1;
         }
         metrics.warmFallbacks += 1;
-        return start();
+        return current() ? start() : nativeFetch(...args);
       });
     };
-    const denied = res => res?.status === 401 || res?.status === 403;
-    const permanentClientError = res => res?.status === 400 || res?.status === 404 || denied(res);
+    // Only 401 signals an expired/invalidated session; 403 is per-card RBAC and must never abort sibling reads (DEC-218).
+    const unauthorized = res => res?.status === 401;
     const coalesce = (flightKey, input, init, callerSignal, onFreshResponse, slot, meta = null) => {
       if (callerSignal?.aborted) return Promise.reject(abortError(callerSignal));
 
@@ -318,7 +324,7 @@
         Promise.resolve(underlying).then(
           response => {
             if (inFlight.get(flightKey) === entry) inFlight.delete(flightKey);
-            if (epoch === sessionEpoch && denied(response)) clearAll();
+            if (epoch === sessionEpoch && unauthorized(response)) clearAll();
             else if (epoch === sessionEpoch && onFreshResponse) {
               try { onFreshResponse(response, entry.fromWarm); } catch { /* never break caller response */ }
             }
@@ -331,6 +337,7 @@
         );
       } else if (entry.warmOnly || (entry.speculativeWarm && !entry.realReq)) {
         entry.warmOnly = false;
+        entry.speculative = false;
         if (!entry.realReq) {
           entry.realReq = {
             input, init, onFreshResponse, epoch: sessionEpoch, scope: currentAuthScope,
@@ -366,12 +373,13 @@
       const activeWaiters = entry.waiters.filter(w => !w.settled);
       if (!activeWaiters.length) return;
       const req = entry.realReq;
-      if (!req || !isWarmDeliveryValid(entry, req.epoch)) {
+      const curPath = String(getLocation()?.pathname || '');
+      if (!req || AUTH_ROUTE_RE.test(curPath) || !routeStillMatches(req.path, req.targetEnc, curPath)) {
         rejectWaiters(entry, fallbackError || abortError(null));
         return;
       }
       metrics.warmFallbacks += 1;
-      if (checkDisabled()) {
+      if (checkDisabled() || req.epoch !== sessionEpoch) {
         Promise.resolve(nativeFetch(req.input, req.init)).then(
           res => settleWaiters(entry, res),
           err => rejectWaiters(entry, err)
@@ -387,15 +395,18 @@
       }
     };
     const settlePromotedWarm = (flightKey, entry, classified, response, epoch, sharedController) => {
-      if (permanentClientError(response)) { settleWaiters(entry, response); return; }
-      if (!isWarmDeliveryValid(entry, epoch)) { rejectWaiters(entry, abortError(null)); return; }
+      if (!response || !response.ok || response.status !== 200) {
+        fallbackSpeculativeWaiters(flightKey, entry);
+        return;
+      }
+      if (!isWarmDeliveryValid(entry, epoch)) { fallbackSpeculativeWaiters(flightKey, entry); return; }
       const isSummaryPath = isSummaryWarmPath(classified.url.pathname);
-      if (!response || !response.ok || response.status === 204 || (isSummaryPath && !isJsonContentType(response.headers))) {
+      if (isSummaryPath && !isJsonContentType(response.headers)) {
         fallbackSpeculativeWaiters(flightKey, entry);
         return;
       }
       const deliver = res => {
-        if (!isWarmDeliveryValid(entry, epoch)) { rejectWaiters(entry, abortError(null)); return; }
+        if (!isWarmDeliveryValid(entry, epoch)) { fallbackSpeculativeWaiters(flightKey, entry); return; }
         if (settleWaiters(entry, res) > 0) {
           metrics.warmedHits += 1;
           emitOkReadText(classified.url, res, true);
@@ -408,7 +419,7 @@
       const slot = { ...meta, pending: response.text(), controller: sharedController };
       readBoundedWarmBody(slot, entry, WARM_TTL_MS).then(text => {
         entry.pendingWarm = false;
-        if (!isWarmDeliveryValid(entry, epoch)) { rejectWaiters(entry, abortError(null)); return; }
+        if (!isWarmDeliveryValid(entry, epoch)) { fallbackSpeculativeWaiters(flightKey, entry); return; }
         if (text == null) { fallbackSpeculativeWaiters(flightKey, entry); return; }
         if (isEmptySummaryWarm(classified.url.pathname, text)) {
           metrics.warmEmptyDropped += 1;
@@ -437,6 +448,8 @@
       const baseOrigin = loc?.origin && loc.origin !== 'null' ? loc.origin : 'https://' + FRONT_HOST;
       const classified = classifyRequest(rawUrl, { method: 'GET' }, baseOrigin);
       if (classified.kind !== 'coalesce' || classified.url.hostname !== BACK_HOST) return false;
+      // Never speculatively buffer Resumen entrySummary/* cards: React owns their authoritative reads (DEC-218).
+      if (isEntrySummaryPath(classified.url.pathname)) return false;
       const postSyncEnc = postSyncEncOf(classified.url);
       if (postSyncEnc && inFlightSync.has(postSyncEnc)) return false;
 
@@ -471,7 +484,7 @@
         response => {
           const active = inFlight.get(flightKey) === entry;
           if (active) inFlight.delete(flightKey);
-          if (epoch === sessionEpoch && denied(response)) clearAll();
+          if (epoch === sessionEpoch && unauthorized(response)) clearAll();
           if (entry.waiters.some(w => !w.settled)) {
             settlePromotedWarm(flightKey, entry, classified, response, epoch, sharedController);
             return;
@@ -511,7 +524,7 @@
     const watchAuthError = pending => {
       const epoch = sessionEpoch;
       Promise.resolve(pending).then(res => {
-        if (epoch === sessionEpoch && denied(res)) clearAll();
+        if (epoch === sessionEpoch && unauthorized(res)) clearAll();
       }, () => {});
       return pending;
     };
@@ -540,7 +553,7 @@
         currentAuthScope = nextScope;
         if (classified.kind !== 'mutation' && classified.kind !== 'bypass' && isJsonAccept(accept) && creds !== 'omit') {
           lastBackRequest = {
-            scope: nextScope, headers: clonePlainHeaders(headers), accept: acceptKey, creds: credsKey, rawCreds: creds,
+            scope: nextScope, headers: cloneReadHeaders(headers), accept: acceptKey, creds: credsKey, rawCreds: creds,
           };
         }
       }
@@ -566,7 +579,7 @@
         const pending = watchAuthError(nativeFetch.apply(this, arguments));
         const syncEnc = classified.url.hostname === BACK_HOST ? SYNC_ENC_PATH_RE.exec(classified.url.pathname)?.[1] : '';
         if (syncEnc) {
-          const gate = openSyncGate(syncEnc, true);
+          const gate = openSyncGate(syncEnc);
           Promise.resolve(pending).then(
             res => {
               gate.release();
@@ -641,7 +654,7 @@
             if (callerSignal?.aborted) throw abortError(callerSignal);
             const curPath = String(getLocation()?.pathname || '');
             if (waitEpoch !== sessionEpoch || (waitScope && currentAuthScope && waitScope !== currentAuthScope) ||
-                !routeStillMatches(waitPath, summaryEnc, curPath)) {
+                AUTH_ROUTE_RE.test(curPath) || !routeStillMatches(waitPath, summaryEnc, curPath)) {
               throw abortError(callerSignal);
             }
             if (checkDisabled()) return nativeFetch(input, init);
@@ -664,7 +677,7 @@
         }
       }
       return coalesce(flightKey, input, init, callerSignal, onFreshCoalesce, slot, {
-        postSyncEnc: summaryEnc, afterSync: false, targetEnc,
+        postSyncEnc: summaryEnc, afterSync: Boolean(slot?.postSyncEnc), targetEnc,
       });
     };
 

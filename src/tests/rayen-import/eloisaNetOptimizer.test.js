@@ -56,11 +56,12 @@ describe('optimizador de red Eloísa (Ola A)', () => {
     expect(optimizerApi.classifyRequest('https://api.open-meteo.com/v1/forecast').kind).toBe('passthrough');
   });
 
-  it.each([true, false])('no guarda ni reintenta un 400 de cabecera, con lector en espera=%s', async waiting => {
+  it.each([true, false])('no guarda un 400 especulativo de cabecera y respalda al lector real en espera=%s (DEC-218)', async waiting => {
     const gate = deferred();
     const nativeFetch = vi.fn()
       .mockResolvedValueOnce(jsonResponse({}))
       .mockReturnValueOnce(gate.promise)
+      .mockResolvedValueOnce(jsonResponse({ fresh: true }))
       .mockResolvedValueOnce(jsonResponse({ fresh: true }));
     const opt = optimizerApi.createOptimizer({
       nativeFetch,
@@ -73,11 +74,17 @@ describe('optimizador de red Eloísa (Ola A)', () => {
     const reader = waiting && opt.fetch(url, { headers });
     gate.resolve(jsonResponse({}, { status: 400, statusText: 'Bad Request' }));
     await gate.promise;
-    if (reader) expect((await reader).status).toBe(400);
-    expect(nativeFetch).toHaveBeenCalledTimes(2);
-    expect(await (await opt.fetch(url, { headers })).json()).toEqual({ fresh: true });
-    expect(nativeFetch).toHaveBeenCalledTimes(3);
-    expect(opt.stats()).toMatchObject({ warmedHits: 0, retries: 0, inFlight: 0, warmEntries: 0 });
+    if (reader) {
+      expect((await reader).status).toBe(200);
+      expect(await (await opt.fetch(url, { headers })).json()).toEqual({ fresh: true });
+      expect(nativeFetch).toHaveBeenCalledTimes(4);
+      expect(opt.stats()).toMatchObject({ warmedHits: 0, warmFallbacks: 1, inFlight: 0, warmEntries: 0 });
+    } else {
+      expect(nativeFetch).toHaveBeenCalledTimes(2);
+      expect(await (await opt.fetch(url, { headers })).json()).toEqual({ fresh: true });
+      expect(nativeFetch).toHaveBeenCalledTimes(3);
+      expect(opt.stats()).toMatchObject({ warmedHits: 0, warmFallbacks: 0, inFlight: 0, warmEntries: 0 });
+    }
   });
 
   it('fusiona GET clínicos simultáneos en vuelo (TTL = 0 ms) y entrega copias independientes sin retener datos vencidos', async () => {
@@ -514,7 +521,7 @@ it.each([true, false])('preserva el 401 de exámenes sin reintento ni resultado 
 });
 
 describe('serialización sync -> entrySummary y guarda anti-vacío en warm-up (DEC-188)', () => {
-  it('armSyncGate espera /api/encounter/sync/{enc} antes de disparar entrySummary/{enc} en cambios SPA', async () => {
+  it('serializa entrySummary detrás de un sync real activo sin estacionar especulativamente antes de sync (DEC-188, DEC-218)', async () => {
     const syncGate = deferred();
     const order = [];
     const nativeFetch = vi.fn(url => {
@@ -529,13 +536,9 @@ describe('serialización sync -> entrySummary y guarda anti-vacío en warm-up (D
     });
     const headers = { Authorization: 'HSP tok-sync-1', Accept: 'application/json' };
 
-    // Al cambiar de ficha A -> B en SPA, armSyncGate retiene entrySummary hasta que sync/202 responda.
-    opt.armSyncGate('202');
-    const medsPromise = opt.fetch(`${BACK}/api/encounter/entrySummary/medicationRequestEntry/202/false/1/25`, { headers });
-    await Promise.resolve();
-    expect(order).toEqual([]);
-
+    // Cuando Eloísa realmente inicia sync/202, la compuerta pasiva retiene entrySummary concurrentes hasta que sync termine.
     const syncPromise = opt.fetch(`${BACK}/api/encounter/sync/202`, { headers });
+    const medsPromise = opt.fetch(`${BACK}/api/encounter/entrySummary/medicationRequestEntry/202/false/1/25`, { headers });
     await Promise.resolve();
     expect(order).toEqual(['sync:start']);
 
@@ -546,15 +549,14 @@ describe('serialización sync -> entrySummary y guarda anti-vacío en warm-up (D
     expect(await medsRes.json()).toEqual([{ id: 77, drug: 'Paracetamol' }]);
   });
 
-  it('descarta respuestas vacías de warm-up para /api/encounter/entrySummary/* para no mostrar falsos vacíos', async () => {
-    let medCall = 0;
+  it('rechaza warm() especulativo para /api/encounter/entrySummary/* y descarta vacíos de carePlan* (DEC-188, DEC-218)', async () => {
+    let cpCall = 0;
     const nativeFetch = vi.fn(url => {
       const s = String(url);
       if (s.includes('/patientHeaderData/')) return Promise.resolve(jsonResponse({ patID: 1 }));
-      if (s.includes('/entrySummary/medicationRequestEntry/')) {
-        medCall += 1;
-        // La primera lectura (warm-up antes de sync) llega vacía; la lectura real trae el fármaco.
-        return Promise.resolve(jsonResponse(medCall === 1 ? [] : [{ id: 88, drug: 'Ceftriaxona' }]));
+      if (s.includes('/carePlanMedication/')) {
+        cpCall += 1;
+        return Promise.resolve(jsonResponse(cpCall === 1 ? [] : [{ id: 88, drug: 'Ceftriaxona' }]));
       }
       return Promise.resolve(jsonResponse({ ok: true }));
     });
@@ -563,22 +565,24 @@ describe('serialización sync -> entrySummary y guarda anti-vacío en warm-up (D
       getLocation: () => ({ origin: FRONT, pathname: '/dashboard/encounter-list/303' }),
     });
     const headers = { Authorization: 'HSP tok-empty-1', Accept: 'application/json' };
-    // Siembra plantilla de headers backend.
     await opt.fetch(`${BACK}/api/encounter/patientHeaderData/303/false`, { headers });
 
+    // entrySummary/* nunca se precalienta ni almacena en warmBuffer: React siempre lee directo.
     const medUrl = `${BACK}/api/encounter/entrySummary/medicationRequestEntry/303/false/1/25`;
-    expect(opt.warm(medUrl, { tag: '303' })).toBe(true);
-    await new Promise(resolve => setTimeout(resolve, 0));
-    expect(medCall).toBe(1);
+    expect(opt.warm(medUrl, { tag: '303' })).toBe(false);
 
-    // La petición real de Eloísa NO debe consumir el [] vacío del warmBuffer: debe ir en vivo.
-    const liveRes = await opt.fetch(medUrl, { headers });
-    expect(medCall).toBe(2);
+    // En carePlan*, un warm vacío ([]) nunca se sirve a React.
+    const cpUrl = `${BACK}/api/carePlanMedication/303?limit=14`;
+    expect(opt.warm(cpUrl, { tag: '303' })).toBe(true);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(cpCall).toBe(1);
+    const liveRes = await opt.fetch(cpUrl, { headers });
+    expect(cpCall).toBe(2);
     expect(await liveRes.json()).toEqual([{ id: 88, drug: 'Ceftriaxona' }]);
     expect(opt.stats().warmedHits).toBe(0);
   });
 
-  it('extiende sync-gate a carePlan/validateTreatment/getPatientMedicalProblem, bloquea warm pre-sync e invalida mutaciones al salir (DEC-190)', async () => {
+  it('extiende sync-gate pasivo a carePlan/validateTreatment, bloquea warm durante sync real e invalida mutaciones al salir (DEC-190, DEC-218)', async () => {
     const syncGate = deferred();
     const order = [];
     let pathname = '/dashboard/encounter-list/404';
@@ -597,13 +601,10 @@ describe('serialización sync -> entrySummary y guarda anti-vacío en warm-up (D
     await opt.fetch(`${BACK}/api/encounter/patientHeaderData/404/false`, { headers });
     order.length = 0;
 
-    // 1. Con sync-gate armado, warm() post-sync se bloquea y GET de carePlan espera a sync/404.
-    opt.armSyncGate('404');
+    // 1. Mientras sync/404 real está en vuelo, warm() post-sync se bloquea y GET de carePlan espera a sync/404.
+    const syncPromise = opt.fetch(`${BACK}/api/encounter/sync/404`, { headers });
     expect(opt.warm(`${BACK}/api/carePlanMedication/404?limit=10`, { tag: '404' })).toBe(false);
     const cpPromise = opt.fetch(`${BACK}/api/carePlanMedication/404?limit=10`, { headers });
-    await Promise.resolve();
-    expect(order).toEqual([]);
-    const syncPromise = opt.fetch(`${BACK}/api/encounter/sync/404`, { headers });
     await Promise.resolve();
     expect(order).toEqual(['sync']);
     syncGate.resolve(jsonResponse({ ok: true }));
@@ -624,10 +625,10 @@ describe('serialización sync -> entrySummary y guarda anti-vacío en warm-up (D
     expect(opt.stats().warmEntries).toBe(0);
   });
 
-  it('valida respuestas warm promovidas en vuelo y reintenta en vivo ante vacíos, 204, 500 o error especulativo (DEC-202)', async () => {
+  it('valida respuestas warm promovidas en vuelo y reintenta en vivo ante vacíos, 204, 500 o error especulativo (DEC-202, DEC-218)', async () => {
     const authHeaders = { Authorization: 'HSP tok-dec202-warm', Accept: 'application/json' };
-    const medUrl = `${BACK}/api/encounter/entrySummary/medicationRequestEntry/501/2/20`;
-    const freeUrl = `${BACK}/api/encounter/entrySummary/freeIndicationEntry/501/2/20`;
+    const cpMedUrl = `${BACK}/api/carePlanMedication/501?limit=14`;
+    const cpFreeUrl = `${BACK}/api/carePlanFreeIndication/501?limit=14`;
 
     // 1. Warm en vuelo devuelve {"data":[],"total":0} mientras React ya espera: debe caer a lectura autoritativa.
     const emptyGate = deferred();
@@ -635,11 +636,11 @@ describe('serialización sync -> entrySummary y guarda anti-vacío en warm-up (D
     const nativeFetch = vi.fn(url => {
       const s = String(url);
       if (s.includes('/patientHeaderData/')) return Promise.resolve(jsonResponse({ patID: 1 }));
-      if (s === medUrl) {
+      if (s === cpMedUrl) {
         medCalls += 1;
         return medCalls === 1 ? emptyGate.promise : Promise.resolve(jsonResponse([{ id: 10, drug: 'Omeprazol' }]));
       }
-      if (s === freeUrl) {
+      if (s === cpFreeUrl) {
         return Promise.resolve(jsonResponse([{ id: 20, text: 'Régimen liviano' }]));
       }
       return Promise.resolve(jsonResponse({ ok: true }));
@@ -650,20 +651,21 @@ describe('serialización sync -> entrySummary y guarda anti-vacío en warm-up (D
     });
     await opt.fetch(`${BACK}/api/encounter/patientHeaderData/501/false`, { headers: authHeaders });
 
-    expect(opt.warm(medUrl, { tag: '501' })).toBe(true);
-    const medPromise = opt.fetch(medUrl, { headers: authHeaders });
+    expect(opt.warm(cpMedUrl, { tag: '501' })).toBe(true);
+    const medPromise = opt.fetch(cpMedUrl, { headers: authHeaders });
     emptyGate.resolve(jsonResponse({ data: [], total: 0 }));
     const medRes = await medPromise;
     expect(medCalls).toBe(2);
     expect(await medRes.json()).toEqual([{ id: 10, drug: 'Omeprazol' }]);
     expect(opt.stats().warmedHits).toBe(0);
 
-    // 2. Casos adicionales de warm en vuelo degradado: [ ], JSON malformado, 204, 500 y rechazo especulativo.
+    // 2. Casos adicionales de warm en vuelo degradado: [ ], JSON malformado, 204, 403, 500 y rechazo especulativo.
     const badPayloads = [
       () => new Response('[ ]', { status: 200, headers: { 'content-type': 'application/json' } }),
       () => new Response('{"isSuccess":true,"medications":[],"totalCount":0}', { status: 200, headers: { 'content-type': 'application/json' } }),
       () => new Response('{truncado', { status: 200, headers: { 'content-type': 'application/json' } }),
       () => new Response(null, { status: 204 }),
+      () => new Response('forbidden', { status: 403 }),
       () => new Response('error', { status: 500 }),
       () => Promise.reject(new DOMException('Abortado', 'AbortError')),
     ];
@@ -671,14 +673,14 @@ describe('serialización sync -> entrySummary y guarda anti-vacío en warm-up (D
       const gate = deferred();
       let calls = 0;
       nativeFetch.mockImplementation(url => {
-        if (String(url) === freeUrl) {
+        if (String(url) === cpFreeUrl) {
           calls += 1;
           return calls === 1 ? gate.promise : Promise.resolve(jsonResponse([{ id: 21, text: 'Control signos' }]));
         }
         return Promise.resolve(jsonResponse({ ok: true }));
       });
-      expect(opt.warm(freeUrl, { tag: '501' })).toBe(true);
-      const reader = opt.fetch(freeUrl, { headers: authHeaders });
+      expect(opt.warm(cpFreeUrl, { tag: '501' })).toBe(true);
+      const reader = opt.fetch(cpFreeUrl, { headers: authHeaders });
       const bad = makeBad();
       if (typeof bad?.then === 'function') bad.catch(err => gate.reject(err));
       else gate.resolve(bad);
@@ -758,13 +760,13 @@ describe('serialización sync -> entrySummary y guarda anti-vacío en warm-up (D
     await expect(doomedRead).rejects.toMatchObject({ name: 'AbortError' });
   });
 
-  it('acota con timeout el cuerpo de un warm promovido, rechaza entrega tras cambio de ruta y contabiliza warmEmptyDropped/warmFallbacks (DEC-203)', async () => {
+  it('acota con timeout el cuerpo de un warm promovido, rechaza entrega tras cambio de ruta y contabiliza warmEmptyDropped/warmFallbacks (DEC-203, DEC-218)', async () => {
     vi.useFakeTimers();
     try {
       let pathname = '/dashboard/encounter-list/501';
       const authHeaders = { Authorization: 'HSP tok-dec203-bound', Accept: 'application/json' };
-      const medUrl = `${BACK}/api/encounter/entrySummary/medicationRequestEntry/501/2/20`;
-      const freeUrl = `${BACK}/api/encounter/entrySummary/freeIndicationEntry/501/2/20`;
+      const cpMedUrl = `${BACK}/api/carePlanMedication/501?limit=14`;
+      const cpFreeUrl = `${BACK}/api/carePlanFreeIndication/501?limit=14`;
 
       // 1. Warm promovido cuyo stream de cuerpo se cuelga cae al respaldo autoritativo tras WARM_TTL_MS y suma warmFallbacks.
       const stalledBody = deferred();
@@ -772,7 +774,7 @@ describe('serialización sync -> entrySummary y guarda anti-vacío en warm-up (D
       const nativeFetch = vi.fn(url => {
         const s = String(url);
         if (s.includes('/patientHeaderData/')) return Promise.resolve(jsonResponse({ patID: 1 }));
-        if (s === medUrl) {
+        if (s === cpMedUrl) {
           medCalls += 1;
           if (medCalls === 1) {
             return Promise.resolve(Object.assign(jsonResponse({ ok: true }), { text: () => stalledBody.promise }));
@@ -788,15 +790,15 @@ describe('serialización sync -> entrySummary y guarda anti-vacío en warm-up (D
       });
       await opt.fetch(`${BACK}/api/encounter/patientHeaderData/501/false`, { headers: authHeaders });
 
-      expect(opt.warm(medUrl, { tag: '501' })).toBe(true);
-      const medPromise = opt.fetch(medUrl, { headers: authHeaders });
+      expect(opt.warm(cpMedUrl, { tag: '501' })).toBe(true);
+      const medPromise = opt.fetch(cpMedUrl, { headers: authHeaders });
       await vi.advanceTimersByTimeAsync(optimizerApi.WARM_TTL_MS + 10);
       expect(await (await medPromise).json()).toEqual([{ id: 33, drug: 'Losartán' }]);
       expect(medCalls).toBe(2);
       expect(opt.stats()).toMatchObject({ warmFallbacks: 1, warmedHits: 0 });
 
       // 2. Warm en segundo plano vacío incrementa warmEmptyDropped sin ensuciar warmBuffer.
-      expect(opt.warm(freeUrl, { tag: '501' })).toBe(true);
+      expect(opt.warm(cpFreeUrl, { tag: '501' })).toBe(true);
       await vi.advanceTimersByTimeAsync(0);
       expect(opt.stats()).toMatchObject({ warmEmptyDropped: 1, warmEntries: 0 });
 
@@ -804,8 +806,8 @@ describe('serialización sync -> entrySummary y guarda anti-vacío en warm-up (D
       const slowBody = deferred();
       const beforeRouteCalls = nativeFetch.mock.calls.length;
       nativeFetch.mockResolvedValueOnce(Object.assign(jsonResponse({ ok: true }), { text: () => slowBody.promise }));
-      expect(opt.warm(freeUrl, { tag: '501' })).toBe(true);
-      const abandoned = opt.fetch(freeUrl, { headers: authHeaders });
+      expect(opt.warm(cpFreeUrl, { tag: '501' })).toBe(true);
+      const abandoned = opt.fetch(cpFreeUrl, { headers: authHeaders });
       await vi.advanceTimersByTimeAsync(0);
       pathname = '/dashboard/encounter-list/502';
       slowBody.resolve(JSON.stringify([{ id: 44, text: 'Obsoleto' }]));
@@ -815,5 +817,55 @@ describe('serialización sync -> entrySummary y guarda anti-vacío en warm-up (D
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('aisla 403 RBAC de 401, no aborta lecturas reales en vuelo, limpia headers GET y omite POST no-API (DEC-218)', async () => {
+    const authHeaders = { Authorization: 'HSP tok-dec218-403', Accept: 'application/json' };
+    const medsGate = deferred();
+    const forbiddenGate = deferred();
+    const seenHeaders = [];
+    const medUrl = `${BACK}/api/encounter/entrySummary/medicationRequestEntry/601/false/2/20`;
+    const restrictedUrl = `${BACK}/api/encounter/entrySummary/procedureOrderEntry/601/2/20`;
+    const headerUrl = `${BACK}/api/encounter/patientHeaderData/601/false`;
+    const nativeFetch = vi.fn((url, init) => {
+      const s = String(url);
+      if (init?.headers) seenHeaders.push({ url: s, headers: init.headers });
+      if (s === medUrl) return medsGate.promise;
+      if (s === restrictedUrl) return forbiddenGate.promise;
+      return Promise.resolve(jsonResponse({ ok: true }));
+    });
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname: '/dashboard/encounter-list-nurse/601' }),
+    });
+
+    // 1. Un GET con Content-Type (como NoveltyLink) NO contamina lastBackRequest.headers para warm().
+    await opt.fetch(`${BACK}/api/encounter/600/getPatientEncounterHistoryReportServer/false/0/0/-14`, {
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+    });
+    expect(opt.warm(headerUrl, { tag: '601', speculative: true })).toBe(true);
+    const warmCall = seenHeaders.find(item => item.url === headerUrl);
+    expect(Object.keys(warmCall.headers).map(k => k.toLowerCase())).not.toContain('content-type');
+
+    // 2. Un POST no-API de Next.js App Router es passthrough y NO invalida lecturas ni warmBuffer.
+    expect(optimizerApi.classifyRequest(`${FRONT}/dashboard/encounter-list-nurse/601`, { method: 'POST' }).kind).toBe('passthrough');
+    expect(optimizerApi.classifyRequest(`${BACK}/api/encounter/601/save`, { method: 'POST' }).kind).toBe('mutation');
+
+    // 3. Un 403 RBAC en una tarjeta JAMÁS incrementa sessionEpoch ni aborta medicationRequestEntry en vuelo.
+    const medsPromise = opt.fetch(medUrl, { headers: authHeaders });
+    const restrictedPromise = opt.fetch(restrictedUrl, { headers: authHeaders });
+    forbiddenGate.resolve(new Response('Forbidden', { status: 403 }));
+    expect((await restrictedPromise).status).toBe(403);
+    medsGate.resolve(jsonResponse([{ id: 501, drug: 'Vancomicina' }]));
+    expect(await (await medsPromise).json()).toEqual([{ id: 501, drug: 'Vancomicina' }]);
+
+    // 4. Promover un warm especulativo limpia entry.speculative: otro hover jamás aborta al lector real.
+    const slowHeader = deferred();
+    nativeFetch.mockReturnValueOnce(slowHeader.promise);
+    expect(opt.warm(`${BACK}/api/encounter/dischargeStatus/601`, { tag: '601', speculative: true })).toBe(true);
+    const realReader = opt.fetch(`${BACK}/api/encounter/dischargeStatus/601`, { headers: authHeaders });
+    opt.clearWarm('602', { speculativeOnly: true });
+    slowHeader.resolve(jsonResponse({ discharged: false }));
+    expect(await (await realReader).json()).toEqual({ discharged: false });
   });
 });

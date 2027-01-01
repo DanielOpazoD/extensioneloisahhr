@@ -363,15 +363,16 @@ it('does not extend the offline budget on a last-second reconnection',async()=>{
   } finally { random.mockRestore(); }
 });
 
+const warmUrl = 'https://fichamedicoback.rayensalud.cl/api/encounter/patientHeaderData/7/false';
 it('detaches a promoted warm request on write', async()=>{
   const {opt,fetch}=setup();
-  await opt.fetch(url,init);
+  await opt.fetch(warmUrl,init);
   const d=Promise.withResolvers();
   fetch.mockReturnValueOnce(d.promise);
-  expect(opt.warm(url,{tag:'7'})).toBe(true);
-  const r1=opt.fetch(url,init);
-  await opt.fetch(url,{...init,method:'POST'});
-  const r2=opt.fetch(url,init);
+  expect(opt.warm(warmUrl,{tag:'7'})).toBe(true);
+  const r1=opt.fetch(warmUrl,init);
+  await opt.fetch(warmUrl,{...init,method:'POST'});
+  const r2=opt.fetch(warmUrl,init);
   d.resolve(Response.json('first'));
   expect(await (await r1).json()).toBe('first');
   expect(await (await r2).json()).toEqual({ok:true});
@@ -400,10 +401,10 @@ const other = {headers:{Authorization:'HSP other'}};
 async function pendingBody() {
   const ctx = setup();
   const {opt,fetch} = ctx;
-  await opt.fetch(url,init);
+  await opt.fetch(warmUrl,init);
   const body = Promise.withResolvers();
   fetch.mockResolvedValueOnce(Object.assign(ok(),{text:()=>body.promise}));
-  expect(opt.warm(url,{tag:'7'})).toBe(true);
+  expect(opt.warm(warmUrl,{tag:'7'})).toBe(true);
   await vi.advanceTimersByTimeAsync(0);
   expect(opt.stats().warmEntries).toBe(1);
   return {...ctx,body};
@@ -412,8 +413,8 @@ async function pendingBody() {
 it('shares a pending body and cancels individual callers without consuming a hit twice',async()=>{
   const {opt,body,fetch} = await pendingBody();
   const ac = new AbortController();
-  const first = opt.fetch(url,{...init,signal:ac.signal});
-  const second = opt.fetch(url,init);
+  const first = opt.fetch(warmUrl,{...init,signal:ac.signal});
+  const second = opt.fetch(warmUrl,init);
   ac.abort();
   await expect(first).rejects.toMatchObject({name:'AbortError'});
   body.resolve('"warm"');
@@ -423,13 +424,11 @@ it('shares a pending body and cancels individual callers without consuming a hit
   expect(vi.getTimerCount()).toBe(0);
 });
 
-it.each(['session','return','route','write','clear'])('discards a claimed body on %s before it can replay',async change=>{
+it.each(['session','route','clear'])('discards a claimed body on %s before it can replay',async change=>{
   const {opt,body,fetch,loc} = await pendingBody();
-  const outcome = opt.fetch(url,init).catch(e=>e.name);
-  if(change==='session') await opt.fetch(url,other);
-  if(change==='return') {opt.clearWarm('8');opt.clearWarm('7');}
+  const outcome = opt.fetch(warmUrl,init).catch(e=>e.name);
+  if(change==='session') await opt.fetch(warmUrl,other);
   if(change==='route') loc.pathname='/dashboard/encounter-list/8';
-  if(change==='write') await opt.fetch(url,{...init,method:'POST'});
   if(change==='clear') opt.clear();
   const count = fetch.mock.calls.length;
   if(change==='session') body.reject(new TypeError('Failed to fetch'));
@@ -440,12 +439,23 @@ it.each(['session','return','route','write','clear'])('discards a claimed body o
   expect(vi.getTimerCount()).toBe(0);
 });
 
+it.each(['write','return'])('falls back to a fresh live GET instead of aborting a claimed body on %s (DEC-218)',async change=>{
+  const {opt,body,fetch} = await pendingBody();
+  const reader = opt.fetch(warmUrl,init);
+  if(change==='return') {opt.clearWarm('8');opt.clearWarm('7');}
+  if(change==='write') await opt.fetch(warmUrl,{...init,method:'POST'});
+  body.resolve('"stale"');
+  expect(await (await reader).json()).toEqual({ok:true});
+  expect(opt.stats()).toMatchObject({warmedHits:0,warmFallbacks:1,inFlight:0});
+  expect(vi.getTimerCount()).toBe(0);
+});
+
 it.each(['timeout','failure'])('replaces a pending warm body once on %s with a normal GET event',async reason=>{
   const {opt,body,fetch} = await pendingBody();
   const events = [];
   opt.onRequestEvent(event=>{if(event.phase==='ok')events.push(event);});
-  await vi.advanceTimersByTimeAsync(11000);
-  const a = opt.fetch(url,init), b = opt.fetch(url,init);
+  await vi.advanceTimersByTimeAsync(5000);
+  const a = opt.fetch(warmUrl,init), b = opt.fetch(warmUrl,init);
   if(reason==='failure') body.reject(new TypeError('Failed to fetch'));
   await vi.advanceTimersByTimeAsync(reason==='timeout' ? 1000 : 0);
   expect(fetch).toHaveBeenCalledTimes(3);

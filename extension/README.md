@@ -252,7 +252,6 @@ Cada archivo está en la carpeta de su tema (`ficha/`, `centro/`, `salud/`…); 
 | `fichamedico/fichamedico-patient-context.js` | Contexto clínico read-only: caché de cabeceras, modelo normalizado de hospitalizados y revalidación de episodios activos |
 | `listas/hhr-nursing-worklist.js` | Combina las tres fuentes de hospitalizados en una tabla con los controles originales de cada episodio. |
 | `listas/hhr-continuous-worklist-main.js` | Permite al componente nativo dibujar todas las filas después de aplicar sus filtros |
-| `gestion-camas/worklist-patient-editor.js` y `contenido/content-worklist-editor-destination.js` | Abren el editor nativo desde una fila de enfermería y retoman el acceso tras el inicio de sesión en Gestión de Camas. |
 | `listas/hhr-worklist-print-column.js` | Sustituye GES por las dos acciones de impresión del episodio en las tablas nativas. En interconsultas añade la columna junto al paciente. |
 | `listas/hhr-native-worklist-presentation.js` | Compacta las ocho subsecciones médicas y de cuidados. Oculta el pie de páginas cuando coincide el número de filas con el total indicado |
 | `centro/hhr-ui-styles.js` | Papeles de la ficha (`roles`: cada color y tamaño lee su token de `ficha/hhr-ficha-tokens.css`, con el valor del token como respaldo), los nombres `--hhr-*` que leen las otras hojas de Centro, iconos de trazo y hoja Shadow DOM de la barra operativa consumidos por `centro/hhr-ui.js` |
