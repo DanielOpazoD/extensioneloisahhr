@@ -111,22 +111,31 @@
     ['calendar', /^(?:M19 3h-1V1|M20 3h-1V1|M17 12h-5v5)/],
     ['clock', /^(?:M11\.99 2C6\.47 2 2 6\.48|M12 2C6\.5 2 2 6\.5)/],
   ];
+  const iconKindCache = new WeakMap();
   const materialIconKind = svg => {
     if (!svg || typeof svg.getAttribute !== 'function') return '';
     const testId = svg.getAttribute('data-testid') || '';
+    const firstPathD = !testId ? (svg.querySelector?.('path')?.getAttribute?.('d') || '') : '';
+    const stamp = testId || firstPathD;
+    const cached = iconKindCache.get(svg);
+    if (cached && cached.stamp === stamp) return cached.kind;
+    let kind = '';
     if (testId) {
       const hit = MATERIAL_ICON_TESTIDS.find(([, re]) => re.test(testId));
-      if (hit) return hit[0];
+      if (hit) kind = hit[0];
     }
-    const paths = svg.getElementsByTagName?.('path') || svg.querySelectorAll?.('path');
-    if (paths) {
-      for (const path of paths) {
-        const d = path.getAttribute('d') || '';
-        const hit = MATERIAL_ICON_PATHS.find(([, re]) => re.test(d));
-        if (hit) return hit[0];
+    if (!kind) {
+      const paths = svg.getElementsByTagName?.('path') || svg.querySelectorAll?.('path');
+      if (paths) {
+        for (const path of paths) {
+          const d = path.getAttribute('d') || '';
+          const hit = MATERIAL_ICON_PATHS.find(([, re]) => re.test(d));
+          if (hit) { kind = hit[0]; break; }
+        }
       }
     }
-    return '';
+    iconKindCache.set(svg, { stamp, kind });
+    return kind;
   };
 
   // Only the original Eloísa document may receive its PDF. Never target the active tab.

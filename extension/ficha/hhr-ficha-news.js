@@ -124,9 +124,10 @@
   }, sig(false));
   // Pointed at or reached with the keyboard, a mark has been seen.
   const seen = event => {
+    if (!visit?.marks.length) return;
     if (!owned()) { dispose(true); return; }
     const mark = event.target.closest?.('[data-hhr-new]');
-    if (!mark || !visit) return;
+    if (!mark) return;
     for (const [el, fingerprint] of visit.marks) if (el === mark) visit.viewed.add(fingerprint);
     draw([...visit.marks].filter(([, fingerprint]) => !visit.viewed.has(fingerprint)).map(([el]) => el));
   };

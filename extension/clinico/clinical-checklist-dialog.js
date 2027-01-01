@@ -392,14 +392,21 @@
     stopWatch?.();
     stopWatch = null;
     if (activeEnabled()) {
-      stopWatch = globalThis.HhrDomObserverHub.watchTree(() => {
+      const triggerRefresh = () => {
         if (!owned()) { retire(); return; }
         if (activeEnabled()) refresh();
-      }, {
-        attributes: ['open', 'hidden', 'aria-hidden', 'inert', 'disabled'],
+      };
+      const stops = [];
+      if (typeof globalThis.HhrFichaDialogs?.observeForms === 'function') {
+        stops.push(globalThis.HhrFichaDialogs.observeForms(triggerRefresh));
+      }
+      // Drop noisy global MUI attributes (disabled, aria-hidden) now covered by observeForms; keep open/hidden/inert for native dialogs (DEC-220).
+      stops.push(globalThis.HhrDomObserverHub.watchTree(triggerRefresh, {
+        attributes: ['open', 'hidden', 'inert'],
         coalesce: 'raf',
         ignoreNoise: true,
-      });
+      }));
+      stopWatch = () => { while (stops.length) stops.pop()(); };
     }
     refresh();
   }

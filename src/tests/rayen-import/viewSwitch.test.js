@@ -321,6 +321,27 @@ describe('modo Eloísa original e interruptor único en barra principal (DEC-151
     expect(scripts).not.toContain('centro/hhr-view-switch.js');
     expect(document.querySelector('[data-hhr-view-switch]')).toBeNull();
   });
+
+  it('deduplica storage.local.get y onChanged entre múltiples observadores de HhrFichaThemes (DEC-220)', async () => {
+    const chrome = fakeChrome({ 'hhr-ficha-theme-v1': 'compact' });
+    const getSpy = vi.spyOn(chrome.storage.local, 'get');
+    const addSpy = vi.spyOn(chrome.storage.onChanged, 'addListener');
+    const removeSpy = vi.spyOn(chrome.storage.onChanged, 'removeListener');
+    const themes = loadThemes(chrome);
+    const seen = [[], [], [], []];
+    const stops = seen.map(bucket => themes.observe(theme => bucket.push(theme)));
+    await flush();
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    expect(addSpy).toHaveBeenCalledTimes(1);
+    for (const bucket of seen) expect(bucket).toEqual(['compact']);
+
+    await themes.save('off');
+    await flush();
+    for (const bucket of seen) expect(bucket).toEqual(['compact', 'off']);
+
+    stops.forEach(stop => stop());
+    expect(removeSpy).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('script de las listas en la página', () => {

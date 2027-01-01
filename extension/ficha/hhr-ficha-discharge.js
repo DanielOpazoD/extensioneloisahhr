@@ -29,10 +29,14 @@
     if (!el.closest?.('main[data-hhr-ficha-view="discharge"]')) return false;
     return el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && textInputType.test(el.type || 'text'));
   };
+  const caretFieldKeyCache = new WeakMap();
   const caretFieldKey = el => {
+    if (caretFieldKeyCache.has(el)) return caretFieldKeyCache.get(el);
     const label = el.labels?.[0] || el.closest?.('.MuiFormControl-root')?.querySelector('.MuiInputLabel-root,.MuiFormLabel-root');
     const named = fieldName(label) || (el.getAttribute?.('aria-label') || '').trim().toLowerCase() || (el.name || '').trim().toLowerCase();
-    return named || (el.id && !/^:r|^mui-/i.test(el.id) ? el.id : '');
+    const key = named || (el.id && !/^:r|^mui-/i.test(el.id) ? el.id : '');
+    if (key) caretFieldKeyCache.set(el, key);
+    return key;
   };
   function mapCaret(prevValue, nextValue, prevStart, prevEnd) {
     if (nextValue === prevValue) return [prevStart, prevEnd];

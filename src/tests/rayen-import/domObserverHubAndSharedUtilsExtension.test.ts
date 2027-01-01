@@ -695,4 +695,31 @@ describe('Ola 3: HhrSharedUtils, HhrDomObserverHub y salud consolidada', () => {
     expect(treeHits).toEqual([1]);
     expect(scopedHits).toEqual([1]);
   });
+
+  it('coalesce: microtask agrupa ráfagas de mutaciones en una sola entrega y materialIconKind cachea por nodo SVG (DEC-220)', async () => {
+    const hub = (globalThis as unknown as {
+      HhrDomObserverHub: {
+        watchTree: (cb: () => void, opts?: Record<string, unknown>) => () => void;
+      };
+    }).HhrDomObserverHub;
+    let calls = 0;
+    cleanups.push(hub.watchTree(() => { calls += 1; }, { childList: true, coalesce: 'microtask' }));
+
+    const box = document.createElement('div');
+    document.body.append(box);
+    box.append(document.createElement('span'));
+    box.append(document.createElement('span'));
+    expect(calls).toBe(0);
+    await flushMicrotasks();
+    await flushMicrotasks();
+    expect(calls).toBe(1);
+
+    const shared = (globalThis as unknown as {
+      HhrSharedUtils: { materialIconKind: (svg: Element) => string };
+    }).HhrSharedUtils;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('data-testid', 'EditOutlinedIcon');
+    expect(shared.materialIconKind(svg)).toBe('edit');
+    expect(shared.materialIconKind(svg)).toBe('edit');
+  });
 });
