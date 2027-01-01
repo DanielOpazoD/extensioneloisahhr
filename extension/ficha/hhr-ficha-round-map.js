@@ -134,11 +134,12 @@
 
   // A wrapper is disposable for layout only if every other child is the hidden
   // discharge card. Stop at independent content, actions or the edge of main.
-  function branchOf(section, main, hidden) {
+  function branchOf(section, main, hidden, stopAtContainer = false) {
     const branch = [section];
     let node = section;
     while (node.parentElement && node.parentElement !== main) {
       const parent = node.parentElement;
+      if (stopAtContainer && parent.matches('.MuiGrid-container,.MuiStack-root')) break;
       if (!isLayout(parent) || [...parent.children].some(child => child !== node && child !== hidden) ||
           hasOwnText(parent)) break;
       branch.push(parent);
@@ -268,9 +269,11 @@
     const note = surface(main, '#observationEntrySection', visibility) ||
       surface(main, '#evolution.MuiCard-root,#evolution.MuiPaper-root', visibility) ||
       stand(main, 'evolucion', 'valoracion') || titledCard('evolucion', 'valoracion');
-    let hidden = date && branchOf(date, main).at(-1);
-    // The discharge card shares the column of the note. Until it loads its place is an empty item.
-    const vacant = !hidden && note?.closest(GRID_ITEM)?.previousElementSibling;
+    let hidden = date && branchOf(date, main, null, true).at(-1);
+    // The discharge card shares the column of the note on medical charts. Nursing charts have no discharge card,
+    // and the item before Valoración is Signos vitales — never mark it as hidden discharge (DEC-218).
+    const isNursing = Boolean(globalThis.HhrEloisaMap?.isNursingFicha?.(globalThis.location));
+    const vacant = !hidden && !isNursing && note?.closest(GRID_ITEM)?.previousElementSibling;
     if (vacant && vacant.matches(GRID_ITEM) && !vacant.childElementCount && !vacant.textContent.trim()) hidden = vacant;
     if (hidden) marks.set(hidden, 'date');
     const handoff = surface(main, '#shiftChangeEntrySection', visibility) ||

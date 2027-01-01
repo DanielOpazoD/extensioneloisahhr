@@ -106,7 +106,17 @@
     try { request = new Request(...args); } catch { return fetcher(...args); }
     if (request.method !== 'GET' || !request.headers.has('Authorization')) return fetcher(...args);
     const signal = entry.controller.signal;
+    const targetEnc = scope.startsWith('chart:') ? scope.slice(6) : '';
     const sameScope = () => scopeOf(path, getLocation(), pendingEnc()) === scope;
+    const leftRoute = () => {
+      const curPath = String(getLocation()?.pathname || '');
+      if (AUTH_ROUTE_RE.test(curPath)) return true;
+      if (targetEnc) {
+        const curEnc = pathEpisodeOf(curPath);
+        return Boolean(curEnc && curEnc !== targetEnc);
+      }
+      return !sameScope();
+    };
     const valid = () => !signal.aborted && current() && sameSession() && sameScope();
     const attempt = async (timeout = 12_000) => {
       const deadline = new AbortController();
@@ -117,7 +127,7 @@
     };
     const nav = globalThis.navigation;
     const onEntry = () => {
-      if (!sameScope()) entry.controller.abort();
+      if (entry.warmOnly ? !sameScope() : leftRoute()) entry.controller.abort();
     };
     nav?.addEventListener?.('currententrychange', onEntry);
     return (async () => {
@@ -125,7 +135,9 @@
       try {
         // Leave time for one foreground recovery before the manual reload notice at 12 s.
         response = await attempt(entry.warmOnly || globalThis.document?.hidden ? 12_000 : 9_000);
-        if (signal.aborted || !sameSession() || !sameScope()) throw new DOMException('Cambió la vista', 'AbortError');
+        if (signal.aborted || !sameSession() || leftRoute() || (entry.warmOnly && !sameScope())) {
+          throw new DOMException('Cambió la vista', 'AbortError');
+        }
         if (!errors.isTransientHttpStatus(response.status) || response.status === 429) return response;
         const hint = response.headers?.get('Retry-After');
         if (hint != null) {
@@ -159,20 +171,32 @@
   }
 
   // Share the remaining lifetime of the speculative response, including time since headers.
-  // Abort only the old stream at timeout, leaving the shared GET controller usable.
+  // Abort only the old stream at timeout or warm invalidation, leaving the shared GET controller usable.
   function waitForBody(slot, entry, remaining) {
     entry.pendingWarm = true;
+    entry.pendingSlot = slot;
     entry.tag = slot.tag;
     const signal = entry.controller?.signal;
+    const slotSignal = slot.controller?.signal;
+    if (signal?.aborted || slotSignal?.aborted) {
+      if (entry.pendingSlot === slot) entry.pendingSlot = null;
+      return Promise.resolve(null);
+    }
     return new Promise(resolve => {
+      let settled = false;
       const cancel = () => { finish(null); slot.controller?.abort(); };
       const timer = setTimeout(cancel, remaining);
       function finish(text) {
+        if (settled) return;
+        settled = true;
         clearTimeout(timer);
         signal?.removeEventListener('abort', cancel);
+        slotSignal?.removeEventListener('abort', cancel);
+        if (entry.pendingSlot === slot) entry.pendingSlot = null;
         resolve(text);
       }
       signal?.addEventListener('abort', cancel, {once:true});
+      slotSignal?.addEventListener('abort', cancel, {once:true});
       slot.pending.then(finish, () => finish(null));
     });
   }
@@ -262,8 +286,9 @@
     const nextEnc = pathEpisodeOf(cur);
     return Boolean(nextEnc && nextEnc === String(targetEnc));
   };
+  const isEntrySummaryPath = pathname => POST_SYNC_PATH_RES[0].test(pathname || '');
   const isSummaryWarmPath = pathname =>
-    POST_SYNC_PATH_RES[0].test(pathname || '') || CARE_PLAN_ENC_RE.test(pathname || '');
+    isEntrySummaryPath(pathname) || CARE_PLAN_ENC_RE.test(pathname || '');
   function isEmptySummaryPayload(parsed, depth = 0) {
     if (parsed == null) return true;
     if (Array.isArray(parsed)) return parsed.length === 0;
@@ -334,15 +359,20 @@
       return key ? String(headers[key] || '') : '';
     } catch { return ''; }
   }
-  function clonePlainHeaders(headers) {
+  function cloneReadHeaders(headers) {
     const out = {};
     if (!headers) return out;
+    const setSafe = (k, v) => {
+      const name = String(k || '');
+      if (!name || name.toLowerCase() === 'content-type') return;
+      out[name] = String(v ?? '');
+    };
     try {
-      if (typeof headers.forEach === 'function') headers.forEach((v, k) => { out[String(k)] = String(v); });
+      if (typeof headers.forEach === 'function') headers.forEach((v, k) => setSafe(k, v));
       else if (Array.isArray(headers)) {
-        for (const p of headers) if (Array.isArray(p) && p[0]) out[String(p[0])] = String(p[1] ?? '');
+        for (const p of headers) if (Array.isArray(p) && p[0]) setSafe(p[0], p[1]);
       } else if (typeof headers === 'object') {
-        for (const k of Object.keys(headers)) out[k] = String(headers[k] ?? '');
+        for (const k of Object.keys(headers)) setSafe(k, headers[k]);
       }
     } catch { /* ignore unreadable header bags */ }
     return out;
@@ -384,7 +414,9 @@
     try { parsed = new URL(rawUrl, baseOrigin); } catch { return { kind: 'passthrough' }; }
     if (!RAYEN_HOST_RE.test(parsed.hostname)) return { kind: 'passthrough' };
     const method = String(pickOption(input, init, 'method', 'GET')).toUpperCase();
-    if (method !== 'GET') return { kind: 'mutation', url: parsed, method };
+    if (method !== 'GET') {
+      return /^\/api\//i.test(parsed.pathname) ? { kind: 'mutation', url: parsed, method } : { kind: 'passthrough', url: parsed };
+    }
     const cacheMode = String(pickOption(input, init, 'cache', '')).toLowerCase();
     if (cacheMode === 'no-store' || cacheMode === 'reload') return { kind: 'bypass', url: parsed, reason: cacheMode };
     if (SIDE_EFFECT_PATH_RE.test(parsed.pathname) || SETTER_PATH_RE.test(parsed.pathname) || BINARY_PATH_RE.test(parsed.pathname)) {
@@ -478,18 +510,11 @@
     return { clear, read, write };
   }
 
-  // --- Pure template, header-hint and Next.js SPA router helpers for HhrEloisaChartWarmup (DEC-194) ---
+  // --- Pure template, header-hint and Next.js SPA router helpers for HhrEloisaChartWarmup (DEC-194, DEC-218) ---
   const TEMPLATE_BUCKETS = Object.freeze([
     ['pre', false, [
       /^\/api\/encounter\/dischargeStatus\/\{encId\}$/i,
       /^\/api\/encounter\/\{encId\}\/isolationEncounter\/\d+\/getAll$/i,
-    ]],
-    ['post', false, [
-      /^\/api\/encounter\/entrySummary\/[a-zA-Z]+\/\{encId\}(?:\/[a-zA-Z0-9_]+)*$/i,
-      /^\/api\/encounter\/\{encId\}\/encounterEvent\/(?:unsigned\/\d+\/\d+|\d+\/getFinishRegister)$/i,
-      /^\/api\/encounter\/lastEncounterEvent\/\{encId\}$/i,
-      /^\/api\/encounter\/hospitalAdmissionOrder\/getEstimatedDischarge\/\{encId\}$/i,
-      /^\/api\/facility\/\d+\/patient\/getPatientMedicalProblem$/i,
     ]],
     ['carePlan', true, [
       /^\/api\/carePlan(?:Medication|Procedure|AssignedCare|FreeIndication)\/\{encId\}(?:\/\d+)*$/i,
@@ -543,39 +568,7 @@
     }
     return null;
   }
-  const POST_SYNC_PRIORITY = [
-    /\/(?:observationEntry|shiftChangeObservationEntry|vitalSignEntry|encounterFormEntry\/[^/]+\/\d+\/VITAL_SIGNS)\b/i,
-    /\/(?:medicationRequestEntry|medicationDilutionRequestEntry|alternativeMedicationRequestEntry|freeIndicationEntry|diagnosisEntry|alertEntry)\b/i,
-    /\/(?:restEntry|nutritionOrderEntry|procedureOrderEntry|lastEncounterEvent|unsigned|getEstimatedDischarge|getPatientMedicalProblem)\b/i,
-  ];
-  const postSyncRank = url => {
-    const idx = POST_SYNC_PRIORITY.findIndex(re => re.test(url));
-    return idx >= 0 ? idx : POST_SYNC_PRIORITY.length;
-  };
-  const prioritizePostSyncUrls = urls => [...urls].sort((a, b) => postSyncRank(a) - postSyncRank(b));
   const materialize = (template, encId) => template.replace(/\{encId\}/g, encId);
-  function buildPostSyncSeed(encId, ctx, isNursing) {
-    const base = `${BACK_ORIGIN}/api/encounter`, es = `${base}/entrySummary`;
-    const urls = [`${base}/lastEncounterEvent/${encId}`, `${base}/hospitalAdmissionOrder/getEstimatedDischarge/${encId}`];
-    if (ctx.facId) urls.push(`${BACK_ORIGIN}/api/facility/${ctx.facId}/patient/getPatientMedicalProblem?encId=${encId}`);
-    if (ctx.tid) urls.push(`${base}/${encId}/encounterEvent/${ctx.tid}/getFinishRegister`);
-    if (ctx.roleId && ctx.hcpId) {
-      const r = ctx.roleId, h = ctx.hcpId;
-      for (const form of ['DOC_GENERAL', 'VITAL_SIGNS', 'DOC_SEGMENTARY']) urls.push(`${es}/encounterFormEntry/${encId}/${r}/${form}/${h}`);
-      urls.push(`${es}/diagnosisEntry/${encId}/${r}/${r}/${h}`, `${base}/${encId}/encounterEvent/unsigned/${r}/${h}`);
-      for (const ep of ['/alertEntry/', '/medicationRequestEntry/', '/procedureOrderEntry/', '/diagnosisTestEntry/']) {
-        urls.push(`${es}${ep}${encId}/${r}/${h}`);
-      }
-      for (const ep of ['/nutritionOrderEntry/', '/restEntry/', '/shiftChangeObservationEntry/']) {
-        urls.push(`${es}${ep}${encId}/${h}`);
-      }
-      if (!isNursing) {
-        urls.push(`${es}/observationEntry/${encId}/${r}/${h}`);
-        if (ctx.tid) urls.push(`${es}/encounterFormEntry/${encId}/${r}/${ctx.tid}/${h}`, `${es}/diagnosisEntry/${encId}/${ctx.tid}/${r}/${h}`);
-      }
-    }
-    return urls;
-  }
   function validateStoredTemplate(expectedBucket, rawTemplate) {
     if (typeof rawTemplate !== 'string' || !rawTemplate.startsWith(BACK_ORIGIN + '/api/') || !rawTemplate.includes('{encId}')) return null;
     let parsed;
@@ -673,14 +666,14 @@
     start, waitForBody,
     net: Object.freeze({
       RAYEN_HOST_RE, FRONT_HOST, BACK_HOST, AUTH_ROUTE_RE, SYNC_ENC_PATH_RE, SYNC_WAIT_CAP_MS, STATIC_TTL_MS,
-      postSyncEncOf, targetEncOf, pathEpisodeOf, routeStillMatches, isSummaryWarmPath, isEmptySummaryWarm, waitSync, hashScope,
-      readHeader, clonePlainHeaders, pickOption, isJsonAccept, normalizeAcceptKey, normalizeCredsKey,
+      postSyncEncOf, targetEncOf, pathEpisodeOf, routeStillMatches, isEntrySummaryPath, isSummaryWarmPath, isEmptySummaryWarm, waitSync, hashScope,
+      readHeader, cloneReadHeaders, pickOption, isJsonAccept, normalizeAcceptKey, normalizeCredsKey,
       isJsonContentType, ensureBackendPreconnect, safeClone, buildCachedResponse, abortError, classifyRequest,
       buildSharedFetchArgs, buildJsonMeta, emptyMetrics, addListener, createStaticStorage,
     }),
     warmup: Object.freeze({
       BACK_ORIGIN, BACK_HOST, FRONT_HOST, POSITIVE_ID_RE, DIGIT_PARAM_RE, AUTH_ROUTE_RE,
-      extractTemplate, materialize, prioritizePostSyncUrls, buildPostSyncSeed, validateStoredTemplate,
+      extractTemplate, materialize, validateStoredTemplate,
       extractWorklistTemplate, validateStoredWorklistUrl, worklistKindOf, extractHeaderHint,
       findNextRouter, attemptSpaNavigate,
     }),

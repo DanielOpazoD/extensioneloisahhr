@@ -3,7 +3,6 @@ import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import vm from 'node:vm';
 import { verifyRoundReturn } from './smoke-worklist-return.mjs';
-import { verifyEditShortcut } from './smoke-worklist-editor.mjs';
 import { verifyWorklistOverlays } from './smoke-worklist-overlays.mjs';
 import { nativeFichaFixture } from './smoke-native-ficha.mjs';
 
@@ -981,8 +980,7 @@ const verifyLists = async (context, origin, worker) => {
         }
         await first.hover();
         assert.equal(await first.locator('td').last().evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(232, 242, 239)');
-        assert.equal(await first.locator('[data-hhr-edit-episode]').count(), route.pathname.endsWith('-nurse') ? 1 : 0);
-        if (name === 'Pacientes sin novedad') await verifyEditShortcut(context, page, rows.nth(2), worker);
+        assert.equal(await first.locator('[data-hhr-edit-episode]').count(), 0);
         const referral = name === 'Mis pacientes de interconsulta';
         assert.equal(await page.locator('.heading').isVisible(), referral);
         assert.equal(await page.getByRole('button', { name: 'Imprimir', exact: true }).count(), 1);

@@ -525,7 +525,9 @@
         lateFrame.unobserve(watched); lateFrame.observe(watched); rearmed = true;
       }
       if (relevant.every(record => record.attributeName === 'aria-busy')) {
-        if (document.querySelector('[data-hhr-ficha-sections]')) scheduleEnsureButton();
+        if (document.querySelector('[data-hhr-ficha-sections]') || globalThis.HhrEloisaMap.isFicha(pathname)) {
+          scheduleEnsureButton();
+        }
         return;
       }
       if (needsWorklist(pathname)) void ensureWorklistBundle();

@@ -1642,3 +1642,53 @@ it('jamás oculta un contenedor mixto con secciones pobladas, poda tiles obsolet
     globalThis.ResizeObserver = realResize;
   }
 });
+
+it('limpia overview/arrival en frame reutilizado SPA, protege Signos vitales en Gestión de cuidados y no oculta el grid con #estimatedDischargeSection solo (DEC-218)', () => {
+  const realMatch = window.matchMedia, realResize = globalThis.ResizeObserver;
+  const origPath = location.pathname;
+  let localLayout = null;
+  try {
+    window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+    globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+    localLayout = globalThis.HhrFichaRoundLayout.create();
+
+    // 1. Gestión de cuidados (/dashboard/encounter-list-nurse/:id): un ítem vacío previo a Valoración
+    // corresponde al lugar de Signos vitales y JAMÁS debe marcarse como data-hhr-round="date" (display:none).
+    window.history.replaceState(null, '', '/dashboard/encounter-list-nurse/101');
+    document.body.innerHTML = '<main><div class="MuiGrid-container" id="nurse-grid">' +
+      '<div class="MuiGrid-item MuiGrid-grid-xs-12" id="vitals-slot"></div>' +
+      slot('observationEntrySection', 'Valoración de enfermería') +
+      slot('shiftChangeEntrySection', 'Entrega de turno') +
+      '</div></main>';
+    const nurseMarks = globalThis.HhrFichaRoundMap.layout(document.querySelector('main'));
+    expect(nurseMarks.get(document.getElementById('vitals-slot'))).not.toBe('date');
+
+    // 2. Ficha médica: si #estimatedDischargeSection monta momentáneamente solo dentro de .MuiGrid-container,
+    // branchOf debe frenar antes de .MuiGrid-container y jamás ocultar el contenedor entero.
+    window.history.replaceState(null, '', '/dashboard/encounter-list/102');
+    document.body.innerHTML = '<main><div class="MuiGrid-container" id="solo-date-grid">' +
+      '<div class="MuiGrid-item MuiGrid-grid-xs-12" id="date-item"><section id="estimatedDischargeSection"></section></div>' +
+      '</div></main>';
+    const soloMarks = globalThis.HhrFichaRoundMap.layout(document.querySelector('main'));
+    expect(soloMarks.get(document.getElementById('solo-date-grid'))).toBeUndefined();
+    expect(soloMarks.get(document.getElementById('date-item'))).toBe('date');
+
+    // 3. Reutilización del mismo frame entre paciente A (102) y paciente B (103):
+    // debe limpiar data-hhr-round-overview="closed" de A y esperar mientras data-hhr-ficha-loading esté activo.
+    const main = realSummary();
+    const frame = main.querySelector('.MuiGrid-container');
+    frame.setAttribute('data-hhr-round-overview', 'closed');
+    localLayout.refresh(main);
+    window.history.replaceState(null, '', '/dashboard/encounter-list/103');
+    document.documentElement.setAttribute('data-hhr-ficha-loading', 'body');
+    localLayout.refresh(main);
+    expect(frame.hasAttribute('data-hhr-round-overview')).toBe(false);
+    expect(frame.hasAttribute('data-hhr-round-arriving')).toBe(true);
+  } finally {
+    document.documentElement.removeAttribute('data-hhr-ficha-loading');
+    window.history.replaceState(null, '', origPath);
+    localLayout?.clear();
+    window.matchMedia = realMatch;
+    globalThis.ResizeObserver = realResize;
+  }
+});

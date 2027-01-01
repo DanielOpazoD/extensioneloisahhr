@@ -188,13 +188,6 @@
       a[data-hhr-novelty-kind="indication"]:hover { background:#c2e7ee; }
       a[data-hhr-novelty-kind="evolution"] { color:#65478b; background:#eee7f8; }
       a[data-hhr-novelty-kind="evolution"]:hover { background:#dfd1f1; }
-      button[data-hhr-edit-episode] { opacity:0; display:inline-grid; place-items:center; flex:none;
-        inline-size:var(--hhr-ficha-control-small); block-size:var(--hhr-ficha-control-small); margin-block:-2px -4px;
-        border:0; border-radius:var(--hhr-ficha-radius-small, 4px); padding:2px;
-        background:transparent; color:var(--hhr-ficha-action, #285f59); cursor:pointer; }
-      tr:is(:hover,:focus-within) button[data-hhr-edit-episode], button[data-hhr-edit-episode]:focus-visible { opacity:1; }
-      button[data-hhr-edit-episode]:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:1px; }
-      @media (hover:none) { button[data-hhr-edit-episode] { opacity:1; } }
       [data-hhr-menu-icon]::before {
         content:""; flex:none; width:16px; height:16px; background:var(--hhr-ficha-accent, #31877c);
         -webkit-mask:var(--hhr-menu-icon) center / contain no-repeat;
@@ -270,7 +263,7 @@
     .hhr-worklist-documents button:hover, .hhr-worklist-documents button:focus-visible { background:var(--hhr-ficha-action-hover, #e8f2ef); }
     .hhr-worklist-documents button:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:1px; }
     .hhr-worklist-documents button:disabled { opacity:.45; cursor:default; }
-    .hhr-worklist-documents svg, [data-hhr-edit-episode] svg { width:16px; height:16px; }
+    .hhr-worklist-documents svg { width:16px; height:16px; }
     .hhr-worklist-documents [data-hhr-print-options] {
       position:fixed; inset:auto; margin:0; padding:4px; border:1px solid var(--hhr-ficha-line, #dce5e2);
       background:var(--hhr-ficha-surface, #fff); border-radius:var(--hhr-ficha-radius, 8px);

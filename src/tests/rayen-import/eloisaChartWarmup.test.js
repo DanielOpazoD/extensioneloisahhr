@@ -34,7 +34,7 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
     const calls = [];
     const nativeFetch = vi.fn((url, init) => {
       calls.push(String(url));
-      if (String(url).includes('slowCard')) return gate.promise;
+      if (String(url).includes('carePlanMedication')) return gate.promise;
       return Promise.resolve(jsonResponse({ url: String(url), seq: calls.length, method: init?.method || 'GET' }));
     });
     const opt = optimizerApi.createOptimizer({
@@ -64,8 +64,8 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
     const secondRead = await opt.fetch(fastUrl, { headers: authHeaders });
     expect(await secondRead.json()).toMatchObject({ url: fastUrl, seq: 3 });
 
-    // Caso 2: warm-up AÚN en vuelo cuando Eloísa llega -> se acopla sin duplicar request.
-    const slowUrl = `${BACK}/api/encounter/entrySummary/slowCard/555/2/20`;
+    // Caso 2: warm-up AÚN en vuelo (carePlan) cuando Eloísa llega -> se acopla sin duplicar request.
+    const slowUrl = `${BACK}/api/carePlanMedication/555?limit=14`;
     expect(opt.warm(slowUrl, { tag: '555' })).toBe(true);
     const callerPromise = opt.fetch(slowUrl, { headers: authHeaders });
     expect(calls.filter(u => u === slowUrl)).toHaveLength(1);
@@ -79,7 +79,7 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
     const gate = deferred();
     let warmSignal = null;
     const nativeFetch = vi.fn((url, init) => {
-      if (String(url).includes('alertEntry')) {
+      if (String(url).includes('carePlanMedication')) {
         warmSignal = init?.signal || null;
         return gate.promise;
       }
@@ -92,7 +92,7 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
 
     await opt.fetch(`${BACK}/api/core/setting?facilityId=10`, { headers: authHeaders });
     const readyUrl = `${BACK}/api/encounter/dischargeStatus/555`;
-    const inflightUrl = `${BACK}/api/encounter/entrySummary/alertEntry/555/2/20`;
+    const inflightUrl = `${BACK}/api/carePlanMedication/555?limit=14`;
     opt.warm(readyUrl, { tag: '555' });
     opt.warm(inflightUrl, { tag: '555' });
     await new Promise(resolve => setTimeout(resolve, 0));
@@ -109,7 +109,7 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
     expect(nativeFetch).toHaveBeenCalledTimes(callsBefore + 1);
   });
 
-  it('respeta orden clínico estricto: pre-sync antes de sync/N y entrySummary/* únicamente tras resolver sync/N', async () => {
+  it('respeta orden clínico estricto: pre-sync liviano antes de sync/N y cero entrySummary/* especulativos tras sync/N (DEC-218)', async () => {
     let pathname = '/dashboard/encounter-list';
     const authHeaders = { Authorization: 'HSP tok-1' };
     const requested = [];
@@ -147,29 +147,18 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
     expect(requested.some(u => u.includes('/entrySummary/'))).toBe(false);
     expect(requested.some(u => u.includes('/encounter/sync/'))).toBe(false);
 
-    // 2. Eloísa navega y dispara sync/555 (aún pendiente -> todavía 0 entrySummary).
+    // 2. Eloísa navega y dispara sync/555; tras resolver sync/555, NO dispara entrySummary/* especulativos.
     pathname = '/dashboard/encounter-list/555';
     const syncPromise = opt.fetch(`${BACK}/api/encounter/sync/555`, { headers: authHeaders });
-    expect(requested.some(u => u.includes('/entrySummary/'))).toBe(false);
-
-    // 3. Al resolver sync/555 con 200 OK -> dispara warm-up post-sync en paralelo.
     syncGate.resolve(jsonResponse({ synced: true }));
     await syncPromise;
     await new Promise(resolve => setTimeout(resolve, 0));
 
-    expect(requested.some(u => u.includes('/entrySummary/encounterFormEntry/555/2/VITAL_SIGNS/20'))).toBe(true);
-    expect(requested.some(u => u.includes('/facility/10/patient/getPatientMedicalProblem?encId=555'))).toBe(true);
-    expect(requested.some(u => u.includes('/encounter/lastEncounterEvent/555'))).toBe(true);
-
-    // 4. Cuando Eloísa llega a Etapa 5, VITAL_SIGNS se sirve en 0 ms desde warmBuffer sin nueva red.
-    const callsBeforeStage5 = nativeFetch.mock.calls.length;
-    const vitalsUrl = `${BACK}/api/encounter/entrySummary/encounterFormEntry/555/2/VITAL_SIGNS/20`;
-    const vitalsRes = await opt.fetch(vitalsUrl, { headers: authHeaders });
-    expect(nativeFetch).toHaveBeenCalledTimes(callsBeforeStage5);
-    expect(await vitalsRes.json()).toMatchObject({ ok: true, url: vitalsUrl });
+    expect(requested.some(u => u.includes('/entrySummary/'))).toBe(false);
+    expect(warmup.isSyncComplete('555')).toBe(true);
   });
 
-  it('auto-aprende rutas reales del perfil en la primera ficha, excluye consultas con fechas y evita dispararse en barridos de censo', async () => {
+  it('auto-aprende rutas pre-sync y pestañas secundarias, excluye consultas con fechas y evita dispararse en barridos de censo', async () => {
     let pathname = '/dashboard/encounter-list';
     const authHeaders = { Authorization: 'HSP tok-1' };
     const requested = [];
@@ -195,26 +184,27 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
     expect(requested.length).toBe(callsBeforeSweep + 1);
     expect(requested.some(u => u.includes('/dischargeStatus/999'))).toBe(false);
 
-    // Ficha 555 en enfermería: aprende rutas reales de enfermería y descarta dateTimeFrom.
+    // Ficha 555 en enfermería: aprende pre-sync e historial, pero nunca guarda entrySummary/* ni dateTimeFrom.
     pathname = '/dashboard/encounter-list-nurse/555';
     warmup.onRouteChange(pathname);
+    await opt.fetch(`${BACK}/api/encounter/555/isolationEncounter/3/getAll`, { headers: authHeaders });
     await opt.fetch(`${BACK}/api/encounter/sync/555`, { headers: authHeaders });
     await opt.fetch(`${BACK}/api/encounter/entrySummary/customNurseCard/555/3/88`, { headers: authHeaders });
     await opt.fetch(
       `${BACK}/api/encounter/entrySummary/inputOutputHydricBalanceEntry/555/3/88?dateTimeFrom=2026-12-01&dateTimeTo=2026-12-02`,
       { headers: authHeaders }
     );
-    expect(warmup.stats().postTemplates).toBeGreaterThanOrEqual(1);
+    expect(warmup.stats()).toMatchObject({ preTemplates: 1, postTemplates: 0 });
 
-    // Segunda ficha 777: materializa la plantilla aprendida de enfermería, nunca la de dateTimeFrom.
+    // Segunda ficha 777: precalienta pre-sync y nunca dispara entrySummary/* especulativos.
     requested.length = 0;
     pathname = '/dashboard/encounter-list-nurse/777';
     warmup.onRouteChange(pathname);
     await opt.fetch(`${BACK}/api/encounter/sync/777`, { headers: authHeaders });
     await new Promise(resolve => setTimeout(resolve, 0));
 
-    expect(requested).toContain(`${BACK}/api/encounter/entrySummary/customNurseCard/777/3/88`);
-    expect(requested.some(u => u.includes('inputOutputHydricBalanceEntry'))).toBe(false);
+    expect(requested).toContain(`${BACK}/api/encounter/777/isolationEncounter/3/getAll`);
+    expect(requested.some(u => u.includes('/entrySummary/'))).toBe(false);
   });
 
   it('aprende Plan de tratamiento reemplazando el limit al cambiar horas y limpia todo al cambiar de sesión', async () => {
@@ -398,16 +388,16 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
     await opt2.fetch('/api/auth/session');
     await new Promise(resolve => setTimeout(resolve, 0));
 
-    expect(warm2.stats()).toMatchObject({ hasContext: true, preTemplates: 1, postTemplates: 1, active: true });
+    expect(warm2.stats()).toMatchObject({ hasContext: true, preTemplates: 1, postTemplates: 0, active: true });
     expect(requested).toContain(`${BACK}/api/encounter/patientHeaderData/777/false`);
     expect(requested).toContain(`${BACK}/api/encounter/dischargeStatus/777`);
     expect(requested).toContain(`${BACK}/api/encounter/777/isolationEncounter/3/getAll`);
 
-    // Tras sync/777 materializa las plantillas restauradas desde sessionStorage.
+    // Tras sync/777 no dispara entrySummary/* especulativos (DEC-218).
     requested.length = 0;
     await opt2.fetch(`${BACK}/api/encounter/sync/777`, { headers: authHeaders });
     await new Promise(resolve => setTimeout(resolve, 0));
-    expect(requested).toContain(`${BACK}/api/encounter/entrySummary/alertEntry/777/2/20`);
+    expect(requested.some(u => u.includes('/entrySummary/'))).toBe(false);
 
     // Cambio de sesión / clear() borra sessionStorage y descarta plantillas ajenas.
     opt2.clear();
@@ -437,17 +427,16 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
         persistDebounceMs: 350,
       });
 
-      await opt.fetch(`${BACK}/api/encounter/sync/555`, { headers: authHeaders });
-      await opt.fetch(`${BACK}/api/encounter/entrySummary/alertEntry/555/2/20`, { headers: authHeaders });
-      await opt.fetch(`${BACK}/api/encounter/entrySummary/restEntry/555/20`, { headers: authHeaders });
-      await opt.fetch(`${BACK}/api/encounter/entrySummary/nutritionOrderEntry/555/20`, { headers: authHeaders });
+      await opt.fetch(`${BACK}/api/encounter/dischargeStatus/555`, { headers: authHeaders });
+      await opt.fetch(`${BACK}/api/carePlanMedication/555?limit=14`, { headers: authHeaders });
+      await opt.fetch(`${BACK}/api/carePlanProcedure/555?limit=14`, { headers: authHeaders });
       expect(setItem).not.toHaveBeenCalled();
 
       await vi.advanceTimersByTimeAsync(350);
       expect(setItem).toHaveBeenCalledTimes(1);
 
       // Nueva plantilla pendiente se cancela si cambia/cierra la sesión antes del vencimiento.
-      await opt.fetch(`${BACK}/api/encounter/entrySummary/diagnosisEntry/555/2/2/20`, { headers: authHeaders });
+      await opt.fetch(`${BACK}/api/encounter/RolesHistoryEntry/555/7`, { headers: authHeaders });
       opt.clear();
       await vi.advanceTimersByTimeAsync(400);
       expect(setItem).toHaveBeenCalledTimes(1);
@@ -515,16 +504,19 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
     warm.stop();
   });
 
-  it('siembra lecturas compartidas de Resumen en Gestión de cuidados sin pedir observationEntry médico (DEC-084)', () => {
-    const nurseSeed = warmupApi.buildPostSyncSeed('888', { facId: '10', hcpId: '20', roleId: '3', tid: '1' }, true);
-    expect(nurseSeed).toContain(`${BACK}/api/encounter/entrySummary/encounterFormEntry/888/3/VITAL_SIGNS/20`);
-    expect(nurseSeed).toContain(`${BACK}/api/encounter/entrySummary/alertEntry/888/3/20`);
-    expect(nurseSeed).toContain(`${BACK}/api/encounter/entrySummary/medicationRequestEntry/888/3/20`);
-    expect(nurseSeed).toContain(`${BACK}/api/encounter/entrySummary/shiftChangeObservationEntry/888/20`);
-    expect(nurseSeed.some(u => u.includes('/observationEntry/'))).toBe(false);
-
-    const medSeed = warmupApi.buildPostSyncSeed('888', { facId: '10', hcpId: '20', roleId: '2', tid: '1' }, false);
-    expect(medSeed).toContain(`${BACK}/api/encounter/entrySummary/observationEntry/888/2/20`);
+  it('retira el sembrado especulativo de entrySummary/* y mantiene warmPostSync inerte (DEC-084, DEC-218)', () => {
+    expect(warmupApi.buildPostSyncSeed).toBeUndefined();
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch: vi.fn(() => Promise.resolve(jsonResponse({ ok: true }))),
+      getLocation: () => ({ origin: FRONT, pathname: '/dashboard/encounter-list-nurse/888' }),
+    });
+    const warmup = warmupApi.createWarmup({
+      optimizer: opt,
+      eloisaMap,
+      getLocation: () => ({ origin: FRONT, pathname: '/dashboard/encounter-list-nurse/888' }),
+    });
+    expect(warmup.warmPostSync('888')).toBe(0);
+    warmup.stop();
   });
 
   it('enruta cambios de ficha por el router SPA de Next.js con respaldo seguro y aprende Antecedentes y Ejecución de cuidados (DEC-096)', async () => {
@@ -712,7 +704,7 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
       const nativeFetch = vi.fn((url, init) => {
         const s = String(url);
         if (init?.signal) init.signal.addEventListener('abort', () => aborted.push(s));
-        if (s.includes('/alertEntry/100/')) {
+        if (s.includes('/dischargeStatus/100')) {
           return new Promise(resolve => { pendingResolvers.set(s, () => resolve(jsonResponse({ ok: true }))); });
         }
         return Promise.resolve(jsonResponse({ ok: true }));
@@ -729,27 +721,25 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
         now: () => Date.now(),
       });
 
-      // 1. Ficha activa A (100) lanza post-sync con alerta lenta en vuelo.
+      // 1. Ficha activa A (100) tiene un pre-sync activo en vuelo.
       await opt.fetch(`${BACK}/api/encounter/list/filter?facilityId=10&healthCarePractitionerId=20&healthCarePractitionerRoleId=2&healthCarePractitionerTid=3`, { headers: authHeaders });
-      await opt.fetch(`${BACK}/api/encounter/sync/100`, { headers: authHeaders });
-      const alertUrl = `${BACK}/api/encounter/entrySummary/alertEntry/100/2/20`;
-      expect(pendingResolvers.has(alertUrl)).toBe(true);
+      warmup.warmPreSync('100', { includeHeader: true });
+      const dischargeUrl = `${BACK}/api/encounter/dischargeStatus/100`;
+      expect(pendingResolvers.has(dischargeUrl)).toBe(true);
 
       // Hover sobre paciente B (200) NO debe abortar la lectura activa de A (100).
       warmup.warmPreSync('200', { includeHeader: true, speculative: true });
-      expect(aborted).not.toContain(alertUrl);
-      pendingResolvers.get(alertUrl)();
+      expect(aborted).not.toContain(dischargeUrl);
+      pendingResolvers.get(dischargeUrl)();
       await Promise.resolve();
 
-      // 2. Separación médico/enfermería: plantilla médica aprendida no desplaza semillas de enfermería (DEC-084).
-      await opt.fetch(`${BACK}/api/encounter/entrySummary/observationEntry/100/2/20`, { headers: authHeaders });
+      // 2. Al abrir ficha de enfermería 300 tras sync/300, no dispara entrySummary/* especulativos (DEC-218).
       pathname = '/dashboard/encounter-list-nurse/300';
       warmup.onRouteChange(pathname);
       nativeFetch.mockClear();
       await opt.fetch(`${BACK}/api/encounter/sync/300`, { headers: authHeaders });
       const nurseUrls = nativeFetch.mock.calls.map(([u]) => String(u));
-      expect(nurseUrls.some(u => u.includes('/observationEntry/'))).toBe(false);
-      expect(nurseUrls.some(u => u.includes('/VITAL_SIGNS/'))).toBe(true);
+      expect(nurseUrls.some(u => u.includes('/entrySummary/'))).toBe(false);
 
       // 3. Listado médico retiene solo el último filtro activo y no recalienta al permanecer en la misma lista.
       pathname = '/dashboard/encounter-list';
@@ -870,7 +860,7 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
     warmup.stop();
   });
 
-  it('prioriza en warmPostSync las secciones críticas del Resumen y órdenes antes que tarjetas secundarias (DEC-203)', async () => {
+  it('omite warmPostSync especulativo tras sync dejando a React sus lecturas autoritativas del Resumen (DEC-203, DEC-218)', async () => {
     let pathname = '/dashboard/encounter-list/555';
     const authHeaders = { Authorization: 'HSP tok-dec203-prio', Accept: 'application/json' };
     const requested = [];
@@ -888,32 +878,15 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
       getLocation: () => ({ origin: FRONT, pathname }),
     });
 
-    // Aprende primero secciones secundarias y al final las críticas (peor orden posible).
     await opt.fetch(`${BACK}/api/encounter/sync/555`, { headers: authHeaders });
-    for (const ep of [
-      'ramEntry/555/2/20',
-      'adverseEventEntry/555/2/20',
-      'referralRequestEntry/555/2/20',
-      'restEntry/555/20',
-      'freeIndicationEntry/555/2/20',
-      'medicationRequestEntry/555/2/20',
-      'observationEntry/555/2/20',
-      'encounterFormEntry/555/2/VITAL_SIGNS/20',
-    ]) {
-      await opt.fetch(`${BACK}/api/encounter/entrySummary/${ep}`, { headers: authHeaders });
-    }
+    await opt.fetch(`${BACK}/api/encounter/entrySummary/medicationRequestEntry/555/false/2/20`, { headers: authHeaders });
+    expect(warmup.stats().postTemplates).toBe(0);
 
-    // En la siguiente ficha 777, warmPostSync debe disparar Evolución/Signos -> Fármacos/Indicaciones libres -> Reposo -> secundarias.
     requested.length = 0;
     pathname = '/dashboard/encounter-list/777';
     warmup.onRouteChange(pathname);
     await opt.fetch(`${BACK}/api/encounter/sync/777`, { headers: authHeaders });
-    const summaryOrder = requested.filter(u => u.includes('/entrySummary/')).map(u => u.split('/entrySummary/')[1].split('/')[0]);
-    expect(summaryOrder.indexOf('observationEntry')).toBeLessThan(summaryOrder.indexOf('medicationRequestEntry'));
-    expect(summaryOrder.indexOf('encounterFormEntry')).toBeLessThan(summaryOrder.indexOf('freeIndicationEntry'));
-    expect(summaryOrder.indexOf('medicationRequestEntry')).toBeLessThan(summaryOrder.indexOf('restEntry'));
-    expect(summaryOrder.indexOf('freeIndicationEntry')).toBeLessThan(summaryOrder.indexOf('ramEntry'));
-    expect(summaryOrder.indexOf('restEntry')).toBeLessThan(summaryOrder.indexOf('adverseEventEntry'));
+    expect(requested.some(u => u.includes('/entrySummary/'))).toBe(false);
     warmup.stop();
   });
 });

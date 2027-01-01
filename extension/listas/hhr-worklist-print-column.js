@@ -311,22 +311,17 @@
         children: [jsx('span', { className: 'hhr-patient-sex-icon', children: children[0] }, 'sex'), ...restRow],
       }, node.key ?? undefined) : children === text ? node : withChildren(jsx, node, children);
       if (!nursing || !node.props.href) return current;
-      const edit = editId && node.props.component !== 'div';
       const novelty = noveltyTitle && /^\/dashboard\/encounter-list-nurse\/([1-9]\d*)\/?$/.exec(node.props.href);
-      if (!edit && !novelty) return current;
-      const canOpenHistory = novelty && edit && novelty[1] === editId;
+      if (!novelty) return current;
+      const canOpenHistory = Boolean(editId && node.props.component !== 'div' && novelty[1] === editId);
       const marker = {
         linkType: node.props.component, title: noveltyTitle,
         href: canOpenHistory ? node.props.href + '#hhr-ultima-publicacion' : undefined,
       };
       return jsx('span', { className: 'hhr-patient-name-line', children: [current,
-        novelty && (canOpenHistory && publication && NoveltyLink
+        canOpenHistory && publication && NoveltyLink
           ? jsx(NoveltyLink, { ...marker, episode: editId, ...publication }, 'novelty')
-          : renderNovelty(jsx, marker)),
-        edit && jsx('button', { type: 'button', 'data-hhr-edit-episode': editId, title: 'Modificar paciente en Gestión de Camas',
-          'aria-label': 'Modificar paciente en Gestión de Camas', children: jsx('svg', { viewBox: '0 0 24 24',
-            width: 15, height: 15, fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, 'aria-hidden': true,
-            children: jsx('path', { d: 'M4 20l4-1 12-12-3-3L5 16z M14 7l3 3' }) }) }, 'edit'),
+          : renderNovelty(jsx, marker),
       ] }, node.key ?? 'name');
     }
     const children = present(cell.props.children);
