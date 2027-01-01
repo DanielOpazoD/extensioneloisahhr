@@ -465,7 +465,7 @@
   const token = String(Date.now()) + '-' + Math.random().toString(36).slice(2, 8);
   const hadRuntimeId = Boolean(globalThis.chrome?.runtime?.id);
   document.documentElement.dataset[OWNER] = token;
-  let disposed = false, stopBodyWatch = null, stopThemeWatch = null, stopModWatch = null, rafId = 0;
+  let disposed = false, stopBodyWatch = null, stopFormWatch = null, stopThemeWatch = null, stopModWatch = null, rafId = 0;
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const sig = (capture = false) => (controller ? { capture, signal: controller.signal } : capture);
   const owned = () => !disposed && document.documentElement.dataset[OWNER] === token &&
@@ -474,12 +474,10 @@
     if (disposed) return;
     disposed = true;
     controller?.abort();
-    stopBodyWatch?.();
-    stopBodyWatch = null;
-    stopThemeWatch?.();
-    stopThemeWatch = null;
-    stopModWatch?.();
-    stopModWatch = null;
+    stopBodyWatch?.(); stopBodyWatch = null;
+    stopFormWatch?.(); stopFormWatch = null;
+    stopThemeWatch?.(); stopThemeWatch = null;
+    stopModWatch?.(); stopModWatch = null;
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     frames = 0;
     for (const state of open.values()) if (state.timer) { clearTimeout(state.timer); state.timer = 0; }
@@ -497,7 +495,7 @@
     if (!document.querySelector('.MuiModal-root, .MuiDialog-paper')) { frames = 0; return; }
     rafId = requestAnimationFrame(tick);
   };
-  const soon = () => { if (frames || !owned()) return; frames = 20; rafId = requestAnimationFrame(tick); };
+  const soon = () => { if (frames || !owned()) return; frames = 3; rafId = requestAnimationFrame(tick); };
   const onBodyChildren = records => {
     if (!owned()) { dispose(); return; }
     if (Array.isArray(records)) {
@@ -601,18 +599,18 @@
     if (!owned()) { dispose(); return; }
     if (!viewOn()) return;
     const target = event.target;
-    if (viewOn() && target?.dataset?.hhrDraftApplying !== '1' && isDischargeField(target)) {
+    const discPanel = target?.dataset?.hhrDraftApplying !== '1' ? target?.closest?.(DISCHARGE_PANEL) : null;
+    if (discPanel && isDischargeField(target, discPanel)) {
       const encId = encIdOf();
-      const panel = dischargePanel();
-      if (encId && panel) {
+      if (encId) {
         const state = ensureDischargeState(encId);
         if (!state.applying) {
-          const entry = dischargeEntries(panel).find(item => item.field === target);
+          const entry = dischargeEntries(discPanel).find(item => item.field === target);
           if (entry) {
             state.dirty.set(entry.key, { step: entry.step, label: entry.label, text: target.value });
-            if (state.offered?.fields) {
+            if (state.offered?.fields && Object.hasOwn(state.offered.fields, entry.key)) {
               delete state.offered.fields[entry.key];
-              renderDischargeOffer(panel, encId, state.offered);
+              renderDischargeOffer(discPanel, encId, state.offered);
             }
             clearTimeout(state.timer);
             state.timer = setTimeout(flushDischarge, DISCHARGE_KEEP_MS);
@@ -752,8 +750,8 @@
     submit(paper);
   }, sig(true));
   const pauseForOff = () => {
-    stopBodyWatch?.();
-    stopBodyWatch = null;
+    stopBodyWatch?.(); stopBodyWatch = null;
+    stopFormWatch?.(); stopFormWatch = null;
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     frames = 0;
     for (const state of open.values()) if (state.timer) { clearTimeout(state.timer); state.timer = 0; }
@@ -774,6 +772,7 @@
       return;
     }
     if (!stopBodyWatch) stopBodyWatch = globalThis.HhrDomObserverHub.watchBodyChildren(onBodyChildren);
+    if (!stopFormWatch) stopFormWatch = globalThis.HhrFichaDialogs?.observeForms?.(() => { if (owned() && viewOn()) scan(); }) || null;
     scan();
   };
   function start() {
@@ -782,6 +781,7 @@
     stopModWatch = globalThis.HhrDomObserverHub?.watchRootAttribute?.('data-hhr-mod-evolution', syncThemeWatch) || null;
     if (viewOn()) {
       stopBodyWatch = globalThis.HhrDomObserverHub.watchBodyChildren(onBodyChildren);
+      stopFormWatch = globalThis.HhrFichaDialogs?.observeForms?.(() => { if (owned() && viewOn()) scan(); }) || null;
       scan();
     }
   }

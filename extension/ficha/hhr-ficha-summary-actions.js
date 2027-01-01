@@ -249,16 +249,18 @@
       return style.visibility === 'visible' && Number(style.opacity) > 0;
     }
 
+    let lastDockSig = '';
     function paint() {
       const root = document.documentElement;
       const covered = root.hasAttribute('data-hhr-summary-actions-cover');
+      const liveTrigger = Boolean(trigger?.isConnected);
+      const expanded = liveTrigger && trigger.getAttribute('aria-expanded') === 'true';
       marks.begin();
-      if (trigger?.isConnected) {
+      if (liveTrigger) {
         marks.set(menu.parentElement, 'data-hhr-summary-pencil', '');
         if (compact && marks.original(trigger, 'aria-label') === 'summary button form') {
           marks.set(trigger, 'aria-label', 'Acciones del resumen');
         }
-        const expanded = trigger.getAttribute('aria-expanded') === 'true';
         marks.set(menu, 'data-hhr-summary-actions', expanded ? 'open' : 'closed');
         // The bar reserves its place until the native shade finishes fading out.
         if ((expanded && trigger.getClientRects().length) || paintedShade()) {
@@ -268,8 +270,13 @@
       if (card) marks.set(card, 'data-hhr-new-evolution', '');
       marks.end();
       syncNewEvolutionLabel();
-      globalThis.HhrFichaWindows?.relayoutDock?.();
-      if (covered && !root.hasAttribute('data-hhr-summary-actions-cover')) placeNewEvolution(tabsBottom);
+      const nextCovered = root.hasAttribute('data-hhr-summary-actions-cover');
+      const dockSig = `${liveTrigger ? 1 : 0}:${expanded ? 1 : 0}:${nextCovered ? 1 : 0}`;
+      if (dockSig !== lastDockSig) {
+        lastDockSig = dockSig;
+        globalThis.HhrFichaWindows?.relayoutDock?.();
+      }
+      if (covered && !nextCovered) placeNewEvolution(tabsBottom);
     }
 
     // Some controlled SpeedDials only return focus on Escape. Let Eloísa handle the

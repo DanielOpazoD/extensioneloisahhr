@@ -76,17 +76,27 @@
       document.getElementById(OPERATIONS_BAR_ID)?.__hhrUi?.setActive(moduleKey);
     const clearActiveOperationsModule = () => setActiveOperationsModule('');
 
+    const setCenterStylesDisabled = disabled => {
+      for (const id of ['hhr-prescription-print-styles', 'hhr-center-workspace-styles']) {
+        const el = document.getElementById(id);
+        if (el) el.disabled = disabled;
+      }
+    };
     const closeModal = (force = false) => {
       const modal = document.getElementById(MODAL_ID);
       if (!modal) return true;
       if (!force && typeof modal.__hhrDismiss === 'function') return modal.__hhrDismiss();
       if (typeof modal.__hhrConnectionDispose === 'function') modal.__hhrConnectionDispose();
       modal.remove();
+      setCenterStylesDisabled(true);
       clearActiveOperationsModule();
       return true;
     };
 
-    const ensureCenterStylesSync = () => globalThis.HhrCenterStyles?.ensureCenterStyles(document, ui);
+    const ensureCenterStylesSync = () => {
+      setCenterStylesDisabled(false);
+      return globalThis.HhrCenterStyles?.ensureCenterStyles(document, ui);
+    };
     const ensureCenterStylesReady = () => {
       if (globalThis.HhrCenterStyles) {
         ensureCenterStylesSync();
@@ -538,7 +548,7 @@
         if (hasAccountTrigger() && !opsHeaderLive) {
           if (barPosFrame) { cancelAnimationFrame(barPosFrame); barPosFrame = 0; }
           flushOperationsBarPosition();
-        } else if (!barPosFrame && (!opsBar || globalThis.HhrEloisaMap.isWorklist(pathname) ||
+        } else if (!barPosFrame && (!opsBar ||
             opsBar.hasAttribute('data-hhr-ops-awaiting-layout') ||
             opsBar.dataset.hhrOpsSlot !== 'appbar' || !opsHeaderLive)) {
           barPosFrame = requestAnimationFrame(flushOperationsBarPosition);

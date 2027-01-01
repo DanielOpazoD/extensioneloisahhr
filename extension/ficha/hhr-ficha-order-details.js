@@ -151,10 +151,16 @@
       }
       for (const {scope, cell, attempt} of toVerify) {
         next.set(scope, attempt);
+        const wasSuppressed = attempt.suppressed === true;
         attempt.suppressed = false;
         // React may replace the text wrapper or commit the new text on a later refresh.
         const result = currentIn(scope, cell);
         if (!result?.expanded || !result.text.startsWith(attempt.prefix)) continue;
+        if (wasSuppressed && attempt.openText === result.text) {
+          marks.set(result.button, 'order-disclosure');
+          attempt.suppressed = true;
+          continue;
+        }
         attempt.openText = result.text;
         if (result.text === trimDots(result.text) && (result.text.length > attempt.prefix.length || attempt.wasClipped) &&
             !clipped(result.group, cell)) {

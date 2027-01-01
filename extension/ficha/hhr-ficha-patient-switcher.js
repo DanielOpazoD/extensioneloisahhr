@@ -172,7 +172,10 @@
       const stops = [];
       const scope = document.body || document.documentElement;
       const hub = globalThis.HhrDomObserverHub;
-      if (scope && hub?.watchElement) {
+      if (scope && hub?.watchTree) {
+        stops.push(hub.watchTree(trySelect, { childList: true, coalesce: 'raf', ignoreNoise: true }));
+        if (hub.watchRootAttribute) stops.push(hub.watchRootAttribute('data-hhr-ficha-loading', trySelect));
+      } else if (scope && hub?.watchElement) {
         stops.push(hub.watchElement(scope, trySelect, { childList: true, subtree: true, coalesce: 'microtask' }));
         if (hub.watchRootAttribute) stops.push(hub.watchRootAttribute('data-hhr-ficha-loading', trySelect));
       } else if (scope && typeof MutationObserver === 'function') {

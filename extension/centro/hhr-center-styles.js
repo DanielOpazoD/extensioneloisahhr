@@ -584,7 +584,8 @@
   const labRequestCss = () => (root.HhrLabRequestStyles ? root.HhrLabRequestStyles.css : '');
 
   const ensureCenterStyles = (document, ui) => {
-    if (document.getElementById(CENTER_STYLE_ID)) return;
+    const existing = document.getElementById(CENTER_STYLE_ID);
+    if (existing) { existing.disabled = false; return; }
     if (!ui || typeof ui.tokenRule !== 'function') {
       throw new Error('No se pudieron cargar los estilos del Centro HHR.');
     }

@@ -74,22 +74,43 @@
     document.execCommand?.('insertText', false, filled.text);
   }
 
-  // Where the caret of a textarea is drawn: a hidden copy of the field, written up to the caret.
-  function caretPoint(el, index) {
-    const box = el.getBoundingClientRect();
-    if (!(el instanceof HTMLTextAreaElement)) return { x: box.left, y: box.bottom };
-    const style = getComputedStyle(el), mirror = document.createElement('div');
-    for (const name of ['boxSizing', 'width', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderTopWidth',
-      'borderLeftWidth', 'fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'wordSpacing', 'tabSize']) mirror.style[name] = style[name];
-    Object.assign(mirror.style, { position: 'fixed', visibility: 'hidden', whiteSpace: 'pre-wrap', overflowWrap: 'break-word', left: '0', top: '0' });
-    mirror.textContent = el.value.slice(0, index);
-    const mark = document.createElement('span');
-    mark.textContent = '​';
-    mirror.append(mark);
-    document.body.append(mirror);
-    const top = mark.offsetTop, left = mark.offsetLeft, line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.4;
-    mirror.remove();
-    return { x: Math.min(box.right - 24, box.left + left - el.scrollLeft), y: Math.min(box.bottom, box.top + top - el.scrollTop + line + 4) };
+  const MIRROR_PROPS = [
+    'boxSizing', 'width', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderTopWidth',
+    'borderLeftWidth', 'fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'wordSpacing', 'tabSize',
+  ];
+  // Where the caret of a textarea is drawn: a single reused mirror inside the picker's Shadow DOM
+  // so typing '/' never mutates document.body or wakes watchBodyChildren observers (DEC-220).
+  function createCaretMeasurer(shadow, documentRef) {
+    let mirror = null, mark = null, lastKey = '', lastPoint = null;
+    return (el, index) => {
+      const box = el.getBoundingClientRect();
+      if (!(el instanceof HTMLTextAreaElement)) return { x: box.left, y: box.bottom };
+      const key = `${index}:${el.scrollTop}:${el.scrollLeft}:${box.left}:${box.top}:${box.width}:${el.value.length}`;
+      if (lastPoint && lastKey === key && lastPoint.el === el) return lastPoint.pt;
+      const style = getComputedStyle(el);
+      if (!mirror) {
+        mirror = documentRef.createElement('div');
+        Object.assign(mirror.style, {
+          position: 'fixed', visibility: 'hidden', pointerEvents: 'none',
+          whiteSpace: 'pre-wrap', overflowWrap: 'break-word', left: '0', top: '0',
+        });
+        mark = documentRef.createElement('span');
+        mark.textContent = '\u200b';
+        shadow.append(mirror);
+      }
+      for (const name of MIRROR_PROPS) mirror.style[name] = style[name];
+      mirror.textContent = el.value.slice(0, index);
+      mirror.append(mark);
+      const top = mark.offsetTop, left = mark.offsetLeft, line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.4;
+      mirror.textContent = '';
+      const pt = {
+        x: Math.min(box.right - 24, box.left + left - el.scrollLeft),
+        y: Math.min(box.bottom, box.top + top - el.scrollTop + line + 4),
+      };
+      lastKey = key;
+      lastPoint = { el, pt };
+      return pt;
+    };
   }
 
   function create({ documentRef = document } = {}) {
@@ -114,6 +135,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h7l4 4v12H7z M14 4v4h4 M10 12h5 M10 16h3"/></svg></button>`;
     const panel = shadow.querySelector('.panel'), list = shadow.querySelector('ul'), chip = shadow.querySelector('.chip');
     const head = shadow.querySelector('.status'), moreMenu = shadow.querySelector('.more-menu');
+    const caretPoint = createCaretMeasurer(shadow, documentRef);
     let chipField = null;
 
     // Inside Eloísa's open dialog when there is one: her focus guard counts us as part of it.
