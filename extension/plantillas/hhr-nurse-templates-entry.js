@@ -5,9 +5,16 @@
  */
 (() => {
   'use strict';
+  globalThis.HhrNurseTemplatesEntry?.dispose?.();
   const TEXT_INPUT = 'input:not([type]), input[type="text"]';
+  const isBlockedForElement = el => {
+    const path = globalThis.location?.pathname || '';
+    if (/^\/auth(?:\/|$)/i.test(path)) return true;
+    const isWorklist = Boolean(globalThis.HhrEloisaMap?.isWorklist?.(path));
+    return isWorklist && !(el instanceof HTMLTextAreaElement && el.closest?.('dialog,[role="dialog"],.MuiDialog-paper'));
+  };
   const isWritable = el => {
-    if (!el || el.closest?.('[data-hhr-templates-ui]') || el.disabled || el.readOnly) return false;
+    if (!el || isBlockedForElement(el) || el.closest?.('[data-hhr-templates-ui]') || el.disabled || el.readOnly) return false;
     if (el instanceof HTMLTextAreaElement) return true;
     if (el instanceof HTMLInputElement) {
       return el.matches(TEXT_INPUT) && el.getAttribute('role') !== 'combobox' && !el.closest('[role="search"]');

@@ -390,7 +390,7 @@
 
       // A folded detail has no visible tiles or signs underneath. Keep the column sizing below.
       if (ordered.length && !folded) {
-        const fresh = tilesMutated || compact || !frameBox;
+        const fresh = tilesMutated || !frameBox;
         const fBox = fresh ? frame.getBoundingClientRect() : frameBox;
         const signsRect = hasSigns ? (fresh ? signs.getBoundingClientRect() : signsBox) : null;
         const trigger = compact ? overview.getBoundingClientRect() : null;
@@ -578,11 +578,15 @@
       }
       pack();
     }
+    let cachedScrollHeld = null, cachedScrollPort = null;
     function tableScrollPort() {
+      if (cachedScrollHeld === held && (!cachedScrollPort || cachedScrollPort.isConnected)) return cachedScrollPort;
+      cachedScrollHeld = held;
+      cachedScrollPort = null;
       for (let parent = held.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
-        if (/^(auto|scroll|hidden)$/.test(getComputedStyle(parent).overflowY)) return parent;
+        if (/^(auto|scroll|hidden)$/.test(getComputedStyle(parent).overflowY)) { cachedScrollPort = parent; break; }
       }
-      return null;
+      return cachedScrollPort;
     }
     function measureTableHeads(edge) {
       if (!tableSections.length || !held?.isConnected || !desktop?.matches) return null;

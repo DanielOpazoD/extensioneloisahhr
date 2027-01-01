@@ -658,11 +658,17 @@
       cancelAnimationFrame(frame);
       if (!veiledArriving) update();
     };
+    const onScroll = event => {
+      const target = event.target;
+      if (target && target !== document && target !== window &&
+          target.nodeType === 1 && !target.contains(primary) && !primary?.contains(target)) return;
+      schedule();
+    };
     const revealFocus = event => round.revealTableControl(event.target);
     const events = new AbortController();
     const { signal } = events;
     window.addEventListener('focusin', revealFocus, { signal });
-    window.addEventListener('scroll', schedule, { capture:true, passive:true, signal });
+    window.addEventListener('scroll', onScroll, { capture:true, passive:true, signal });
     window.addEventListener('resize', schedule, { signal });
     return Object.freeze({ refresh, refreshTimes: surfaces.refreshTimes, dispose: onTakeover => {
       disposed = true; cancelAnimationFrame(frame); transitions?.dispose();

@@ -55,4 +55,24 @@ describe('plantillas de enfermería: «/» en los campos de Eloísa', () => {
     expect((await broken({ action: 'list' }, {})).error).toBe('No se pudieron leer tus plantillas. Inténtalo de nuevo.');
     delete globalThis.chrome;
   });
+
+  it('mide la posición del caret de «/» dentro de su Shadow DOM sin mutar document.body (DEC-220)', () => {
+    const el = field('Control /');
+    const instance = picker.create();
+    const beforeChildren = document.body.childElementCount;
+    const bodyMutations = [];
+    const obs = new MutationObserver(recs => bodyMutations.push(...recs));
+    obs.observe(document.body, { childList: true });
+    try {
+      instance.open(el, picker.trigger(el), false);
+      el.value = 'Control /ing';
+      el.setSelectionRange(12, 12);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(document.body.childElementCount).toBe(beforeChildren);
+      expect(bodyMutations).toHaveLength(0);
+    } finally {
+      obs.disconnect();
+      instance.dispose();
+    }
+  });
 });

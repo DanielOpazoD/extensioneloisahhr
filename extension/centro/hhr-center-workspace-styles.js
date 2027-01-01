@@ -476,6 +476,7 @@
     const id = 'hhr-center-workspace-styles';
     let style = document.getElementById(id);
     if (!style) { style = document.createElement('style'); style.id = id; document.head.append(style); }
+    style.disabled = false;
     if (style.textContent !== css) style.textContent = css;
   };
   globalThis.HhrCenterWorkspaceStyles = Object.freeze({ css, ensure });

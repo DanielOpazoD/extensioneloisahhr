@@ -75,7 +75,7 @@
     root.addEventListener('focusout', hide, { signal });
     root.addEventListener('click', hide, { capture:true, signal });
     root.addEventListener('keydown', event => { if (event.key === 'Escape') hide(); }, { signal });
-    window.addEventListener('scroll', hide, { capture:true, signal });
+    window.addEventListener('scroll', hide, { capture:true, passive:true, signal });
     window.addEventListener('resize', hide, { signal });
     return () => {
       hide();

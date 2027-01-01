@@ -40,12 +40,23 @@
       });
       return;
     }
+    if (sub.coalesce === 'microtask') {
+      if (sub.microQueued) return;
+      sub.microQueued = true;
+      queueMicrotask(() => {
+        sub.microQueued = false;
+        if (!sub.active) return;
+        invoke(sub);
+      });
+      return;
+    }
     invoke(sub, records);
   };
 
   const stopSub = (set, sub, sync) => {
     if (!sub.active) return;
     sub.active = false;
+    sub.microQueued = false;
     if (sub.frameId !== null) {
       cancelFrame(sub.frameId);
       sub.frameId = null;
@@ -97,8 +108,8 @@
       if (!sub.active) continue;
       const source = sub.ignoreNoise ? withoutNoise() : records;
       if (!source.length) continue;
-      if (sub.coalesce === 'raf') {
-        if (sub.frameId !== null) continue;
+      if (sub.coalesce === 'raf' || sub.coalesce === 'microtask') {
+        if ((sub.coalesce === 'raf' && sub.frameId !== null) || (sub.coalesce === 'microtask' && sub.microQueued)) continue;
         if (source.some(record => matches(sub, record))) deliver(sub);
         continue;
       }

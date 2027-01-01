@@ -453,8 +453,6 @@
   const cardOf = el => el?.matches('.MuiCard-root') ? el : el?.querySelector('.MuiCard-root');
   const breakpoints = { xs: 0, sm: 600, md: 900, lg: 1200, xl: 1536 };
   function gridSpan(peer) {
-    const fraction = getComputedStyle(peer).flexBasis;
-    if (/^\d+(?:\.\d+)?%$/.test(fraction)) return Math.max(1, Math.min(12, Math.round(parseFloat(fraction) * 12 / 100)));
     let min = -1, span = 12;
     for (const name of peer.classList) {
       const match = /^MuiGrid-grid-(xs|sm|md|lg|xl)-([1-9]|1[0-2])$/.exec(name);
@@ -462,6 +460,9 @@
       const width = breakpoints[match[1]];
       if (width > min && width <= innerWidth) { min = width; span = Number(match[2]); }
     }
+    if (min >= 0) return span;
+    const fraction = getComputedStyle(peer).flexBasis;
+    if (/^\d+(?:\.\d+)?%$/.test(fraction)) return Math.max(1, Math.min(12, Math.round(parseFloat(fraction) * 12 / 100)));
     return span;
   }
   // Pure geometry. The native sections stay in DOM order, even when the panel opens upwards.

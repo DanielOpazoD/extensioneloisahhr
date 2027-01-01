@@ -13,7 +13,7 @@
     '/dashboard/encounter-list-nurse': /^(?:Pacientes hospitalizados|Resultados de b[uú]squeda (?:ingresos|con novedad|sin novedad|alta))\s*\((\d+)\)$/i,
   };
   const overlay = 'dialog,[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],.MuiDrawer-root,.MuiPopover-root';
-  const worklistIgnored = overlay + ',.hhr-novelty-preview';
+  const worklistIgnored = overlay + ',.hhr-novelty-preview,[data-hhr-patient-novelty]';
   const selfWorklistAttr = new RegExp(
     '^(?:data-hhr-(?:(?:novelty|worklist|doctor|filter)-[a-z0-9-]+|' +
     'handoff-confirmed|returned-row|patient-cell|discharge-chip|new-patient-chip|' +
@@ -332,13 +332,19 @@
     const tooltip = document.createElement('div');
     tooltip.id = 'hhr-worklist-novelty-tooltip';
     tooltip.setAttribute('role', 'tooltip');
-    let anchor, stopChanges = null;
+    let anchor, stopChanges = null, posFrame = 0;
+    const cancelPosFrame = () => { if (posFrame) { cancelAnimationFrame(posFrame); posFrame = 0; } };
+    const schedulePosition = () => {
+      if (!anchor || posFrame) return;
+      posFrame = requestAnimationFrame(() => { posFrame = 0; position(); });
+    };
     const hide = () => {
+      cancelPosFrame();
       stopChanges?.();
       stopChanges = null;
       if (!anchor) return;
-      window.removeEventListener('scroll', position, true);
-      window.removeEventListener('resize', position);
+      window.removeEventListener('scroll', schedulePosition, true);
+      window.removeEventListener('resize', schedulePosition);
       const ids = (anchor.getAttribute('aria-describedby') || '').split(/\s+/).filter(id => id && id !== tooltip.id);
       if (ids.length) anchor.setAttribute('aria-describedby', ids.join(' '));
       else anchor.removeAttribute('aria-describedby');
@@ -373,8 +379,8 @@
             o.observe(anchor, obsOpts);
             return () => o.disconnect();
           })();
-      window.addEventListener('scroll', position, { capture:true, passive:true });
-      window.addEventListener('resize', position);
+      window.addEventListener('scroll', schedulePosition, { capture:true, passive:true });
+      window.addEventListener('resize', schedulePosition);
       anchor.setAttribute('aria-describedby', [anchor.getAttribute('aria-describedby'), tooltip.id].filter(Boolean).join(' '));
       document.body.append(tooltip);
       position();

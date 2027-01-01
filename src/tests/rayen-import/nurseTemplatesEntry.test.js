@@ -78,3 +78,35 @@ it('sin TDZ en open() al arrancar en OFF y activar ON sin recargar (DEC-191)', a
   expect(dispose).toHaveBeenCalledTimes(1);
   globalThis.HhrNurseTemplatesEntry.dispose();
 });
+
+it('no inyecta el paquete templates al enfocar campos fuera de una ficha clínica (login o listas, DEC-220)', async () => {
+  const send = vi.fn(async () => ({ ok: true }));
+  vi.stubGlobal('chrome', { runtime: { id: 'ext-1', sendMessage: send } });
+  vi.stubGlobal('HhrEloisaMap', { isWorklist: path => /^\/dashboard\/encounter-list(?:-nurse)?\/?$/.test(path) });
+  window.history.replaceState(null, '', '/dashboard/encounter-list');
+  const search = document.createElement('input');
+  search.type = 'text';
+  document.body.append(search);
+  await import('../../../extension/plantillas/hhr-nurse-templates-entry.js');
+
+  search.focus();
+  search.dispatchEvent(new Event('input', { bubbles: true }));
+  await Promise.resolve();
+  expect(send).not.toHaveBeenCalled();
+
+  window.history.replaceState(null, '', '/auth/login');
+  const loginNote = document.createElement('textarea');
+  document.body.append(loginNote);
+  loginNote.focus();
+  await Promise.resolve();
+  expect(send).not.toHaveBeenCalled();
+
+  window.history.replaceState(null, '', '/dashboard/encounter-list/12345');
+  const note = document.createElement('textarea');
+  document.body.append(note);
+  note.focus();
+  await Promise.resolve();
+  expect(send).toHaveBeenCalledTimes(1);
+  globalThis.HhrNurseTemplatesEntry.dispose();
+  window.history.replaceState(null, '', '/');
+});

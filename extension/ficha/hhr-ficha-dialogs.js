@@ -585,7 +585,6 @@
     }
     if (theme === 'compact') globalThis.HhrFichaPrescriptionDialog?.syncAll?.(papers);
     else globalThis.HhrFichaPrescriptionDialog?.clearAll?.();
-    globalThis.HhrFichaWindows?.relayoutDock?.();
     hadDialogPapers = papers.length > 0;
   }
   let pending = false;

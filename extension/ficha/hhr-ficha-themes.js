@@ -55,33 +55,74 @@
   };
 
   // A slow storage read must never undo a newer choice in the page cache or on the next navigation.
+  // Share one storage.local.get, one onChanged listener and one mirror/postMessage across all observers (DEC-220).
   let revision = 0;
-  async function readInitial(listener, active) {
-    const initial = revision;
-    let theme;
-    try { theme = normalize((await chrome.storage.local.get(key))[key]); }
-    catch {
-      if (active() && initial === revision) listener(readCachedTheme());
-      return;
-    }
-    if (!active() || initial !== revision) return;
+  let sharedInitial = null;
+  let sharedTheme = null;
+  let lastMirrored = null;
+  const sharedListeners = new Set();
+  let sharedStorageAttached = false;
+  const mirrorOnce = theme => {
+    if (lastMirrored === theme) return;
+    lastMirrored = theme;
     mirror(theme);
-    listener(theme);
+  };
+  const onSharedStorageChanged = (changes, area) => {
+    if (area !== 'local' || !Object.hasOwn(changes, key)) return;
+    revision++;
+    const theme = normalize(changes[key].newValue);
+    sharedTheme = theme;
+    mirrorOnce(theme);
+    for (const fn of [...sharedListeners]) fn(theme);
+  };
+  const readSharedInitial = () => {
+    if (sharedTheme !== null) return Promise.resolve({ ok: true, theme: sharedTheme, initial: revision });
+    if (!sharedInitial) {
+      const initial = revision;
+      sharedInitial = Promise.resolve(chrome.storage.local.get(key))
+        .then(stored => {
+          const theme = normalize(stored?.[key]);
+          if (initial === revision) {
+            sharedTheme = theme;
+            mirrorOnce(theme);
+          }
+          return { ok: true, theme, initial };
+        })
+        .catch(() => ({ ok: false, theme: readCachedTheme(), initial }))
+        .finally(() => { sharedInitial = null; });
+    }
+    return sharedInitial;
+  };
+  async function readInitial(listener, active) {
+    const startRev = revision;
+    const res = await readSharedInitial();
+    if (!active()) return;
+    if (res.ok && startRev === revision) listener(sharedTheme ?? res.theme);
+    else if (!res.ok && startRev === revision) listener(res.theme);
   }
 
   function observe(listener) {
     let active = true;
-    const changed = (changes, area) => {
-      if (!active || area !== 'local' || !Object.hasOwn(changes, key)) return;
-      revision++;
-      const theme = normalize(changes[key].newValue);
-      mirror(theme);
-      listener(theme);
-    };
+    const entry = theme => { if (active) listener(theme); };
     const storage = chrome.storage;
-    storage.onChanged.addListener(changed);
+    if (!sharedStorageAttached && storage?.onChanged?.addListener) {
+      storage.onChanged.addListener(onSharedStorageChanged);
+      sharedStorageAttached = true;
+    }
+    sharedListeners.add(entry);
     void readInitial(listener, () => active);
-    return () => { active = false; storage.onChanged.removeListener(changed); };
+    return () => {
+      if (!active) return;
+      active = false;
+      sharedListeners.delete(entry);
+      if (sharedListeners.size === 0 && sharedStorageAttached) {
+        storage?.onChanged?.removeListener?.(onSharedStorageChanged);
+        sharedStorageAttached = false;
+        sharedTheme = null;
+        sharedInitial = null;
+        lastMirrored = null;
+      }
+    };
   }
   // A reload opens in the saved view: this file also runs before Eloísa draws anything, and names the
   // view on the page so that its first card is already drawn in it. The route is the one of a ficha;

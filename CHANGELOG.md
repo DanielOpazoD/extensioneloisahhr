@@ -1,12 +1,19 @@
 # Cambios
 
-## 0.48.986
+## 0.48.987
 
 - **Registros de balance hídrico para HHR, solo cuando se piden (solo lectura, 0 permisos nuevos):**
   - HHR puede pedir los ingresos y egresos de un episodio con su hora y tipo, hasta 31 días atrás, en una sola consulta (`fichamedico/fichamedico-fluid-balance-runtime.js`, `contenido/content-hhr.js`, `contratos/message-contract.js`, `salud/worker-routes.js`).
   - Lo anuncia como capacidad `fluid-balance-entries`, para que HHR no espere en vano con una extensión anterior (`background.js`).
   - Mantiene la autorización por episodio de la pestaña y entrega solo los campos del balance. Un fallo nunca llega como balance vacío.
   - La sincronización del censo no cambia: no suma lecturas.
+
+## 0.48.986
+
+- **Ola 2 de rendimiento del hilo principal, observadores, listas, escritura y CSS (`DEC-220`; 0 permisos nuevos, 0-PHI, 0 cambio visual; en Chromium: `lista` p50 `26,6 → 16,8 ms`, `ficha` p50 `110,3 → 62,9 ms`, `editor` p50 `18,1 → 11,5 ms`, `bench-ficha` refresh p50 `4,3 → 4,0 ms` con `0` layouts forzados):**
+  - **Observadores limpios y menos trabajo en arranque (`ficha/hhr-dom-observer-hub.js`, `ficha/hhr-ficha-patient-switcher.js`, `clinico/clinical-checklist-dialog.js`, `ficha/hhr-ficha-themes.js`, `plantillas/hhr-nurse-templates-entry.js`):** implementa `coalesce: 'microtask'` en `HhrDomObserverHub`, migra el selector de pacientes al observador compartido `watchTree`, retira los atributos globales ruidosos (`aria-hidden`, `disabled`) del observador de `clinical-checklist-dialog.js` conectándolo a `HhrFichaDialogs.observeForms` (conservando `open`/`hidden`/`inert` para diálogos nativos), deduplica `HhrFichaThemes.observe()` a 1 lectura `storage.local.get` + 1 listener `onChanged` compartidos y bloquea la carga accidental de `templates` (`-110,6 KB`) al enfocar campos en `/auth/*` o buscadores de listas.
+  - **Escritura sin tirones y listas de 40+ pacientes sin cascadas (`plantillas/hhr-nurse-templates-picker.js`, `ficha/hhr-ficha-drafts.js`, `listas/hhr-native-worklist-presentation.js`, `contenido/content-prescription-print.js`, `ficha/hhr-ficha-discharge.js`):** traslada el espejo de caret de plantillas `/` dentro de su propio Shadow DOM con caché (eliminando mutaciones en `document.body` por cada tecla), reduce el sondeo de borradores de `20 → 3` frames + `observeForms` con ruta rápida `closest()` en Alta y caché `WeakMap` en `caretFieldKey`, ignora `[data-hhr-patient-novelty]` en `worklistIgnored` con tooltip rAF (evitando ~40 barridos al hidratar novedades en Gestión de Cuidados) y elimina el reposicionamiento incondicional de la barra en listas.
+  - **Menos layouts forzados y cascada CSS más liviana (`ficha/hhr-ficha-round-map.js`, `ficha/hhr-ficha-round-layout.js`, `ficha/hhr-native-ficha-presentation.js`, `ficha/hhr-ficha-summary-actions.js`, `ficha/hhr-ficha-dialogs.js`, `ficha/hhr-ficha-order-details.js`, `contratos/shared-text-dom.js`, `ficha/hhr-ficha-news.js`, `centro/hhr-ui.js`, `centro/hhr-center-styles.js`, `centro/hhr-center-workspace-styles.js`, `ficha/hhr-ficha-loading.css`):** `gridSpan` lee clases `MuiGrid-grid-*` antes de `getComputedStyle`, `tableScrollPort()` se cachea por contenedor, `relayoutDock()` se deduplica en diálogos y acciones, `order-details` omite `clipped()` en filas ya verificadas, `scroll` en ficha ignora desplazamientos ajenos (modales/textareas), `materialIconKind` cachea por nodo SVG (`WeakMap`), Centro HHR deshabilita sus hojas (`~818` selectores) al cerrar el modal, y `hhr-ficha-loading.css` retira 68 exclusiones `*` redundantes manteniendo el bucketing por clase en Blink.
 
 ## 0.48.985
 

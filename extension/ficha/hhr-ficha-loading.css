@@ -166,51 +166,32 @@
       .MuiListItemButton-root:not([data-hhr-menu-icon]) p { color:inherit; font:inherit; }
     }
     /* MUI Grow compresses menu labels vertically more than horizontally. Keep its fade
-       and positioning, including on close. Popper translations and drawer slides stay native. */
-    .MuiMenu-paper:is([style*="transform: scale("],[style*="transform:scale("]):not(
-      [style*="translate"], #hhr-prescription-print-modal *, [data-hhr-templates-ui] *
-    ),
-    .MuiPickerPopper-paper:is([style*="transform: scale("],[style*="transform:scale("]):not(
-      [style*="translate"], #hhr-prescription-print-modal *, [data-hhr-templates-ui] *
-    ),
-    .MuiPopover-paper:is([style*="transform: scale("],[style*="transform:scale("]):not(
-      [style*="translate"], #hhr-prescription-print-modal *, [data-hhr-templates-ui] *
-    ),
-    .MuiTooltip-popper .MuiTooltip-tooltip:is([style*="transform: scale("],[style*="transform:scale("]):not(
-      [style*="translate"], #hhr-prescription-print-modal *, [data-hhr-templates-ui] *
-    ),
-    .MuiPopper-root:not(.MuiTooltip-popper) > .MuiPaper-root:is([style*="transform: scale("],[style*="transform:scale("]):not(
-      [style*="translate"], #hhr-prescription-print-modal *, [data-hhr-templates-ui] *
-    ),
-    .MuiPopper-root > .MuiPaper-root > [role="menu"]:is([style*="transform: scale("],[style*="transform:scale("]):not(
-      [style*="translate"], #hhr-prescription-print-modal *, [data-hhr-templates-ui] *
-    ),
-    .MuiPopper-root > .MuiPaper-root > [role="listbox"]:is([style*="transform: scale("],[style*="transform:scale("]):not(
-      [style*="translate"], #hhr-prescription-print-modal *, [data-hhr-templates-ui] *
-    ) {
+       and positioning, including on close. Popper translations and drawer slides stay native.
+       Keep class names as the rightmost selector so Blink buckets them out of the Resumen (DEC-220). */
+    .MuiMenu-paper:is([style*="transform: scale("],[style*="transform:scale("]):not([style*="translate"]),
+    .MuiPickerPopper-paper:is([style*="transform: scale("],[style*="transform:scale("]):not([style*="translate"]),
+    .MuiPopover-paper:is([style*="transform: scale("],[style*="transform:scale("]):not([style*="translate"]),
+    .MuiTooltip-popper .MuiTooltip-tooltip:is([style*="transform: scale("],[style*="transform:scale("]):not([style*="translate"]),
+    .MuiPopper-root:not(.MuiTooltip-popper) > .MuiPaper-root:is([style*="transform: scale("],[style*="transform:scale("]):not([style*="translate"]),
+    .MuiPopper-root > .MuiPaper-root > [role="menu"]:is([style*="transform: scale("],[style*="transform:scale("]):not([style*="translate"]),
+    .MuiPopper-root > .MuiPaper-root > [role="listbox"]:is([style*="transform: scale("],[style*="transform:scale("]):not([style*="translate"]) {
       transform:none !important;
     }
-    .MuiMenu-paper[style*="transition"]:not(#hhr-prescription-print-modal *, .hhr-checklist-dialog *, [data-hhr-templates-ui] *),
-    .MuiPickerPopper-paper[style*="transition"]:not(#hhr-prescription-print-modal *, .hhr-checklist-dialog *, [data-hhr-templates-ui] *),
-    .MuiPopover-paper[style*="transition"]:not(#hhr-prescription-print-modal *, .hhr-checklist-dialog *, [data-hhr-templates-ui] *),
-    .MuiAutocomplete-paper[style*="transition"]:not(#hhr-prescription-print-modal *, .hhr-checklist-dialog *, [data-hhr-templates-ui] *),
-    .MuiDrawer-paperAnchorLeft[style*="transition"]:not(#hhr-prescription-print-modal *, .hhr-checklist-dialog *, [data-hhr-templates-ui] *),
-    .MuiDrawer-anchorLeft .MuiDrawer-paper[style*="transition"]:not(#hhr-prescription-print-modal *, .hhr-checklist-dialog *, [data-hhr-templates-ui] *),
-    .MuiPopper-root:not(.MuiTooltip-popper) > .MuiPaper-root[style*="transition"]:not(
-      #hhr-prescription-print-modal *, .hhr-checklist-dialog *, [data-hhr-templates-ui] *
-    ),
-    .MuiPopper-root > .MuiPaper-root > [role="menu"][style*="transition"]:not(
-      #hhr-prescription-print-modal *, .hhr-checklist-dialog *, [data-hhr-templates-ui] *
-    ),
-    .MuiPopper-root > .MuiPaper-root > [role="listbox"][style*="transition"]:not(
-      #hhr-prescription-print-modal *, .hhr-checklist-dialog *, [data-hhr-templates-ui] *
-    ),
-    .MuiTooltip-popper .MuiTooltip-tooltip[style*="transition"]:not(#hhr-prescription-print-modal *, .hhr-checklist-dialog *, [data-hhr-templates-ui] *),
-    .MuiDrawer-root > .MuiBackdrop-root[style*="transition"]:not(#hhr-prescription-print-modal *, .hhr-checklist-dialog *, [data-hhr-templates-ui] *),
-    .MuiDialog-root > .MuiDialog-container[style*="transition"]:not(#hhr-prescription-print-modal *, .hhr-checklist-dialog *, [data-hhr-templates-ui] *),
-    .MuiDialog-root > .MuiBackdrop-root[style*="transition"]:not(#hhr-prescription-print-modal *, .hhr-checklist-dialog *, [data-hhr-templates-ui] *),
-    .MuiDrawer-root .MuiCollapse-root[style*="transition"]:not(#hhr-prescription-print-modal *, .hhr-checklist-dialog *, [data-hhr-templates-ui] *),
-    .MuiMenu-root .MuiCollapse-root[style*="transition"]:not(#hhr-prescription-print-modal *, .hhr-checklist-dialog *, [data-hhr-templates-ui] *) {
+    .MuiMenu-paper[style*="transition"],
+    .MuiPickerPopper-paper[style*="transition"],
+    .MuiPopover-paper[style*="transition"],
+    .MuiAutocomplete-paper[style*="transition"],
+    .MuiDrawer-paperAnchorLeft[style*="transition"],
+    .MuiDrawer-anchorLeft .MuiDrawer-paper[style*="transition"],
+    .MuiPopper-root:not(.MuiTooltip-popper) > .MuiPaper-root[style*="transition"],
+    .MuiPopper-root > .MuiPaper-root > [role="menu"][style*="transition"],
+    .MuiPopper-root > .MuiPaper-root > [role="listbox"][style*="transition"],
+    .MuiTooltip-popper .MuiTooltip-tooltip[style*="transition"],
+    .MuiDrawer-root > .MuiBackdrop-root[style*="transition"],
+    .MuiDialog-root > .MuiDialog-container[style*="transition"],
+    .MuiDialog-root > .MuiBackdrop-root[style*="transition"],
+    .MuiDrawer-root .MuiCollapse-root[style*="transition"],
+    .MuiMenu-root .MuiCollapse-root[style*="transition"] {
       @media (prefers-reduced-motion:no-preference) {
         transition-duration:var(--hhr-motion-fast) !important;
         transition-timing-function:var(--hhr-motion-ease) !important;
