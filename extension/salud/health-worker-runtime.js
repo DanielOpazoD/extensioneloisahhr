@@ -415,12 +415,21 @@
     // El service worker MV3 re-evalúa TODO su top-level cada vez que despierta,
     // y chrome.alarms.create con el mismo nombre REINICIA el contador. Solo se
     // crea si hay pestañas objetivo y no existe; onInstalled la recrea al actualizar.
-    const ensureAlarm = async ({ recreate = false, requireTabs = false, verifiedTargets = false } = {}) => {
+    const ensureAlarm = async ({ recreate = false, requireTabs = false, verifiedTargets = false, fromWakeup = false } = {}) => {
       if (!chromeApi.alarms) return;
       if (recreate) pendingRecreate = true;
       const generation = ++alarmGeneration;
       const standbyOff = await readStandbyOff();
       if (generation !== alarmGeneration) return;
+      // On routine ON-mode SW wakeups, skip tabs.query if the alarm already exists with matching period (DEC-221).
+      if (fromWakeup && !recreate && !standbyOff && !pendingRecreate) {
+        const existing = await chromeApi.alarms.get(alarmName).catch(() => null);
+        if (generation !== alarmGeneration) return;
+        if (existing && (existing.periodInMinutes == null || existing.periodInMinutes === periodMinutes)) {
+          alarmActive = true;
+          return;
+        }
+      }
       if (!verifiedTargets && (requireTabs || standbyOff)) {
         const result = await queryTargetTabs(standbyOff);
         if (generation !== alarmGeneration) return;
@@ -530,7 +539,7 @@
           standbyRevision += 1;
           pushGeneration += 1;
           standbyState = isStandbyValue(changes[standbyStorageKey].newValue);
-          void ensureAlarm({ requireTabs: true });
+          void ensureAlarm({ requireTabs: true, fromWakeup: true });
         });
       }
       if (chromeApi.tabs?.onCreated?.addListener) {
@@ -546,7 +555,7 @@
           void maybeRearmForTab({ ...tab, url });
         });
       }
-      void ensureAlarm({ requireTabs: true });
+      void ensureAlarm({ requireTabs: true, fromWakeup: true });
       return true;
     };
 

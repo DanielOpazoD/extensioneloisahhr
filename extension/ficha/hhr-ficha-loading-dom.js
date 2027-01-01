@@ -506,7 +506,7 @@
     const payload = skipPrereqs ? { type: loadType, bundle, skipPrereqs: true } : { type: loadType, bundle };
     try {
       Promise.resolve(send.call(chromeApi.runtime, payload))
-        .then(result => { if (result && result.ok === false) requestedBundles.delete(bundle); })
+        .then(result => { if (!result?.ok) requestedBundles.delete(bundle); })
         .catch(() => { requestedBundles.delete(bundle); });
       return true;
     } catch {
@@ -621,8 +621,12 @@
       if (hoverWarmTimer) { win.clearTimeout(hoverWarmTimer); hoverWarmTimer = 0; }
       hoverWarmNode = null;
     };
+    const allWarmableLoaded = () => Boolean(
+      win.HhrNativeFichaPresentation && win.HhrNativeWorklistPresentation &&
+      win.HhrHistoryDateNavigation && win.HhrFichaCarePlan && win.HhrFichaDischarge
+    );
     const schedule = (event, delayMs) => {
-      if (isDisposed() || doc.hidden) return;
+      if (isDisposed() || doc.hidden || allWarmableLoaded()) return;
       if (event?.type === 'pointerover' && event.pointerType === 'touch') return;
       const hit = linkWarmTarget(event?.target, map);
       if (!hit) { if (event?.type === 'pointerover') cancel(); return; }

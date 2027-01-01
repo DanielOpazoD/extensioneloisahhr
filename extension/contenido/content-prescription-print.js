@@ -525,7 +525,14 @@
       const pathname = window.location.pathname;
       if (isAuthRoute(pathname)) return;
       const sameRoute = presentedRoute === window.location.href;
-      const relevant = records.filter(record => !isNoiseRecord(record) && !(sameRoute && uiLifecycle.isLayerUpdate(record)));
+      const onWorklist = globalThis.HhrEloisaMap.isWorklist(pathname);
+      const onPlan = sameRoute && !onWorklist && Boolean(document.querySelector('[data-hhr-plan="card"]'));
+      const ignorePortal = sameRoute && !onWorklist && !onPlan;
+      const relevant = records.filter(record =>
+        !isNoiseRecord(record) &&
+        !(sameRoute && uiLifecycle.isLayerUpdate(record)) &&
+        !(ignorePortal && uiLifecycle.isNativePortalInternal?.(record))
+      );
       if (!relevant.length) return;
       globalThis.HhrFichaLoadingStage?.live?.onMutations(relevant);
       if (sameRoute && !stale && fichaTheme === 'compact' && watched?.isConnected && !document.hidden &&
@@ -626,6 +633,7 @@
       });
       globalThis.HhrPrescriptionContentRuntime.bindTabPreload({
         document, signal: modeSignal, selector: globalThis.HhrEloisaMap.select.referencePreloadTriggers,
+        isDone: () => referenceReady,
         bundleFor: trigger => {
           if (!active || referenceReady || fichaTheme !== 'compact' || !fichaView || !uiLifecycle.owns()) return null;
           if (trigger?.closest?.('[data-hhr-discharge="actions"]') &&
@@ -636,6 +644,7 @@
       });
       globalThis.HhrPrescriptionContentRuntime.bindTabPreload({
         document, signal: modeSignal, load: ensureTabBundle,
+        isDone: () => Boolean(globalThis.HhrHistoryDateNavigation && globalThis.HhrFichaCarePlan && globalThis.HhrFichaDischarge),
         bundleFor: tab => active && uiLifecycle.owns() && fichaView && tabBundleFor(tab),
       });
       document.addEventListener('hhr:ficha-stage-settled', () => {

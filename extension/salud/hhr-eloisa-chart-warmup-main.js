@@ -497,10 +497,14 @@
         else if (tabHit && node.getAttribute('aria-selected') !== 'true') triggerTabWarm(tabHit.kind);
       }, delay);
     };
+    let modeOff = false;
+    const isWarmEnabled = () => !modeOff && (
+      typeof optimizer?.isEnabled === 'function' ? optimizer.isEnabled() : Boolean(optimizer?.stats?.().enabled)
+    );
     page.document?.addEventListener('pointerdown', event => {
       try {
         cancelHoverWarm();
-        if (!optimizer?.stats?.().enabled) return;
+        if (!isWarmEnabled()) return;
         if (event?.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         const linkHit = matchLinkWarm(event.target, false);
         if (linkHit) { linkHit.run(); return; }
@@ -511,7 +515,7 @@
 
     page.document?.addEventListener('pointerover', event => {
       try {
-        if (!optimizer?.stats?.().enabled || event?.pointerType === 'touch') return;
+        if (!isWarmEnabled() || event?.pointerType === 'touch') return;
         scheduleHoverOrFocus(event?.target, LINK_HOVER_DEBOUNCE_MS, true);
       } catch { /* ignore */ }
     }, { capture: true, passive: true });
@@ -520,7 +524,7 @@
     }, { capture: true, passive: true });
     page.document?.addEventListener('focusin', event => {
       try {
-        if (!optimizer?.stats?.().enabled) return;
+        if (!isWarmEnabled()) return;
         scheduleHoverOrFocus(event?.target, LINK_FOCUS_DEBOUNCE_MS, false);
       } catch { /* ignore */ }
     }, { capture: true, passive: true });
@@ -530,13 +534,16 @@
       if (event.source !== page || event.origin !== page.location.origin) return;
       const data = event.data;
       if (!data) return;
-      if (data.type === 'HHR_ORIGINAL_MODE_CHANGED' && data.off === true) {
-        cancelHoverWarm();
-        activeController?.reset?.();
+      if (data.type === 'HHR_ORIGINAL_MODE_CHANGED') {
+        modeOff = data.off === true;
+        if (modeOff) {
+          cancelHoverWarm();
+          activeController?.reset?.();
+        }
         return;
       }
       if (data.type === WARMUP_ENCOUNTER_TYPE) {
-        if (!optimizer?.stats?.().enabled) return;
+        if (!isWarmEnabled()) return;
         const encId = String(data.encId || '');
         if (POSITIVE_ID_RE.test(encId)) {
           activeController.warmPreSync(encId, { includeHeader: true, speculative: data.speculative !== false });

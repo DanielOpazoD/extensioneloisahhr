@@ -64,7 +64,7 @@
       measured = placement();
       put('--crd-shift', (x - paper.offsetLeft) + 'px ' + (y - paper.offsetTop) + 'px');
     }
-    const resized = new ResizeObserver(align);
+    const resized = new ResizeObserver(scroll);
     resized.observe(anchor);
     resized.observe(paper);
     const onMove = () => { if (placement() !== measured) align(); };
@@ -73,14 +73,14 @@
       : (() => { const m = new MutationObserver(onMove); m.observe(paper, { attributes:true, attributeFilter:['style'] }); return () => m.disconnect(); })();
     const body = anchor.closest('.MuiDialogContent-root');
     body?.addEventListener('scroll', scroll, { passive:true });
-    window.addEventListener('resize', align);
+    window.addEventListener('resize', scroll);
     align();
     return () => {
       if (frame) cancelAnimationFrame(frame);
       resized.disconnect();
       stopMove();
       body?.removeEventListener('scroll', scroll);
-      window.removeEventListener('resize', align);
+      window.removeEventListener('resize', scroll);
       if (minimum !== undefined && paper.style.minWidth === '0px') paper.style.minWidth = minimum;
       paper.style.removeProperty('--crd-space');
       paper.style.removeProperty('--crd-width');
