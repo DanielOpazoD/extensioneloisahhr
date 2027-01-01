@@ -58,7 +58,7 @@
      icon that prints the orders. Until the round is recognized, and the row has its byline, none is
      drawn where Eloísa puts it, from where it would be seen to jump or to vanish. The wait ends by
      itself: if what it waits for never comes, each is drawn where Eloísa put it, with its controls. */
-  html[data-hhr-ficha-theme="compact"]:not([data-hhr-worklist-page]) main .MuiGrid-container:not([data-hhr-round])
+  html[data-hhr-ficha-theme="compact"]:not([data-hhr-worklist-page]) main .MuiGrid-container
     > div:is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)):first-child:has(> .MuiStack-root > form):is(
       :has(> .MuiSkeleton-root),
       .MuiGrid-container:not([data-hhr-round]) > :has(
