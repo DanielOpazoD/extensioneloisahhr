@@ -3,6 +3,7 @@
   'use strict';
   const FIELDS = ['id', 'guid', 'encounterEventId', 'regDatetime', 'hydBalName', 'hydBalType',
     'inputQuantity', 'outputQuantity', 'archived', 'deleted', 'deletedDateTime'];
+  const MAX_LOOKBACK_DAYS = 31;
   const shiftDay = (day, offset) => {
     const date = new Date(`${day}T12:00:00Z`);
     date.setUTCDate(date.getUTCDate() + offset);
@@ -10,8 +11,10 @@
     return date.toISOString().slice(0, 10);
   };
   const create = ({ authorize, resolveSession, readJson, classify }) => ({
-    fetchFluidBalance: async ({ encId, fecha, sender }) => {
-      if (!/^\d+$/.test(String(encId || '')) || !/^\d{4}-\d{2}-\d{2}$/.test(fecha || '') ||
+    // `fecha` is the last day wanted; `lookbackDays` widens the same single read for longer periods.
+    fetchFluidBalance: async ({ encId, fecha, lookbackDays = 1, sender }) => {
+      const validPeriod = Number.isInteger(lookbackDays) && lookbackDays >= 1 && lookbackDays <= MAX_LOOKBACK_DAYS;
+      if (!validPeriod || !/^\d+$/.test(String(encId || '')) || !/^\d{4}-\d{2}-\d{2}$/.test(fecha || '') ||
           !Number.isFinite(Date.parse(`${fecha}T12:00:00Z`)) || shiftDay(fecha, 0) !== fecha) {
         return { error: 'El episodio o día del balance no es válido.', errorCode: 'invalid_request' };
       }
@@ -25,18 +28,19 @@
       const eventType = /enfermer/i.test(String(session.info.role || '')) ? '2' : '1';
       // Eloísa's date filters are wall-clock strings. Read a padded window, then classify the
       // returned offset-bearing instants in Pacific/Easter rather than trusting server locality.
-      const query = new URLSearchParams({ dateTimeFrom: `${shiftDay(fecha, -1)}T00:00:00`,
+      const from = shiftDay(fecha, -lookbackDays);
+      const query = new URLSearchParams({ dateTimeFrom: `${from}T00:00:00`,
         dateTimeTo: `${shiftDay(fecha, 1)}T23:59:59`, type: '', itemId: '' });
       try {
         const result = await readJson({ info: session.info, cache: 'no-store',
           path: '/api/encounter/entrySummary/inputOutputHydricBalanceEntry/' +
             `${encId}/${eventType}/${encodeURIComponent(session.info.practitionerId)}?${query}` });
-        if (result.status === 204) return { entries: [], censusDate: fecha };
+        if (result.status === 204) return { entries: [], censusDate: fecha, windowStartIsoDay: from };
         if (result.status !== 200 || !Array.isArray(result.data) || result.data.some(entry => !entry || typeof entry !== 'object' ||
             Array.isArray(entry) || [entry.encId,entry.encounterId].some(id => id !== undefined && String(id) !== String(encId)))) {
           return { error: 'Eloísa entregó un balance no verificable.', errorCode: 'invalid_response' };
         }
-        return { censusDate: fecha, entries: result.data.map(entry =>
+        return { censusDate: fecha, windowStartIsoDay: from, entries: result.data.map(entry =>
           Object.fromEntries(FIELDS.filter(key => key in entry).map(key => [key, entry[key]]))) };
       } catch (error) {
         return { error: 'No se pudo leer el balance de Eloísa.', errorCode: classify(error) };

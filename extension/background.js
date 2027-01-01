@@ -661,6 +661,7 @@ const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
   evolutionReference: self.HhrFichaMedicoFluidBalanceRuntime.references({
     ...episodeReadOptions, fetchDeviceEvidence, calendarDayAt:self.HhrClinicalDayRuntime.calendarDayAt,
   }),
+  fetchFluidBalance: self.HhrFichaMedicoFluidBalanceRuntime.create(episodeReadOptions).fetchFluidBalance,
   episodeLabs: self.HhrEpisodeLabs.create({
     chrome, authorize: authorizeEpisode, encounterOf: self.HhrPrescriptionPrint.resolveEncounterId,
     resolveSession: resolveFichaClinicalSession, getContext: getClinicalReportContext, syslab: syslabRuntime,
