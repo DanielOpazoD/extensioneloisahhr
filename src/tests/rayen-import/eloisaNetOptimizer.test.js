@@ -868,4 +868,48 @@ describe('serialización sync -> entrySummary y guarda anti-vacío en warm-up (D
     slowHeader.resolve(jsonResponse({ discharged: false }));
     expect(await (await realReader).json()).toEqual({ discharged: false });
   });
+
+  it('aborta un cuerpo promovido si ocurre una escritura concurrente (mutationEpoch) y no aborta el reintento activo de React (DEC-219)', async () => {
+    const authHeaders = { Authorization: 'HSP tok-dec219', Accept: 'application/json' };
+    const headerGate = deferred();
+    const bodyGate = deferred();
+    const cpUrl = `${BACK}/api/carePlanMedication/701?limit=14`;
+    let cpCalls = 0;
+    const nativeFetch = vi.fn((url, init) => {
+      const s = String(url);
+      if (init?.method === 'POST') return Promise.resolve(jsonResponse({ saved: true }));
+      if (s === cpUrl) {
+        cpCalls += 1;
+        if (cpCalls === 1) return headerGate.promise;
+        return Promise.resolve(jsonResponse([{ id: 902, drug: 'PostEscritura' }]));
+      }
+      return Promise.resolve(jsonResponse({ ok: true }));
+    });
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname: '/dashboard/encounter-list/701' }),
+    });
+    await opt.fetch(`${BACK}/api/encounter/patientHeaderData/701/false`, { headers: authHeaders });
+
+    // 1. Warm promovido ya entregó cabeceras (salió de inFlight) y está leyendo su cuerpo cuando llega un POST.
+    expect(opt.warm(cpUrl, { tag: '701' })).toBe(true);
+    const reader = opt.fetch(cpUrl, { headers: authHeaders });
+    headerGate.resolve({
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      headers: new Headers({ 'content-type': 'application/json; charset=utf-8' }),
+      text: () => bodyGate.promise,
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // Escritura concurrente incrementa mutationEpoch, aborta el cuerpo viejo y fuerza lectura viva post-escritura.
+    await opt.fetch(`${BACK}/api/encounter/701/save`, { method: 'POST', headers: authHeaders });
+    bodyGate.resolve(JSON.stringify([{ id: 901, drug: 'ViejoPreEscritura' }]));
+    const freshRes = await reader;
+    expect(await freshRes.json()).toEqual([{ id: 902, drug: 'PostEscritura' }]);
+    expect(cpCalls).toBe(2);
+    expect(opt.stats().warmFallbacks).toBeGreaterThanOrEqual(1);
+  });
 });

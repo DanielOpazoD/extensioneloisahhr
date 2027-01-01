@@ -237,9 +237,8 @@ describe('deferred Ficha Médico bundles in service worker', () => {
       { type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-view', skipPrereqs: true },
       sender
     );
-    // executeScript se despacha antes de que insertCSS resuelva (paralelismo real, sin espera serial).
-    await Promise.resolve();
-    expect(events).toEqual(['css:start', 'js:start']);
+    // executeScript se despacha antes de que insertCSS resuelva (paralelismo real tras hidratar política/OFF, DEC-085/DEC-219).
+    await vi.waitFor(() => expect(events).toEqual(['css:start', 'js:start']));
     resolveCss();
     const result = await loadPromise;
     expect(result).toEqual({ ok: true, bundle: 'ficha-view', count: 42 });

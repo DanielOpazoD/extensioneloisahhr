@@ -35,16 +35,22 @@
   const words = el => (el?.textContent || '').replace(/\s+/g, ' ').trim();
   const foldKey = text => globalThis.HhrSharedUtils.plain(String(text || '').replace(/\*/g, ''));
   const request = message => new Promise(resolve => {
-    try {
-      chrome.runtime.sendMessage({ type: TYPE, ...message }, answer => resolve(chrome.runtime.lastError || !answer?.ok ? null : answer));
-    } catch (_error) { resolve(null); }
+    let done = false;
+    const finish = val => { if (!done) { done = true; clearTimeout(timer); resolve(val); } };
+    const timer = setTimeout(() => finish(null), 15_000);
+    try { chrome.runtime.sendMessage({ type: TYPE, ...message }, a => finish(chrome.runtime.lastError || !a?.ok ? null : a)); }
+    catch (_error) { finish(null); }
   });
-  // Keep the last input ahead of a signature receipt, even if the worker takes time to authorize it.
+  // Keep the last input ahead of a signature receipt; self-heal queue tail on rejection (DEC-219).
   let requests = Promise.resolve();
-  const ask = message => (requests = requests.then(() => {
-    if (!viewOn() && typeof message === 'object' && message?.action !== 'forget') return null;
-    return typeof message === 'function' ? message() : request(message);
-  }));
+  const ask = message => {
+    const run = requests.then(() => (
+      !viewOn() && typeof message === 'object' && message?.action !== 'forget' ? null :
+      typeof message === 'function' ? message() : request(message)
+    ));
+    requests = run.then(() => undefined, () => undefined);
+    return run;
+  };
   const encIdOf = (place = location) => globalThis.HhrEloisaMap.episodeOf(place);
   const { select } = globalThis.HhrEloisaMap;
   const {

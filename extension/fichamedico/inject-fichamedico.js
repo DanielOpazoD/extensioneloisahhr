@@ -11,7 +11,7 @@
  */
 (() => {
   'use strict';
-  const INJECT_VERSION = '0.48.984';
+  const INJECT_VERSION = '0.48.985';
   // Install the bridge probe separately so an older, compatible MAIN reader can keep its
   // captured session when this script is re-injected after an extension update.
   const bridgeRuntime = globalThis.HhrBridgeGeneration.createMain({ version: INJECT_VERSION });
@@ -177,7 +177,10 @@
     if (entry.path === location.pathname) globalThis.HhrSharedUtils.openDocument(entry.blob);
     return true;
   };
-  if (!isOriginalModeOff()) {
+  let pdfCaptureHooksInstalled = false;
+  const ensurePdfCaptureHooks = () => {
+    if (pdfCaptureHooksInstalled) return;
+    pdfCaptureHooksInstalled = true;
     URL.createObjectURL = function (value) {
       if (!originalCreateObjectURL) {
         throw new TypeError('URL.createObjectURL no está disponible en este entorno.');
@@ -217,7 +220,8 @@
         if (originalAnchorClick) return originalAnchorClick.apply(this, arguments);
       };
     }
-  }
+  };
+  if (!isOriginalModeOff()) ensurePdfCaptureHooks();
 
   const rememberFromRequest = (url, authHeader) => {
     try {
@@ -360,26 +364,47 @@
   let sessionIdentityInflight = null;
   let sessionIdentityAuthoritativeInflight = null;
   let lastPassiveRefreshAt = 0;
-  const readSafeSessionIdentity = ({ authoritative = true, timeoutMs } = {}) => {
-    if (authoritative) {
-      if (sessionIdentityAuthoritativeInflight) return sessionIdentityAuthoritativeInflight;
-      sessionIdentityAuthoritativeInflight = readSafeSessionIdentityUncached({
-        authoritative: true,
-        timeoutMs: timeoutMs ?? 3000,
-      }).finally(() => {
-        sessionIdentityAuthoritativeInflight = null;
-      });
-      return sessionIdentityAuthoritativeInflight;
-    }
-    if (sessionIdentityAuthoritativeInflight) return sessionIdentityAuthoritativeInflight;
-    if (sessionIdentityInflight) return sessionIdentityInflight;
-    sessionIdentityInflight = readSafeSessionIdentityUncached({
-      authoritative: false,
-      timeoutMs: timeoutMs ?? 3000,
-    }).finally(() => {
-      sessionIdentityInflight = null;
+  const waitBounded = (promise, maxWaitMs) => {
+    if (!Number.isFinite(maxWaitMs) || maxWaitMs <= 0) return promise;
+    return new Promise(resolve => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        resolve({ __hhrTimedOut: true });
+      }, maxWaitMs);
+      Promise.resolve(promise).then(
+        value => { if (!settled) { settled = true; clearTimeout(timer); resolve(value); } },
+        () => { if (!settled) { settled = true; clearTimeout(timer); resolve(null); } }
+      );
     });
-    return sessionIdentityInflight;
+  };
+  const readSafeSessionIdentity = ({ authoritative = true, timeoutMs, maxWaitMs } = {}) => {
+    let task;
+    if (authoritative) {
+      if (!sessionIdentityAuthoritativeInflight) {
+        sessionIdentityAuthoritativeInflight = readSafeSessionIdentityUncached({
+          authoritative: true,
+          timeoutMs: timeoutMs ?? 3000,
+        }).finally(() => {
+          sessionIdentityAuthoritativeInflight = null;
+        });
+      }
+      task = sessionIdentityAuthoritativeInflight;
+    } else if (sessionIdentityAuthoritativeInflight) {
+      task = sessionIdentityAuthoritativeInflight;
+    } else {
+      if (!sessionIdentityInflight) {
+        sessionIdentityInflight = readSafeSessionIdentityUncached({
+          authoritative: false,
+          timeoutMs: timeoutMs ?? 3000,
+        }).finally(() => {
+          sessionIdentityInflight = null;
+        });
+      }
+      task = sessionIdentityInflight;
+    }
+    return waitBounded(task, maxWaitMs);
   };
   const readSafeSessionIdentityUncached = async ({ authoritative = true, timeoutMs = 3000 } = {}) => {
     const clearRev = bindingClearRevision;
@@ -587,8 +612,14 @@
       return;
     }
 
+    if (data.type === 'HHR_ORIGINAL_MODE_CHANGED') {
+      if (data.off === false) ensurePdfCaptureHooks();
+      return;
+    }
+
     if (data.type === 'RAYEN_EPICRISIS_PDF_CAPTURE_ARM') {
       if (isOriginalModeOff()) return;
+      ensurePdfCaptureHooks();
       const reqId = String(data.reqId || '');
       if (!/^[a-z0-9-]{8,80}$/i.test(reqId)) return;
       epicrisisCapture = { reqId, expiresAt: Date.now() + 30_000 };
@@ -657,7 +688,11 @@
           message: 'Esta pestaña pertenece a una generación anterior de la extensión.',
       });
       if (!bridge) return;
-      const identity = await readSafeSessionIdentity();
+      // Bounded health-probe wait (<5000ms ISOLATED <6500ms SW) so slow hospital links report server_unavailable, not outdated_tab (DEC-219).
+      const rawIdentity = await readSafeSessionIdentity({ authoritative: true, timeoutMs: 2200, maxWaitMs: 3500 });
+      const timedOut = Boolean(rawIdentity && rawIdentity.__hhrTimedOut);
+      const identity = timedOut ? null : rawIdentity;
+      const failureReason = timedOut ? 'server_unavailable' : lastSessionFailureReason;
       // Honest health: a verified session whose reads fail at network level is NOT ready —
       // reporting it as ready made HHR offer a sync that failed in 1 s (02-09). The verified
       // identity still travels, so the monitor keeps the professional's name while blocked.
@@ -665,7 +700,7 @@
       const status = resilience.describeSessionStatus({
         sessionReady,
         readBlocked: Boolean(mainCensusBridge?.isReadBlocked()),
-        failureReason: lastSessionFailureReason,
+        failureReason,
       });
       window.postMessage(
         {
@@ -673,7 +708,7 @@
           reqId: data.reqId,
           ...bridgeRuntime.metadata(bridge),
           ready: status.ready,
-          reason: status.ready ? 'connected' : lastSessionFailureReason,
+          reason: status.ready ? 'connected' : failureReason,
           ...describeSessionExpiry(identity, sessionReady),
           identity: sessionReady
             ? {

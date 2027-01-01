@@ -122,29 +122,44 @@
       runtimeStartedAt: generation.createdAt,
     }));
 
-    const bindMainWorld = async (sender, generation) => {
+    const bindMainWorldDetailed = async (sender, generation) => {
       const tabId = Number(sender && sender.tab && sender.tab.id);
       const url = String(sender && (sender.url || sender.tab && sender.tab.url) || '');
-      if (!Number.isInteger(tabId) || !/^https:\/\/(fichamedico|hospitalizado)\.rayensalud\.cl\//.test(url)) {
-        return false;
+      if (!Number.isInteger(tabId)) return 'not_applicable';
+      if (!url) return 'transient_error';
+      if (!/^https:\/\/(fichamedico|hospitalizado)\.rayensalud\.cl\//.test(url)) {
+        return 'not_applicable';
       }
       const frameId = Number.isInteger(sender && sender.frameId) ? sender.frameId : 0;
-      const results = await chromeApi.scripting.executeScript({
-        target: { tabId, frameIds: [frameId] },
-        world: 'MAIN',
-        func: installMainWorldGeneration,
-        args: [generation],
-      });
-      return Array.isArray(results) && results.some(result => result && result.result === true);
+      try {
+        const results = await chromeApi.scripting.executeScript({
+          target: { tabId, frameIds: [frameId] },
+          world: 'MAIN',
+          func: installMainWorldGeneration,
+          args: [generation],
+        });
+        if (!Array.isArray(results) || results.length === 0) return 'transient_error';
+        if (results.some(result => result && result.result === true)) return 'bound';
+        if (results.some(result => result && result.result === false)) return 'mismatch';
+        return 'transient_error';
+      } catch (_error) {
+        return 'transient_error';
+      }
     };
+
+    const bindMainWorld = async (sender, generation) => (
+      (await bindMainWorldDetailed(sender, generation)) === 'bound'
+    );
 
     const getContextForSender = async (version, sender) => {
       const context = await getContext(version);
-      try {
-        await bindMainWorld(sender, context.runtimeGeneration);
-      } catch (_error) {
-        // A navigation race leaves this document unbound and therefore fail-closed as outdated.
+      const outcome = await bindMainWorldDetailed(sender, context.runtimeGeneration);
+      // Do not poison bridge-generation.js cache on transient document_start navigation races (DEC-219).
+      if (outcome === 'transient_error') {
+        return { version: context.version, runtimeStartedAt: context.runtimeStartedAt, mainBound: false, retryable: true };
       }
+      if (outcome === 'bound') return { ...context, mainBound: true };
+      if (outcome === 'mismatch') return { ...context, mainBound: false };
       return context;
     };
 

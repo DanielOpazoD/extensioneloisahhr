@@ -261,4 +261,28 @@ describe('runtime generation (extension)', () => {
     await expect(restarted.get()).resolves.toEqual(record);
     expect(fixture.chromeApi.storage.local.set).toHaveBeenCalledTimes(1);
   });
+
+  it('omite runtimeGeneration ante fallo transitorio de bindMainWorld en document_start y mantiene fail-closed en mismatch real (DEC-219)', async () => {
+    const fixture = createFixture();
+    const runtime = owner.create({ ...fixture, now: () => 100 }) as unknown as {
+      getContextForSender: (version: string, sender: Record<string, unknown>) => Promise<Record<string, unknown>>;
+    };
+    const sender = { tab: { id: 15, url: 'https://fichamedico.rayensalud.cl/' }, url: 'https://fichamedico.rayensalud.cl/', frameId: 0 };
+
+    fixture.chromeApi.scripting.executeScript.mockRejectedValueOnce(new Error('Frame not ready'));
+    const transient = await runtime.getContextForSender('0.48.985', sender);
+    expect(transient.runtimeGeneration).toBeUndefined();
+    expect(transient.mainBound).toBe(false);
+    expect(transient.retryable).toBe(true);
+
+    fixture.chromeApi.scripting.executeScript.mockResolvedValueOnce([{ result: false }]);
+    const mismatch = await runtime.getContextForSender('0.48.985', sender);
+    expect(typeof mismatch.runtimeGeneration).toBe('string');
+    expect(mismatch.mainBound).toBe(false);
+
+    fixture.chromeApi.scripting.executeScript.mockResolvedValueOnce([{ result: true }]);
+    const bound = await runtime.getContextForSender('0.48.985', sender);
+    expect(typeof bound.runtimeGeneration).toBe('string');
+    expect(bound.mainBound).toBe(true);
+  });
 });

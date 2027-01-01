@@ -213,7 +213,10 @@
         tabs.forEach(tab => rememberTab(tab.id, tab.url, { persist: false }));
         const persisted = await persistedRead;
         if (Array.isArray(persisted)) primedPersistedIds = new Set(persisted);
-        persistSourceTabs();
+        const currentIds = [...relevantTabUrls.keys()];
+        const changed = !Array.isArray(persisted) || persisted.length !== currentIds.length ||
+          currentIds.some(id => !primedPersistedIds?.has(id));
+        if (changed) persistSourceTabs();
       } catch (error) {
         log('[HHR] No se pudieron registrar las pestañas Eloísa abiertas:', error);
       }
