@@ -424,6 +424,7 @@
       summaryDensity.clear();
       resizeObserver?.disconnect();
       observedResize.clear();
+      observedTargetSizes = new WeakMap();
       links.forEach((item, element) => removeLink(element, item));
       [...marked.keys()].forEach(unmark);
       reports?.clear({ keepControls: keepStyle });
@@ -432,24 +433,36 @@
       primary = null; row = null; slot = null; lastTarget = null;
     };
     const positionRow = () => positionSectionRail(slot, primary, row);
-    const update = () => {
+    const sizeKey = (w, h) => `${Math.round(w * 2)}x${Math.round(h * 2)}`;
+    let observedTargetSizes = new WeakMap();
+    const recordTargetSize = (el, rect) => {
+      if (el && rect) observedTargetSizes.set(el, sizeKey(rect.width, rect.height));
+    };
+    const update = ({ runPack = false } = {}) => {
       frame = 0;
       if (!primary?.isConnected) return;
       // In the compact round CSS hides the rail and collapses its slot.
       const hiddenRail = document.documentElement.dataset.hhrFichaTheme === 'compact' &&
         slot?.getAttribute('data-hhr-ficha-section-slot') === 'round' && row?.parentElement === slot;
       const rail = !hiddenRail && row?.isConnected && slot?.isConnected;
-      // Phase 1 (pure reads): collect every rect/scroll measurement before writing any style or attribute (DEC-187).
+      // Phase 1 (pure reads): collect round packing + every rect/scroll measurement in ONE pass (DEC-187, DEC-226).
+      const packPlan = runPack ? round.measurePack?.() : null;
       const header = primary.closest('.MuiAppBar-root') || primary;
-      const headerBottom = header.getBoundingClientRect().bottom;
+      const headerRect = header.getBoundingClientRect();
+      const headerBottom = headerRect.bottom;
       const tabsBottom = rail ? Math.max(0, headerBottom) : headerBottom;
       const railPlan = rail ? measureSectionRail(slot, row, links, lastTarget, tabsBottom) : null;
       const evoPlan = actions?.measureNewEvolution?.(tabsBottom);
       const headsPlan = round.measureTableHeads?.(tabsBottom);
       const reportsPlan = reports?.measurePlace?.();
       const notePlan = noteReader.measureScroll?.();
+      for (const target of observedResize) {
+        if (!target?.isConnected) continue;
+        recordTargetSize(target, target === header ? headerRect : target.getBoundingClientRect());
+      }
 
-      // Phase 2 (batched writes): apply all style properties and attributes together.
+      // Phase 2 (batched writes): apply round packing and presentation properties together.
+      const packResult = packPlan ? round.applyPack?.(packPlan) : null;
       if (railPlan) applySectionRail(slot, row, tabsBottom, railPlan);
       if (actions?.applyNewEvolution) actions.applyNewEvolution(evoPlan);
       else actions?.placeNewEvolution?.(tabsBottom);
@@ -460,9 +473,28 @@
       if (noteReader.applyScroll) noteReader.applyScroll(notePlan);
       else noteReader.measure?.();
       if (railPlan) syncActiveRailLink(row, links, lastTarget, railPlan);
+      // If --hhr-round-floor changed, let the next frame refine note-anchored controls without a 2nd sync layout.
+      if (packResult?.floorChanged) schedule();
     };
-    const schedule = () => { if (!disposed && !frame) frame = requestAnimationFrame(update); };
-    const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null;
+    const schedule = () => { if (!disposed && !frame) frame = requestAnimationFrame(() => update()); };
+    const onResizeTargets = entries => {
+      if (!Array.isArray(entries) || !entries.length) { schedule(); return; }
+      let changed = false;
+      for (const entry of entries) {
+        const target = entry.target;
+        const box = entry.borderBoxSize?.[0];
+        const w = box ? box.inlineSize : entry.contentRect?.width;
+        const h = box ? box.blockSize : entry.contentRect?.height;
+        if (!Number.isFinite(w) || !Number.isFinite(h)) { changed = true; break; }
+        const nextKey = sizeKey(w, h);
+        if (observedTargetSizes.get(target) !== nextKey) {
+          observedTargetSizes.set(target, nextKey);
+          changed = true;
+        }
+      }
+      if (changed) schedule();
+    };
+    const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(onResizeTargets) : null;
     const observedResize = new Set();
     const syncResizeTargets = nextTargets => {
       if (!resizeObserver) return;
@@ -471,7 +503,7 @@
           if (!nextTargets.has(el) || !el.isConnected) { resizeObserver.unobserve(el); observedResize.delete(el); }
         }
         for (const el of nextTargets) {
-          if (el?.isConnected && !observedResize.has(el)) { resizeObserver.observe(el); observedResize.add(el); }
+          if (el?.isConnected && !observedResize.has(el)) { resizeObserver.observe(el, { box: 'border-box' }); observedResize.add(el); }
         }
         return;
       }
@@ -479,7 +511,8 @@
       if (same) return;
       resizeObserver.disconnect();
       observedResize.clear();
-      for (const el of nextTargets) if (el?.isConnected) { resizeObserver.observe(el); observedResize.add(el); }
+      observedTargetSizes = new WeakMap();
+      for (const el of nextTargets) if (el?.isConnected) { resizeObserver.observe(el, { box: 'border-box' }); observedResize.add(el); }
     };
     const jump = id => {
       const target = document.getElementById(id);
@@ -534,6 +567,7 @@
       const main = isSummary ? page : null;
       const compact = theme === 'compact' ? main : null;
       const labelVisibility = compact ? measureLabels(compact, noteCard) : null;
+      const preArrival = compact ? labels.prepareArrival?.(compact, encounterId) : null;
       const roundVisibility = compact ? globalThis.HhrFichaRoundMap.measureVisibility?.(compact) : null;
       const preMeasuredRow = main ? sectionRail(main, row) : null;
       const preMeasuredMeds = compact ? summaryDensity.measureMedication?.(encounterId, compact) : undefined;
@@ -574,7 +608,7 @@
       sectionReport.schedule(main);
       actions?.setIndex?.(compact, encounterId);
       enhanceEvolution(visibleNote, visibleEvolutionBodies);
-      labels.refresh(compact, encounterId, compact ? noteCard : null, labelVisibility);
+      labels.refresh(compact, encounterId, compact ? noteCard : null, labelVisibility, preArrival);
       setBarDiagnosis(theme === 'compact');
       reports?.refresh(compact, primary, encounterId);
       const operations = compact && document.getElementById('hhr-clinical-operations-bar');
@@ -631,7 +665,7 @@
           element.addEventListener('click', item.click); element.addEventListener('keydown', item.keydown); links.set(element, item);
         });
         summaryDensity.refresh(encounterId, row, true, preMeasuredMeds);
-      }, roundVisibility);
+      }, roundVisibility, { deferPack: true });
       const planMain = theme === 'compact' && tab.id === tabIds.plan ? page : null;
       if (planMain && !carePlan) carePlan = globalThis.HhrFichaCarePlan?.create() || null;
       carePlan?.refresh(planMain);
@@ -656,7 +690,8 @@
       const veiledArriving = Boolean(arrivingFrame && root.hasAttribute('data-hhr-ficha-loading') &&
         !globalThis.HhrFichaLoadingDom?.readingRow(arrivingFrame, compact, false, !desktop?.matches));
       cancelAnimationFrame(frame);
-      if (!veiledArriving) update();
+      if (!veiledArriving) update({ runPack: true });
+      else round.repack?.();
     };
     const onScroll = event => {
       const target = event.target;

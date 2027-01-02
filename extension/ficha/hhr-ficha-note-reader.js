@@ -4,7 +4,8 @@
 (() => {
   'use strict';
   function create() {
-    let source = null, episode = null, resetScroll = false;
+    let source = null, episode = null, resetScroll = false, observedSize = '';
+    const sizeKey = (w, h) => `${Math.round(w * 2)}x${Math.round(h * 2)}`;
     const attributes = {role:'region', tabindex:'0', 'aria-label':'Texto de la evolución, desplazable'};
     const owned = new Set();
     function clearScroll() {
@@ -21,6 +22,8 @@
       if (!source) return null;
       const doReset = resetScroll;
       if (doReset) resetScroll = false;
+      const rect = source.getBoundingClientRect?.();
+      if (rect) observedSize = sizeKey(rect.width, rect.height);
       const scrollable = Boolean(source.clientHeight && source.scrollHeight > source.clientHeight + 1);
       return { doReset, scrollable };
     }
@@ -37,16 +40,30 @@
     function measure() {
       applyScroll(measureScroll());
     }
-    const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    const onResize = entries => {
+      if (!source || !Array.isArray(entries) || !entries.length) { measure(); return; }
+      const entry = entries.at(-1);
+      const box = entry.borderBoxSize?.[0];
+      const w = box ? box.inlineSize : entry.contentRect?.width;
+      const h = box ? box.blockSize : entry.contentRect?.height;
+      if (Number.isFinite(w) && Number.isFinite(h)) {
+        const nextSize = sizeKey(w, h);
+        if (observedSize && observedSize === nextSize) return;
+        observedSize = nextSize;
+      }
+      measure();
+    };
+    const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(onResize) : null;
     function refresh(next, encounter, options) {
       if (next !== source) {
         resize?.disconnect();
+        observedSize = '';
         clearScroll();
         source?.removeAttribute('data-hhr-note-text');
         source = next; episode = encounter; resetScroll = Boolean(source);
         if (source) {
           source.setAttribute('data-hhr-note-text', '');
-          resize?.observe(source);
+          resize?.observe(source, { box: 'border-box' });
         }
       } else if (encounter !== episode) {
         clearScroll();

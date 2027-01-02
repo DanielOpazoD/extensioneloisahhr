@@ -747,3 +747,45 @@ it('prepara primero las tarjetas principales sin confundir una tarjeta anidada c
     density.clear();
   }
 });
+
+it('omite eco inicial de ResizeObserver en NoteReader y limpia foco de llegada en Phase 1 (DEC-226)', () => {
+  let roCb = null;
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(cb) { roCb = cb; }
+    observe() {}
+    disconnect() {}
+  });
+  document.body.innerHTML = '<div><span id="note">Nota larga</span></div>' +
+    '<main><section id="shiftChangeEntrySection"><textarea></textarea></section></main>';
+  const source = document.getElementById('note');
+  let scrollReads = 0;
+  Object.defineProperties(source, {
+    scrollHeight: { get() { scrollReads += 1; return 480; } },
+    clientHeight: { get() { scrollReads += 1; return 180; } },
+  });
+  vi.spyOn(source, 'getBoundingClientRect').mockReturnValue({ width: 400, height: 180, top: 0, left: 0, right: 400, bottom: 180 });
+  const reader = globalThis.HhrFichaNoteReader.create();
+  reader.refresh(source, 'ep1', { deferMeasure: true });
+  const plan = reader.measureScroll();
+  reader.applyScroll(plan);
+  const readsAfterMeasure = scrollReads;
+
+  // Same borderBoxSize echo -> skip re-measuring scrollHeight.
+  roCb?.([{ target: source, borderBoxSize: [{ inlineSize: 400, blockSize: 180 }] }]);
+  expect(scrollReads).toBe(readsAfterMeasure);
+
+  // Genuine resize -> re-measures scrollHeight.
+  roCb?.([{ target: source, borderBoxSize: [{ inlineSize: 400, blockSize: 220 }] }]);
+  expect(scrollReads).toBeGreaterThan(readsAfterMeasure);
+  reader.refresh(null, null);
+
+  // prepareArrival blurs native unfocused empty arrival field BEFORE any attribute write.
+  const main = document.querySelector('main');
+  const ta = main.querySelector('textarea');
+  ta.focus();
+  expect(document.activeElement).toBe(ta);
+  const labels = globalThis.HhrFichaReadingLabels.create();
+  labels.prepareArrival(main, 'ep1');
+  expect(document.activeElement).not.toBe(ta);
+  labels.clear();
+});

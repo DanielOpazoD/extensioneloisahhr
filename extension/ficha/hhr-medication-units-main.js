@@ -22,12 +22,12 @@
     }
     return null;
   };
-  const classifyFactory = factory => {
+  const classifyFactory = (factory, knownSrc = null) => {
     if (typeof factory !== 'function') return null;
     try {
-      const src = Function.prototype.toString.call(factory);
-      if (/\brequiresValidation\b/.test(src) && /\bhover\b/.test(src)) return 'row';
-      if (/Leer\s+m[aá]s/i.test(src) && /Leer\s+menos/i.test(src) && /\bcaption\b/.test(src)) return 'text';
+      const src = typeof knownSrc === 'string' ? knownSrc : Function.prototype.toString.call(factory);
+      if (src.includes('requiresValidation') && /\brequiresValidation\b/.test(src) && /\bhover\b/.test(src)) return 'row';
+      if (src.includes('caption') && /Leer\s+m[aá]s/i.test(src) && /Leer\s+menos/i.test(src) && /\bcaption\b/.test(src)) return 'text';
     } catch { /* Native or non-inspectable factory. */ }
     return null;
   };
@@ -117,21 +117,20 @@
     } };
   }
 
-  const looksLikeMedicationFactory = factory => {
+  const looksLikeMedicationFactory = (factory, knownSrc = null) => {
     if (typeof factory !== 'function') return false;
     try {
-      const src = Function.prototype.toString.call(factory);
+      const src = typeof knownSrc === 'string' ? knownSrc : Function.prototype.toString.call(factory);
       if (/\b(?:noveltyEncounterList|uneventfulEncounterList|encounterList)\b/.test(src)) return false;
       return /\b95155\b|\bjsx(?:s)?\b|createElement/.test(src);
     } catch { return false; }
   };
 
-  function bind(factory, id, explicitRole = null) {
+  function bind(factory, id, explicitRole = null, knownSrc = null) {
     if (typeof factory !== 'function') return factory;
-    const detected = classifyFactory(factory);
-    let role = explicitRole || detected;
+    let role = explicitRole || classifyFactory(factory, knownSrc);
     if (!role && (id === rowModule || id === textModule)) {
-      if (!looksLikeMedicationFactory(factory)) return factory;
+      if (!looksLikeMedicationFactory(factory, knownSrc)) return factory;
       role = id === rowModule ? 'row' : 'text';
     }
     if (!role) return factory;

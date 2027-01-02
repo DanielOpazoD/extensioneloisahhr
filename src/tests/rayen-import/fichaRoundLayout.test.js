@@ -1692,3 +1692,42 @@ it('limpia overview/arrival en frame reutilizado SPA, protege Signos vitales en 
     globalThis.ResizeObserver = realResize;
   }
 });
+
+it('omite ecos redundantes de ResizeObserver cuando borderBoxSize coincide con la geometría recién medida (DEC-226)', () => {
+  let roCb = null;
+  let localLayout = null;
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(cb) { roCb = cb; }
+    observe() {}
+    disconnect() {}
+  });
+  try {
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      top: 0, left: 0, right: 500, bottom: 200, width: 500, height: 200,
+    });
+    document.body.innerHTML = '<main><div class="MuiGrid-container">' +
+      slot('observationEntrySection', 'Nota') + slot('shiftChangeEntrySection', '<textarea></textarea>') +
+      slot('vitalSignsEntry', 'Signos') + slot('alertEntrySection', '<button>Archivar</button>') +
+      '</div></main>';
+    const main = document.querySelector('main');
+    const noteItem = document.getElementById('observationEntrySection').parentElement;
+    localLayout = globalThis.HhrFichaRoundLayout.create();
+    localLayout.refresh(main);
+    expect(roCb).toBeTypeOf('function');
+    expect(main.firstElementChild.hasAttribute('data-hhr-round-columns')).toBe(true);
+    rectSpy.mockClear();
+
+    // Spec-mandated initial ResizeObserver callback matching just-measured dimensions must NOT re-run pack().
+    roCb([{ target: noteItem, borderBoxSize: [{ inlineSize: 500, blockSize: 200 }] }]);
+    expect(rectSpy).not.toHaveBeenCalled();
+
+    // Genuine height growth triggers a synchronous pack() pass.
+    roCb([{ target: noteItem, borderBoxSize: [{ inlineSize: 500, blockSize: 248 }] }]);
+    expect(rectSpy).toHaveBeenCalled();
+  } finally {
+    localLayout?.clear();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});

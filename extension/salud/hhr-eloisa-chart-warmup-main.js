@@ -261,10 +261,23 @@
     // Speculative post-sync entrySummary/* warming retired in DEC-218; React fetches Resumen cards directly.
     const warmPostSync = () => 0;
 
+    const alignCarePlanUrl = url => {
+      const hours = globalThis.HhrPlanPageSize?.chosen?.();
+      if (!hours) return url;
+      try {
+        const parsed = new URL(url);
+        if (parsed.searchParams.has('limit')) {
+          parsed.searchParams.set('limit', String(hours));
+          return parsed.toString();
+        }
+      } catch { /* keep template URL */ }
+      return url;
+    };
     const warmBucket = (encId, name, fallbackUrls = null) => {
       const bucket = tabBuckets[name];
       if (!bucket || !canWarmEnc(encId)) return 0;
-      const urls = bucket.map.size ? [...bucket.map.values()].map(tpl => materialize(tpl, encId)) : fallbackUrls;
+      const rawUrls = bucket.map.size ? [...bucket.map.values()].map(tpl => materialize(tpl, encId)) : fallbackUrls;
+      const urls = name === 'carePlan' && rawUrls ? rawUrls.map(alignCarePlanUrl) : rawUrls;
       return urls?.length ? runDedupeWarm(bucket, encId, urls, { tag: encId }) : 0;
     };
     const warmCarePlan = encId => warmBucket(encId, 'carePlan');
@@ -423,7 +436,7 @@
   const page = globalThis.window;
   const optimizer = globalThis.HhrEloisaNetOptimizer;
   const eloisaMap = globalThis.HhrEloisaMap;
-  const originalOff = globalThis.HhrEloisaFeaturePolicy?.isOriginalModeInPage
+  const isPageOff = () => (globalThis.HhrEloisaFeaturePolicy?.isOriginalModeInPage
     ? globalThis.HhrEloisaFeaturePolicy.isOriginalModeInPage(page?.localStorage)
     : (() => {
         try {
@@ -431,9 +444,10 @@
           const c = page?.localStorage?.getItem('hhr-ficha-theme-cache-v1');
           return c !== 'compact' && c !== 'balanced' && c !== 'reading';
         } catch { return true; }
-      })();
+      })());
 
-  if (!originalOff && page && optimizer && eloisaMap && String(page.location?.hostname || '') === FRONT_HOST) {
+  const activateWarmup = () => {
+    if (activeController || isPageOff() || !page || !optimizer || !eloisaMap || String(page.location?.hostname || '') !== FRONT_HOST) return;
     activeController = createWarmup({
       optimizer,
       eloisaMap,
@@ -591,6 +605,18 @@
     page.addEventListener('popstate', () => {
       try { if (optimizer?.stats?.().enabled) activeController.onRouteChange(page.location); } catch { /* ignore */ }
     }, { passive: true });
+  };
+  if (!isPageOff()) {
+    activateWarmup();
+  } else if (page?.addEventListener && String(page.location?.hostname || '') === FRONT_HOST) {
+    const onEarlyEnable = event => {
+      if (event.source === page && event.origin === page.location.origin &&
+          event.data?.type === 'HHR_ORIGINAL_MODE_CHANGED' && event.data.off === false) {
+        page.removeEventListener('message', onEarlyEnable);
+        activateWarmup();
+      }
+    };
+    page.addEventListener('message', onEarlyEnable);
   }
   globalThis.HhrEloisaChartWarmup = Object.freeze({
     extractTemplate, extractWorklistTemplate, extractHeaderHint, findNextRouter, attemptSpaNavigate, createWarmup,

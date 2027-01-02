@@ -77,14 +77,14 @@
     }
     return null;
   };
-  const classifyRouteFactory = factory => {
+  const classifyRouteFactory = (factory, knownSrc = null) => {
     if (typeof factory !== 'function') return null;
     try {
-      const src = Function.prototype.toString.call(factory);
-      if (/\bnoveltyEncounterList\b/.test(src) && /\buneventfulEncounterList\b/.test(src)) {
+      const src = typeof knownSrc === 'string' ? knownSrc : Function.prototype.toString.call(factory);
+      if (src.includes('noveltyEncounterList') && /\bnoveltyEncounterList\b/.test(src) && /\buneventfulEncounterList\b/.test(src)) {
         return { path: '/dashboard/encounter-list-nurse', kind: 'nursing' };
       }
-      if (/\bencounterList\b/.test(src) && !/\bnoveltyEncounterList\b/.test(src) && /\bcolumns\b/.test(src)) {
+      if (src.includes('encounterList') && /\bencounterList\b/.test(src) && !/\bnoveltyEncounterList\b/.test(src) && /\bcolumns\b/.test(src)) {
         return { path: '/dashboard/encounter-list', kind: 'medical' };
       }
     } catch { /* Native or non-inspectable factory. */ }
@@ -93,13 +93,12 @@
 
   const looksLikeRouteFactory = (factory, expectedKind) => {
     if (typeof factory !== 'function') return false;
-    const detected = classifyRouteFactory(factory);
+    let src = '';
+    try { src = Function.prototype.toString.call(factory); } catch { return false; }
+    const detected = classifyRouteFactory(factory, src);
     if (detected) return detected.kind === expectedKind ? 'exact' : false;
-    if (globalThis.HhrMedicationUnits?.classifyFactory?.(factory)) return false;
-    try {
-      const src = Function.prototype.toString.call(factory);
-      if (/\b95155\b|\bjsx(?:s)?\b|\b20063\b|\b65673\b/.test(src)) return 'candidate';
-    } catch { /* Native or non-inspectable factory. */ }
+    if (globalThis.HhrMedicationUnits?.classifyFactory?.(factory, src)) return false;
+    if (/\b95155\b|\bjsx(?:s)?\b|\b20063\b|\b65673\b/.test(src)) return 'candidate';
     return false;
   };
 
@@ -278,128 +277,160 @@
   }
 
   // «Eloísa original» (default OFF; the switch on the page, ficha/hhr-ficha-themes.js): the lists load as Eloísa draws them.
-  if (isOriginalOff()) return;
-  const policyApi = globalThis.HhrEloisaFeaturePolicy || null;
-  const worklistsOn = !policyApi || policyApi.isModuleEnabledInPage('worklists');
-  const treatmentOn = !policyApi || policyApi.isModuleEnabledInPage('treatment');
-  if (!worklistsOn && !treatmentOn) return;
+  // Keep hooks uninstalled while OFF; activate lazily if storage hydration enables ON on a fresh tab (DEC-226).
+  let activated = false;
+  const activate = () => {
+    if (activated || isOriginalOff()) return;
+    const policyApi = globalThis.HhrEloisaFeaturePolicy || null;
+    const worklistsOn = !policyApi || policyApi.isModuleEnabledInPage('worklists');
+    const treatmentOn = !policyApi || policyApi.isModuleEnabledInPage('treatment');
+    if (!worklistsOn && !treatmentOn) return;
+    activated = true;
 
-  // The initial script can load on the login screen or directly on a list.
-  // Install before Next executes either route, including later SPA navigation.
-  const chunks = self.webpackChunk_N_E ||= [];
-  const wrappedIds = new Set();
-  const resolvedRoles = new Set();
-  const units = treatmentOn ? globalThis.HhrMedicationUnits : null;
-  const activeRoutes = worklistsOn ? routes : [];
-  const knownIds = new Set([...activeRoutes.map(r => r.id), ...(units?.modules || [])]);
-  const maybeWrapDynamic = (modules, id, factory, allowKnown = false) => {
-    const key = (allowKnown ? 'tp:' : '') + String(id);
-    if (wrappedIds.has(key) || (!allowKnown && knownIds.has(Number(id))) || typeof factory !== 'function') return factory;
-    const matchedRoute = worklistsOn && (!resolvedRoles.has('medical') || !resolvedRoles.has('nursing')) && classifyRouteFactory(factory);
-    if (matchedRoute && !resolvedRoles.has(matchedRoute.kind)) {
-      resolvedRoles.add(matchedRoute.kind);
-      wrappedIds.add(key);
-      return bindRoute(factory, { id, ...matchedRoute });
-    }
-    const unitRole = treatmentOn && (!resolvedRoles.has('med-row') || !resolvedRoles.has('med-text')) && units?.classifyFactory?.(factory);
-    if (unitRole && !resolvedRoles.has('med-' + unitRole)) {
-      resolvedRoles.add('med-' + unitRole);
-      wrappedIds.add(key);
-      return units.bind(factory, id, unitRole);
-    }
-    return factory;
-  };
-  const scanModuleMap = map => {
-    if (!map || typeof map !== 'object') return;
-    for (const id of Object.keys(map)) {
-      const next = maybeWrapDynamic(map, id, map[id]);
-      if (next !== map[id]) map[id] = next;
-    }
-  };
-  // Next.js 16 Turbopack publishes chunks via globalThis.TURBOPACK (initially an Array, then replaced with { push }).
-  const scanTurbopackEntry = entry => {
-    if (!Array.isArray(entry) || entry.length < 3) return;
-    let idx = 1;
-    while (idx < entry.length) {
-      let fnAt = idx + 1;
-      while (fnAt < entry.length && typeof entry[fnAt] !== 'function') fnAt += 1;
-      if (fnAt >= entry.length) break;
-      const factory = entry[fnAt];
-      const wrapped = maybeWrapDynamic(null, entry[idx], factory, true);
-      if (wrapped !== factory) entry[fnAt] = wrapped;
-      idx = fnAt + 1;
-    }
-  };
-  const hookTurbopackTarget = target => {
-    if (!target || typeof target !== 'object') return target;
-    if (Array.isArray(target)) target.forEach(scanTurbopackEntry);
-    if (typeof target.push === 'function' && !target.push.__hhrWrapped) {
-      const origPush = target.push.bind(target);
-      const wrappedPush = function(...entries) {
-        for (const entry of entries) scanTurbopackEntry(entry);
-        return origPush(...entries);
-      };
-      wrappedPush.__hhrWrapped = true;
-      try { target.push = wrappedPush; } catch { /* Read-only target; keep native push. */ }
-    }
-    return target;
-  };
-  let turbopackValue = hookTurbopackTarget(globalThis.TURBOPACK ?? []);
-  try {
-    Object.defineProperty(globalThis, 'TURBOPACK', {
-      configurable: true,
-      enumerable: true,
-      get() { return turbopackValue; },
-      set(next) { turbopackValue = hookTurbopackTarget(next); },
-    });
-  } catch { /* Non-configurable global; initial target already hooked. */ }
-  const nativePush = chunks.push.bind(chunks);
-  chunks.push = function(...entries) {
-    for (const chunk of entries) {
-      if (Array.isArray(chunk) && chunk[1] && typeof chunk[1] === 'object') scanModuleMap(chunk[1]);
-    }
-    return nativePush(...entries);
-  };
-  nativePush([['hhr-continuous-worklists-v1'], {}, require => {
-    const modules = require.m;
-    if (!modules || !Object.isExtensible(modules)) return;
-    for (const route of [...activeRoutes, ...(units?.modules || []).map(id => ({id}))]) {
-      const wrap = factory => {
-        if (typeof factory !== 'function') return factory;
-        if (route.path) {
-          const shape = looksLikeRouteFactory(factory, route.kind);
-          if (!shape) {
-            reportDegradation('webpack_drift', 'route-' + route.id);
+    // The initial script can load on the login screen or directly on a list.
+    // Install before Next executes either route, including later SPA navigation.
+    const chunks = self.webpackChunk_N_E ||= [];
+    const wrappedIds = new Set();
+    const resolvedRoles = new Set();
+    const units = treatmentOn ? globalThis.HhrMedicationUnits : null;
+    const activeRoutes = worklistsOn ? routes : [];
+    const knownIds = new Set([...activeRoutes.map(r => r.id), ...(units?.modules || [])]);
+    const allRolesResolved = () =>
+      (!worklistsOn || (resolvedRoles.has('medical') && resolvedRoles.has('nursing'))) &&
+      (!treatmentOn || !units || (resolvedRoles.has('med-row') && resolvedRoles.has('med-text')));
+    const maybeWrapDynamic = (modules, id, factory, allowKnown = false) => {
+      if (allRolesResolved()) return factory;
+      if (typeof id === 'string' && id.includes('node_modules')) return factory;
+      const key = (allowKnown ? 'tp:' : '') + String(id);
+      if (wrappedIds.has(key) || (!allowKnown && knownIds.has(Number(id))) || typeof factory !== 'function') return factory;
+      let src = '';
+      try { src = Function.prototype.toString.call(factory); } catch { return factory; }
+      if (!src || src.length > 160_000) return factory;
+      const needRoutes = worklistsOn && (!resolvedRoles.has('medical') || !resolvedRoles.has('nursing'));
+      const matchedRoute = needRoutes && classifyRouteFactory(factory, src);
+      if (matchedRoute && !resolvedRoles.has(matchedRoute.kind)) {
+        resolvedRoles.add(matchedRoute.kind);
+        wrappedIds.add(key);
+        return bindRoute(factory, { id, ...matchedRoute });
+      }
+      const needUnits = treatmentOn && units && (!resolvedRoles.has('med-row') || !resolvedRoles.has('med-text'));
+      const unitRole = needUnits && units.classifyFactory?.(factory, src);
+      if (unitRole && !resolvedRoles.has('med-' + unitRole)) {
+        resolvedRoles.add('med-' + unitRole);
+        wrappedIds.add(key);
+        return units.bind(factory, id, unitRole, src);
+      }
+      return factory;
+    };
+    const scanModuleMap = map => {
+      if (!map || typeof map !== 'object' || allRolesResolved()) return;
+      for (const id of Object.keys(map)) {
+        if (allRolesResolved()) break;
+        const next = maybeWrapDynamic(map, id, map[id]);
+        if (next !== map[id]) map[id] = next;
+      }
+    };
+    // Next.js 16 Turbopack publishes chunks via globalThis.TURBOPACK (initially an Array, then replaced with { push }).
+    const scanTurbopackEntry = entry => {
+      if (!Array.isArray(entry) || entry.length < 3 || allRolesResolved()) return;
+      let idx = 1;
+      while (idx < entry.length && !allRolesResolved()) {
+        let fnAt = idx + 1;
+        while (fnAt < entry.length && typeof entry[fnAt] !== 'function') fnAt += 1;
+        if (fnAt >= entry.length) break;
+        const factory = entry[fnAt];
+        const wrapped = maybeWrapDynamic(null, entry[idx], factory, true);
+        if (wrapped !== factory) entry[fnAt] = wrapped;
+        idx = fnAt + 1;
+      }
+    };
+    const hookTurbopackTarget = target => {
+      if (!target || typeof target !== 'object') return target;
+      if (Array.isArray(target)) target.forEach(scanTurbopackEntry);
+      if (typeof target.push === 'function' && !target.push.__hhrWrapped) {
+        const origPush = target.push.bind(target);
+        const wrappedPush = function(...entries) {
+          if (!allRolesResolved()) for (const entry of entries) scanTurbopackEntry(entry);
+          return origPush(...entries);
+        };
+        wrappedPush.__hhrWrapped = true;
+        try { target.push = wrappedPush; } catch { /* Read-only target; keep native push. */ }
+      }
+      return target;
+    };
+    let turbopackValue = hookTurbopackTarget(globalThis.TURBOPACK ?? []);
+    try {
+      Object.defineProperty(globalThis, 'TURBOPACK', {
+        configurable: true,
+        enumerable: true,
+        get() { return turbopackValue; },
+        set(next) { turbopackValue = hookTurbopackTarget(next); },
+      });
+    } catch { /* Non-configurable global; initial target already hooked. */ }
+    const nativePush = chunks.push.bind(chunks);
+    chunks.push = function(...entries) {
+      if (!allRolesResolved()) {
+        for (const chunk of entries) {
+          if (Array.isArray(chunk) && chunk[1] && typeof chunk[1] === 'object') scanModuleMap(chunk[1]);
+        }
+      }
+      return nativePush(...entries);
+    };
+    nativePush([['hhr-continuous-worklists-v1'], {}, require => {
+      const modules = require.m;
+      if (!modules || !Object.isExtensible(modules)) return;
+      for (const route of [...activeRoutes, ...(units?.modules || []).map(id => ({id}))]) {
+        const wrap = factory => {
+          if (typeof factory !== 'function') return factory;
+          if (route.path) {
+            const shape = looksLikeRouteFactory(factory, route.kind);
+            if (!shape) {
+              reportDegradation('webpack_drift', 'route-' + route.id);
+              return maybeWrapDynamic(modules, route.id, factory, true);
+            }
+            wrappedIds.add(String(route.id));
+            if (shape === 'exact') resolvedRoles.add(route.kind);
+            return bindRoute(factory, route);
+          }
+          let medSrc = '';
+          try { medSrc = Function.prototype.toString.call(factory); } catch { /* ignore */ }
+          const detectedMed = units?.classifyFactory?.(factory, medSrc);
+          const bound = units.bind(factory, route.id, detectedMed, medSrc);
+          if (bound === factory) {
+            reportDegradation('webpack_drift', 'med-' + route.id);
             return maybeWrapDynamic(modules, route.id, factory, true);
           }
           wrappedIds.add(String(route.id));
-          if (shape === 'exact') resolvedRoles.add(route.kind);
-          return bindRoute(factory, route);
+          if (detectedMed) resolvedRoles.add('med-' + detectedMed);
+          return bound;
+        };
+        if (Object.hasOwn(modules, route.id)) {
+          modules[route.id] = wrap(modules[route.id]);
+        } else {
+          // Once this lazy module arrives, restore a regular registry entry.
+          Object.defineProperty(modules, route.id, {
+            configurable: true,
+            set(factory) {
+              Object.defineProperty(modules, route.id, {
+                configurable: true, enumerable: true, writable: true, value: wrap(factory),
+              });
+            },
+          });
         }
-        const detectedMed = units?.classifyFactory?.(factory);
-        const bound = units.bind(factory, route.id);
-        if (bound === factory) {
-          reportDegradation('webpack_drift', 'med-' + route.id);
-          return maybeWrapDynamic(modules, route.id, factory, true);
-        }
-        wrappedIds.add(String(route.id));
-        if (detectedMed) resolvedRoles.add('med-' + detectedMed);
-        return bound;
-      };
-      if (Object.hasOwn(modules, route.id)) {
-        modules[route.id] = wrap(modules[route.id]);
-      } else {
-        // Once this lazy module arrives, restore a regular registry entry.
-        Object.defineProperty(modules, route.id, {
-          configurable: true,
-          set(factory) {
-            Object.defineProperty(modules, route.id, {
-              configurable: true, enumerable: true, writable: true, value: wrap(factory),
-            });
-          },
-        });
       }
-    }
-    scanModuleMap(modules);
-  }]);
+      scanModuleMap(modules);
+    }]);
+  };
+  if (!isOriginalOff()) {
+    activate();
+  } else if (globalThis.window?.addEventListener) {
+    const onEarlyEnable = event => {
+      if (event.source === globalThis.window && event.origin === globalThis.window.location?.origin &&
+          event.data?.type === 'HHR_ORIGINAL_MODE_CHANGED' && event.data.off === false) {
+        globalThis.window.removeEventListener('message', onEarlyEnable);
+        activate();
+      }
+    };
+    globalThis.window.addEventListener('message', onEarlyEnable);
+  }
 })();

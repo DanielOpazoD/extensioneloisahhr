@@ -721,8 +721,9 @@
   let activeInstance = null;
   const page = globalThis.window;
   const localRef = (() => { try { return page?.localStorage || null; } catch { return null; } })();
-  if (!isPageOff(localRef) && page && typeof page.fetch === 'function' &&
-      RAYEN_HOST_RE.test(String(page.location?.hostname || ''))) {
+  const activateOptimizer = () => {
+    if (activeInstance || isPageOff(localRef) || !page || typeof page.fetch !== 'function' ||
+        !RAYEN_HOST_RE.test(String(page.location?.hostname || ''))) return;
     let manualOff = false;
     activeInstance = createOptimizer({
       nativeFetch: page.fetch.bind(page), getLocation: () => page.location, localStorageRef: localRef,
@@ -749,6 +750,18 @@
     if (String(page.location?.hostname || '') === FRONT_HOST && activeInstance.stats().enabled) {
       try { ensureBackendPreconnect(page.document); } catch { /* never break page load */ }
     }
+  };
+  if (!isPageOff(localRef)) {
+    activateOptimizer();
+  } else if (page?.addEventListener && RAYEN_HOST_RE.test(String(page.location?.hostname || ''))) {
+    const onEarlyEnable = event => {
+      if (event.source === page && event.origin === page.location.origin &&
+          event.data?.type === 'HHR_ORIGINAL_MODE_CHANGED' && event.data.off === false) {
+        page.removeEventListener('message', onEarlyEnable);
+        activateOptimizer();
+      }
+    };
+    page.addEventListener('message', onEarlyEnable);
   }
 
   const EMPTY_STATS = Object.freeze({ enabled: false, ...emptyMetrics(), staticEntries: 0, warmEntries: 0, inFlight: 0 });

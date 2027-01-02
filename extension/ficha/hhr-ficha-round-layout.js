@@ -152,8 +152,31 @@
       }
     }
     const desktop = globalThis.matchMedia?.('(min-width:1100px)');
-    // Updating margins does not resize the observed border boxes. Repack before paint.
-    const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(pack) : null;
+    const sizeKey = (w, h) => `${Math.round(w * 2)}x${Math.round(h * 2)}`;
+    let observedSizes = new WeakMap();
+    const recordObservedSize = (el, rect) => {
+      if (el && rect) observedSizes.set(el, sizeKey(rect.width, rect.height));
+    };
+    // Updating margins does not resize the observed border boxes. Repack before paint,
+    // ignoring spec-mandated initial ResizeObserver echoes that match the just-measured box.
+    const onResize = entries => {
+      if (!Array.isArray(entries) || !entries.length) { pack(); return; }
+      let changed = false;
+      for (const entry of entries) {
+        const target = entry.target;
+        const box = entry.borderBoxSize?.[0];
+        const w = box ? box.inlineSize : entry.contentRect?.width;
+        const h = box ? box.blockSize : entry.contentRect?.height;
+        if (!Number.isFinite(w) || !Number.isFinite(h)) { changed = true; break; }
+        const nextKey = sizeKey(w, h);
+        if (observedSizes.get(target) !== nextKey) {
+          observedSizes.set(target, nextKey);
+          changed = true;
+        }
+      }
+      if (changed) pack();
+    };
+    const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(onResize) : null;
     // A card can insert another control from its own ResizeObserver, after this observer measured it.
     let stopContent = [];
     const clearContentWatches = () => { while (stopContent.length) stopContent.pop()(); };
@@ -284,18 +307,16 @@
       placed = nextPlaced;
       if (!nextPlaced.length && (overview || frame.hasAttribute('data-hhr-round-overview'))) clearOverview();
     };
-    function pack() {
+    function measurePack() {
       // A synchronous refresh or resize supersedes a queued fallback measurement.
       if (pending) { cancelAnimationFrame(pending); pending = 0; }
-      if (arrival && arrival.page !== location.pathname) return;
-      if (!frame?.isConnected || !desktop?.matches) { clearOverview(); settleArrival(); return; }
+      if (arrival && arrival.page !== location.pathname) return { action: 'noop' };
+      if (!frame?.isConnected || !desktop?.matches) return { action: 'clear-overview' };
       // While the loading stage veils the page and the reading row is still loading, skip
       // intermediate column/tile geometry passes until the clinical row is ready to measure.
       if (arrival && !arrival.done && document.documentElement.hasAttribute('data-hhr-ficha-loading') &&
           !globalThis.HhrFichaLoadingDom?.readingRow(frame)) {
-        pruneStaleTiles();
-        settleArrival();
-        if (!arrival.done) return;
+        return { action: 'veiled' };
       }
       // Phase 1 (pure reads): collect peer spans, stack heights, note/alert metrics and visible tiles
       // before touching any attribute or custom property (DEC-087).
@@ -315,9 +336,10 @@
         let top = 0;
         for (const item of stack) {
           offsets.set(item, top);
-          const h = item.getBoundingClientRect().height;
-          heights.set(item, h);
-          top += h;
+          const rect = item.getBoundingClientRect();
+          recordObservedSize(item, rect);
+          heights.set(item, rect.height);
+          top += rect.height;
         }
       }
       const list = cardOf(fill)?.querySelector(':scope > .MuiCardContent-root > .MuiBox-root:first-child');
@@ -325,6 +347,7 @@
       const nextNeed = list ? Math.ceil(heights.get(fill) - list.getBoundingClientRect().height + listed) + 'px' : null;
       // Only the traditional second row reserves space below the vital signs for the care orders.
       const signsBox = signs ? signs.getBoundingClientRect() : null;
+      if (signs && signsBox) recordObservedSize(signs, signsBox);
       const signsBeside = Boolean(signsBox && signsBox.height > 0 && getComputedStyle(signs).getPropertyValue('--hhr-signs-beside'));
       // Alerts are last in the handoff stack. Their offset already includes every preceding item.
       const beside = fill
@@ -358,7 +381,27 @@
           });
         }
       }
-
+      return {
+        action: 'apply',
+        peerPlans, leadingRows, offsets, nextNeed, signsBox, beside, card, around,
+        hasSigns, tiles, fullTiles, side, ordered, deniedSet, tileRoles, compact,
+        gap, colGap, inset, frameBox, beforeHeight, tileRects, leadOffsets,
+      };
+    }
+    function applyPack(plan) {
+      if (!plan || plan.action === 'noop') return { floorChanged: false };
+      if (plan.action === 'clear-overview') { clearOverview(); settleArrival(); return { floorChanged: false }; }
+      if (plan.action === 'veiled') {
+        pruneStaleTiles();
+        settleArrival();
+        if (arrival && !arrival.done) return { floorChanged: false };
+        return applyPack(measurePack());
+      }
+      const {
+        peerPlans, leadingRows, offsets, nextNeed, signsBox, beside, card, around,
+        hasSigns, tiles, fullTiles, side, ordered, deniedSet, tileRoles, compact,
+        gap, colGap, inset, frameBox, beforeHeight, tileRects, leadOffsets,
+      } = plan;
       // Phase 1 (batched writes): apply grid spans, offsets, alert need, side & tile role attributes together.
       // Track only mutations that can invalidate frameBox, signsBox, ::before, or tile dimensions.
       let tilesMutated = false;
@@ -368,10 +411,13 @@
       if (set(frame, '--hhr-round-line', leadingRows === 1 ? '' : String(leadingRows + 1))) tilesMutated = true;
       for (const [el, top] of offsets) set(el, '--hhr-round-offset', top ? top + 'px' : '');
       if (fill) set(fill, '--hhr-round-need', nextNeed || '');
-      if (leadCard && leadCard !== card) leadCard.style.removeProperty('--hhr-round-floor');
+      let floorChanged = false;
+      if (leadCard && leadCard !== card) { leadCard.style.removeProperty('--hhr-round-floor'); floorChanged = true; }
       leadCard = card || null;
-      if (leadCard) set(leadCard, '--hhr-round-floor',
-        fill ? 'max(0px, clamp(9rem, ' + (nextNeed || '9rem') + ', 21rem) + ' + (beside - around) + 'px)' : Math.max(0, beside - around) + 'px');
+      if (leadCard && set(leadCard, '--hhr-round-floor',
+        fill ? 'max(0px, clamp(9rem, ' + (nextNeed || '9rem') + ', 21rem) + ' + (beside - around) + 'px)' : Math.max(0, beside - around) + 'px')) {
+        floorChanged = true;
+      }
       const overviewState = () => overview.parentElement === frame && frame.getAttribute('data-hhr-round-overview') + ':' + overview.textContent;
       const prevOverview = overviewState();
       if (!compact) clearOverview();
@@ -422,9 +468,14 @@
         if (belowSigns) for (const item of stacks[2]) set(item, '--hhr-round-under', signsRect.height + gap + 'px');
       }
       settleArrival();
+      return { floorChanged };
+    }
+    function pack() {
+      return applyPack(measurePack());
     }
     function stopWatching() {
       lastContentFrame = null;
+      observedSizes = new WeakMap();
       if (pending) { cancelAnimationFrame(pending); pending = 0; }
       resize?.disconnect(); clearContentWatches();
       if (frame) desktop?.removeEventListener('change', schedule);
@@ -507,7 +558,8 @@
       if (round.getAttribute(HOLDS) !== names) round.setAttribute(HOLDS, names);
     }
     const packedRoles = new Set(['frame','note','handoff','alerts','vitals','care','care-card','empty-request','peer','before']);
-    function refresh(main, prepareColumns, visibility) {
+    function refresh(main, prepareColumns, visibility, options) {
+      const deferPack = Boolean(options?.deferPack);
       const next = layout(main, visibility);
       const empty = [...next].find(([, role]) => role === 'care-hidden')?.[0];
       const holder = empty && [...next].find(([el, role]) => (role === 'care' || role === 'care-card') && el.contains(empty))?.[0];
@@ -532,7 +584,7 @@
       // Packed now: the caller runs before the paint, and a frame later a card would be seen out of place.
       if (!changed && frame) {
         for (const peer of peers) peer[1] = next.get(peer[0]);
-        pack();
+        if (!deferPack) pack();
         return;
       }
       const roles = new Map([...next].map(([el, role]) => [role, el]));
@@ -576,7 +628,7 @@
         resize.observe(item, {box:'border-box'});
         watchContent(item);
       }
-      pack();
+      if (!deferPack) pack();
     }
     let cachedScrollHeld = null, cachedScrollPort = null;
     function tableScrollPort() {
@@ -618,7 +670,7 @@
       tableTop = seed;
     }
     // For a caller that changes the position of the tabs or which leading rows take a line.
-    return {refresh, stopWatching, clear, repack:pack, placeTableHeads, measureTableHeads, applyTableHeads, revealTableControl};
+    return {refresh, stopWatching, clear, repack:pack, measurePack, applyPack, placeTableHeads, measureTableHeads, applyTableHeads, revealTableControl};
   }
   globalThis.HhrFichaRoundLayout = Object.freeze({create, planTiles});
 })();
