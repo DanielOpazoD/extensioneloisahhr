@@ -55,10 +55,17 @@
     });
   };
 
-  var generateIntegratedExamRequestPdf = function (data, JsPdfOverride) {
-    var JsPDF = JsPdfOverride || (root.jspdf && root.jspdf.jsPDF);
-    if (!JsPDF) throw new Error('jsPDF no está disponible.');
+  var generateIntegratedExamRequestPdf = async function (data, PdfLibOrCtor) {
     var requests = Array.isArray(data && data.requests) ? data.requests : [];
+    var docOpts = { orientation: 'portrait', unit: 'pt', format: 'letter', compress: true };
+    var doc;
+    if (typeof PdfLibOrCtor === 'function') {
+      doc = new PdfLibOrCtor(docOpts);
+    } else {
+      var createDoc = root.HhrPdfPrint && root.HhrPdfPrint.createDocument;
+      if (typeof createDoc !== 'function') throw new Error('pdf-lib no está disponible.');
+      doc = await createDoc(docOpts, PdfLibOrCtor);
+    }
     validateRequests(requests);
 
     var patient = requests[0].patient;
@@ -72,7 +79,6 @@
       return identity(request.professional.run) || identity(request.professional.name);
     });
     var hasDifferentProfessionals = new Set(professionalKeys).size > 1;
-    var doc = new JsPDF({ orientation: 'portrait', unit: 'pt', format: 'letter', compress: true });
     var pageWidth = doc.internal.pageSize.getWidth();
     var pageHeight = doc.internal.pageSize.getHeight();
     var margin = 25;
@@ -372,7 +378,7 @@
       subject: 'Solicitud de exámenes',
       creator: 'Rayen -> HHR',
     });
-    return doc.output('arraybuffer');
+    return typeof doc.saveArrayBuffer === 'function' ? doc.saveArrayBuffer() : doc.output('arraybuffer');
   };
 
   root.HhrExamRequestPdf = {

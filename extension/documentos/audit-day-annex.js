@@ -229,14 +229,21 @@
     };
   };
 
-  // Helvetica in jsPDF covers Latin-1, which holds Spanish; other characters are replaced.
+  // Standard Helvetica uses WinAnsi/Latin-1, which covers Spanish; other glyphs fall back cleanly.
   const latin1 = value => text(value)
     .replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-')
     .replace(/…/g, '...').replace(/•/g, '-').replace(/≥/g, '>=').replace(/≤/g, '<=')
     .replace(/[^\n\x20-\x7e\xa0-\xff]/g, '?');
 
-  const render = ({ JsPDF, model, patient, generatedAt }) => {
-    const doc = new JsPDF({ unit: 'mm', format: 'a4' });
+  const render = async ({ createDocument, pdfLib, PDFLib, JsPDF, model, patient, generatedAt }) => {
+    const docOpts = { unit: 'mm', format: 'a4' };
+    let doc;
+    if (typeof JsPDF === 'function') {
+      doc = new JsPDF(docOpts);
+    } else {
+      if (typeof createDocument !== 'function') throw new Error('pdf-lib no está disponible.');
+      doc = await createDocument(docOpts, pdfLib || PDFLib);
+    }
     const width = 180;
     const left = 15;
     let y = 18;
@@ -289,7 +296,7 @@
       doc.setFontSize(7);
       doc.text(latin1(`Anexo HHR (no oficial) - ${dd}-${mm}-${yy} - página ${page} de ${pages}`), left, 290);
     }
-    return doc.output('arraybuffer');
+    return typeof doc.saveArrayBuffer === 'function' ? doc.saveArrayBuffer() : doc.output('arraybuffer');
   };
 
   const api = Object.freeze({ buildModel, render });

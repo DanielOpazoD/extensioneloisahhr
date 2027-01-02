@@ -17,6 +17,8 @@
   };
 
   const installMain = (windowRef, markerKey, listener) => {
+    // Preserve stable listener.name for runtime diagnostics/recovery even after build minification (DEC-222).
+    try { Object.defineProperty(listener, 'name', { value: 'onBridgeMessage', configurable: true }); } catch {}
     const reactivate = () => {
       windowRef.removeEventListener('message', listener);
       windowRef.addEventListener('message', listener);

@@ -262,8 +262,7 @@ Cada archivo está en la carpeta de su tema (`ficha/`, `centro/`, `salud/`…); 
 | `forms/` | PDF de impresión y PNG de vista previa de los tres formularios de Imágenes. Para actualizar el consentimiento, editar su [original en Word](../docs/formularios/consentimiento.docx), exportarlo directamente a `forms/consentimiento.pdf` en A4 y generar `forms/consentimiento.png` desde ese PDF. Revisar las posiciones de los datos y las marcas si se mueve algún campo. |
 | `centro/prescription-print.js` | Reglas puras para episodio y agrupación de fármacos por profesional |
 | `centro/prescription-pdf.js` | Genera recetas con RUN del prescriptor y fecha/hora de emisión; la compacta total conserva el folio oficial |
-| `vendor/jspdf.umd.min.js` | jsPDF vendorizado para generar el PDF dentro de la extensión |
-| `documentos/pdf-print.js`, `print-pdf.*` | Abren la receta en el visor PDF de Chrome y activan el diálogo nativo de impresión |
+| `documentos/pdf-print.js`, `print-pdf.*` | Lienzo PDF sobre `pdf-lib` para recetas, solicitudes integradas y anexos; además abre la receta en el visor PDF de Chrome y activa el diálogo nativo de impresión |
 | `salud/runtime-loader.js` | Verifica que PDF y planillas hayan quedado registrados durante el arranque permitido por MV3 |
 | `vendor-lock.json` | Versiones, licencias y SHA-256 de las librerías vendorizadas del paquete |
 | `centro/hhr-prescription-center.js` | Superficie de Recetas del Centro HHR: paciente actual, hospitalizados, selección e impresión repetible |

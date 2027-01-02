@@ -271,7 +271,6 @@ const mandatoryHtmlScripts = new Map([
     [
       "vendor/xlsx.full.min.js",
       "documentos/report-parser.js",
-      "vendor/jspdf.umd.min.js",
       "vendor/pdf-lib.min.js",
       "documentos/pdf-print.js",
       "documentos/epicrisis-pdf.js",

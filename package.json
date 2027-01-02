@@ -1,6 +1,6 @@
 {
   "name": "@hhr/eloisa-extension",
-  "version": "0.48.988",
+  "version": "0.48.989",
   "private": true,
   "type": "module",
   "description": "Extensión Eloísa HHR: código, pruebas y releases independientes.",
@@ -45,15 +45,16 @@
     "prepare:publication": "npm run base:update && npm run version:next"
   },
   "dependencies": {
+    "esbuild": "0.25.12",
     "fflate": "0.8.2"
   },
   "devDependencies": {
-    "playwright": "1.57.0",
-    "vitest": "4.1.12",
-    "vite": "6.4.4",
     "jsdom": "27.4.0",
     "pdfjs-dist": "5.5.207",
+    "playwright": "1.57.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "vite": "6.4.4",
+    "vitest": "4.1.12"
   }
 }
