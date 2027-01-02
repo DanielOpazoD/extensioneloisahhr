@@ -359,4 +359,74 @@ describe('Centro HHR workspace (DEC-212)', () => {
     expect(root.querySelector('.hhr-document-preview')).toBeNull();
     expect(root.querySelector('input').inert).not.toBe(true);
   });
+
+  it('filtra storage.getKeys() en preferencias, libera preview/panel en dismiss y evita barrer checkboxes al escribir en Laboratorio (DEC-227)', async () => {
+    // 1. HhrCenterPreferences uses storage.getKeys() and never calls storage.get(null).
+    const bag = {
+      'hhr-center-presentation-v1-printFormat': 'compact',
+      'hhr-center-lab-group-v1:basicos': { name: 'Básicos', keys: ['hemato|HEMOGRAMA'] },
+      'hhr-ficha-memory-v1': { hugePayload: 'x'.repeat(1000) },
+    };
+    const get = vi.fn(async keys => {
+      expect(Array.isArray(keys)).toBe(true);
+      expect(keys).not.toContain('hhr-ficha-memory-v1');
+      return Object.fromEntries(keys.map(k => [k, bag[k]]));
+    });
+    const getKeys = vi.fn(async () => Object.keys(bag));
+    const prefs = preferencesOwner.create({ get, getKeys, set: vi.fn(), remove: vi.fn() });
+    const loaded = await prefs.load();
+    expect(getKeys).toHaveBeenCalledTimes(1);
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(loaded).toEqual({ printFormat: 'compact', labGroups: [{ name: 'Básicos', keys: ['hemato|HEMOGRAMA'] }] });
+
+    // 2. Center shell dismiss disposes preview & panel before calling onCenterDismiss.
+    const onCenterDismiss = vi.fn();
+    const shell = globalThis.HhrCenterShellRuntime.create({
+      modalId: 'hhr-prescription-print-modal',
+      closeModal: vi.fn(() => true),
+      ensureStyles: vi.fn(),
+      getClinicalGuard: () => ({ dirty: new Set(), pending: new Set() }),
+      runClinicalTransition: (_root, action) => action(),
+      trapModalFocus: vi.fn(),
+      currentRouteEncounterId: () => '1',
+      normalizedText: String,
+      sendMessage: async () => ({}),
+      runtimeMessages: {},
+      openPrescriptionCenter: vi.fn(),
+      openHospitalizedDocuments: vi.fn(),
+      openOperationsCenter: vi.fn(),
+      isBarModuleEnabled: () => true,
+      isAdminSession: () => false,
+      onCenterDismiss,
+      onCenterModuleChange: vi.fn(),
+    });
+    const modal = shell.prepareCenterModalRoot({ activeModule: 'lab', encId: '1', focusReturnTarget: null });
+    const previewDispose = vi.fn();
+    const panelDispose = vi.fn();
+    modal.__hhrDocumentPreview = { dispose: previewDispose };
+    modal.__hhrPanel = { dispose: panelDispose };
+    modal.__hhrDismiss();
+    expect(previewDispose).toHaveBeenCalledTimes(1);
+    expect(panelDispose).toHaveBeenCalledTimes(1);
+    expect(onCenterDismiss).toHaveBeenCalledTimes(1);
+
+    // 3. Typing in Laboratorio "Otros exámenes" updates counter without scanning every .hhr-labreq-exam checkbox.
+    setupPreferences();
+    const labRoot = rootWithShell();
+    labRoot.dataset.activeModule = 'lab';
+    const labRuntime = globalThis.HhrLabCenterRuntime.create({
+      requestForms: globalThis.HhrRequestForms, labRequestPatient: globalThis.HhrLabRequestPatient,
+      runtimeMessages: {}, runClinicalTransition: (_r, action) => action(), normalizedText: String,
+      sendMessage: async () => ({}), setLiveRegion: (node, text) => { node.textContent = text; },
+      fetchPatientHeaderView: async () => ({ patient: { name: 'Paciente de prueba' }, view: {} }),
+    });
+    labRuntime.renderLabRequestView(labRoot, '1');
+    const main = labRoot.querySelector('.hhr-center-main');
+    const qsaSpy = vi.spyOn(main, 'querySelectorAll');
+    const others = labRoot.querySelector('.hhr-labreq-otros');
+    others.value = 'Lactato';
+    others.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(labRoot.querySelector('.hhr-labreq-count').textContent).toBe('1 examen');
+    expect(qsaSpy.mock.calls.some(([sel]) => String(sel).includes('.hhr-labreq-exam'))).toBe(false);
+  });
 });

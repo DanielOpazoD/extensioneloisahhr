@@ -311,6 +311,7 @@
         isAdminSession,
         speedTiming,
         clearActiveOperationsModule,
+        onCenterDismiss: () => { setCenterStylesDisabled(true); clearActiveOperationsModule(); },
         setActiveOperationsModule,
       });
       return centerBundle;

@@ -44,7 +44,11 @@
         }
       }
     };
-    const ready = restore().catch(() => undefined);
+    let readyPromise = null;
+    const ensureReady = () => {
+      if (!readyPromise) readyPromise = restore().catch(() => undefined);
+      return readyPromise;
+    };
     const trustedTabId = sender => {
       try {
         const origin = sender?.origin || new URL(sender?.url).origin;
@@ -98,14 +102,17 @@
       const tabId = trustedTabId(sender); if (tabId === null) return false;
       generationByTab.set(tabId, (generationByTab.get(tabId) || 0) + 1);
       authorizedByTab.delete(tabId);
-      await ready;
+      await ensureReady();
       return persist(true);
     };
     const capture = sender => {
       const tabId = trustedTabId(sender), generation = generationByTab.get(tabId);
       return encId => generationByTab.get(tabId) === generation && add(sender, encId);
     };
-    return Object.freeze({ add, capture, revoke, authorizeResponse, has, ready });
+    return Object.freeze({
+      add, capture, revoke, authorizeResponse, has,
+      get ready() { return ensureReady(); },
+    });
   };
   root.HhrTabEncounterAuthorization = Object.freeze({ create });
 })(typeof self !== 'undefined' ? self : globalThis);

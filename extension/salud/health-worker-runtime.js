@@ -340,10 +340,12 @@
     isStandbyTargetTab = null,
     standbyStorageKey = 'hhr-ficha-theme-v1',
     isStandbyValue = value => value !== 'compact' && value !== 'balanced' && value !== 'reading',
+    initialStandbyPromise = null,
     alarmName = 'hhr-health-heartbeat',
     periodMinutes = 1,
     log = (...args) => console.warn(...args),
   }) => {
+    const STANDBY_CHECKED_SESSION_KEY = 'hhrHeartbeatStandbyCheckedV1';
     const resolvedTargetMatchPatterns = targetMatchPatterns || Array.from(
       new Set(
         (chromeApi.runtime.getManifest().content_scripts || [])
@@ -387,21 +389,50 @@
     const readStandbyOff = async () => {
       if (typeof isStandbyTargetTab !== 'function') return false;
       if (standbyState !== null) return standbyState;
-      const localStore = chromeApi.storage && chromeApi.storage.local;
-      if (!localStore || typeof localStore.get !== 'function') return false;
       const readRevision = standbyRevision;
       let resolved = false;
-      try {
-        const stored = await localStore.get(standbyStorageKey);
-        resolved = isStandbyValue(stored && stored[standbyStorageKey]);
-      } catch {
-        resolved = false;
+      if (initialStandbyPromise && typeof initialStandbyPromise.then === 'function') {
+        try {
+          resolved = Boolean(await initialStandbyPromise);
+        } catch {
+          resolved = false;
+        }
+      } else {
+        const localStore = chromeApi.storage && chromeApi.storage.local;
+        if (!localStore || typeof localStore.get !== 'function') return false;
+        try {
+          const stored = await localStore.get(standbyStorageKey);
+          resolved = isStandbyValue(stored && stored[standbyStorageKey]);
+        } catch {
+          resolved = false;
+        }
       }
       if (standbyRevision === readRevision) {
         standbyState = resolved;
         return standbyState;
       }
       return standbyState ?? resolved;
+    };
+    const readStandbyChecked = async () => {
+      const session = chromeApi.storage && chromeApi.storage.session;
+      if (!session || typeof session.get !== 'function') return false;
+      try {
+        const stored = await session.get(STANDBY_CHECKED_SESSION_KEY);
+        return stored?.[STANDBY_CHECKED_SESSION_KEY] === true;
+      } catch {
+        return false;
+      }
+    };
+    const writeStandbyChecked = checked => {
+      const session = chromeApi.storage && chromeApi.storage.session;
+      if (!session) return;
+      try {
+        if (checked && typeof session.set === 'function') {
+          void Promise.resolve(session.set({ [STANDBY_CHECKED_SESSION_KEY]: true })).catch(() => undefined);
+        } else if (!checked && typeof session.remove === 'function') {
+          void Promise.resolve(session.remove(STANDBY_CHECKED_SESSION_KEY)).catch(() => undefined);
+        }
+      } catch { /* ignore */ }
     };
     const filterForMode = standbyOff => (
       standbyOff && typeof isStandbyTargetTab === 'function' ? isStandbyTargetTab : isTargetTab
@@ -432,12 +463,17 @@
       const generation = ++alarmGeneration;
       const standbyOff = await readStandbyOff();
       if (generation !== alarmGeneration) return;
-      // On routine ON-mode SW wakeups, skip tabs.query if the alarm already exists with matching period (DEC-221).
-      if (fromWakeup && !recreate && !standbyOff && !pendingRecreate) {
+      // On routine SW wakeups, avoid 48-pattern tabs.query if alarm state is already verified (DEC-221, DEC-227).
+      if (fromWakeup && !recreate && !pendingRecreate) {
         const existing = await chromeApi.alarms.get(alarmName).catch(() => null);
         if (generation !== alarmGeneration) return;
         if (existing && (existing.periodInMinutes == null || existing.periodInMinutes === periodMinutes)) {
           alarmActive = true;
+          return;
+        }
+        if (standbyOff && !existing && await readStandbyChecked()) {
+          if (generation !== alarmGeneration) return;
+          alarmActive = false;
           return;
         }
       }
@@ -451,8 +487,10 @@
         if (result.tabs.length === 0) {
           pendingRecreate = false;
           await clearAlarm(generation);
+          if (standbyOff && generation === alarmGeneration) writeStandbyChecked(true);
           return;
         }
+        if (standbyOff) writeStandbyChecked(false);
       }
       const existing = await chromeApi.alarms.get(alarmName).catch(() => null);
       if (generation !== alarmGeneration) return;
@@ -542,7 +580,10 @@
         if (alarm && alarm.name === alarmName) void pushNow('heartbeat');
       });
       if (chromeApi.runtime && chromeApi.runtime.onInstalled) {
-        chromeApi.runtime.onInstalled.addListener(() => void ensureAlarm({ recreate: true, requireTabs: true }));
+        chromeApi.runtime.onInstalled.addListener(() => {
+          writeStandbyChecked(false);
+          void ensureAlarm({ recreate: true, requireTabs: true });
+        });
       }
       if (typeof isStandbyTargetTab === 'function' && chromeApi.storage?.onChanged?.addListener) {
         chromeApi.storage.onChanged.addListener((changes, area) => {
@@ -550,7 +591,8 @@
           standbyRevision += 1;
           pushGeneration += 1;
           standbyState = isStandbyValue(changes[standbyStorageKey].newValue);
-          void ensureAlarm({ requireTabs: true, fromWakeup: true });
+          writeStandbyChecked(false);
+          void ensureAlarm({ requireTabs: true });
         });
       }
       if (chromeApi.tabs?.onCreated?.addListener) {

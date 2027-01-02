@@ -179,6 +179,10 @@
       if (!existingRoot && !closeModal()) return null;
       if (existingRoot) globalThis.HhrRequestDrafts?.checkpoint(existingRoot);
       existingRoot?.__hhrDocumentPreview?.dispose();
+      for (const styleId of ['hhr-prescription-print-styles', 'hhr-center-workspace-styles']) {
+        const sheet = document.getElementById(styleId);
+        if (sheet && sheet.disabled) sheet.disabled = false;
+      }
       ensureStyles();
       const root = existingRoot || document.createElement('div');
       const isNew = !existingRoot;
@@ -190,6 +194,9 @@
         });
         root.__hhrFocusReturnTarget = focusReturnTarget;
         root.__hhrDismiss = () => runClinicalTransition(root, () => {
+          globalThis.HhrRequestDrafts?.checkpoint(root);
+          root.__hhrDocumentPreview?.dispose();
+          root.__hhrPanel?.dispose();
           if (typeof root.__hhrConnectionDispose === 'function') {
             root.__hhrConnectionDispose();
           }

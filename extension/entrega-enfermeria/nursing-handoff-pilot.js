@@ -47,6 +47,19 @@
     const initialNotes = new Map();
     const saveTickets = new Map();
     const activeHandoffTabs = new Set();
+    let seededTabs = null;
+    const ensureSeededTabs = async () => {
+      if (seededTabs) return seededTabs;
+      if (typeof store?.getKeys !== 'function') return false;
+      seededTabs = Promise.resolve(store.getKeys()).then(keys => {
+        for (const key of keys || []) {
+          const match = /^hhr-nursing-handoff-(\d+):/.exec(key);
+          if (match) activeHandoffTabs.add(Number(match[1]));
+        }
+        return true;
+      }).catch(() => { seededTabs = null; return false; });
+      return seededTabs;
+    };
     const reap = entries => {
       const now = Date.now();
       for (const [id, entry] of entries) if (entry.expires <= now) entries.delete(id);
@@ -445,7 +458,9 @@
     if (enabled) chrome.tabs.onRemoved.addListener(async tabId => {
       for (const [id, entry] of initialNotes) if (entry.tabId === tabId) initialNotes.delete(id);
       for (const [id, entry] of saveTickets) if (entry.tabId === tabId) saveTickets.delete(id);
+      const known = await ensureSeededTabs();
       const tracked = activeHandoffTabs.delete(tabId);
+      if (known && !tracked) return;
       const allKeys = typeof store.getKeys === 'function'
         ? await store.getKeys()
         : (tracked ? Object.keys(await store.get(null)) : []);

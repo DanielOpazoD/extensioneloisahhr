@@ -270,7 +270,9 @@ describe('HhrEloisaFeaturePolicyRuntime worker controller', () => {
           set: vi.fn(async obj => { Object.assign(localStored, obj); }),
         },
         session: {
-          get: vi.fn(async key => ({ [key]: sessionStored[key] })),
+          get: vi.fn(async key => (Array.isArray(key)
+            ? Object.fromEntries(key.map(k => [k, sessionStored[k]]))
+            : { [key]: sessionStored[key] })),
           set: vi.fn(async obj => { Object.assign(sessionStored, obj); }),
           remove: vi.fn(async key => { delete sessionStored[key]; }),
         },
@@ -339,7 +341,9 @@ describe('HhrEloisaFeaturePolicyRuntime worker controller', () => {
           set: vi.fn(async obj => { Object.assign(localStored, obj); }),
         },
         session: {
-          get: vi.fn(async key => ({ [key]: sessionStored[key] })),
+          get: vi.fn(async key => (Array.isArray(key)
+            ? Object.fromEntries(key.map(k => [k, sessionStored[k]]))
+            : { [key]: sessionStored[key] })),
           set: vi.fn(async obj => { Object.assign(sessionStored, obj); }),
           remove: vi.fn(async key => { delete sessionStored[key]; }),
         },
@@ -370,6 +374,7 @@ describe('HhrEloisaFeaturePolicyRuntime worker controller', () => {
     await Promise.resolve();
     expect(sessionStored['hhr-eloisa-tab-roles-v1']).toEqual({ '77': 'nursing' });
 
+    const wokeCallsBefore = chromeApi.storage.session.get.mock.calls.length;
     const woken = ctx.HhrEloisaFeaturePolicyRuntime.create({
       chromeApi,
       fetchImpl,
@@ -378,6 +383,8 @@ describe('HhrEloisaFeaturePolicyRuntime worker controller', () => {
       isOff: () => false,
     });
     await woken.ready;
+    // Batches adminSession + tabRoles into 1 storage.session.get IPC per SW wakeup (DEC-227).
+    expect(chromeApi.storage.session.get.mock.calls.length - wokeCallsBefore).toBe(1);
     expect(woken.getTabRole(77)).toBe('nursing');
     expect(woken.checkBundleAccess('nursing-handoff', { tab: { id: 77 } })).toEqual({ allowed: true });
 

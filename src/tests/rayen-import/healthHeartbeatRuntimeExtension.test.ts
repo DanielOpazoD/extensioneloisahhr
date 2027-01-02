@@ -547,4 +547,59 @@ describe('health heartbeat runtime (extension)', () => {
     expect(chromeApi.tabs.query).not.toHaveBeenCalled();
     expect(chromeApi.alarms.create).not.toHaveBeenCalled();
   });
+
+  it('omite tabs.query (48 patrones) y alarms.clear en despertares rutinarios en default OFF tras verificar una vez (DEC-227)', async () => {
+    const sessionValues: Record<string, unknown> = {};
+    const localGet = vi.fn(async () => ({ 'hhr-ficha-theme-v1': 'off' }));
+    const query = vi.fn(async () => [{ id: 10, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/1' }]);
+    const clear = vi.fn(async () => true);
+    const makeChrome = () => ({
+      alarms: { get: vi.fn(async () => undefined), create: vi.fn(), clear, onAlarm: { addListener: vi.fn() } },
+      runtime: { onInstalled: { addListener: vi.fn() } },
+      storage: {
+        local: { get: localGet },
+        session: {
+          get: vi.fn(async (key: string) => ({ [key]: sessionValues[key] })),
+          set: vi.fn(async (values: Record<string, unknown>) => Object.assign(sessionValues, values)),
+          remove: vi.fn(async (key: string) => { delete sessionValues[key]; }),
+        },
+        onChanged: { addListener: vi.fn() },
+      },
+      tabs: { query, sendMessage: vi.fn(async () => undefined) },
+    });
+
+    // Primer despertar en default OFF con promesa compartida: verifica una vez y guarda la marca en storage.session.
+    const first = runtimeModule.create({
+      chromeApi: makeChrome(),
+      readHealth: vi.fn(async () => REPORT),
+      targetMatchPatterns: ['https://fichamedico.rayensalud.cl/*', 'https://hhr-hospitalizados.app/*'],
+      isTargetTab: () => true,
+      isStandbyTargetTab: (tab: { url?: string }) => Boolean(tab.url?.startsWith('https://hhr-hospitalizados.app/')),
+      initialStandbyPromise: Promise.resolve(true),
+      log: vi.fn(),
+    });
+    expect(first.start()).toBe(true);
+    await vi.waitFor(() => expect(sessionValues.hhrHeartbeatStandbyCheckedV1).toBe(true));
+    expect(localGet).not.toHaveBeenCalled();
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(clear).toHaveBeenCalledTimes(1);
+
+    // Segundo despertar rutinario en default OFF: 0 tabs.query y 0 alarms.clear.
+    query.mockClear();
+    clear.mockClear();
+    const second = runtimeModule.create({
+      chromeApi: makeChrome(),
+      readHealth: vi.fn(async () => REPORT),
+      targetMatchPatterns: ['https://fichamedico.rayensalud.cl/*', 'https://hhr-hospitalizados.app/*'],
+      isTargetTab: () => true,
+      isStandbyTargetTab: (tab: { url?: string }) => Boolean(tab.url?.startsWith('https://hhr-hospitalizados.app/')),
+      initialStandbyPromise: Promise.resolve(true),
+      log: vi.fn(),
+    });
+    expect(second.start()).toBe(true);
+    await vi.waitFor(() => expect(second).toBeTruthy());
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(query).not.toHaveBeenCalled();
+    expect(clear).not.toHaveBeenCalled();
+  });
 });

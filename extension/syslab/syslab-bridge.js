@@ -213,7 +213,7 @@
           lines.push(row.sort((left, right) => left.x - right.x).map(item => item.text).join(' '));
         });
       }
-      return lines.join('\n');
+      return { text: lines.join('\n'), pageCount: document.numPages };
     } finally {
       await document.destroy();
     }
@@ -250,7 +250,8 @@
       if (nestedUrl !== report.finalUrl && isAllowedSyslabUrl(nestedUrl)) {
         const nested = await fetchReport(nestedUrl, { allowNestedResource: true });
         if (nested.contentType.includes('pdf') || String.fromCharCode(...nested.bytes.slice(0, 4)) === '%PDF') {
-          return { text: await pdfBytesToText(nested.bytes), report: nested };
+          const parsedPdf = await pdfBytesToText(nested.bytes);
+          return { text: parsedPdf.text, pageCount: parsedPdf.pageCount, report: nested };
         }
       }
     }
@@ -269,7 +270,8 @@
   const resolveReportMaterial = async report => {
     const signature = String.fromCharCode(...report.bytes.slice(0, 4));
     if (report.contentType.includes('pdf') || signature === '%PDF') {
-      return { text: await pdfBytesToText(report.bytes), report };
+      const parsedPdf = await pdfBytesToText(report.bytes);
+      return { text: parsedPdf.text, pageCount: parsedPdf.pageCount, report };
     }
     return htmlReportMaterial(report);
   };
@@ -307,6 +309,7 @@
         const signature = String.fromCharCode(...material.report.bytes.slice(0, 4));
         if (signature !== '%PDF') throw new Error('El informe validado no está disponible como PDF.');
         detail.pdfBase64 = bytesToBase64(material.report.bytes);
+        if (Number.isInteger(material.pageCount) && material.pageCount > 0) detail.pageCount = material.pageCount;
       }
       return detail;
     } catch (error) {
@@ -389,7 +392,12 @@
         rutBody,
         { includeValidatedPdf: true }
       );
-      return { ok: true, rutBody: detail.rutBody, pdfBase64: detail.pdfBase64 };
+      return {
+        ok: true,
+        rutBody: detail.rutBody,
+        pdfBase64: detail.pdfBase64,
+        ...(Number.isInteger(detail.pageCount) ? { pageCount: detail.pageCount } : {}),
+      };
     }
     return null;
   };

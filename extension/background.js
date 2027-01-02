@@ -27,8 +27,6 @@ importScripts(
   'censo/patient-clinical-bundle-runtime.js', 'fichamedico/fichamedico-alert-entry-runtime.js',
   'salud/runtime-generation.js', 'salud/connection-repair-runtime.js', 'salud/health-request-runtime.js',
   'salud/health-push-ordering-runtime.js', 'salud/health-worker-runtime.js', 'salud/relay-reinjection-runtime.js',
-  'clinico/clinical-assessment-clock.js', 'clinico/clinical-checklist-note-format.js', 'clinico/clinical-checklist-braden-templates.js',
-  'clinico/clinical-checklist-braden.js', 'clinico/clinical-braden-notes.js', 'clinico/clinical-checklist-falls.js',
   'clinico/clinical-panel-runtime.js', 'ficha/ficha-evolution-notes.js', 'clinico/clinical-antecedents-model.js',
   'plantillas/nurse-templates-model.js', 'plantillas/nurse-templates-clinical.js', 'ficha/hhr-ficha-free-plan-presets.js',
   'plantillas/nurse-templates-firebase.js', 'plantillas/nurse-templates-runtime.js',
@@ -247,10 +245,22 @@ const connectionRepairRuntime = self.HhrConnectionRepairRuntime.create({
   // Repair must probe the tabs it just opened; the 3 s cache would keep answering for the old ones.
   readHealth: targets => readExtensionHealthUncached(targets),
 });
+// Single shared storage.local read of the theme key per SW wakeup (consumed by heartbeat + originalMode · DEC-227).
+const initialThemeRead = (() => {
+  try {
+    const req = chrome.storage?.local?.get?.('hhr-ficha-theme-v1');
+    return req && typeof req.then === 'function' ? req : null;
+  } catch {
+    return null;
+  }
+})();
 const healthHeartbeat = self.HhrHealthHeartbeatRuntime.create({
   chromeApi: chrome, readHealth: () => healthReportCache.read({ force: true }), invalidateHealth: healthReportCache.invalidate,
   isTargetTab: tab => self.HhrAppOrigins.matchesRelayUrl(tab.url),
   isStandbyTargetTab: tab => self.HhrAppOrigins.matchesUrl(tab.url),
+  initialStandbyPromise: initialThemeRead
+    ? initialThemeRead.then(stored => !self.HhrEloisaFeaturePolicy.isActiveTheme(stored?.['hhr-ficha-theme-v1']), () => true)
+    : null,
   periodMinutes: 3,
 });
 healthHeartbeat.start();
@@ -566,13 +576,17 @@ const nursingHandoffPilot = self.HhrNursingHandoffPilot.create({
   chrome, getContext: getClinicalReportContext, getInfo: getFichaFetchInfo, checkAccess: checkWorklistChartAccess,
   getSessionKey: fichaSessionCacheKey,
 });
-const clinicalChecklists = self.HhrClinicalChecklistBroker.create({ chrome, resolveSession: resolveFichaClinicalSession,
-  getContext: getClinicalReportContext, encounterFromUrl: self.HhrPrescriptionPrint.resolveEncounterId });
+const getClinicalChecklists = lazy(() => self.HhrClinicalChecklistBroker.create({
+  chrome, resolveSession: resolveFichaClinicalSession,
+  getContext: getClinicalReportContext, encounterFromUrl: self.HhrPrescriptionPrint.resolveEncounterId,
+}));
+const clinicalChecklists = { handle: (...a) => getClinicalChecklists().handle(...a) };
 // The reader on the Evolución card: the evolutions of the episode its own tab has open, read only.
-const evolutionNotes = self.HhrFichaEvolutionNotes.create({
+const getEvolutionNotes = lazy(() => self.HhrFichaEvolutionNotes.create({
   resolveSession: resolveFichaClinicalSession, readJson: fichaMedicoClinicalClient.readJson,
   encounterOf: self.HhrPrescriptionPrint.resolveEncounterId, authorize: authorizeEpisode,
-});
+}));
+const evolutionNotes = { handle: (...a) => getEvolutionNotes().handle(...a) };
 const getCareUsageAuditRuntime = lazy(() => self.HhrCareUsageAuditRuntime.create({
   resolveSession: resolveFichaClinicalSession,
   readJson: options => fichaMedicoClinicalClient.readJson(options),
@@ -623,13 +637,12 @@ const syncOriginalMode = (theme, rev, { initial = false } = {}) => {
 };
 try {
   const startRev = originalModeRev;
-  const initialRead = chrome.storage?.local?.get?.('hhr-ficha-theme-v1');
   const finishOriginalModeReady = () => {
     originalModeHydrated = true;
     resolveOriginalModeReady();
   };
-  if (initialRead && typeof initialRead.then === 'function') {
-    void initialRead.then(
+  if (initialThemeRead) {
+    void initialThemeRead.then(
       stored => { syncOriginalMode(stored?.['hhr-ficha-theme-v1'], startRev, { initial: true }); finishOriginalModeReady(); },
       finishOriginalModeReady
     );
@@ -655,31 +668,40 @@ const handleLoadCenterBundle = self.HhrExtensionRuntime.createDeferredBundleLoad
       .then(() => featurePolicyRuntime.checkBundleAccess(bundleName, sender));
   },
 });
+const getEvolutionReference = lazy(() => self.HhrFichaMedicoFluidBalanceRuntime.references({
+  ...episodeReadOptions, fetchDeviceEvidence, calendarDayAt: self.HhrClinicalDayRuntime.calendarDayAt,
+}));
+const getFluidBalance = lazy(() => self.HhrFichaMedicoFluidBalanceRuntime.create(episodeReadOptions).fetchFluidBalance);
+const getEpisodeLabs = lazy(() => self.HhrEpisodeLabs.create({
+  chrome, authorize: authorizeEpisode, encounterOf: self.HhrPrescriptionPrint.resolveEncounterId,
+  resolveSession: resolveFichaClinicalSession, getContext: getClinicalReportContext, syslab: syslabRuntime,
+  gateway: nursingHandoffPilot.episodeLabs,
+}));
+const getTreatmentValidator = lazy(() => self.HhrTreatmentValidator.create({
+  client: fichaMedicoClinicalClient, authorize: authorizeEpisode,
+}));
+const getNurseTemplates = lazy(() => self.HhrNurseTemplatesRuntime.forWorker(fichaMedicoClinicalClient, authorizeEpisode));
+const getFichaMemory = lazy(() => self.HhrFichaMemoryRuntime.forWorker(fichaMedicoClinicalClient, authorizeEpisode));
+const getHospitalizedRoster = lazy(() => self.HhrHospitalizedRosterRuntime.create({
+  resolveSession: resolveFichaClinicalSession, fetchActiveEncounterRows,
+  normalizeHospitalizedEncounter: fichaMedicoPatientContext.normalizeHospitalizedEncounter,
+  activeHospitalizedEncounters: self.HhrPrescriptionPrint.activeHospitalizedEncounters,
+}));
 const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
   messages: RUNTIME_MESSAGES, healthHeartbeat, clinicalHandlers, evolutionNotes, clinicalChecklists,
   featurePolicy: featurePolicyRuntime,
-  evolutionReference: self.HhrFichaMedicoFluidBalanceRuntime.references({
-    ...episodeReadOptions, fetchDeviceEvidence, calendarDayAt:self.HhrClinicalDayRuntime.calendarDayAt,
-  }),
-  fetchFluidBalance: self.HhrFichaMedicoFluidBalanceRuntime.create(episodeReadOptions).fetchFluidBalance,
-  episodeLabs: self.HhrEpisodeLabs.create({
-    chrome, authorize: authorizeEpisode, encounterOf: self.HhrPrescriptionPrint.resolveEncounterId,
-    resolveSession: resolveFichaClinicalSession, getContext: getClinicalReportContext, syslab: syslabRuntime,
-    gateway: nursingHandoffPilot.episodeLabs,
-  }),
+  evolutionReference: (...a) => getEvolutionReference()(...a),
+  fetchFluidBalance: (...a) => getFluidBalance()(...a),
+  episodeLabs: (...a) => getEpisodeLabs()(...a),
   handleLoadCenterBundle, handleExtensionDiagnostic: extensionDiagnosticTracker.handleRequest,
   invalidateFetchInfoCache, clearClaimsCache, clearPatientContextCaches,
   handleReportDegradation: extensionDiagnosticTracker.handleDegradationReport,
   handleEloisaDriftReport: eloisaDriftReporter.handleReport, careUsageAuditRuntime,
   clearEloisaDrift: async () => { await eloisaDriftReporter.clearLastSummary(); healthReportCache.invalidate(); },
-  treatmentValidator: self.HhrTreatmentValidator.create({ client: fichaMedicoClinicalClient, authorize: authorizeEpisode }),
-  nurseTemplates: self.HhrNurseTemplatesRuntime.forWorker(fichaMedicoClinicalClient, authorizeEpisode),
-  fichaMemory: self.HhrFichaMemoryRuntime.forWorker(fichaMedicoClinicalClient, authorizeEpisode),
-  hospitalizedRoster: self.HhrHospitalizedRosterRuntime.create({
-    resolveSession: resolveFichaClinicalSession, fetchActiveEncounterRows,
-    normalizeHospitalizedEncounter: fichaMedicoPatientContext.normalizeHospitalizedEncounter,
-    activeHospitalizedEncounters: self.HhrPrescriptionPrint.activeHospitalizedEncounters,
-  }),
+  treatmentValidator: { handle: (...a) => getTreatmentValidator().handle(...a) },
+  nurseTemplates: (...a) => getNurseTemplates()(...a),
+  fichaMemory: (...a) => getFichaMemory()(...a),
+  hospitalizedRoster: (...a) => getHospitalizedRoster()(...a),
   fetchForecast: self.HhrRapaNuiWeather.fetchForecast, readDailyBirths: () => self.HhrDailyBirths.read(),
   releaseCheck, nursingHandoffPilot, worklistReturnHandle: self.HhrWorklistReturnState.handle,
   clinicalReportRuntime, handleExtensionHealth,

@@ -471,21 +471,28 @@
         onChange: () => updateCount(),
       });
       const printablePatient = () => patientSection.printablePatient();
-      const updateCount = () => {
+      let checkedExamCount = 0;
+      const syncCounterAndPrint = () => {
         globalThis.HhrCenterPatientContext?.setOrderEpisode(root, patientSection.usesLocalPatient() ? '' : encId);
-        const count = selectedKeys().length + (othersInput.value.trim() ? 1 : 0);
+        const count = checkedExamCount + (othersInput.value.trim() ? 1 : 0);
         const label = count === 1 ? '1 examen' : count + ' exámenes';
         if (counter.textContent !== label) counter.textContent = label;
         counter.hidden = count === 0;
         labRequestPatient.syncDetails(main);
+        printButton.disabled = !printablePatient();
+      };
+      const updateCount = () => {
+        checkedExamCount = 0;
         main.querySelectorAll('.hhr-labreq-chip').forEach(chip => {
           const input = chip.querySelector('input[type="radio"],input[type="checkbox"]');
           if (input) chip.classList.toggle('is-checked', input.checked);
         });
         main.querySelectorAll('.hhr-labreq-exam').forEach(item => {
-          item.classList.toggle('is-checked', Boolean(item.querySelector('input')?.checked));
+          const checked = Boolean(item.querySelector('input')?.checked);
+          if (checked) checkedExamCount += 1;
+          item.classList.toggle('is-checked', checked);
         });
-        printButton.disabled = !printablePatient();
+        syncCounterAndPrint();
       };
       const manualKeys = ['name', 'run', 'birthDate', 'ficha', 'diagnosis'];
       const draft = globalThis.HhrRequestDrafts?.attach({ root, main, kind: 'lab', encId,
@@ -536,7 +543,10 @@
         else if (/^\d+$/.test(String(encId || ''))) void loadPatient();
       }));
       main.querySelector('.hhr-center-content').addEventListener('change', updateCount);
-      main.querySelector('.hhr-center-content').addEventListener('input', updateCount);
+      main.querySelector('.hhr-center-content').addEventListener('input', event => {
+        if (event.target?.matches?.('input[type="checkbox"],input[type="radio"]')) return;
+        syncCounterAndPrint();
+      });
       printButton.addEventListener('click', () => {
         const patient = printablePatient();
         if (!patient || !copiesInput.reportValidity()) return;

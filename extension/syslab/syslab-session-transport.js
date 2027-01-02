@@ -139,14 +139,14 @@
       return sessions.filter(Boolean);
     };
 
-    const resolveOffscreen = async ({ timeoutMs = 8_000 } = {}) => {
+    const resolveOffscreen = async ({ timeoutMs = 8_000, statusMessage = STATUS_MESSAGE } = {}) => {
       const deadline = Date.now() + timeoutMs;
       let status;
       let lastError = 'La sesión interna de Syslab todavía no está disponible.';
       while (Date.now() < deadline) {
         try {
           status = await sendToOffscreen(
-            STATUS_MESSAGE,
+            statusMessage,
             Math.min(4_000, Math.max(250, deadline - Date.now()))
           );
           if (status && status.bridgeId && !status.error) break;
@@ -160,7 +160,7 @@
       return { kind: 'offscreen', status };
     };
 
-    const resolve = async ({ offscreenTimeoutMs = 8_000 } = {}) => {
+    const resolve = async ({ offscreenTimeoutMs = 8_000, statusMessage = STATUS_MESSAGE } = {}) => {
       const connectedVisible = (await visibleSessions()).filter(
         session => !session.status.error && session.status.loginRequired === false
       );
@@ -174,7 +174,7 @@
           status: visible.status,
         };
       }
-      return resolveOffscreen({ timeoutMs: offscreenTimeoutMs });
+      return resolveOffscreen({ timeoutMs: offscreenTimeoutMs, statusMessage });
     };
 
     const unavailableTabError = error => {
@@ -240,9 +240,13 @@
 
     const currentSession = async ({ verifyNetwork = false } = {}) => {
       try {
-        const session = await resolve({ offscreenTimeoutMs: verifyNetwork ? 1_500 : 8_000 });
-        const bridge = verifyNetwork
-          ? await send(session, { ...STATUS_MESSAGE, verifyNetwork: true }, 2_500)
+        const statusMessage = verifyNetwork ? { ...STATUS_MESSAGE, verifyNetwork: true } : STATUS_MESSAGE;
+        const session = await resolve({
+          offscreenTimeoutMs: verifyNetwork ? 3_500 : 8_000,
+          statusMessage,
+        });
+        const bridge = verifyNetwork && session.kind !== 'offscreen'
+          ? await send(session, statusMessage, 2_500)
           : session.status;
         if (!bridge || bridge.error) {
           return unavailableSession(String(bridge && bridge.error || 'La sesión interna de Syslab no responde.'));
@@ -431,8 +435,12 @@
         }
         try {
           if (hasPdfOps) {
-            base64ToBytes(validation.pdfBase64);
-            pageCount += await pdfOperations.countPages(validation.pdfBase64);
+            if (Number.isInteger(validation.pageCount) && validation.pageCount > 0) {
+              pageCount += validation.pageCount;
+            } else {
+              base64ToBytes(validation.pdfBase64);
+              pageCount += await pdfOperations.countPages(validation.pdfBase64);
+            }
             validatedBase64s.push(validation.pdfBase64);
           } else {
             const source = await pdfLib.PDFDocument.load(base64ToBytes(validation.pdfBase64));

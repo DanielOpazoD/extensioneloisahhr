@@ -642,4 +642,34 @@ describe('0-PHI Eloísa drift skeleton, worker reporter, and serverless alert te
       'https://gmail.googleapis.com/gmail/v1/users/me/messages/send',
     ]);
   });
+
+  it('difiere la hidratación de storage.local hasta la primera consulta explícita al despertar el SW (DEC-227)', async () => {
+    const get = vi.fn(async () => ({
+      [reporterApi().LAST_REPORT_STORAGE_KEY]: {
+        schema: 'hhr-eloisa-drift-v1',
+        phiFree: true,
+        extensionVersion: '0.48.995',
+        eloisaBuildId: 'build-995',
+        failureCode: 'view_unrecognized',
+        target: 'resumen',
+        routePattern: '/dashboard/encounter-list/:id',
+        capturedAt: new Date(Date.UTC(2027, 0, 2, 6, 0, 0)).toISOString(),
+        domSignals: {},
+        skeleton: '<main></main>',
+      },
+    }));
+    const reporter = reporterApi().create({
+      chromeApi: {
+        runtime: { id: 'ext-id', getManifest: () => ({ version: '0.48.995' }) },
+        storage: { local: { get, set: vi.fn(), remove: vi.fn() } },
+      },
+      fetchImpl: vi.fn() as unknown as typeof fetch,
+      now: () => Date.UTC(2027, 0, 2, 6, 5, 0),
+    }) as { getLastSummaryAsync: () => Promise<Record<string, unknown> | null> };
+
+    expect(get).not.toHaveBeenCalled();
+    const hydrated = await reporter.getLastSummaryAsync();
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(hydrated).toMatchObject({ eloisaBuildId: 'build-995', failureCode: 'view_unrecognized' });
+  });
 });

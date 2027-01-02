@@ -261,12 +261,21 @@
     items[0].focus({preventScroll:true});
   }
 
+  const decodeBase64ToBytes = base64 => {
+    const clean = String(base64 || '');
+    if (typeof Uint8Array.fromBase64 === 'function') return Uint8Array.fromBase64(clean);
+    const binary = atob(clean);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  };
   const receivePrint = (message, sender) => {
     if (sender?.id !== chrome.runtime.id || sender.tab || location.pathname !== message.path) return false;
     try {
-      const binary = atob(message.base64);
-      if (!binary.slice(0,1024).includes('%PDF-')) return false;
-      const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+      const bytes = decodeBase64ToBytes(message.base64);
+      let head = '';
+      for (let i = 0, end = Math.min(bytes.length, 1024); i < end; i += 1) head += String.fromCharCode(bytes[i]);
+      if (!head.includes('%PDF-')) return false;
       root.HhrSharedUtils.openDocument(new Blob([bytes],{type:'application/pdf'}));
       return true;
     } catch { return false; }
@@ -550,9 +559,8 @@
           { title: 'Cambio de paciente' }
         );
       }
-      modal.__hhrConnectionDispose?.();
-      modal.remove();
-      return;
+      modal.__hhrDocumentPreview?.dispose();
+      modal.__hhrPanel?.dispose();
     }
     closeModal(true);
   };
