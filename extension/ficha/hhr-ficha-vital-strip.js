@@ -337,6 +337,21 @@
     const instant = new Date(iso);
     return Number.isFinite(instant.getTime()) ? [hospitalClock.format(instant), author].filter(Boolean).join(' · ') : author;
   }
+  const parseInlineRed = raw => {
+    const color = String(raw || '').trim().toLowerCase();
+    if (!color) return null;
+    if (color === 'red') return true;
+    const rgb = /^rgba?\(\s*(\d+)\s*[, ]\s*(\d+)\s*[, ]\s*(\d+)/.exec(color);
+    if (rgb) return Number(rgb[1]) >= 180 && Number(rgb[2]) <= 90 && Number(rgb[3]) <= 90;
+    const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/.exec(color);
+    if (hex) {
+      const h = hex[1].length === 3 ? hex[1].replace(/./g, c => c + c) : hex[1];
+      const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+      return r >= 180 && g <= 90 && b <= 90;
+    }
+    return null;
+  };
+
   function markTiles(card, next, compact, elapsed, older, sources, labelsToShorten, shared, flagged) {
     // Rebuild on each refresh. Eloísa reuses nodes when switching patients.
     const signMap = new Map();
@@ -362,6 +377,7 @@
         (compact && tile.matches('.MuiCard-root') && tile.querySelector(':scope > .MuiCardContent-root')))) return;
     next.set(grid, 'vital-grid');
     const ages = [];
+    const redByStyleKey = new Map();
     let measured = 0, excluded = 0;
     for (const tile of tiles) {
       next.set(tile, 'vital-tile');
@@ -409,14 +425,24 @@
           ? [value.firstElementChild] : [value];
         for (const reading of readings) {
           if (reading.hasAttribute('data-hhr-vital-flag')) { flagged.add(reading); continue; }
-          const key = `${reading.className}|${reading.style?.color || ''}`;
+          const inlineColor = reading.style?.color || '';
+          const key = `${reading.className}|${inlineColor}`;
           const cached = redFlagCache.get(reading);
           let isRed;
           if (cached && cached.key === key) {
             isRed = cached.red;
+          } else if (redByStyleKey.has(key)) {
+            isRed = redByStyleKey.get(key);
+            redFlagCache.set(reading, { key, red: isRed });
           } else {
-            const [r, g, b] = (getComputedStyle(reading).color.match(/\d+/g) || []).map(Number);
-            isRed = r >= 180 && g <= 90 && b <= 90;
+            const parsedInline = parseInlineRed(inlineColor);
+            if (parsedInline !== null) {
+              isRed = parsedInline;
+            } else {
+              const [r, g, b] = (getComputedStyle(reading).color.match(/\d+/g) || []).map(Number);
+              isRed = r >= 180 && g <= 90 && b <= 90;
+            }
+            redByStyleKey.set(key, isRed);
             redFlagCache.set(reading, { key, red: isRed });
           }
           if (isRed) flagged.add(reading);

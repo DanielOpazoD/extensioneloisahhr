@@ -72,10 +72,14 @@
     const ready = ask(() => state.bound ? request({ action:'keep', encId, id, text, owner:state.owner }) : null);
     return { encId, id, label, ready, get owner() { return state.owner; } };
   }
-  function flushNote(state) {
+  const clearTimer = state => {
     if (!state?.timer) return;
     clearTimeout(state.timer);
     state.timer = 0;
+  };
+  function flushNote(state) {
+    if (!state?.timer) return;
+    clearTimer(state);
     keep(state, state.text);
   }
 
@@ -158,6 +162,18 @@
     const stepKey = foldKey(step) || 'alta';
     return collectEntries(panel, stepKey, field => isDischargeField(field, panel), step);
   }
+  function dischargeEntryFor(state, panel, target) {
+    const step = dischargeStep();
+    const cached = state.entryCache;
+    if (cached && cached.panel === panel && cached.step === step) {
+      const hit = cached.byField.get(target);
+      if (hit) return hit;
+    }
+    const entries = dischargeEntries(panel);
+    const byField = new Map(entries.map(item => [item.field, item]));
+    state.entryCache = { panel, step, byField };
+    return byField.get(target) || null;
+  }
 
   // Scoped local drafts for Enmendar evolución, Interconsulta, Quirúrgica, Entrega de turno and Alertas (DEC-079).
   const isDialogTextField = (field, paper) => Boolean(
@@ -176,23 +192,30 @@
   const openContexts = new Map();
   function flushContextState(state) {
     if (!state) return;
-    if (state.timer) { clearTimeout(state.timer); state.timer = 0; }
+    clearTimer(state);
     if (!state.dirty.size) return;
     const fields = Object.fromEntries(state.dirty);
     state.dirty.clear();
     if (!viewOn() || !state.encId) return;
     void ask({ action: 'keepContext', encId: state.encId, scope: state.scope, fields });
   }
-  function flushAllContexts() {
-    for (const state of openContexts.values()) flushContextState(state);
-    for (const state of inlineStates.values()) flushInlineState(state);
+  function contextEntryFor(state, paper, target) {
+    const hit = state.entryByField?.get(target);
+    if (hit) return hit;
+    const entries = collectEntries(paper, state.scope, field => isDialogTextField(field, paper), state.name);
+    state.entryByField = new Map(entries.map(item => [item.field, item]));
+    return state.entryByField.get(target) || null;
   }
+  const flushAllContexts = () => { openContexts.forEach(flushContextState); inlineStates.forEach(flushInlineState); };
+  const flushAllDrafts = () => { open.forEach(flushNote); flushDischarge(); flushAllContexts(); };
+  const clearAllTimers = () => { open.forEach(clearTimer); openContexts.forEach(clearTimer); inlineStates.forEach(clearTimer); clearTimer(dischargeState); };
   function watchContextDialog(paper) {
     const encId = encIdOf();
     if (!viewOn() || !encId || openContexts.has(paper) || open.has(paper)) return;
     const ctx = dialogContextOf(paper);
     if (!ctx) return;
-    const state = { encId, scope: ctx.scope, name: ctx.name, dirty: new Map(), timer: 0, applying: false };
+    const entryByField = new Map(ctx.entries.map(item => [item.field, item]));
+    const state = { encId, scope: ctx.scope, name: ctx.name, dirty: new Map(), timer: 0, applying: false, entryByField };
     openContexts.set(paper, state);
     ask({ action: 'contextDraft', encId, scope: ctx.scope }).then(answer => {
       if (!answer?.draft?.fields || !paper.isConnected || !viewOn() || openContexts.get(paper) !== state) return;
@@ -254,9 +277,10 @@
     }
     return null;
   }
+  const INLINE_RETRY_BACKOFF_MS = 5_000;
   function flushInlineState(state) {
     if (!state) return;
-    if (state.timer) { clearTimeout(state.timer); state.timer = 0; }
+    clearTimer(state);
     if (!state.hasDirty) return;
     const text = state.text;
     state.hasDirty = false;
@@ -273,12 +297,13 @@
   function scanInline() {
     if (!viewOn()) {
       removeInlineOffers();
-      for (const state of inlineStates.values()) clearTimeout(state.timer);
+      inlineStates.forEach(clearTimer);
       inlineStates.clear();
       return;
     }
     const encId = encIdOf();
     if (!encId) return;
+    const now = Date.now();
     for (const spec of INLINE_SECTIONS) {
       const section = document.getElementById(spec.id) || document.getElementById(spec.cardId);
       const field = inlineFieldOf(section);
@@ -287,12 +312,20 @@
         if (prev) { flushInlineState(prev); inlineStates.delete(spec.scope); }
         continue;
       }
-      if (prev && prev.encId === encId && prev.field === field && prev.checked) continue;
-      if (prev && (prev.encId !== encId || prev.field !== field)) flushInlineState(prev);
-      const state = { encId, scope: spec.scope, name: spec.name, section, field, text: field.value, hasDirty: false, timer: 0, checked: false };
+      const sameBinding = prev && prev.encId === encId && prev.field === field;
+      if (sameBinding && (prev.checked || prev.checking || (prev.retryAfter && now < prev.retryAfter))) continue;
+      if (prev && !sameBinding) flushInlineState(prev);
+      const state = sameBinding ? prev : {
+        encId, scope: spec.scope, name: spec.name, section, field,
+        text: field.value, hasDirty: false, timer: 0, checked: false, checking: false, retryAfter: 0,
+      };
+      state.checking = true;
+      state.retryAfter = 0;
       inlineStates.set(spec.scope, state);
       ask({ action: 'contextDraft', encId, scope: spec.scope }).then(answer => {
-        if (!answer || !viewOn() || !field.isConnected || encIdOf() !== encId || inlineStates.get(spec.scope) !== state) return;
+        state.checking = false;
+        if (!viewOn() || !field.isConnected || encIdOf() !== encId || inlineStates.get(spec.scope) !== state) return;
+        if (!answer) { state.retryAfter = Date.now() + INLINE_RETRY_BACKOFF_MS; return; }
         state.checked = true;
         const saved = answer?.draft?.fields?.main;
         const savedText = typeof saved === 'string' ? saved : String(saved?.text || '');
@@ -335,31 +368,21 @@
     return dischargeState;
   }
 
+  const clearDischargeTimer = () => clearTimer(dischargeState);
   function flushDischarge() {
     if (!dischargeState) return;
-    if (dischargeState.timer) {
-      clearTimeout(dischargeState.timer);
-      dischargeState.timer = 0;
-    }
+    clearTimer(dischargeState);
     if (!dischargeState.dirty.size) return;
-    const encId = dischargeState.encId;
-    const fields = Object.fromEntries(dischargeState.dirty);
+    const encId = dischargeState.encId, fields = Object.fromEntries(dischargeState.dirty);
     dischargeState.dirty.clear();
     if (!viewOn() || !encId) return;
     void ask({ action: 'keepDischarge', encId, fields });
   }
-
-  function removeDischargeOffers() {
-    for (const bar of document.querySelectorAll('.hhr-draft-offer[data-hhr-discharge-draft]')) bar.remove();
-  }
-
+  const removeDischargeOffers = () => document.querySelectorAll('.hhr-draft-offer[data-hhr-discharge-draft]').forEach(bar => bar.remove());
   function forgetDischarge(encId = encIdOf()) {
     removeDischargeOffers();
     if (dischargeState && (!encId || dischargeState.encId === encId)) {
-      clearTimeout(dischargeState.timer);
-      dischargeState.timer = 0;
-      dischargeState.dirty.clear();
-      dischargeState.offered = null;
+      clearDischargeTimer(); dischargeState.dirty.clear(); dischargeState.offered = null;
     }
     if (encId) void ask({ action: 'forgetDischarge', encId });
   }
@@ -419,30 +442,19 @@
   function scanDischarge() {
     if (!viewOn()) {
       removeDischargeOffers();
-      if (dischargeState) {
-        clearTimeout(dischargeState.timer);
-        dischargeState = null;
-      }
+      if (dischargeState) { clearDischargeTimer(); dischargeState = null; }
       return;
     }
-    const encId = encIdOf();
-    const panel = dischargePanel();
+    const encId = encIdOf(), panel = dischargePanel();
     if (!encId || !panel) {
       flushDischarge();
-      if (dischargeState) {
-        dischargeState.checkedKey = '';
-        dischargeState.panel = null;
-        dischargeState.offered = null;
-      }
+      if (dischargeState) Object.assign(dischargeState, { checkedKey: '', panel: null, offered: null });
       return;
     }
-    const state = ensureDischargeState(encId);
-    const step = dischargeStep();
-    const checkKey = encId + '::' + step;
+    const state = ensureDischargeState(encId), step = dischargeStep(), checkKey = encId + '::' + step;
     if (state.checkedKey === checkKey && state.panel === panel) return;
     if (state.checkedKey) flushDischarge();
-    state.checkedKey = checkKey;
-    state.panel = panel;
+    state.checkedKey = checkKey; state.panel = panel;
     const seq = ++dischargeSeq;
     ask({ action: 'dischargeDraft', encId }).then(answer => {
       if (seq !== dischargeSeq || !viewOn() || !panel.isConnected || encIdOf() !== encId || dischargeStep() !== step) return;
@@ -451,13 +463,9 @@
       else panel.querySelector('.hhr-draft-offer[data-hhr-discharge-draft]')?.remove();
     });
   }
-
   const scan = () => {
     for (const paper of document.querySelectorAll('.MuiDialog-paper')) { watch(paper); watchContextDialog(paper); }
-    leave();
-    leaveContextDialogs();
-    scanDischarge();
-    scanInline();
+    leave(); leaveContextDialogs(); scanDischarge(); scanInline();
   };
   const IGNORED_BODY_CHILD =
     'main, .MuiTooltip-popper, [role="tooltip"], .MuiTouchRipple-root, .hhr-signature-result, #hhr-rx-reopen-veil, ' +
@@ -482,10 +490,7 @@
     stopModWatch?.(); stopModWatch = null;
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     frames = 0;
-    for (const state of open.values()) if (state.timer) { clearTimeout(state.timer); state.timer = 0; }
-    for (const state of openContexts.values()) if (state.timer) { clearTimeout(state.timer); state.timer = 0; }
-    for (const state of inlineStates.values()) if (state.timer) { clearTimeout(state.timer); state.timer = 0; }
-    if (dischargeState?.timer) { clearTimeout(dischargeState.timer); dischargeState.timer = 0; }
+    clearAllTimers();
   }
   let frames = 0;
   // A window is added to the end of the body and its field a moment later: a few frames are looked at.
@@ -540,12 +545,19 @@
     else if (heading) heading.after(bar);
     else container.prepend(bar);
   }
+  const collectContextFields = (paper, state) => {
+    const fields = {};
+    for (const e of collectEntries(paper, state.scope, f => isDialogTextField(f, paper), state.name)) {
+      if (e.field.value.trim()) fields[e.key] = { step: e.step, label: e.label, text: e.field.value };
+    }
+    return fields;
+  };
   function protectActiveDraftsOnFailure() {
     if (!viewOn()) return;
     for (const [paper, state] of open) {
       const value = fieldOf(paper)?.value ?? state.text ?? '';
       if (!paper.isConnected || state.encId !== encIdOf() || !value.trim()) continue;
-      clearTimeout(state.timer); state.timer = 0;
+      clearTimer(state);
       const saved = keep(state, value);
       void saved?.ready.then(answer => {
         if (owned() && paper.isConnected && state.id === saved.id && fieldOf(paper)?.value === value && encIdOf() === state.encId)
@@ -554,12 +566,10 @@
     }
     for (const [paper, state] of openContexts) {
       if (!paper.isConnected) continue;
-      const entries = collectEntries(paper, state.scope, f => isDialogTextField(f, paper), state.name);
-      const fields = {};
-      entries.forEach(e => { if (e.field.value.trim()) fields[e.key] = { step: e.step, label: e.label, text: e.field.value }; });
+      const fields = collectContextFields(paper, state);
       if (!Object.keys(fields).length) continue;
       if (lastSubmitted?.container === paper) lastSubmitted = null;
-      void protectContext({encId:state.encId,scope:state.scope,container:paper,fields});
+      void protectContext({ encId: state.encId, scope: state.scope, container: paper, fields });
     }
     const snap = lastSubmitted;
     if (snap && Date.now() - snap.at <= RECENT_SUBMIT_MS) void protectContext(snap);
@@ -568,13 +578,11 @@
   function clearContextDialog(paper) {
     const ctxState = paper && openContexts.get(paper);
     if (!ctxState || ctxState.encId !== encIdOf() || !viewOn()) return;
-    const entries = collectEntries(paper, ctxState.scope, f => isDialogTextField(f, paper), ctxState.name);
-    const fields = {};
-    entries.forEach(e => { if (e.field.value.trim()) fields[e.key] = { step: e.step, label: e.label, text: e.field.value }; });
+    const fields = collectContextFields(paper, ctxState);
     if (Object.keys(fields).length) {
       lastSubmitted = { kind: 'context', encId: ctxState.encId, scope: ctxState.scope, fields, container: paper, at: Date.now() };
     }
-    if (ctxState.timer) { clearTimeout(ctxState.timer); ctxState.timer = 0; }
+    clearTimer(ctxState);
     ctxState.dirty.clear();
     paper.querySelector('.hhr-draft-offer[data-hhr-context-draft]')?.remove();
     void ask({ action: 'forgetContext', encId: ctxState.encId, scope: ctxState.scope });
@@ -589,11 +597,7 @@
     if (encId && liveText.trim() && !(spec.scope === 'alert' && IGNORED_ALERT_VALUE.test(liveText.trim()))) {
       lastSubmitted = { kind: 'inline', encId, scope: spec.scope, text: liveText, container: section, at: Date.now() };
     }
-    if (state) {
-      if (state.timer) { clearTimeout(state.timer); state.timer = 0; }
-      state.hasDirty = false;
-      state.text = '';
-    }
+    if (state) { clearTimer(state); state.hasDirty = false; state.text = ''; }
     section.querySelector(`.hhr-draft-offer[data-hhr-inline-draft="${spec.scope}"]`)?.remove();
     if (encId) void ask({ action: 'forgetContext', encId, scope: spec.scope });
   }
@@ -607,7 +611,7 @@
       if (encId) {
         const state = ensureDischargeState(encId);
         if (!state.applying) {
-          const entry = dischargeEntries(discPanel).find(item => item.field === target);
+          const entry = dischargeEntryFor(state, discPanel, target);
           if (entry) {
             state.dirty.set(entry.key, { step: entry.step, label: entry.label, text: target.value });
             if (state.offered?.fields && Object.hasOwn(state.offered.fields, entry.key)) {
@@ -626,7 +630,10 @@
       if (encId) {
         let state = inlineStates.get(inline.scope);
         if (!state || state.encId !== encId || state.field !== target) {
-          state = { encId, scope: inline.scope, name: inline.name, section: inline.section, field: target, text: '', hasDirty: false, timer: 0 };
+          state = {
+            encId, scope: inline.scope, name: inline.name, section: inline.section,
+            field: target, text: '', hasDirty: false, timer: 0, checked: true, checking: false, retryAfter: 0,
+          };
           inlineStates.set(inline.scope, state);
         }
         inline.section.querySelector(`.hhr-draft-offer[data-hhr-inline-draft="${inline.scope}"]`)?.remove();
@@ -639,8 +646,7 @@
     const paper = target.closest?.('.MuiDialog-paper');
     const ctxState = viewOn() && target?.dataset?.hhrDraftApplying !== '1' && paper ? openContexts.get(paper) : null;
     if (ctxState && !ctxState.applying && isDialogTextField(target, paper)) {
-      const entry = collectEntries(paper, ctxState.scope, field => isDialogTextField(field, paper), ctxState.name)
-        .find(item => item.field === target);
+      const entry = contextEntryFor(ctxState, paper, target);
       if (entry) {
         paper.querySelector('.hhr-draft-offer[data-hhr-context-draft]')?.remove();
         ctxState.dirty.set(entry.key, { step: entry.step, label: entry.label, text: target.value });
@@ -663,10 +669,10 @@
     if (event.target?.dataset?.hhrDraftApplying !== '1' && isDischargeField(event.target)) {
       const encId = encIdOf();
       const panel = dischargePanel();
-      const entry = encId && panel && dischargeEntries(panel).find(item => item.field === event.target);
-      if (entry) {
+      if (encId && panel) {
         const state = ensureDischargeState(encId);
-        if (!state.applying) state.dirty.set(entry.key, { step: entry.step, label: entry.label, text: event.target.value });
+        const entry = !state.applying ? dischargeEntryFor(state, panel, event.target) : null;
+        if (entry) state.dirty.set(entry.key, { step: entry.step, label: entry.label, text: event.target.value });
       }
       flushDischarge();
     }
@@ -692,26 +698,20 @@
   document.addEventListener('visibilitychange', () => {
     if (!owned()) { dispose(); return; }
     if (!viewOn()) return;
-    if (document.hidden) { open.forEach(flushNote); flushDischarge(); flushAllContexts(); }
+    if (document.hidden) flushAllDrafts();
   }, sig(false));
   for (const type of ['pagehide', 'beforeunload']) {
-    window.addEventListener(type, () => {
-      if (!owned()) { dispose(); return; }
-      if (!viewOn()) return;
-      open.forEach(flushNote); flushDischarge(); flushAllContexts();
-    }, sig(false));
+    window.addEventListener(type, () => { if (!owned()) { dispose(); return; } if (viewOn()) flushAllDrafts(); }, sig(false));
   }
   window.addEventListener('offline', () => {
     if (!owned()) { dispose(); return; }
-    if (!viewOn()) return;
-    flushDischarge(); flushAllContexts(); protectActiveDraftsOnFailure();
+    if (viewOn()) { flushDischarge(); flushAllContexts(); protectActiveDraftsOnFailure(); }
   }, sig(false));
   for (const type of ['popstate', 'hashchange', 'hhr:fichamedico-locationchange']) {
     window.addEventListener(type, () => {
       if (!owned()) { dispose(); return; }
       if (!viewOn()) return;
-      flushDischarge();
-      flushAllContexts();
+      flushDischarge(); flushAllContexts();
       if (dischargeState && dischargeState.encId !== encIdOf()) dischargeState.checkedKey = '';
     }, sig(false));
   }
@@ -720,9 +720,7 @@
     clearContextDialog(paper);
     const state = open.get(paper);
     if (!state || state.encId !== encIdOf()) return;
-    clearTimeout(state.timer);
-    state.timer = 0;
-    staged = null;
+    clearTimer(state); staged = null;
     const draft = keep(state, fieldOf(paper)?.value || '');
     if (draft) globalThis.HhrFichaDialogs?.stageDraft?.(draft);
   }
@@ -756,36 +754,26 @@
     stopFormWatch?.(); stopFormWatch = null;
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     frames = 0;
-    for (const state of open.values()) if (state.timer) { clearTimeout(state.timer); state.timer = 0; }
-    for (const state of openContexts.values()) if (state.timer) { clearTimeout(state.timer); state.timer = 0; }
-    for (const state of inlineStates.values()) if (state.timer) { clearTimeout(state.timer); state.timer = 0; }
-    if (dischargeState?.timer) { clearTimeout(dischargeState.timer); dischargeState.timer = 0; }
-    open.clear();
-    openContexts.clear();
-    inlineStates.clear();
-    dischargeState = null;
-    staged = null;
-    for (const bar of document.querySelectorAll('.hhr-draft-offer')) bar.remove();
+    clearAllTimers();
+    open.clear(); openContexts.clear(); inlineStates.clear();
+    dischargeState = null; staged = null;
+    document.querySelectorAll('.hhr-draft-offer').forEach(bar => bar.remove());
+  };
+  const bindWatchers = () => {
+    if (!stopBodyWatch) stopBodyWatch = globalThis.HhrDomObserverHub.watchBodyChildren(onBodyChildren);
+    if (!stopFormWatch) stopFormWatch = globalThis.HhrFichaDialogs?.observeForms?.(() => { if (owned() && viewOn()) scan(); }) || null;
   };
   const syncThemeWatch = () => {
     if (!owned()) { dispose(); return; }
-    if (!viewOn()) {
-      pauseForOff();
-      return;
-    }
-    if (!stopBodyWatch) stopBodyWatch = globalThis.HhrDomObserverHub.watchBodyChildren(onBodyChildren);
-    if (!stopFormWatch) stopFormWatch = globalThis.HhrFichaDialogs?.observeForms?.(() => { if (owned() && viewOn()) scan(); }) || null;
+    if (!viewOn()) { pauseForOff(); return; }
+    bindWatchers();
     scan();
   };
   function start() {
     if (!owned()) return;
     stopThemeWatch = globalThis.HhrDomObserverHub?.watchRootAttribute?.('data-hhr-ficha-theme', syncThemeWatch) || null;
     stopModWatch = globalThis.HhrDomObserverHub?.watchRootAttribute?.('data-hhr-mod-evolution', syncThemeWatch) || null;
-    if (viewOn()) {
-      stopBodyWatch = globalThis.HhrDomObserverHub.watchBodyChildren(onBodyChildren);
-      stopFormWatch = globalThis.HhrFichaDialogs?.observeForms?.(() => { if (owned() && viewOn()) scan(); }) || null;
-      scan();
-    }
+    if (viewOn()) { bindWatchers(); scan(); }
   }
   if (document.body) start(); else addEventListener('DOMContentLoaded', start, { once: true });
 

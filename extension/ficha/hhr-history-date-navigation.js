@@ -2,56 +2,8 @@
 (() => {
   'use strict';
   const HOST_ID = 'hhr-history-date-navigation';
-  const STYLE_ID = HOST_ID + '-styles';
   const NOVELTY_HASH = '#hhr-ultima-publicacion';
   const medicalRole = /^m[eé]dic[oa](?:\s+(?:cirujan[oa]|especialista|tratante))?$/i;
-  const railCss = `
-    @scope (html[data-hhr-ficha-theme]) {
-    @media screen {
-      [data-hhr-history-timeline] > .MuiBox-root > .MuiCard-root {
-        margin-block-end:6px !important;
-      }
-      [data-hhr-history-timeline] > .MuiBox-root > .MuiCard-root > :is(.MuiCardHeader-root,.MuiCardContent-root) {
-        padding-block:6px !important; padding-inline:clamp(8px,1vw,14px) !important;
-      }
-      [data-hhr-history-timeline] > .MuiBox-root > .MuiCard-root > .MuiCardHeader-root { margin-block-end:0 !important; }
-    }
-    @media screen {
-      [data-hhr-history-timeline] > .MuiBox-root > [data-hhr-history-chip-head] {
-        position:sticky; top:var(--hhr-history-top,0px); z-index:var(--hhr-layer-sticky, 3); width:fit-content; max-width:100%; margin-inline:auto; }
-      [data-hhr-history-inline] {
-        display:flex; flex-wrap:wrap; align-items:baseline; gap:3px 10px;
-        padding:7px clamp(8px,1vw,14px) !important; }
-      [data-hhr-history-inline] > :is(.MuiCardHeader-root,.MuiCardContent-root),
-      [data-hhr-history-inline] > .MuiCardHeader-root > .MuiCardHeader-content { display:contents; }
-      [data-hhr-history-inline] .MuiCardHeader-action { order:-4; margin:0; align-self:baseline; font-variant-numeric:tabular-nums; }
-      [data-hhr-history-inline] > .MuiCardContent-root > p:first-child { order:-3; margin:0; }
-      [data-hhr-history-inline] .MuiCardHeader-avatar { order:-2; margin:0; }
-      [data-hhr-history-inline] .MuiCardHeader-title { order:-1; }
-      [data-hhr-history-inline] > .MuiCardContent-root > :not(:first-child) { flex:1 0 100%; min-width:0; }
-      /* Some categories put their name inside the first stack of the content. */
-      [data-hhr-history-inline] [data-hhr-history-flat] { display:contents; }
-      [data-hhr-history-flat] > p:first-child { order:-3; margin:0; }
-      [data-hhr-history-flat] > :not(:first-child) { flex:1 0 100%; min-width:0; }
-      [data-hhr-history-inline="evolution"][data-hhr-history-evo-joined],
-      [data-hhr-history-inline="evolution"] + [data-hhr-history-inline="evolution"] {
-        margin-block:0 !important; box-shadow:none !important; border-radius:0 !important; padding-block:4px !important;
-      }
-      [data-hhr-history-inline="evolution"] + [data-hhr-history-inline="evolution"] { border-top:1px solid #dce5e2; }
-      [data-hhr-history-inline="evolution"] .MuiCardHeader-subheader { margin:0; }
-    }
-    }
-    [data-hhr-history-rail] { display:flex; }
-    [data-hhr-history-rail] > [role="tab"] { flex-shrink:0; }
-    [data-hhr-history-rail] > [data-hhr-history-tab] ~ [role="tab"] { order:2; }
-    [data-hhr-history-scroll] { overflow-x:auto !important; scrollbar-width:none; }
-    html[data-hhr-ficha-theme] .MuiChip-root[data-hhr-history-new] {
-      background:#e8f3ee; color:var(--hhr-ficha-action, #225a45); border-radius:var(--hhr-ficha-radius-small, 4px); height:16px;
-      font-size:10px; font-weight:600; vertical-align:middle;
-    }
-    html[data-hhr-ficha-theme] [data-hhr-history-new] > .MuiChip-label { padding-inline:5px; }
-    .MuiCard-root[data-hhr-history-novelty-target] { outline:2px solid #a36b23; outline-offset:-2px; }
-  `;
   const historyTodayFmt = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Pacific/Easter', year: 'numeric', month: '2-digit', day: '2-digit',
   });
@@ -276,15 +228,6 @@
       timelineRoot = timeline;
       timeline.setAttribute('data-hhr-history-timeline', '');
       horizontalScroll = rail.closest('.MuiTabs-scroller') || rail;
-      const existingStyle = document.getElementById(STYLE_ID);
-      if (existingStyle) {
-        if (existingStyle.textContent !== railCss) existingStyle.textContent = railCss;
-      } else {
-        const style = document.createElement('style');
-        style.id = STYLE_ID;
-        style.textContent = railCss;
-        document.head.append(style);
-      }
       rail.setAttribute('data-hhr-history-rail', '');
       tab.setAttribute('data-hhr-history-tab', '');
       horizontalScroll.setAttribute('data-hhr-history-scroll', '');

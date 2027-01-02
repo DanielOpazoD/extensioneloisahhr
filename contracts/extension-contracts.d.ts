@@ -51,6 +51,8 @@ export interface HhrSharedUtilsApi {
   plain(value: unknown): string;
   foldLower(value: unknown): string;
   alnumUpper(value: unknown): string;
+  base64ToBytes(base64: string): Uint8Array;
+  bytesToBase64(input: Uint8Array | ArrayBuffer): string;
   el(tag: string, attributes?: Record<string, unknown>, text?: string): HTMLElement;
   copyText(
     text: unknown,

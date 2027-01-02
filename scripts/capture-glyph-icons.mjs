@@ -14,9 +14,11 @@ const source = async name => String(await extensionSource(revision)(name));
 // Each control's words as the revision's script writes them: the character, or nothing when CSS draws the icon.
 const [drawerJs, presentationJs] = await Promise.all(['listas/hhr-worklist-drawer.js', 'listas/hhr-native-worklist-presentation.js'].map(source));
 const glyph = (script, character) => script.includes(`'${character}'`) ? character : '';
-// The worklist writes its rules in a script; the saved handoff's are the ones between these two rules.
-const handoffCss = presentationJs.slice(presentationJs.indexOf('.hhr-worklist-handoff { text-align:center; }'),
-  presentationJs.indexOf('.hhr-hospitalized-panel .hhr-worklist-activity'));
+// Worklist presentation rules live in listas/hhr-worklist-presentation.css (older tags kept them inline in JS).
+const handoffCss = await source('listas/hhr-worklist-presentation.css').catch(() =>
+  presentationJs.slice(presentationJs.indexOf('.hhr-worklist-handoff { text-align:center; }'),
+    presentationJs.indexOf('.hhr-hospitalized-panel .hhr-worklist-activity'))
+);
 const [tokens, checklistCss, worklistCss] = await Promise.all(['ficha/hhr-ficha-tokens.css', 'clinico/clinical-checklist.css',
   'listas/hhr-nursing-worklist.css'].map(source));
 

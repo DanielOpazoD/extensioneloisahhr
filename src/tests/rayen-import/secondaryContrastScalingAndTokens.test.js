@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readExtensionAsset } from '../support/extensionAssets.js';
 
 import '../../../extension/contratos/message-contract.js';
 import '../../../extension/centro/hhr-ui-styles.js';
@@ -59,7 +60,7 @@ describe('pulido visual, contraste secundario, escalado, blancos táctiles y for
     worklistView = globalThis.HhrNativeWorklistPresentation.create();
     worklistView.refresh('/dashboard/encounter-list');
 
-    const sheet = [...document.head.querySelectorAll('style')].map(el => el.textContent).join('\n');
+    const sheet = readExtensionAsset('listas/hhr-worklist-presentation.css');
     expect(sheet).toMatch(/select\[data-hhr-doctor-unassigned\]:not\(:hover,:focus\)\s*\{\s*color:var\(--hhr-ficha-muted,\s*#666\)/);
     expect(sheet).not.toMatch(/select\[data-hhr-doctor-unassigned\][^{]*\{\s*color:var\(--hhr-ficha-disabled/);
     expect(sheet).toMatch(/\[data-hhr-patient-novelty\]\s*\{[^}]*width:var\(--hhr-ficha-control-small,\s*24px\);\s*height:var\(--hhr-ficha-control-small,\s*24px\)/);

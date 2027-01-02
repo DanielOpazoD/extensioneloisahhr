@@ -21,6 +21,8 @@
     installedVersion = '',
     isOff = () => false,
     waitReady = null,
+    initialLocalPromise = null,
+    initialSessionPromise = null,
     now = () => Date.now(),
     refreshIntervalMs = DEFAULT_REFRESH_MS,
   }) => {
@@ -241,12 +243,16 @@
     };
 
     const ready = (async () => {
-      const readLocal = storage && typeof storage.get === 'function'
-        ? Promise.resolve(storage.get(policyContract.STORAGE_KEY)).catch(() => null)
-        : Promise.resolve(null);
-      const readSession = sessionStorage && typeof sessionStorage.get === 'function'
-        ? Promise.resolve(sessionStorage.get([SESSION_ADMIN_KEY, SESSION_TAB_ROLES_KEY])).catch(() => null)
-        : Promise.resolve(null);
+      const readLocal = initialLocalPromise && typeof initialLocalPromise.then === 'function'
+        ? Promise.resolve(initialLocalPromise).catch(() => null)
+        : storage && typeof storage.get === 'function'
+          ? Promise.resolve(storage.get(policyContract.STORAGE_KEY)).catch(() => null)
+          : Promise.resolve(null);
+      const readSession = initialSessionPromise && typeof initialSessionPromise.then === 'function'
+        ? Promise.resolve(initialSessionPromise).catch(() => null)
+        : sessionStorage && typeof sessionStorage.get === 'function'
+          ? Promise.resolve(sessionStorage.get([SESSION_ADMIN_KEY, SESSION_TAB_ROLES_KEY])).catch(() => null)
+          : Promise.resolve(null);
       const readWait = waitReady ? Promise.resolve(waitReady).catch(() => null) : Promise.resolve(null);
       const [stored, sessionStored] = await Promise.all([readLocal, readSession, readWait]);
       const entry = stored?.[policyContract.STORAGE_KEY];

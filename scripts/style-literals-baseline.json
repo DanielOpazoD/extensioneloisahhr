@@ -60,12 +60,8 @@
   "sizes": 0
  },
  "ficha/hhr-history-date-navigation.js": {
-  "colors": 7,
-  "sizes": 3
- },
- "listas/hhr-native-worklist-presentation.js": {
-  "colors": 7,
-  "sizes": 0
+  "colors": 4,
+  "sizes": 2
  },
  "listas/hhr-nursing-worklist.css": {
   "colors": 17,
@@ -73,6 +69,10 @@
  },
  "listas/hhr-worklist-boot.css": {
   "colors": 6,
+  "sizes": 0
+ },
+ "listas/hhr-worklist-presentation.css": {
+  "colors": 7,
   "sizes": 0
  }
 }

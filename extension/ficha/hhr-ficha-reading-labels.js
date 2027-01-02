@@ -271,10 +271,9 @@
 
   const SENTENCE_TITLES = new Set(['Indicaciones Libres', 'Balance Hídrico', 'Eventos Adversos', 'Producto no Farmacológico',
     'Examen Gíneco Obstétrico', 'Examen Físico Enfermera']);
-  const svgPath = svg => svg?.querySelector('path')?.getAttribute('d') || '';
-  const isPrintSvg = svg => Boolean(svg && (svg.dataset.testid === 'LocalPrintshopRoundedIcon' ||
-    /^M18 7V4c0-\.55/.test(svgPath(svg)) || /^imprimir(?:\s+recet[oó]n)?$/i.test((svg.getAttribute('aria-label') || '').trim())));
-  const isMoreVertSvg = svg => Boolean(svg && (/^MoreVert/.test(svg.dataset.testid || '') || /^M12 8c1\.1 0 2-\.9 2-2/.test(svgPath(svg))));
+  const isPrintSvg = svg => Boolean(svg && (globalThis.HhrSharedUtils?.materialIconKind?.(svg) === 'print' ||
+    /^imprimir(?:\s+recet[oó]n)?$/i.test((svg.getAttribute('aria-label') || '').trim())));
+  const isMoreVertSvg = svg => globalThis.HhrSharedUtils?.materialIconKind?.(svg) === 'more';
   const printed = button => button?.matches('button.MuiIconButton-root') && !button.textContent.trim() &&
     isPrintSvg(button.querySelector(':scope > svg'));
   const GRID_ITEM = '.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)';

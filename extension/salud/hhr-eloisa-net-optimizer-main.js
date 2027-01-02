@@ -693,15 +693,13 @@
     };
 
     const onWrite = addListener(writeListeners), onRequestEvent = addListener(requestListeners);
-    let cachedEnabled = !checkDisabled();
-    const setEnabled = value => { cachedEnabled = Boolean(value); };
-    const isEnabled = () => (typeof isDisabled === 'function' ? !checkDisabled() : cachedEnabled);
+    const isEnabled = () => !checkDisabled();
     const stats = () => Object.freeze({
       enabled: !checkDisabled(), ...metrics,
       staticEntries: memoryStatic.size, warmEntries: warmBuffer.size, inFlight: inFlight.size,
     });
     return Object.freeze({
-      fetch: wrappedFetch, clear: clearAll, clearWarm, warm, armSyncGate, stats, isEnabled, setEnabled,
+      fetch: wrappedFetch, clear: clearAll, clearWarm, warm, armSyncGate, stats, isEnabled,
       authScope: () => currentAuthScope, onWrite, onRequestEvent,
     });
   }
@@ -725,26 +723,31 @@
     if (activeInstance || isPageOff(localRef) || !page || typeof page.fetch !== 'function' ||
         !RAYEN_HOST_RE.test(String(page.location?.hostname || ''))) return;
     let manualOff = false;
-    activeInstance = createOptimizer({
-      nativeFetch: page.fetch.bind(page), getLocation: () => page.location, localStorageRef: localRef,
+    const makeOptimizer = baseFetch => createOptimizer({
+      nativeFetch: baseFetch.bind(page), getLocation: () => page.location, localStorageRef: localRef,
       sessionStorageRef: (() => { try { return page.sessionStorage; } catch { return null; } })(),
       ResponseCtor: page.Response, RequestCtor: page.Request, AbortControllerCtor: page.AbortController,
       isDisabled: () => manualOff || isPageOff(localRef),
     });
-    page.fetch = activeInstance.fetch;
+    if (typeof page.fetch.__hhrWrapDownstream === 'function') {
+      page.fetch.__hhrWrapDownstream(baseFetch => {
+        activeInstance = makeOptimizer(baseFetch);
+        return activeInstance.fetch;
+      });
+    } else {
+      activeInstance = makeOptimizer(page.fetch);
+      page.fetch = activeInstance.fetch;
+    }
     page.addEventListener?.('message', event => {
       if (event.source === page && event.origin === page.location.origin &&
           event.data?.type === 'HHR_ORIGINAL_MODE_CHANGED') {
         manualOff = event.data.off === true;
-        activeInstance?.setEnabled?.(!manualOff && !isPageOff(localRef));
         if (manualOff) activeInstance?.clear();
       }
     });
     page.addEventListener?.('storage', event => {
       if (!event?.key || event.key === ORIGINAL_FLAG || event.key === THEME_CACHE_KEY) {
-        const enabled = !manualOff && !isPageOff(localRef);
-        activeInstance?.setEnabled?.(enabled);
-        if (!enabled) activeInstance?.clear();
+        if (manualOff || isPageOff(localRef)) activeInstance?.clear();
       }
     });
     if (String(page.location?.hostname || '') === FRONT_HOST && activeInstance.stats().enabled) {

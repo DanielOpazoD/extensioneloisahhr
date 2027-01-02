@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readExtensionAsset } from '../support/extensionAssets.js';
 
 import '../../../extension/contratos/shared-text-dom.js';
 import '../../../extension/contratos/eloisa-map.js';
@@ -252,7 +253,7 @@ describe('DEC-149: Plan de tratamiento Única↔Libre swap, shared free-plan pre
     expect(activityCol?.style).toEqual({ width: '1%', whiteSpace: 'nowrap' });
 
     const presentation = globalThis.HhrNativeWorklistPresentation.create();
-    const css = document.getElementById('hhr-native-worklist-styles')?.textContent || '';
+    const css = readExtensionAsset('listas/hhr-worklist-presentation.css');
     expect(css).toContain('td:not([data-hhr-doctor-unassigned], .hhr-worklist-activity)');
     expect(css).toContain('td.hhr-worklist-activity');
     expect(css).toContain('font-size:var(--hhr-ficha-text-tag)');

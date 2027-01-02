@@ -130,6 +130,8 @@ async function mount(page, route) {
   // The worklist pages load the ficha's tokens too (manifest), and the lists read in them.
   await page.addStyleTag({content:await source('ficha/hhr-ficha-tokens.css')});
   await page.addStyleTag({content:await source('listas/hhr-nursing-worklist.css')});
+  const presentationCss = await source('listas/hhr-worklist-presentation.css').catch(() => '');
+  if (presentationCss) await page.addStyleTag({content:presentationCss});
   if (eloisaMap) await page.addScriptTag({content:eloisaMap});
   await page.addScriptTag({content:adapter});
   await page.addScriptTag({content:presentation});

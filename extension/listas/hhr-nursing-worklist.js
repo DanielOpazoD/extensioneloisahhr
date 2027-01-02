@@ -40,7 +40,7 @@
     return episodes.size + anonymous;
   }
 
-  function joinTables(jsx, tables, handoff = globalThis.HhrNursingHandoffDemo === true) {
+  function joinTables(jsx, tables, handoff = false) {
     const headers = new Map();
     const children = [];
     const episodes = new Set();

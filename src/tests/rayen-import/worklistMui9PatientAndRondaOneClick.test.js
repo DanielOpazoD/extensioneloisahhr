@@ -5,6 +5,7 @@
 // 2. `@mui/x-date-pickers` v9 atomic paste & single-input fallback in «Planificación libre» (no 09/02/0006 or hh:00).
 // 3. 1-click «Ronda enfermería» button in «Programación de cuidados» (card header & selection bar) without clicking «Listo».
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readExtensionAsset } from '../support/extensionAssets.js';
 import '../../../extension/contratos/shared-text-dom.js';
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/listas/hhr-worklist-print-column.js';
@@ -313,7 +314,7 @@ describe('DEC-139 — Lista de trabajo MUI 9: Paciente más ancho, chip «Nuevo�
     expect(copyBtns.map(btn => btn.getAttribute('data-hhr-copy-run'))).toEqual(['11111111-1']);
     expect(identifiers.map(el => el.textContent.trim())).toEqual(['P0000001']);
 
-    const css = document.getElementById('hhr-native-worklist-styles')?.textContent || '';
+    const css = readExtensionAsset('listas/hhr-worklist-presentation.css');
     expect(css).toContain('width:clamp(16.5rem,22vw,22rem); min-width:16.5rem; max-width:none;');
     expect(css).toContain('block-size:var(--hhr-ficha-tag-height,18px)');
     expect(css).toContain('flex:none; white-space:nowrap;');

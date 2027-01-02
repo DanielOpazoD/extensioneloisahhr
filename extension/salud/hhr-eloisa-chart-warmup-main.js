@@ -592,14 +592,21 @@
       }
     });
     const hist = page.history;
+    const onHistoryUrl = url => {
+      try { if (optimizer?.stats?.().enabled) activeController.onRouteChange(url ? String(url) : page.location); } catch { /* ignore */ }
+    };
     if (hist && typeof hist.pushState === 'function' && typeof hist.replaceState === 'function') {
-      for (const method of ['pushState', 'replaceState']) {
-        const orig = hist[method];
-        hist[method] = function (_state, _title, url) {
-          const r = orig.apply(this, arguments);
-          try { if (optimizer?.stats?.().enabled) activeController.onRouteChange(url ? String(url) : page.location); } catch { /* ignore */ }
-          return r;
-        };
+      if (typeof hist.pushState.__hhrAddBeforeDispatch === 'function') {
+        hist.pushState.__hhrAddBeforeDispatch(onHistoryUrl);
+      } else {
+        for (const method of ['pushState', 'replaceState']) {
+          const orig = hist[method];
+          hist[method] = function (_state, _title, url) {
+            const r = orig.apply(this, arguments);
+            onHistoryUrl(url);
+            return r;
+          };
+        }
       }
     }
     page.addEventListener('popstate', () => {
