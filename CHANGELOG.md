@@ -1,12 +1,19 @@
 # Cambios
 
-## 0.48.987
+## 0.48.988
 
 - **Registros de balance hídrico para HHR, solo cuando se piden (solo lectura, 0 permisos nuevos):**
   - HHR puede pedir los ingresos y egresos de un episodio con su hora y tipo, hasta 31 días atrás, en una sola consulta (`fichamedico/fichamedico-fluid-balance-runtime.js`, `contenido/content-hhr.js`, `contratos/message-contract.js`, `salud/worker-routes.js`).
   - Lo anuncia como capacidad `fluid-balance-entries`, para que HHR no espere en vano con una extensión anterior (`background.js`).
   - Mantiene la autorización por episodio de la pestaña y entrega solo los campos del balance. Un fallo nunca llega como balance vacío.
   - La sincronización del censo no cambia: no suma lecturas.
+
+## 0.48.987
+
+- **Ola 3 de fluidez, aislamiento de portales MUI, caché SW de pestañas verificadas y estabilidad residual (`DEC-221`; 0 permisos nuevos, 0-PHI, 0 cambio visual):**
+  - **Aislamiento de portales MUI y eventos calientes (`centro/hhr-prescription-ui-lifecycle.js`, `contenido/content-prescription-print.js`, `ficha/hhr-ficha-dialogs.js`, `salud/hhr-eloisa-net-optimizer-main.js`, `salud/hhr-eloisa-chart-warmup-main.js`, `centro/hhr-prescription-content-runtime.js`, `ficha/hhr-ficha-loading-dom.js`, `ficha/hhr-ficha-evolution-workspace.js`, `listas/hhr-worklist-cudyr.js`, `ficha/hhr-ficha-patient-switcher.js`):** evita que mutaciones internas de portales MUI (escritura en formularios, autocompletado, menús y tooltips) disparen re-presentaciones de todo `<main>` (conservando Plan de tratamiento y el marcado inicial de `[data-hhr-note-dialog]`), filtra ruido `class`/`disabled` en `HhrFichaDialogs` y acota `scan()` síncrono a popups aún sin marcar; reemplaza `localStorage.getItem` + `Object.freeze` por `pointerover` con `optimizer.isEnabled()` cacheado, autodesconecta precargas al completarse y coalesca `resize`/`ResizeObserver` en rAF en `evolution-workspace` y `worklist-cudyr`.
+  - **Lectura quirúrgica de entrega/alertas y Plan de tratamiento sin asignaciones redundantes (`ficha/hhr-ficha-reading-labels.js`, `ficha/hhr-ficha-care-plan.js`):** separa `entryMarks` para que editar o archivar en Entrega de turno / Alertas no barra todo `<main>`, pre-mide visibilidad antes de `marks.begin()` (0 FSL), desmonta los 5 listeners globales de entrada al salir o pasar a OFF, y elimina miles de `new Set()` y parseos `:scope > .MuiBox-root` por refresco en la grilla de Plan de tratamiento.
+  - **Service Worker MV3 sin tormentas en Alt-Tab ni despertares y 2 bordes residuales cerrados (`salud/relay-reinjection-runtime.js`, `salud/health-worker-runtime.js`, `ficha/hhr-ficha-loading-dom.js`, `ficha/hhr-ficha-themes.js`):** persiste pestañas SysLab verificadas (`hhrVerifiedRelayTabsV1`) en `chrome.storage.session` para evitar `executeScript(allFrames)` en cada Alt-Tab y paraleliza en 1 RTT los pings de verificación de Ficha Médico/Gestión de Camas conservando la reparación inmediata ante sondas MAIN caídas, omite `tabs.query` redundante al despertar en ON cuando la alarma del latido ya existe, libera `requestedBundles` ante `!result?.ok` y limpia listeners de `HhrFichaPolicy` tras recarga de la extensión.
 
 ## 0.48.986
 

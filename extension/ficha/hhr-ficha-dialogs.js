@@ -597,18 +597,28 @@
   const owned = () => document.documentElement.dataset[OWNER] === token && (!globalThis.chrome?.runtime || Boolean(globalThis.chrome.runtime.id));
   // Dialogs are portals added to the end of the body: only the body's children are watched, and each open dialog's
   // own content (a field or a button may arrive a moment later). Typing changes no node; the counter follows input.
+  const CLASS_RELEVANT = '.MuiModal-root,.MuiDialog-paper,.MuiFormHelperText-root,.MuiInputBase-root,.MuiOutlinedInput-root,.Mui-error';
+  const DISABLED_RELEVANT = 'textarea,input,button[aria-label="minimize-form"]';
+  const UNMARKED_POPUP = '.MuiMenu-paper:not([data-hhr-ficha-menu]),.MuiAutocomplete-paper:not([data-hhr-ficha-menu]),' +
+    '.MuiPopover-paper:not([data-hhr-ficha-menu]):not([data-hhr-ficha-picker])';
   const inside = new MutationObserver(records => {
     const external = records.filter(r => {
       if (globalThis.HhrDomObserverHub?.isEphemeralNoiseRecord?.(r)) return false;
       const el = r.target.closest ? r.target : r.target.parentElement;
       if (el?.closest('#hhr-evolution-reference,.hhr-vh-ui,[data-hhr-rx-bar]')) return false;
+      if (r.type === 'attributes') {
+        if (r.attributeName === 'class' && !r.target?.matches?.(CLASS_RELEVANT)) return false;
+        if (r.attributeName === 'disabled' && !r.target?.matches?.(DISABLED_RELEVANT)) return false;
+      }
       return !(r.type === 'characterData' && (
         el?.matches?.('.MuiFormHelperText-root[data-hhr-length-hint]') ||
         (el?.closest?.('[data-hhr-rx-counter="1"]') && /^\d+\s*\/\s*\d+$/.test(words(el)))
       ));
     });
-    const popup = '.MuiMenu-paper,.MuiAutocomplete-paper,.MuiPopover-paper,[role=menuitem],[role=listbox],[role=option]';
-    if (owned() && external.some(r => [...r.addedNodes].some(n => n.matches?.(popup) || n.querySelector?.(popup)))) return scan();
+    if (owned() && external.some(r => r.addedNodes.length && (
+      r.target?.closest?.(UNMARKED_POPUP) ||
+      [...r.addedNodes].some(n => n.matches?.(UNMARKED_POPUP) || n.querySelector?.(UNMARKED_POPUP))
+    ))) return scan();
     if (external.length) later();
   });
   let stopBodyWatch = null, stopThemeWatch = null;

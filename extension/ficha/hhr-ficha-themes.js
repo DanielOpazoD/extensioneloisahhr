@@ -67,7 +67,18 @@
     lastMirrored = theme;
     mirror(theme);
   };
+  const hadRuntime = Boolean(globalThis.chrome?.runtime?.id);
+  const detachSharedStorage = () => {
+    if (!sharedStorageAttached) return;
+    try { chrome.storage?.onChanged?.removeListener?.(onSharedStorageChanged); } catch {}
+    sharedStorageAttached = false;
+  };
   const onSharedStorageChanged = (changes, area) => {
+    if (hadRuntime && !globalThis.chrome?.runtime?.id) {
+      sharedListeners.clear();
+      detachSharedStorage();
+      return;
+    }
     if (area !== 'local' || !Object.hasOwn(changes, key)) return;
     revision++;
     const theme = normalize(changes[key].newValue);
@@ -178,6 +189,7 @@
   globalThis.HhrFichaThemes = Object.freeze({ choices: () => [...choices], observe, save, setOriginal, cached: readCachedTheme });
 
   if (policyApi) {
+    globalThis.__hhrFichaPolicyDispose?.();
     const version = (() => { try { return chrome.runtime?.getManifest?.().version || ''; } catch { return ''; } })();
     const cachedPage = policyApi.readPageCache();
     let policyState = policyApi.DEFAULT_POLICY;
@@ -220,28 +232,44 @@
       }
       recomputePolicy(true);
     };
+    let policyDisposed = false;
+    const onPolicyStorageChanged = (changes, area) => {
+      if (policyDisposed || (hadRuntime && !globalThis.chrome?.runtime?.id)) { disposePolicy(); return; }
+      if (area !== 'local') return;
+      if (Object.hasOwn(changes, key)) { themeState = normalize(changes[key].newValue); recomputePolicy(true); }
+      if (Object.hasOwn(changes, policyApi.STORAGE_KEY)) applyStoredEntry(changes[policyApi.STORAGE_KEY].newValue);
+    };
+    const onPolicyRoleMessage = event => {
+      if (policyDisposed || (hadRuntime && !globalThis.chrome?.runtime?.id)) { disposePolicy(); return; }
+      if (event.source !== globalThis.window || event.origin !== globalThis.window.location?.origin) return;
+      if (event.data?.type !== policyApi.ROLE_EVENT) return;
+      const nextRole = policyApi.normalizeRole(event.data.role);
+      if (nextRole !== roleState) {
+        roleState = nextRole;
+        recomputePolicy(true);
+      }
+      const roleType = globalThis.HhrRayenMessageContract?.types?.EXTENSION_ROLE_REPORT;
+      if (roleType && globalThis.chrome?.runtime?.id) {
+        try { Promise.resolve(chrome.runtime.sendMessage({ type: roleType, role: nextRole })).catch(() => {}); } catch {}
+      }
+    };
+    function disposePolicy() {
+      if (policyDisposed) return;
+      policyDisposed = true;
+      try { chrome.storage?.onChanged?.removeListener?.(onPolicyStorageChanged); } catch {}
+      try { globalThis.window?.removeEventListener?.('message', onPolicyRoleMessage); } catch {}
+      listeners.clear();
+      adminListeners.clear();
+    }
+    globalThis.__hhrFichaPolicyDispose = disposePolicy;
     try {
-      chrome.storage?.local?.get?.(policyApi.STORAGE_KEY)?.then?.(stored => applyStoredEntry(stored?.[policyApi.STORAGE_KEY]), () => {});
-      chrome.storage?.onChanged?.addListener?.((changes, area) => {
-        if (area !== 'local') return;
-        if (Object.hasOwn(changes, key)) { themeState = normalize(changes[key].newValue); recomputePolicy(true); }
-        if (Object.hasOwn(changes, policyApi.STORAGE_KEY)) applyStoredEntry(changes[policyApi.STORAGE_KEY].newValue);
-      });
+      chrome.storage?.local?.get?.(policyApi.STORAGE_KEY)?.then?.(stored => {
+        if (!policyDisposed) applyStoredEntry(stored?.[policyApi.STORAGE_KEY]);
+      }, () => {});
+      chrome.storage?.onChanged?.addListener?.(onPolicyStorageChanged);
     } catch { /* Non-extension test harnesses fall back to defaults. */ }
     if (typeof globalThis.window?.addEventListener === 'function') {
-      globalThis.window.addEventListener('message', event => {
-        if (event.source !== globalThis.window || event.origin !== globalThis.window.location?.origin) return;
-        if (event.data?.type !== policyApi.ROLE_EVENT) return;
-        const nextRole = policyApi.normalizeRole(event.data.role);
-        if (nextRole !== roleState) {
-          roleState = nextRole;
-          recomputePolicy(true);
-        }
-        const roleType = globalThis.HhrRayenMessageContract?.types?.EXTENSION_ROLE_REPORT;
-        if (roleType && globalThis.chrome?.runtime?.id) {
-          try { Promise.resolve(chrome.runtime.sendMessage({ type: roleType, role: nextRole })).catch(() => {}); } catch {}
-        }
-      });
+      globalThis.window.addEventListener('message', onPolicyRoleMessage);
     }
     syncRootAttrs(effectiveState);
     let adminSessionState = false;
@@ -256,6 +284,7 @@
       get: () => effectiveState,
       isAdminSession: () => adminSessionState,
       setAdminSession,
+      dispose: disposePolicy,
       observeAdminSession: fn => {
         if (typeof fn !== 'function') return () => {};
         adminListeners.add(fn);

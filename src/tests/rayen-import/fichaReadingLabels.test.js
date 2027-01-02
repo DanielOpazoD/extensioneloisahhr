@@ -967,14 +967,17 @@ it('agrupa cambios de turno y alertas y descarta el trabajo al salir', async () 
   const labels = globalThis.HhrFichaReadingLabels.create();
   try {
     labels.refresh(main, '2');
-    const query = vi.spyOn(main, 'querySelectorAll');
+    const mainQuery = vi.spyOn(main, 'querySelectorAll');
+    const alertSec = main.querySelector('#alertEntrySection');
+    const alertQuery = vi.spyOn(alertSec, 'querySelectorAll');
     const signal = () => listeners.forEach(cb => cb([{type:'characterData'}]));
-    const passes = () => query.mock.calls.filter(([sel]) => sel === 'label input[type="checkbox"]').length;
+    const passes = () => alertQuery.mock.calls.filter(([sel]) => sel === 'label input[type="checkbox"]').length;
     expect(listeners).toHaveLength(2);
     signal();
     signal();
     await Promise.resolve();
     expect(passes()).toBe(1);
+    expect(mainQuery).not.toHaveBeenCalled();
     signal();
     labels.clear();
     await Promise.resolve();

@@ -693,12 +693,15 @@
     };
 
     const onWrite = addListener(writeListeners), onRequestEvent = addListener(requestListeners);
+    let cachedEnabled = !checkDisabled();
+    const setEnabled = value => { cachedEnabled = Boolean(value); };
+    const isEnabled = () => (typeof isDisabled === 'function' ? !checkDisabled() : cachedEnabled);
     const stats = () => Object.freeze({
       enabled: !checkDisabled(), ...metrics,
       staticEntries: memoryStatic.size, warmEntries: warmBuffer.size, inFlight: inFlight.size,
     });
     return Object.freeze({
-      fetch: wrappedFetch, clear: clearAll, clearWarm, warm, armSyncGate, stats,
+      fetch: wrappedFetch, clear: clearAll, clearWarm, warm, armSyncGate, stats, isEnabled, setEnabled,
       authScope: () => currentAuthScope, onWrite, onRequestEvent,
     });
   }
@@ -716,8 +719,14 @@
     page.fetch = activeInstance.fetch;
     page.addEventListener?.('message', event => {
       if (event.source === page && event.origin === page.location.origin &&
-          event.data?.type === 'HHR_ORIGINAL_MODE_CHANGED' && event.data.off === true) {
-        activeInstance?.clear();
+          event.data?.type === 'HHR_ORIGINAL_MODE_CHANGED') {
+        activeInstance?.setEnabled?.(event.data.off !== true);
+        if (event.data.off === true) activeInstance?.clear();
+      }
+    });
+    page.addEventListener?.('storage', event => {
+      if (!event?.key || event.key === ORIGINAL_FLAG) {
+        activeInstance?.setEnabled?.(localRef?.getItem?.(ORIGINAL_FLAG) !== '1');
       }
     });
     if (String(page.location?.hostname || '') === FRONT_HOST && activeInstance.stats().enabled) {
@@ -729,6 +738,7 @@
   globalThis.HhrEloisaNetOptimizer = Object.freeze({
     SESSION_TTL_MS, STATIC_TTL_MS, QUOTA_TTL_MS, WARM_TTL_MS,
     classifyRequest, createOptimizer, ensureBackendPreconnect,
+    isEnabled: () => (activeInstance ? activeInstance.isEnabled() : false),
     stats: () => (activeInstance ? activeInstance.stats() : EMPTY_STATS),
     authScope: () => (activeInstance ? activeInstance.authScope() : ''),
     clear: () => { activeInstance?.clear(); },

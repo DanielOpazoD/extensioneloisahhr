@@ -162,6 +162,16 @@
     return {header, headerRow, heading, title, subtitle, actions, floating, buttons, body, rows};
   };
 
+  const directChildWithClass = (p, cls) => {
+    for (let el = p?.firstElementChild; el; el = el.nextElementSibling) if (el.classList.contains(cls)) return el;
+    return null;
+  };
+  const directChildrenWithClass = (p, cls) => {
+    const out = [];
+    for (let el = p?.firstElementChild; el; el = el.nextElementSibling) if (el.classList.contains(cls)) out.push(el);
+    return out;
+  };
+
   // A scheduling card: a header and one table whose first heading is «Indicación» beside the hours.
   function schedule(card) {
     const header = card.querySelector(':scope > .MuiCardHeader-root');
@@ -196,11 +206,17 @@
     const rows = [...(table.tBodies[0]?.rows || [])];
     // The hours: in the heading, a row of days, each its label and its hours; in each row, one box per hour
     // (read on the page 27-11-2026). Taken only when every row has as many boxes as the heading has hours.
-    const hourCell = headings[1];
-    const days = [...(hourCell?.querySelectorAll(':scope > .MuiStack-root > .MuiBox-root') || [])];
-    const hours = days.flatMap(day => [...day.querySelectorAll(':scope > .MuiStack-root > *')]);
-    const slotContainers = rows.map(row => row.cells[row.cells.length - 1]?.querySelector(':scope > .MuiBox-root') || null).filter(Boolean);
-    const slots = rows.map(row => [...(row.cells[row.cells.length - 1]?.querySelectorAll(':scope > .MuiBox-root > .MuiStack-root') || [])]);
+    const hourCell = headings[1], days = directChildrenWithClass(directChildWithClass(hourCell, 'MuiStack-root'), 'MuiBox-root');
+    const hours = [], slotContainers = [], slots = [];
+    for (const day of days) {
+      const stack = directChildWithClass(day, 'MuiStack-root');
+      for (let el = stack?.firstElementChild; el; el = el.nextElementSibling) hours.push(el);
+    }
+    for (const row of rows) {
+      const box = directChildWithClass(row.cells[row.cells.length - 1], 'MuiBox-root');
+      if (box) slotContainers.push(box);
+      slots.push(directChildrenWithClass(box, 'MuiStack-root'));
+    }
     const grid = hours.length && days.length && rows.length && !(rows.length === 1 && rows[0].cells.length === 1) &&
       slots.every(list => list.length === hours.length)
       ? {cell:hourCell, row:hourCell.firstElementChild, days, hours, slotContainers, slotRows:slots, slots:slots.flat()} : null;
@@ -259,7 +275,8 @@
   };
 
   const create = () => {
-    const marks = new Map(), hints = new Set(), watchedMoreBtns = new WeakMap();
+    let marks = new Map(), hints = new Set();
+    const watchedMoreBtns = new WeakMap();
     let silentFreeOpenDepth = 0, lastCardMore = null;
     const setSilentMenu = active => {
       silentFreeOpenDepth = Math.max(0, silentFreeOpenDepth + (active ? 1 : -1));
@@ -343,10 +360,14 @@
       moreBtn.addEventListener('click', record, true);
       moreBtn.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') record(); }, true);
     };
-    const set = (next, element, name, value = '') => {
-      if (element.getAttribute(name) !== value) element.setAttribute(name, value);
-      next.set(element, (next.get(element) || new Set()).add(name));
+    // Single-attribute elements store a bare string instead of allocating a Set per slot (DEC-221).
+    const set = (next, el, name, value = '') => {
+      if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+      const cur = next.get(el);
+      if (cur === undefined) next.set(el, name);
+      else if (cur !== name) typeof cur === 'string' ? next.set(el, new Set([cur, name])) : cur.add(name);
     };
+    const hasMark = (map, el, name) => { const e = map.get(el); return typeof e === 'string' ? e === name : Boolean(e?.has(name)); };
     // A page may end inside the shift. Point to the existing pager without assuming
     // that an unseen page has entries or moving the nurse away from the current rows.
     function shiftBoundary(columns, start, pager, next) {
@@ -449,7 +470,7 @@
         if (plan.grid) {
           const paintedMarks = [];
           for (const slot of plan.grid.slots) {
-            const mark = slot.querySelector(':scope > .MuiBox-root');
+            const mark = directChildWithClass(slot, 'MuiBox-root');
             if (mark && isPaintedMark(mark)) paintedMarks.push(mark);
           }
           paintedMarksByCard.set(card, paintedMarks);
@@ -753,10 +774,12 @@
       for (const day of sizedDaysBefore) if (!sizedDays.has(day)) day.style.removeProperty('--hhr-plan-day-hours');
       sizedBefore = sized;
       sizedDaysBefore = sizedDays;
-      for (const [element, names] of marks) for (const name of names) if (!next.get(element)?.has(name)) element.removeAttribute(name);
+      for (const [el, names] of marks) {
+        if (typeof names === 'string') { if (!hasMark(next, el, names)) el.removeAttribute(names); }
+        else for (const name of names) if (!hasMark(next, el, name)) el.removeAttribute(name);
+      }
       for (const button of hints) if (!named.has(button)) button.removeAttribute('title');
-      marks.clear(); next.forEach((names, element) => marks.set(element, names));
-      hints.clear(); named.forEach(button => hints.add(button));
+      marks = next; hints = named;
     }
     return Object.freeze({refresh, clear:() => refresh(null)});
   };

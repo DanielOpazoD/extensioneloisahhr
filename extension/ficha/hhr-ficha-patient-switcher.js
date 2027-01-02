@@ -242,8 +242,10 @@
       const anchor = opener?.isConnected ? opener : name;
       if (!guard || !anchor?.isConnected) return;
       const box = anchor.getBoundingClientRect();
-      guard.style.setProperty('--hhr-switch-top', Math.round(box.bottom + 6) + 'px');
-      guard.style.setProperty('--hhr-switch-left', Math.round(Math.max(8, box.left - 8)) + 'px');
+      const top = Math.round(box.bottom + 6) + 'px';
+      const left = Math.round(Math.max(8, box.left - 8)) + 'px';
+      if (guard.style.getPropertyValue('--hhr-switch-top') !== top) guard.style.setProperty('--hhr-switch-top', top);
+      if (guard.style.getPropertyValue('--hhr-switch-left') !== left) guard.style.setProperty('--hhr-switch-left', left);
     };
     const trapTab = (container, event) => {
       if (event.key !== 'Tab') return;
