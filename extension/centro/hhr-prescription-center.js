@@ -135,15 +135,16 @@
           sendMessage, runtimeMessages });
       };
       const renderCurrentPatient = async generation => {
-        await preferencesReady;
-        if (!body.isConnected || generation !== viewGeneration) return;
         body.innerHTML = '<div class="hhr-rx-status">Cargando recetas…</div>';
         submit.disabled = true;
         submit.textContent = 'Imprimir receta completa';
-        const response = await sendMessage({
-          type: runtimeMessages.PRESCRIPTION_OPTIONS_REQUEST,
-          encId,
-        });
+        const [, response] = await Promise.all([
+          preferencesReady,
+          sendMessage({
+            type: runtimeMessages.PRESCRIPTION_OPTIONS_REQUEST,
+            encId,
+          }),
+        ]);
         if (!body.isConnected || generation !== viewGeneration) return;
         if (!response || response.error) {
           renderError((response && response.error) || 'No se encontraron recetas disponibles.');
@@ -359,8 +360,6 @@
       };
 
       const renderHospitalized = async generation => {
-        await preferencesReady;
-        if (!body.isConnected || generation !== viewGeneration) return;
         submit.disabled = true;
         submit.textContent = 'Selecciona pacientes';
         if (!hospitalizedResponse) {
@@ -375,9 +374,11 @@
               if (hospitalizedRequest === req) hospitalizedRequest = null;
             });
           }
-          const requestedResponse = await hospitalizedRequest;
+          const [, requestedResponse] = await Promise.all([preferencesReady, hospitalizedRequest]);
           if (!body.isConnected || generation !== viewGeneration) return;
           hospitalizedResponse = requestedResponse;
+        } else {
+          await preferencesReady;
         }
         if (!body.isConnected || generation !== viewGeneration) return;
         if (!hospitalizedResponse || hospitalizedResponse.error) {

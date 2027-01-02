@@ -55,7 +55,8 @@
       }
     };
     return Object.freeze({
-      authorizationReady: authorization.ready, revokeAuthorization: authorization.revoke,
+      get authorizationReady() { return authorization.ready; },
+      revokeAuthorization: authorization.revoke,
       captureVerifiedEncounter: authorization.capture,
       authorizeSnapshotResponse,
       authorizeBundleResponse,

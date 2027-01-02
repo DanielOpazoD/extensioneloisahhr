@@ -73,8 +73,8 @@
         .filter(encId => /^\d+$/.test(encId) && allowed.has(encId));
     };
 
-    const getActiveHospitalizedPatientsWithFallback = async info => {
-      const patientResult = await fetchActiveHospitalizedPatients(info);
+    const getActiveHospitalizedPatientsWithFallback = async (info, sender) => {
+      const patientResult = await fetchActiveHospitalizedPatients(info, { sender, useHeaderCache: true });
       if (!patientResult.error) return patientResult;
       const snapshotResult = await handleSnapshotRequest();
       if (snapshotResult.error) return { error: patientResult.error + ' ' + snapshotResult.error };
@@ -110,14 +110,14 @@
     const handleHospitalizedPrescriptionOptionsRequest = async ({ currentEncId, sender }) => {
       const infoResult = await getFichaFetchInfo(sender);
       if (infoResult.error) return infoResult;
-      const patientResult = await getActiveHospitalizedPatientsWithFallback(infoResult.info);
+      const patientResult = await getActiveHospitalizedPatientsWithFallback(infoResult.info, sender);
       if (patientResult.error) return patientResult;
       const patients = patientResult.patients;
       if (patients.length === 0) {
         return { ok: true, batchId: '', patients: [], unavailableCount: 0 };
       }
 
-      const summaries = await mapWithConcurrency(patients, 4, async patient => {
+      const summaries = await mapWithConcurrency(patients, 6, async patient => {
         const history = await fetchPrescriptionEvents(patient.encounterId, infoResult.info);
         if (history.error) {
           return {
@@ -248,7 +248,7 @@
     const handleHospitalizedIndicationsOptionsRequest = async ({ currentEncId, sender }) => {
       const infoResult = await getFichaFetchInfo(sender);
       if (infoResult.error) return infoResult;
-      const patientResult = await getActiveHospitalizedPatientsWithFallback(infoResult.info);
+      const patientResult = await getActiveHospitalizedPatientsWithFallback(infoResult.info, sender);
       if (patientResult.error) return patientResult;
       const patients = patientResult.patients.map(patient => ({
         ...patient,

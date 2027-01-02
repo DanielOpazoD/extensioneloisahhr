@@ -244,14 +244,11 @@
       const readLocal = storage && typeof storage.get === 'function'
         ? Promise.resolve(storage.get(policyContract.STORAGE_KEY)).catch(() => null)
         : Promise.resolve(null);
-      const readAdmin = sessionStorage && typeof sessionStorage.get === 'function'
-        ? Promise.resolve(sessionStorage.get(SESSION_ADMIN_KEY)).catch(() => null)
-        : Promise.resolve(null);
-      const readRoles = sessionStorage && typeof sessionStorage.get === 'function'
-        ? Promise.resolve(sessionStorage.get(SESSION_TAB_ROLES_KEY)).catch(() => null)
+      const readSession = sessionStorage && typeof sessionStorage.get === 'function'
+        ? Promise.resolve(sessionStorage.get([SESSION_ADMIN_KEY, SESSION_TAB_ROLES_KEY])).catch(() => null)
         : Promise.resolve(null);
       const readWait = waitReady ? Promise.resolve(waitReady).catch(() => null) : Promise.resolve(null);
-      const [stored, adminStored, rolesStored] = await Promise.all([readLocal, readAdmin, readRoles, readWait]);
+      const [stored, sessionStored] = await Promise.all([readLocal, readSession, readWait]);
       const entry = stored?.[policyContract.STORAGE_KEY];
       if (entry && typeof entry === 'object') {
         if (entry.policy) state.policy = policyContract.normalizePolicy(entry.policy);
@@ -259,8 +256,8 @@
         state.fetchedAt = Number(entry.fetchedAt) || 0;
         state.source = typeof entry.source === 'string' ? entry.source : 'storage';
       }
-      state.adminSession = adminStored?.[SESSION_ADMIN_KEY] === true;
-      const storedRoles = rolesStored?.[SESSION_TAB_ROLES_KEY];
+      state.adminSession = sessionStored?.[SESSION_ADMIN_KEY] === true;
+      const storedRoles = sessionStored?.[SESSION_TAB_ROLES_KEY];
       if (storedRoles && typeof storedRoles === 'object') {
         for (const [rawId, rawRole] of Object.entries(storedRoles)) {
           const id = Number(rawId);

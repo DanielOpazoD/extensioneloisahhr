@@ -7,6 +7,14 @@
     globalThis.pdfjsWorker = await import(chrome.runtime.getURL('vendor/pdf.worker.min.mjs'));
     return import(chrome.runtime.getURL('vendor/pdf.min.mjs'));
   })().catch(error => { library = null; throw error; }));
+  const decodeBase64 = base64 => {
+    const clean = String(base64 || '');
+    if (typeof Uint8Array.fromBase64 === 'function') return Uint8Array.fromBase64(clean);
+    const binary = atob(clean);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  };
   const printHtml = html => globalThis.HhrSharedUtils.printHtml(html);
   const renderFormats = ({ host, name, checkedFormat = globalThis.HhrCenterPreferences?.get().printFormat || 'standard' }) => {
     const formatTitle = document.createElement('div');
@@ -172,7 +180,7 @@
         } else if (result.pdfBase64 && result.jobId) {
           const pdfjs = await loadPdfLibrary();
           if (!current() || request !== generation) return;
-          const bytes = Uint8Array.from(atob(result.pdfBase64), char => char.charCodeAt(0));
+          const bytes = decodeBase64(result.pdfBase64);
           const loading = pdfjs.getDocument({ data: bytes, isEvalSupported: false, enableXfa: false });
           task = loading;
           const loaded = await loading.promise;
@@ -252,7 +260,12 @@
         }
       }
     });
-    stopWatch = globalThis.HhrDomObserverHub.watchTree(() => { if (!current()) dispose(); }, { ignoreNoise: true });
+    const hub = globalThis.HhrDomObserverHub;
+    stopWatch = typeof hub?.watchElement === 'function'
+      ? hub.watchElement(root, () => { if (!current()) dispose(); }, {
+          attributes: true, attributeFilter: ['data-selected-encounter-id', 'data-encounter-id'],
+        })
+      : hub.watchTree(() => { if (!current()) dispose(); }, { ignoreNoise: true });
     root.__hhrDocumentPreview = { dispose, back };
     section.querySelector('[data-preview="back"]').focus();
     prepare(format);

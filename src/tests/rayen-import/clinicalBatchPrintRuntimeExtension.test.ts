@@ -323,4 +323,26 @@ describe('hospitalized clinical-document batch runtime owner', () => {
       'hhr-prescription-batch-2',
     ]));
   });
+
+  it('reutiliza caché de cabeceras y concurrencia 6 al listar hospitalizados manteniendo viva la verificación pre-impresión (DEC-227)', async () => {
+    const fetchActive = vi.fn(async () => ({ patients: [{ encounterId: '901' }, { encounterId: '902' }] }));
+    const mapWithConcurrency = vi.fn(
+      async (items: unknown[], _limit: number, worker: (item: any) => Promise<unknown>) =>
+        Promise.all(items.map(worker))
+    );
+    const sender = { tab: { id: 12 } };
+    const runtime = loadFactory().create(createDependencies({
+      fetchActiveHospitalizedPatients: fetchActive,
+      mapWithConcurrency,
+    }));
+
+    await runtime.handleHospitalizedPrescriptionOptionsRequest({ currentEncId: '901', sender });
+
+    expect(fetchActive).toHaveBeenCalledWith(expect.any(Object), { sender, useHeaderCache: true });
+    expect(mapWithConcurrency).toHaveBeenCalledWith(
+      [{ encounterId: '901' }, { encounterId: '902' }],
+      6,
+      expect.any(Function)
+    );
+  });
 });

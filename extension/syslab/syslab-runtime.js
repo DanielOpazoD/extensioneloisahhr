@@ -131,8 +131,9 @@
     };
 
     const sweepExpiredLabBatches = () =>
-      root.HhrExtensionRuntime?.sweepSessionPrefix?.(chromeApi.storage?.session, LAB_BATCH_PREFIX, LAB_BATCH_TTL_MS) ||
-      Promise.resolve();
+      root.HhrExtensionRuntime?.sweepSessionPrefix?.(
+        chromeApi.storage?.session, LAB_BATCH_PREFIX, LAB_BATCH_TTL_MS, { limit: 16 }
+      ) || Promise.resolve();
 
     // Use the same tab binding and lifetime on either network. A remote list
     // contains no PDF, credential or link and cannot be sent to the LAN reader.

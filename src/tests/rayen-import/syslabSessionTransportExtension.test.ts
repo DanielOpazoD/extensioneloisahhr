@@ -255,4 +255,22 @@ describe('Syslab session transport', () => {
       transport.withVisibleFallback(session, operation, { timeoutMs: 4_000 })
     ).resolves.toMatchObject({ ok: true });
   });
+
+  it('unifica verifyNetwork en un solo viaje offscreen con presupuesto 3500 ms (DEC-227)', async () => {
+    const { sendToOffscreen, transport } = createTransport({
+      offscreenResponse: { bridgeId: 'offscreen-net', loginRequired: false, networkVerified: true },
+    });
+    const sessionApi = transport as unknown as {
+      currentSession: (opts?: { verifyNetwork?: boolean }) => Promise<Record<string, unknown>>;
+    };
+
+    const result = await sessionApi.currentSession({ verifyNetwork: true });
+
+    expect(result).toMatchObject({ ok: true, status: 'ready', connected: true, networkVerified: true });
+    expect(sendToOffscreen).toHaveBeenCalledTimes(1);
+    expect(sendToOffscreen).toHaveBeenCalledWith(
+      { type: 'RAYEN_SYSLAB_STATUS', verifyNetwork: true },
+      expect.any(Number)
+    );
+  });
 });

@@ -8,7 +8,11 @@
   const CENTER_STYLE_ID = 'hhr-prescription-print-styles';
   const installStyle = (document, id, css) => {
     const existing = document.getElementById(id);
-    if (existing) { if (existing.textContent !== css) existing.textContent = css; return; }
+    if (existing) {
+      if (existing.disabled) existing.disabled = false;
+      if (existing.textContent !== css) existing.textContent = css;
+      return;
+    }
     const style = document.createElement('style');
     style.id = id;
     style.textContent = css;

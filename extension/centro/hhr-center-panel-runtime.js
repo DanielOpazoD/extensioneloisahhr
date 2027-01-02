@@ -95,6 +95,7 @@
     isAdminSession = () => false,
     speedTiming,
     clearActiveOperationsModule,
+    onCenterDismiss,
     setActiveOperationsModule,
   }) => {
     const centerShellOwner = globalThis.HhrCenterShellRuntime;
@@ -177,7 +178,7 @@
       openOperationsCenter: (...args) => createOperationsCenterModal(...args),
       isBarModuleEnabled,
       isAdminSession,
-      onCenterDismiss: clearActiveOperationsModule,
+      onCenterDismiss: onCenterDismiss || clearActiveOperationsModule,
       onCenterModuleChange: setActiveOperationsModule,
     });
     const { prepareCenterModalRoot, setupCenterPatientContext } = centerShellRuntime;

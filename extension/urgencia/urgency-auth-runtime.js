@@ -112,9 +112,26 @@
   'use strict';
   const { fail } = root.HhrUrgencyApi;
   const prefix = 'hhr_urgency_flow_';
-  const activeKey = tabId => `hhr_urgency_active_${tabId}`;
+  const activePrefix = 'hhr_urgency_active_';
+  const activeKey = tabId => `${activePrefix}${tabId}`;
   const create = ({ chrome, getAuthorizationKey, now = Date.now }) => {
     const storage = chrome.storage.session;
+    const activeTabs = new Set();
+    let seededTabs = null;
+    const ensureSeededTabs = async () => {
+      if (seededTabs) return seededTabs;
+      if (typeof storage?.getKeys !== 'function') return false;
+      seededTabs = Promise.resolve(storage.getKeys()).then(keys => {
+        for (const key of keys || []) {
+          if (key.startsWith(activePrefix)) {
+            const id = Number(key.slice(activePrefix.length));
+            if (Number.isInteger(id)) activeTabs.add(id);
+          }
+        }
+        return true;
+      }).catch(() => { seededTabs = null; return false; });
+      return seededTabs;
+    };
     const get = async key => (await storage.get(key))[key];
     const remove = id => storage.remove(prefix + id);
     const current = async flow => {
@@ -141,6 +158,7 @@
       const id = crypto.randomUUID();
       const flow = { id, tabId, sender, authorizationKey, parentOrigin: new URL(url).origin,
         state: 'credentials', expiresAt: now() + 300000 };
+      activeTabs.add(tabId);
       await storage.set({ [activeKey(tabId)]: id, [prefix + id]: flow });
       return { ok: false, auth: { flowId: id, url: chrome.runtime.getURL(`urgency-login.html?flow=${id}`) } };
     };
@@ -173,8 +191,12 @@
     const revoke = async sender => {
       const tabId = sender?.tab?.id;
       if (!Number.isInteger(tabId)) return;
+      const known = await ensureSeededTabs();
+      const tracked = activeTabs.delete(tabId);
+      if (known && !tracked) return;
       const id = await get(activeKey(tabId));
-      if (id) await remove(id);
+      if (!id) return;
+      await remove(id);
       await storage.remove(activeKey(tabId));
     };
     return { begin, owned, current, save, sessionFor, authenticated, remove, revoke };

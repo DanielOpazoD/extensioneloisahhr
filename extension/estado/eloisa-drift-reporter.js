@@ -185,17 +185,22 @@
       return null;
     };
 
-    const hydration = readStorage(LAST_REPORT_STORAGE_KEY)
-      .then(stored => {
-        if (lastSummary) return;
-        const candidate = summaryFromReport(stored);
-        if (candidate && isStaleSummary(candidate)) {
-          void removeStorage(LAST_REPORT_STORAGE_KEY);
-          return;
-        }
-        lastSummary = candidate;
-      })
-      .catch(() => undefined);
+    let hydration = null;
+    const ensureHydrated = () => {
+      if (hydration) return hydration;
+      hydration = readStorage(LAST_REPORT_STORAGE_KEY)
+        .then(stored => {
+          if (lastSummary) return;
+          const candidate = summaryFromReport(stored);
+          if (candidate && isStaleSummary(candidate)) {
+            void removeStorage(LAST_REPORT_STORAGE_KEY);
+            return;
+          }
+          lastSummary = candidate;
+        })
+        .catch(() => undefined);
+      return hydration;
+    };
 
     const writeStorage = async entries => {
       const local = chromeApi?.storage?.local;
@@ -291,7 +296,7 @@
     };
 
     const clearLastSummary = async () => {
-      await hydration;
+      await ensureHydrated();
       lastSummary = null;
       await removeStorage(LAST_REPORT_STORAGE_KEY);
       return { ok: true, cleared: true };
@@ -301,7 +306,7 @@
       handleReport,
       clearLastSummary,
       getLastSummary: () => pruneIfStale(),
-      getLastSummaryAsync: async () => { await hydration; return pruneIfStale(); },
+      getLastSummaryAsync: async () => { await ensureHydrated(); return pruneIfStale(); },
       readLastReport: () => readStorage(LAST_REPORT_STORAGE_KEY),
     });
   };

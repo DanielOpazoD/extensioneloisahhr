@@ -295,15 +295,22 @@
       if (rowResult.error) return rowResult;
       const useHeaderCache = Boolean(options && options.useHeaderCache === true);
       const sender = options && options.sender;
+      const gen = cacheGeneration;
       try {
         const normalized = await mapWithConcurrency(rowResult.rows, 6, async item => {
           const encId = encounterIdFromRow(item);
           let header = null;
           if (/^\d+$/.test(encId)) {
             try {
-              header = useHeaderCache
-                ? await readCachedPatientHeader(encId, info, sender)
-                : await fetchPatientHeader(encId, info);
+              if (useHeaderCache) {
+                header = await readCachedPatientHeader(encId, info, sender);
+              } else {
+                header = await fetchPatientHeader(encId, info);
+                if (sender && header) {
+                  const sessionKey = await fichaSessionCacheKey(info, sender);
+                  storeRawHeader(`${sessionKey}:${encId}`, gen, header);
+                }
+              }
             } catch (error) {
               warn(
                 'No se pudo leer una cabecera de paciente hospitalizado; se usará el censo activo.',

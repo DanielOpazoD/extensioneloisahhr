@@ -30,9 +30,20 @@
       state.labGroups = [...state.labGroups.filter(item => groupId(item.name) !== groupId(group.name)), group]
         .sort((a, b) => a.name.localeCompare(b.name, 'es'));
     };
+    const FIELD_KEYS = new Set(FIELDS.map(fieldKey));
+    const readScoped = async () => {
+      if (typeof storage.getKeys === 'function') {
+        const allKeys = await storage.getKeys();
+        const keys = (Array.isArray(allKeys) ? allKeys : []).filter(
+          key => FIELD_KEYS.has(key) || key.startsWith(GROUP_PREFIX)
+        );
+        return keys.length ? (await storage.get(keys)) || {} : {};
+      }
+      return (await storage.get(null)) || {};
+    };
     const load = () => loading || (loading = Promise.resolve().then(async () => {
       if (!storage?.get) return get();
-      const stored = await storage.get(null);
+      const stored = await readScoped();
       const storedState = normalize(Object.fromEntries(FIELDS.map(key => [key, stored[fieldKey(key)]])));
       loaded = true;
       FIELDS.forEach(key => { if (!dirty.has(key)) state[key] = storedState[key]; });
@@ -42,7 +53,7 @@
     }).catch(() => { loading = null; loaded = false; return get(); }));
     const reloadGroups = async () => {
       await load();
-      try { if (loaded) { state.labGroups = groupsFrom(await storage.get(null)); notify(); } } catch (_error) {}
+      try { if (loaded) { state.labGroups = groupsFrom(await readScoped()); notify(); } } catch (_error) {}
       return get().labGroups;
     };
     const save = patch => {
