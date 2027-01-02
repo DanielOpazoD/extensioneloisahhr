@@ -75,10 +75,28 @@
 
   function setProp(el, name, value) {
     if (!el) return;
-    if (value == null || value === '') el.style.removeProperty(name);
-    else { el.style.setProperty(name, String(value)); styledNodes.add(el); }
+    if (value == null || value === '') {
+      if (el.style.getPropertyValue(name) !== '') el.style.removeProperty(name);
+    } else {
+      const next = String(value);
+      if (el.style.getPropertyValue(name) !== next) el.style.setProperty(name, next);
+      styledNodes.add(el);
+    }
   }
-  const clearNodeProps = (el, names) => { if (el) for (const name of names) el.style.removeProperty(name); };
+  const clearNodeProps = (el, names) => {
+    if (!el) return;
+    for (const name of names) {
+      if (el.style.getPropertyValue(name) !== '') el.style.removeProperty(name);
+    }
+  };
+  const setAttr = (el, name, value) => {
+    if (!el) return;
+    if (value == null) {
+      if (el.hasAttribute(name)) el.removeAttribute(name);
+    } else if (el.getAttribute(name) !== value) {
+      el.setAttribute(name, value);
+    }
+  };
 
   const drag = DragApi.create({
     styled, compact, onBringToFront: root => bringToFront(root), setProp, clearNodeProps,
@@ -206,33 +224,29 @@
       if (!prev.isConnected || !activeSet.has(prev) || openRoots.length < 2) clearRootStack(prev);
     }
     if (openRoots.length < 2) {
-      doc.removeAttribute('data-hhr-win-stacked');
+      setAttr(doc, 'data-hhr-win-stacked', null);
       for (const r of openRoots) clearRootStack(r);
       return;
     }
-    doc.setAttribute('data-hhr-win-stacked', '1');
+    setAttr(doc, 'data-hhr-win-stacked', '1');
     const ordered = [...openRoots].sort((a, b) => (stackRank.get(a) || 0) - (stackRank.get(b) || 0));
     ordered.forEach((r, idx) => {
       const rank = idx + 1;
       stackRank.set(r, rank);
       stackedRoots.add(r);
-      r.setAttribute('data-hhr-win-stacked-root', '1');
+      setAttr(r, 'data-hhr-win-stacked-root', '1');
       setProp(r, '--hhr-win-stack', String(rank));
       const isPassThrough = idx > 0 && !(modalLocked && idx === ordered.length - 1);
-      if (isPassThrough) r.setAttribute('data-hhr-win-stack-upper', '1');
-      else r.removeAttribute('data-hhr-win-stack-upper');
+      setAttr(r, 'data-hhr-win-stack-upper', isPassThrough ? '1' : null);
       const backdrop = r.querySelector(':scope > .MuiBackdrop-root');
-      if (backdrop) {
-        if (isPassThrough) backdrop.setAttribute('data-hhr-win-quiet-backdrop', '1');
-        else backdrop.removeAttribute('data-hhr-win-quiet-backdrop');
-      }
+      if (backdrop) setAttr(backdrop, 'data-hhr-win-quiet-backdrop', isPassThrough ? '1' : null);
     });
     stackSeq = ordered.length;
   }
 
-  function maybeCascade(openPapers) {
+  function maybeCascade(openPapers, preMeasuredRects = null) {
     if (openPapers.length < 2) return;
-    const rects = openPapers.map(p => ({ paper: p, rect: p.getBoundingClientRect() }));
+    const rects = openPapers.map(p => ({ paper: p, rect: preMeasuredRects?.get(p) || p.getBoundingClientRect() }));
     for (let i = 1; i < rects.length; i += 1) {
       const { paper, rect } = rects[i];
       if (cascaded.has(paper) || drag.hasMoved(paper) || paper.classList.contains('MuiDialog-paperFullScreen') ||
@@ -277,37 +291,44 @@
     return 16;
   }
 
-  function layoutDock(items) {
+  function layoutDock(items, preMeasured = null) {
     const doc = document.documentElement;
     if (!compact()) {
-      doc.removeAttribute('data-hhr-win-dock');
+      setAttr(doc, 'data-hhr-win-dock', null);
       clearNodeProps(doc, ['--hhr-dock-room', '--hhr-dock-height', '--hhr-pencil-safe']);
       return;
     }
-    const { width: vw, height: vh } = vp();
-    const rightSafe = computePencilSafe(vw);
-    setProp(doc, '--hhr-pencil-safe', `${rightSafe}px`);
+    const { width: vw, height: vh } = preMeasured ? preMeasured.viewport : vp();
+    // Phase 1 (pure reads): read FAB, pending bar and reminder shelf before writing any root custom property (DEC-223).
+    const rightSafe = preMeasured ? preMeasured.rightSafe : computePencilSafe(vw);
+    let bottomBase = 12, leftSafe = 16, liftReminders = false;
+    if (items.length) {
+      if (preMeasured && preMeasured.hasDockMetrics) {
+        bottomBase = preMeasured.bottomBase;
+        leftSafe = preMeasured.leftSafe;
+        liftReminders = preMeasured.liftReminders;
+      } else {
+        const pendingBar = document.querySelector('[data-hhr-pending-changes="host"]');
+        if (pendingBar && isVisibleRect(pendingBar)) {
+          bottomBase = Math.max(12, Math.ceil(vh - pendingBar.getBoundingClientRect().top + 8));
+        } else if (doc.hasAttribute('data-hhr-pending-room')) {
+          bottomBase = 62;
+        }
+        const reminderShelf = document.querySelector('.hhr-reminder-shelf');
+        if (reminderShelf && isVisibleRect(reminderShelf)) {
+          const rr = reminderShelf.getBoundingClientRect();
+          if (vw - rightSafe - (rr.right + 12) >= DOCK_MIN_W + 24) leftSafe = Math.ceil(rr.right + 12);
+          else liftReminders = true;
+        }
+      }
+    }
 
+    // Phase 2 (batched writes): update root custom properties and docked item geometry.
+    setProp(doc, '--hhr-pencil-safe', `${rightSafe}px`);
     if (!items.length) {
-      doc.removeAttribute('data-hhr-win-dock');
+      setAttr(doc, 'data-hhr-win-dock', null);
       clearNodeProps(doc, ['--hhr-dock-room', '--hhr-dock-height']);
       return;
-    }
-
-    const pendingBar = document.querySelector('[data-hhr-pending-changes="host"]');
-    let bottomBase = 12;
-    if (pendingBar && isVisibleRect(pendingBar)) {
-      bottomBase = Math.max(12, Math.ceil(vh - pendingBar.getBoundingClientRect().top + 8));
-    } else if (doc.hasAttribute('data-hhr-pending-room')) {
-      bottomBase = 62;
-    }
-
-    const reminderShelf = document.querySelector('.hhr-reminder-shelf');
-    let leftSafe = 16, liftReminders = false;
-    if (reminderShelf && isVisibleRect(reminderShelf)) {
-      const rr = reminderShelf.getBoundingClientRect();
-      if (vw - rightSafe - (rr.right + 12) >= DOCK_MIN_W + 24) leftSafe = Math.ceil(rr.right + 12);
-      else liftReminders = true;
     }
 
     const availW = Math.max(DOCK_MIN_W, vw - rightSafe - leftSafe);
@@ -324,7 +345,7 @@
     });
 
     const dockBand = `${rows * (DOCK_ROW_H + DOCK_GAP) + 8}px`;
-    doc.setAttribute('data-hhr-win-dock', String(items.length));
+    setAttr(doc, 'data-hhr-win-dock', String(items.length));
     setProp(doc, '--hhr-dock-height', dockBand);
     if (liftReminders) setProp(doc, '--hhr-dock-room', dockBand);
     else clearNodeProps(doc, ['--hhr-dock-room']);
@@ -505,8 +526,45 @@
     marks.begin();
 
     const list = [...(papers || document.querySelectorAll(select.dialogPaper))];
+    const doc = document.documentElement;
+    const isCompact = compact();
+    // Phase 1 (pure reads): batch paper visibility, cascade boxes and dock anchor rects before any DOM writes (DEC-223).
+    const paperRects = new Map();
+    const visiblePapers = new Set();
+    for (const paper of list) {
+      if (!paper.isConnected || paper.closest(FOREIGN_MUI) || (isMinimizedDialog(paper) && isCompact)) continue;
+      if (paper.closest('[aria-hidden="true"], [inert]')) continue;
+      const r = paper.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        visiblePapers.add(paper);
+        paperRects.set(paper, r);
+      }
+    }
+    const dockItemsPre = isCompact ? collectDockItems(list) : [];
+    let dockMetrics = null;
+    if (isCompact) {
+      const viewport = vp();
+      const rightSafe = computePencilSafe(viewport.width);
+      let bottomBase = 12, leftSafe = 16, liftReminders = false;
+      if (dockItemsPre.length) {
+        const pendingBar = document.querySelector('[data-hhr-pending-changes="host"]');
+        if (pendingBar && isVisibleRect(pendingBar)) {
+          bottomBase = Math.max(12, Math.ceil(viewport.height - pendingBar.getBoundingClientRect().top + 8));
+        } else if (doc.hasAttribute('data-hhr-pending-room')) {
+          bottomBase = 62;
+        }
+        const reminderShelf = document.querySelector('.hhr-reminder-shelf');
+        if (reminderShelf && isVisibleRect(reminderShelf)) {
+          const rr = reminderShelf.getBoundingClientRect();
+          if (viewport.width - rightSafe - (rr.right + 12) >= DOCK_MIN_W + 24) leftSafe = Math.ceil(rr.right + 12);
+          else liftReminders = true;
+        }
+      }
+      dockMetrics = { viewport, rightSafe, hasDockMetrics: dockItemsPre.length > 0, bottomBase, leftSafe, liftReminders };
+    }
+
     const openPapers = [], openRoots = [];
-    let hasModalLock = document.documentElement.hasAttribute('data-hhr-signature-active');
+    let hasModalLock = doc.hasAttribute('data-hhr-signature-active');
     let hasFullscreen = false;
 
     for (const paper of list) {
@@ -515,7 +573,7 @@
       const container = paper.parentElement?.matches('.MuiDialog-container') ? paper.parentElement : null;
       const minimized = isMinimizedDialog(paper);
 
-      if (minimized && compact()) {
+      if (minimized && isCompact) {
         if (root) { stackRank.delete(root); clearRootStack(root); }
         if (paper.hasAttribute('data-hhr-win-moved') || paper.hasAttribute('data-hhr-win-snap')) drag.resetMoved(paper, false);
         if (container?.hasAttribute('data-hhr-win-moved') || container?.hasAttribute('data-hhr-win-snap')) drag.resetMoved(container, false);
@@ -539,7 +597,7 @@
       dockOrder.delete(paper);
       clearNodeProps(paper, ['--hhr-dock-right', '--hhr-dock-bottom', '--hhr-dock-width']);
       if (paper.classList.contains('MuiDialog-paperFullScreen')) {
-        if (isVisibleRect(paper) && !paper.closest('[aria-hidden="true"], [inert]')) hasFullscreen = true;
+        if (visiblePapers.has(paper)) hasFullscreen = true;
         if (paper.hasAttribute('data-hhr-win-moved') || paper.hasAttribute('data-hhr-win-snap')) drag.resetMoved(paper, false);
         if (container?.hasAttribute('data-hhr-win-moved') || container?.hasAttribute('data-hhr-win-snap')) drag.resetMoved(container, false);
         continue;
@@ -556,7 +614,7 @@
       if (header) marks.set(header, 'data-hhr-win-handle', '1');
       marks.set(paper, 'data-hhr-win-draggable', '1');
 
-      if (isVisibleRect(paper) && !paper.closest('[aria-hidden="true"], [inert]')) {
+      if (visiblePapers.has(paper)) {
         openPapers.push(paper);
         if (root && !root.closest('[aria-hidden="true"], [inert]') && !openRoots.includes(root)) {
           if (!stackRank.has(root)) stackRank.set(root, ++stackSeq);
@@ -598,24 +656,19 @@
     }
 
     marks.end();
-    const doc = document.documentElement;
-    if (compact()) {
-      const dockItems = collectDockItems(list);
-      if (hasModalLock) doc.setAttribute('data-hhr-win-modal-lock', '1');
-      else doc.removeAttribute('data-hhr-win-modal-lock');
-      if (hasFullscreen) doc.setAttribute('data-hhr-win-fullscreen', '1');
-      else doc.removeAttribute('data-hhr-win-fullscreen');
-      if (dockItems.length && openPapers.length && !hasModalLock) doc.setAttribute('data-hhr-win-dock-interactive', '1');
-      else doc.removeAttribute('data-hhr-win-dock-interactive');
+    if (isCompact) {
+      setAttr(doc, 'data-hhr-win-modal-lock', hasModalLock ? '1' : null);
+      setAttr(doc, 'data-hhr-win-fullscreen', hasFullscreen ? '1' : null);
+      setAttr(doc, 'data-hhr-win-dock-interactive', dockItemsPre.length && openPapers.length && !hasModalLock ? '1' : null);
       applyOpenStack(openRoots, hasModalLock);
-      maybeCascade(openPapers);
-      layoutDock(dockItems);
+      maybeCascade(openPapers, paperRects);
+      layoutDock(dockItemsPre, dockMetrics);
       drag.reclampMoved();
       drag.prune();
     } else {
-      doc.removeAttribute('data-hhr-win-modal-lock');
-      doc.removeAttribute('data-hhr-win-fullscreen');
-      doc.removeAttribute('data-hhr-win-dock-interactive');
+      setAttr(doc, 'data-hhr-win-modal-lock', null);
+      setAttr(doc, 'data-hhr-win-fullscreen', null);
+      setAttr(doc, 'data-hhr-win-dock-interactive', null);
       applyOpenStack([]);
       layoutDock([]);
     }

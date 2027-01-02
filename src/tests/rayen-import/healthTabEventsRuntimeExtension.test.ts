@@ -124,10 +124,11 @@ describe('health tab events runtime (extension)', () => {
       await vi.advanceTimersByTimeAsync(0);
       expect(store.get('hhrHealthSourceTabIdsV1')).toEqual([12]);
 
-      // Segunda vida tras reposo MV3 (memoria vacía): cerrar pestaña ajena #999 NO dispara sondeo.
+      // Segunda vida tras reposo MV3 (memoria vacía): reutiliza storage.session sin tabs.query y omite cierres ajenos #999.
       const woken = makeWithSession([]);
       woken.removed[0]?.(999);
       await vi.advanceTimersByTimeAsync(30);
+      expect(woken.chromeApi.tabs.query).not.toHaveBeenCalled();
       expect(woken.pushHealth).not.toHaveBeenCalled();
 
       // Cerrar la pestaña Eloísa persistida #12 SÍ dispara source-tab-removed y la elimina del registro.

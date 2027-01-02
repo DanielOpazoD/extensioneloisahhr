@@ -93,7 +93,7 @@
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
       if (root.host?.classList.contains('is-collapsed') || anyPopupOpen()) return;
       const items = Array.from(
-        root.querySelectorAll('.brand, .view-toggle, .session, .logout, .update, .collapse')
+        root.querySelectorAll('.brand, .view-toggle, .session, .logout, .update')
       ).filter(item => !item.hidden && window.getComputedStyle(item).display !== 'none');
       const index = items.indexOf(root.activeElement);
       if (index === -1 || items.length < 2) return;
@@ -119,7 +119,7 @@
     const life = new AbortController();
     const listen = (el, type, fn) => el?.addEventListener(type, fn, { signal:life.signal });
     let focusTimer;
-    const brand = root.querySelector('.brand'), collapse = root.querySelector('.collapse');
+    const brand = root.querySelector('.brand');
     const session = root.querySelector('.hhr-ops-session');
     const accountMenu = root.querySelector('.account-menu');
     const logoutBtn = root.querySelector('.hhr-ops-logout');
@@ -219,7 +219,6 @@
       items[next].focus();
     };
     const activateBrand = () => host.classList.contains('is-collapsed') ? setCollapsed(false) : onOpenBrand();
-    listen(collapse, 'click', () => setCollapsed(true));
     listen(brand, 'click', () => {
       if (!preferenceReady) { queuedBrandOpen = true; return; }
       activateBrand();

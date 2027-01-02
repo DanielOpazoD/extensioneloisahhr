@@ -11,7 +11,7 @@
  */
 (() => {
   'use strict';
-  const INJECT_VERSION = '0.48.989';
+  const INJECT_VERSION = '0.48.990';
   // Install the bridge probe separately so an older, compatible MAIN reader can keep its
   // captured session when this script is re-injected after an extension update.
   const bridgeRuntime = globalThis.HhrBridgeGeneration.createMain({ version: INJECT_VERSION });
@@ -174,6 +174,7 @@
     const entry = nativePdfs.get(key);
     if (!entry || document.documentElement?.dataset?.hhrFichaTheme !== 'compact') return false;
     nativePdfs.delete(key);
+    try { URL.revokeObjectURL(key); } catch (_) {}
     if (entry.path === location.pathname) globalThis.HhrSharedUtils.openDocument(entry.blob);
     return true;
   };

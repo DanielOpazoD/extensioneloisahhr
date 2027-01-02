@@ -282,7 +282,7 @@
         else nextPlaced.push(tile);
       }
       placed = nextPlaced;
-      if (!nextPlaced.length && (overview || frame.hasAttribute(OVERVIEW))) clearOverview();
+      if (!nextPlaced.length && (overview || frame.hasAttribute('data-hhr-round-overview'))) clearOverview();
     };
     function pack() {
       // A synchronous refresh or resize supersedes a queued fallback measurement.

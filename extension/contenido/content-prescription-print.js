@@ -131,6 +131,7 @@
       chromeApi: chrome, runtimeMessages, sendMessage, isOwned, isOff: () => fichaTheme === 'off',
       operationsBarId: OPERATIONS_BAR_ID, modalId: MODAL_ID,
       getOperationsBarRuntime: () => operationsBarRuntime, getCenterBundle: () => centerBundle, currentRouteEncounterId,
+      onAdminChange: isAdmin => (isAdmin && fichaTheme !== 'off' ? speedTiming.ensure() : speedTiming.stop()),
     });
     const { isAdminSession, ensureAdminSession } = adminSync;
     const adapters = globalThis.HhrPrescriptionContentRuntime.createLazyRuntimeAdapters({
@@ -607,7 +608,7 @@
         standbyBar.start();
         return;
       }
-      speedTiming.ensure();
+      if (isAdminSession()) speedTiming.ensure();
       remindersProxy.armBackground();
       fullEvents = new AbortController();
       const modeSignal = fullEvents.signal;

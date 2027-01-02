@@ -316,13 +316,14 @@ describe('higiene de runtime ocioso (DEC-112)', () => {
       setItem: (key, value) => pageStore.set(key, String(value)),
       removeItem: key => pageStore.delete(key),
     };
+    const speedWatch = vi.fn(() => ({ stop: vi.fn() }));
     const world = {
       document, location, localStorage: pageStorage, addEventListener: window.addEventListener.bind(window),
       HhrEloisaMap: globalThis.HhrEloisaMap, HhrClinicalFormatters: globalThis.HhrClinicalFormatters, HhrSharedUtils: globalThis.HhrSharedUtils,
       HhrRayenMessageContract: { types: {} }, HhrCenterBundleContract: { getBundle: () => null }, HhrUI: {},
       HhrConnectionLabels: {}, HhrConnectionBadgeRuntime: { create: () => ({ dispose: vi.fn() }) },
       HhrOperationsBarRuntime: { create: () => ({ ensureOperationsBar: vi.fn(), dispose: vi.fn() }) },
-      HhrEloisaSpeed: { watch: () => ({ stop: vi.fn() }) },
+      HhrEloisaSpeed: { watch: speedWatch },
       HhrMedicationActionsRuntime: { create },
       HhrDischargeActionsRuntime: { create: () => ({
         ensureCorrectedDischargePrintItems: vi.fn(), ensureNursingMedicalEpicrisisPrintItem: epicrisis, ensureNursingIndicationsPrintItem: vi.fn(),
@@ -364,6 +365,8 @@ describe('higiene de runtime ocioso (DEC-112)', () => {
       modal.dataset.encounterId = '101';
       document.body.append(modal);
       await change('compact');
+      // En sesiones clínicas no admin, HhrEloisaSpeed no instala PerformanceObserver continuo (DEC-223).
+      expect(speedWatch).not.toHaveBeenCalled();
       const page = world.HhrFichaExperience;
       expect(modal.isConnected).toBe(true);
       expect(marked()).toBe(true);

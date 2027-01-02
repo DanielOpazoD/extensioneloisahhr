@@ -155,10 +155,12 @@
   };
   const GRID_ITEM = '.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)';
   function markStatus(title, name, next, requests, meta, statusEligible) {
+    if (!name || name.length > 90) return;
     const expected = optionalStates.get(name) || retainedStates.get(name);
     if (title.closest('dialog,[role=dialog],[role=alert],[aria-busy=true],nav')) return;
     const card = title.closest('section,.MuiPaper-root,.MuiCard-root') || title.closest(GRID_ITEM);
     if (!card) return;
+    if (!expected && !card.textContent.toLowerCase().includes('no tiene permiso')) return;
     let filter = statusEligible?.get(card);
     if (filter === undefined) {
       const labels = card.querySelectorAll('label');
@@ -365,8 +367,9 @@
           if (el && main.contains(el) && (compact || kind !== 'care-orders')) cards.set(el,kind);
         }
         for (const title of main.querySelectorAll('h2,h3,h4,h5,h6,[role=heading],.MuiCardHeader-title,.MuiTypography-h6,p.MuiTypography-root')) {
-          if (title.closest('dialog,[role=dialog],table,nav,[role=menu],[role=tablist],main [hidden],main [inert],main [aria-hidden=true]')) continue;
           const name = label(title);
+          if (!name || (title.tagName === 'P' && name.length > 90)) continue;
+          if (title.closest('dialog,[role=dialog],table,nav,[role=menu],[role=tablist],main [hidden],main [inert],main [aria-hidden=true]')) continue;
           if (compact) markStatus(title,name,next,requests,meta,statusEligible);
           const kind = compact && name === 'órdenes de atención' ? 'care-orders'
             : compact && isPhysicalExamHeading(name) ? 'physical-exam'

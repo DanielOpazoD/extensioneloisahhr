@@ -396,7 +396,7 @@
     const events = [['pointerover', show], ['pointerout', leave], ['focusin', show], ['focusout', leave], ['keydown', dismiss]];
     for (const [type, listener] of events) document.addEventListener(type, listener);
     return {
-      hide, position,
+      hide, position, schedulePosition,
       dispose() {
         hide();
         for (const [type, listener] of events) document.removeEventListener(type, listener);
@@ -701,7 +701,7 @@
       }
       // Phase 2 (writes): mutate layout/table/line attributes without interleaving geometry reads.
       markLayout(pathname);
-      noveltyTooltip.position();
+      noveltyTooltip.schedulePosition();
       for (const { table, result, kind, isComplete, offset } of entries) {
         if (result) {
           if (table.getAttribute(marked) !== kind) table.setAttribute(marked, kind);
