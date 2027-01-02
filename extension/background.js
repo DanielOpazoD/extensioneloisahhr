@@ -226,7 +226,7 @@ const readExtensionHealthUncached = async (targets = {}) => {
     capabilities: [
       'patient-flow-report',
       'statistical-discharge-evidence',
-      'patient-clinical-bundle',
+      'patient-clinical-bundle', 'fluid-balance-entries',
       'patient-document-manager',
       'health-push', 'sync-preflight-verification',
       'clean-connection-repair', 'hhr-connection-repair-bridge',
@@ -661,6 +661,7 @@ const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
   evolutionReference: self.HhrFichaMedicoFluidBalanceRuntime.references({
     ...episodeReadOptions, fetchDeviceEvidence, calendarDayAt:self.HhrClinicalDayRuntime.calendarDayAt,
   }),
+  fetchFluidBalance: self.HhrFichaMedicoFluidBalanceRuntime.create(episodeReadOptions).fetchFluidBalance,
   episodeLabs: self.HhrEpisodeLabs.create({
     chrome, authorize: authorizeEpisode, encounterOf: self.HhrPrescriptionPrint.resolveEncounterId,
     resolveSession: resolveFichaClinicalSession, getContext: getClinicalReportContext, syslab: syslabRuntime,

@@ -59,3 +59,30 @@ it('reads only the requested data and treats removal and expiration separately',
   ]);
   expect(fetchDeviceReportBuffer).not.toHaveBeenCalled();
 });
+
+it('reads a longer balance period for HHR in one authorized request and never reports a failure as empty',async()=>{
+  const deps = setup();
+  const {fetchFluidBalance} = globalThis.HhrFichaMedicoFluidBalanceRuntime.create(deps);
+  const web = {tab:{url:'https://hhr-hospitalizados.app/census'}};
+  const ask = {encId:'1',fecha:'2026-03-12',sender:web};
+  for (const lookbackDays of [0,32,1.5,'7']) {
+    expect((await fetchFluidBalance({...ask,lookbackDays})).errorCode).toBe('invalid_request');
+  }
+  deps.authorize.mockResolvedValueOnce(false);
+  const refused = await fetchFluidBalance({...ask,lookbackDays:8});
+  expect(refused.errorCode).toBe('episode_not_authorized');
+  expect(refused.entries).toBeUndefined();
+  expect(deps.readJson).not.toHaveBeenCalled();
+
+  const vomit = {id:3,regDatetime:at,hydBalName:'Vómito',hydBalType:'EG',outputQuantity:-80};
+  deps.readJson.mockResolvedValueOnce({status:200,data:[{...vomit,observation:'texto libre'}]});
+  const read = await fetchFluidBalance({...ask,lookbackDays:8});
+  expect(read).toEqual({censusDate:'2026-03-12',windowStartIsoDay:'2026-03-04',entries:[vomit]});
+  expect(deps.authorize).toHaveBeenLastCalledWith(web,'1');
+  const [{path}] = deps.readJson.mock.calls[0];
+  expect(deps.readJson).toHaveBeenCalledTimes(1);
+  expect(path).toContain('dateTimeFrom=2026-03-04T00%3A00%3A00&dateTimeTo=2026-03-13T23%3A59%3A59');
+  // Without a period the window stays the padded day the evolution editor already reads.
+  deps.readJson.mockResolvedValueOnce({status:204});
+  expect((await fetchFluidBalance(ask)).windowStartIsoDay).toBe('2026-03-11');
+});

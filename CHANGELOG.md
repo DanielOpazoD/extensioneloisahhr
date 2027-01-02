@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.988
+
+- **Registros de balance hídrico para HHR, solo cuando se piden (solo lectura, 0 permisos nuevos):**
+  - HHR puede pedir los ingresos y egresos de un episodio con su hora y tipo, hasta 31 días atrás, en una sola consulta (`fichamedico/fichamedico-fluid-balance-runtime.js`, `contenido/content-hhr.js`, `contratos/message-contract.js`, `salud/worker-routes.js`).
+  - Lo anuncia como capacidad `fluid-balance-entries`, para que HHR no espere en vano con una extensión anterior (`background.js`).
+  - Mantiene la autorización por episodio de la pestaña y entrega solo los campos del balance. Un fallo nunca llega como balance vacío.
+  - La sincronización del censo no cambia: no suma lecturas.
+
 ## 0.48.987
 
 - **Ola 3 de fluidez, aislamiento de portales MUI, caché SW de pestañas verificadas y estabilidad residual (`DEC-221`; 0 permisos nuevos, 0-PHI, 0 cambio visual):**

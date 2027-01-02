@@ -404,6 +404,20 @@
         });
       return;
     }
+    if (data.type === 'HHR_RAYEN_FLUID_BALANCE_REQUEST') {
+      const { reqId, encId, fecha, lookbackDays } = data;
+      const type = 'HHR_RAYEN_FLUID_BALANCE_RESULT';
+      sendRuntimeMessage({ type: runtimeMessages.FLUID_BALANCE_REQUEST, encId, fecha, lookbackDays })
+        .then(response => post({
+          type, reqId, encId, censusDate: response?.censusDate, windowStartIsoDay: response?.windowStartIsoDay,
+          // No array means no verified balance: HHR must never read it as an empty one.
+          ...(Array.isArray(response?.entries) && { entries: response.entries }),
+          ...(response?.errorCode && { errorCode: response.errorCode }),
+          error: response ? response.error : 'La extensión no entregó el balance.',
+        }))
+        .catch(error => postFailure(type, reqId, error, { errorCode: 'source_unavailable' }));
+      return;
+    }
     if (data.type === 'HHR_RAYEN_PATIENT_CLINICAL_BUNDLE_REQUEST') {
       const reqId = data.reqId;
       sendRuntimeMessage({

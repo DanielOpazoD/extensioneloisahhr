@@ -309,6 +309,41 @@ const requestClinicalBundle = (page, fecha, encId = "141121") =>
     { encId, fecha },
   );
 
+const requestFluidBalance = (page, fecha) =>
+  page.evaluate(
+    (fecha) =>
+      new Promise((resolve, reject) => {
+        const reqId = `fluid-balance-e2e-${Date.now()}-${Math.random()}`;
+        const timeout = setTimeout(
+          () => reject(new Error("HHR did not receive the fluid balance")),
+          12_000,
+        );
+        const onMessage = (event) => {
+          if (
+            event.source !== window ||
+            event.data?.type !== "HHR_RAYEN_FLUID_BALANCE_RESULT" ||
+            event.data?.reqId !== reqId
+          )
+            return;
+          clearTimeout(timeout);
+          window.removeEventListener("message", onMessage);
+          resolve(event.data);
+        };
+        window.addEventListener("message", onMessage);
+        window.postMessage(
+          {
+            type: "HHR_RAYEN_FLUID_BALANCE_REQUEST",
+            reqId,
+            encId: "141121",
+            fecha,
+            lookbackDays: 8,
+          },
+          window.location.origin,
+        );
+      }),
+    fecha,
+  );
+
 const installSyntheticClinicalBackend = (worker) =>
   worker.evaluate(() => {
     const originalFetch = globalThis.fetch;
@@ -331,6 +366,23 @@ const installSyntheticClinicalBackend = (worker) =>
             status: 200,
             headers: { "Content-Type": "application/json" },
           }),
+        );
+      }
+      if (url.includes("/inputOutputHydricBalanceEntry/")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify([
+              {
+                id: 1,
+                regDatetime: "2026-01-01T12:00:00Z",
+                hydBalName: "Oral",
+                hydBalType: "IN",
+                inputQuantity: 200,
+                observation: "no debe salir de la extensión",
+              },
+            ]),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
         );
       }
       if (
@@ -1389,6 +1441,12 @@ try {
     syntheticClinicalDate,
   );
   assert.match(unauthorizedBundle.forms?.error || "", /no fueron autorizadas/);
+  const unauthorizedBalance = await requestFluidBalance(
+    hhrPage,
+    syntheticClinicalDate,
+  );
+  assert.equal(unauthorizedBalance.errorCode, "episode_not_authorized");
+  assert.equal(unauthorizedBalance.entries, undefined);
   assert.equal(
     await reloadedWorker.evaluate(() =>
       globalThis.__hhrSyntheticClinicalRequests.some((url) =>
@@ -1433,6 +1491,18 @@ try {
     false,
     "The four-section bridge must not issue a discarded fluid balance request",
   );
+  const fluidBalance = await requestFluidBalance(hhrPage, syntheticClinicalDate);
+  assert.equal(fluidBalance.error, undefined);
+  assert.equal(fluidBalance.censusDate, syntheticClinicalDate);
+  assert.deepEqual(fluidBalance.entries, [
+    {
+      id: 1,
+      regDatetime: "2026-01-01T12:00:00Z",
+      hydBalName: "Oral",
+      hydBalType: "IN",
+      inputQuantity: 200,
+    },
+  ]);
   const backendRequests = await reloadedWorker.evaluate(
     () => globalThis.__hhrSyntheticClinicalRequests || [],
   );

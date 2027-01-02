@@ -180,6 +180,10 @@
         }),
         'No se pudo leer el historial de escalas.'
       ),
+      [M.FLUID_BALANCE_REQUEST]: runtimeRoute(
+        ({ encId, fecha, lookbackDays }, sender) => ctx.fetchFluidBalance({ encId, fecha, lookbackDays, sender }),
+        'No se pudo leer el balance hídrico.'
+      ),
       [M.PATIENT_CLINICAL_BUNDLE_REQUEST]: runtimeRoute(
         (message, sender) => ctx.handlePatientClinicalBundleRequest({ ...message, sender }),
         'No se pudo leer el paquete clínico del paciente.'

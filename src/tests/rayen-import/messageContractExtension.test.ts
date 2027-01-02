@@ -75,8 +75,9 @@ describe('shared Rayen runtime-message contract', () => {
     expect(handle).not.toHaveBeenCalled();
     await expect(send(roleReport, native)).resolves.toEqual({ok:true});
     await expect(send({type:M.SCALES_REPORT_REQUEST, encId:'123'}, web)).resolves.toEqual({ok:true});
+    await expect(send({type:M.FLUID_BALANCE_REQUEST, encId:'123', fecha:'2026-12-17', lookbackDays:8}, web)).resolves.toEqual({ok:true});
     await expect(send({type:M.NURSING_HANDOFF_EDITOR, id:'id', action:'hosted-result'}, web)).resolves.toEqual({ok:true});
-    expect(handle).toHaveBeenCalledTimes(3);
+    expect(handle).toHaveBeenCalledTimes(4);
 
     // Un origen externo ajeno a HHR y Eloísa queda rechazado en el enrutador central.
     await expect(worker.send(
@@ -88,7 +89,7 @@ describe('shared Rayen runtime-message contract', () => {
   it('registers every service-worker request type once', () => {
     const values = Object.values(contract.types);
 
-    expect(values).toHaveLength(82);
+    expect(values).toHaveLength(83);
     expect(contract.validateRuntimeMessage({ type: contract.types.EXTENSION_POLICY_SYNC, policy: {}, adminPilot: true }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.EXTENSION_POLICY_STATUS, refresh: true }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.EXTENSION_ROLE_REPORT, role: 'medical' }).ok).toBe(true);

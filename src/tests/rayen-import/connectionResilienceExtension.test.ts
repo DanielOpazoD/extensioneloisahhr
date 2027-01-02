@@ -753,6 +753,37 @@ describe('Resiliencia de conexión y captura Eloísa ↔ HHR', () => {
     });
   });
 
+  it('content-hhr entrega los registros de balance y nunca convierte un fallo en un balance vacío', async () => {
+    const entries = [{ id: 1, regDatetime: '2026-12-23T10:00:00-05:00', hydBalType: 'IN', inputQuantity: 200 }];
+    const replies: unknown[] = [
+      { censusDate: '2026-12-23', windowStartIsoDay: '2026-12-15', entries },
+      { error: 'El balance no fue autorizado para este episodio.', errorCode: 'episode_not_authorized' },
+      undefined,
+    ];
+    const sendMessage = vi.fn(async (msg: { type: string }) =>
+      msg.type === 'RAYEN_FLUID_BALANCE_REQUEST' ? replies.shift() : {}
+    );
+    const relay = createHhrRelayHarness(sendMessage);
+    const ask = async (reqId: string) => {
+      relay.dispatch({ type: 'HHR_RAYEN_FLUID_BALANCE_REQUEST', reqId, encId: '141336', fecha: '2026-12-23', lookbackDays: 8 });
+      await vi.waitFor(() => expect(relay.posted.some(m => m.reqId === reqId)).toBe(true));
+      return relay.posted.find(m => m.reqId === reqId) as Record<string, unknown>;
+    };
+
+    expect(await ask('fb-1')).toMatchObject({
+      type: 'HHR_RAYEN_FLUID_BALANCE_RESULT', encId: '141336', windowStartIsoDay: '2026-12-15', entries,
+    });
+    expect(sendMessage).toHaveBeenCalledWith({
+      type: 'RAYEN_FLUID_BALANCE_REQUEST', encId: '141336', fecha: '2026-12-23', lookbackDays: 8,
+    });
+    const refused = await ask('fb-2');
+    expect(refused).toMatchObject({ errorCode: 'episode_not_authorized' });
+    expect(refused).not.toHaveProperty('entries');
+    const silent = await ask('fb-3');
+    expect(silent.error).toBeTruthy();
+    expect(silent).not.toHaveProperty('entries');
+  });
+
   it('sendWithWakeRetry unifica el reintento MV3 una vez y nunca reintenta contexto invalidado', async () => {
     const sendWithWakeRetry = (
       globalThis as unknown as {
