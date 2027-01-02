@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { createPageStorage } from '../support/extensionAssets.js';
 import '../../../extension/centro/hhr-eloisa-speed.js';
 import '../../../extension/centro/hhr-eloisa-speed-panel.js';
 
@@ -64,8 +65,9 @@ it('llega apagado, guarda el ajuste desde Centro HHR y aplica cambios de otra pe
   const key = 'hhr-nursing-handoff-enabled';
   const pending = Promise.withResolvers();
   let changed;
-  const storage = { get:vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue({}),
+  const storage = { get:vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue({ 'hhr-ficha-theme-v1': 'compact' }),
     set:vi.fn(async values => changed({ [key]:{ newValue:values[key] } }, 'local')) };
+  vi.stubGlobal('localStorage', createPageStorage());
   vi.stubGlobal('chrome', {storage:{ local:storage, onChanged:{ addListener:cb => { changed = cb; } } }});
   vi.stubGlobal('HhrCenterPreferences', { get:()=>({}), load:async()=>{} });
   vi.stubGlobal('HhrFavoriteLinks', { create:()=>document.createElement('div') });

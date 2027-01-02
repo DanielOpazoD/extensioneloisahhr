@@ -450,6 +450,7 @@ try {
           '<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="Espere un momento por favor..."></div></div></body></html>',
       }));
       await wl.goto('https://ficha.example.test' + routePath);
+      await wl.evaluate(() => localStorage.setItem('hhr-ficha-theme-cache-v1', 'compact'));
       await wl.addStyleTag({content:await assets.source('ficha/hhr-ficha-tokens.css')});
       await wl.addStyleTag({content:await assets.source('ficha/hhr-ficha-loading.css')});
       await wl.addStyleTag({content:await assets.source('listas/hhr-worklist-boot.css').catch(() => assets.source('listas/hhr-nursing-worklist.css'))});

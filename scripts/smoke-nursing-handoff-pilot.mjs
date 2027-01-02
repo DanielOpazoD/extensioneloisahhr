@@ -70,7 +70,8 @@ try {
     args: [`--disable-extensions-except=${root}`, `--load-extension=${root}`],
   });
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
-  await worker.evaluate(() => {
+  await worker.evaluate(async () => {
+    await chrome.storage.local.set({ 'hhr-ficha-theme-v1': 'compact' });
     const fetchNative = self.fetch;
     self.fetch = async (input, init) => {
       const url = new URL(input);

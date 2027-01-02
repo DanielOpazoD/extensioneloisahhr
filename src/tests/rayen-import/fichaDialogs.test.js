@@ -1,6 +1,7 @@
 // Eloísa's dialogs in the view's language: a form says the patient, the time and its characters; a question that
 // deletes marks that action and leaves the focus on the way back.
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { createPageStorage } from '../support/extensionAssets.js';
 import '../../../extension/clinico/clinical-checklist-evolution.js';
 
 beforeEach(async () => {
@@ -262,7 +263,10 @@ describe('diálogos de Eloísa', () => {
   });
 
   it('mantiene el cursor al editar texto preexistente en Alta aunque el formulario resincronice el valor o salte la selección (DEC-074)', async () => {
-    await import('../../../extension/ficha/hhr-ficha-discharge-caret-main.js');
+    vi.stubGlobal('localStorage', createPageStorage());
+    onTestFinished(() => vi.unstubAllGlobals());
+    delete globalThis.HhrFichaDischargeCaretMain;
+    await import('../../../extension/ficha/hhr-ficha-discharge-caret-main.js?caret=' + Math.random());
     await import('../../../extension/ficha/hhr-ficha-discharge.js?' + Math.random());
     document.body.insertAdjacentHTML('beforeend', `
       <main data-hhr-ficha-view="discharge">
@@ -301,6 +305,8 @@ describe('diálogos de Eloísa', () => {
   });
 
   it('protege el cursor también en diálogos clínicos y campos inline de Entrega/Alertas, y se apaga en Eloísa original (DEC-079)', async () => {
+    vi.stubGlobal('localStorage', createPageStorage());
+    onTestFinished(() => vi.unstubAllGlobals());
     await import('../../../extension/ficha/hhr-ficha-discharge-caret-main.js');
     document.body.innerHTML =
       '<div class="MuiDialog-paper"><textarea id="dlg-note"></textarea></div>' +
@@ -690,6 +696,8 @@ describe('confirmación y verificación de firma en respuestas reales de Eloísa
     });
     let nextResponse = null;
     window.fetch = vi.fn(async () => nextResponse);
+    vi.stubGlobal('localStorage', createPageStorage());
+    onTestFinished(() => vi.unstubAllGlobals());
     delete globalThis.HhrFichaSignatureMain;
     try {
       await import('../../../extension/ficha/hhr-ficha-signature-main.js?sig=' + Math.random());

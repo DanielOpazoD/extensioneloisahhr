@@ -1,6 +1,7 @@
 // What the ficha remembers for one professional on this computer: the last visit and the draft of an evolution.
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
+import { createPageStorage } from '../support/extensionAssets.js';
 import '../../../extension/ficha/ficha-memory-runtime.js';
 import '../../../extension/contratos/clinical-formatters.js';
 import '../../../extension/ficha/hhr-ficha-lab-model.js';
@@ -225,6 +226,7 @@ it('recuerda lo que pides para un paciente, solo a ti, y lo dice desde cualquier
 
 it('la página escribe el recordatorio desde su ventana y lo dice con la cama y el texto, sin el nombre', async () => {
   window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+  vi.stubGlobal('localStorage', createPageStorage());
   document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
   HTMLDialogElement.prototype.showModal ||= function () { this.open = true; };
   HTMLDialogElement.prototype.close ||= function () { this.open = false; this.dispatchEvent(new Event('close')); };
@@ -683,6 +685,7 @@ it('lista todos los recordatorios pendientes del turno (0-PHI, sin escritura) y 
   // Ficha view separates current patient vs other shift beds; worklist view lists all shift beds.
   HTMLDialogElement.prototype.showModal ||= function () { this.open = true; };
   HTMLDialogElement.prototype.close ||= function () { this.open = false; this.dispatchEvent(new Event('close')); };
+  vi.stubGlobal('localStorage', createPageStorage());
   document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
   window.history.replaceState(null, '', '/dashboard/encounter-list/101');
   vi.stubGlobal('chrome', {

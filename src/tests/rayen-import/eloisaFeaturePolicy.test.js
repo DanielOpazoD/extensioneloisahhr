@@ -126,17 +126,25 @@ describe('HhrEloisaFeaturePolicy contract (DEC-210)', () => {
     expect(api.isBundleAllowed({ bundleName: 'center', policy, role: 'unknown', installedVersion: '0.48.976' })).toBe(true);
   });
 
-  it('mirrors effective flags synchronously in page cache and honors OFF flag first', () => {
+  it('mirrors effective flags synchronously in page cache and honors OFF default/flag first (DEC-210, DEC-225)', () => {
     const { ctx, localStorage } = createPolicyContext();
     const api = ctx.HhrEloisaFeaturePolicy;
     const eff = api.resolveEffectiveModules({ policy: makePolicy(), role: 'medical', installedVersion: '0.48.976' });
     api.writePageCache(eff, localStorage);
 
+    // Without an active cached theme, page defaults fail-closed to OFF.
+    expect(api.isOriginalModeInPage(localStorage)).toBe(true);
+    expect(api.isModuleEnabledInPage('treatment', { storage: localStorage })).toBe(false);
+    expect(api.isModuleEnabledInPage('documents', { storage: localStorage, allowInOff: true })).toBe(true);
+
+    localStorage.setItem(api.THEME_CACHE_KEY, 'compact');
+    expect(api.isOriginalModeInPage(localStorage)).toBe(false);
     expect(api.isModuleEnabledInPage('evolution', { storage: localStorage })).toBe(false);
     expect(api.isModuleEnabledInPage('nursing', { storage: localStorage })).toBe(false);
     expect(api.isModuleEnabledInPage('treatment', { storage: localStorage })).toBe(true);
 
     localStorage.setItem(api.ORIGINAL_FLAG, '1');
+    expect(api.isOriginalModeInPage(localStorage)).toBe(true);
     expect(api.isModuleEnabledInPage('treatment', { storage: localStorage })).toBe(false);
     expect(api.isModuleEnabledInPage('documents', { storage: localStorage, allowInOff: true })).toBe(true);
   });

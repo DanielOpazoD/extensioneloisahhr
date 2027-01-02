@@ -1,6 +1,7 @@
 // @vitest-environment-options { "url": "https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse" }
 // Wu Wei idle-runtime hygiene (DEC-112): zero 10s polling in worklist drawer and self-retiring lazy loaders.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createPageStorage } from '../support/extensionAssets.js';
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/contratos/clinical-formatters.js';
 import '../../../extension/ficha/hhr-ficha-marks.js';
@@ -74,6 +75,7 @@ describe('higiene de runtime ocioso (DEC-112)', () => {
     delete globalThis.hhrClinicalChecklistLoaderInstalled;
     delete globalThis.hhrClinicalChecklistDialogInstalled;
     delete globalThis.HhrChecklistDialog;
+    vi.stubGlobal('localStorage', createPageStorage());
 
     const watchTreeSpy = vi.fn(() => () => {});
     globalThis.HhrDomObserverHub = { watchTree: watchTreeSpy };
@@ -120,6 +122,7 @@ describe('higiene de runtime ocioso (DEC-112)', () => {
   it('nursing-handoff-loader retira su listener de captura en document apenas monta el diálogo', async () => {
     delete globalThis.__hhrNursingHandoffLoaderInstalled;
     delete globalThis.__hhrNursingHandoffMounted;
+    vi.stubGlobal('localStorage', createPageStorage());
     const removeDocSpy = vi.spyOn(document, 'removeEventListener');
 
     vi.stubGlobal('chrome', {
@@ -135,12 +138,15 @@ describe('higiene de runtime ocioso (DEC-112)', () => {
     delete globalThis.__hhrNursingHandoffMounted;
   });
 
-  it('en OFF (Eloísa original) omite wrappers MAIN, bundles diferidos, listeners globales y sondas automáticas (DEC-178)', async () => {
+  it.each([
+    ['OFF explícito', [['hhr-eloisa-original', '1']]],
+    ['instalación nueva sin preferencias (default OFF · DEC-225)', []],
+  ])('en %s omite wrappers MAIN, bundles diferidos, listeners globales y sondas automáticas (DEC-178)', async (_label, entries) => {
     const { readFileSync } = await import('node:fs');
     const path = await import('node:path');
     const readExt = rel => readFileSync(path.resolve('extension', rel), 'utf8');
 
-    const store = new Map([['hhr-eloisa-original', '1']]);
+    const store = new Map(entries);
     const memStorage = {
       getItem: k => (store.has(k) ? store.get(k) : null),
       setItem: (k, v) => { store.set(String(k), String(v)); },

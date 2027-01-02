@@ -79,7 +79,14 @@
     const cachedTheme = () => {
       const cached = themes?.cached?.();
       if (cached) return cached;
-      try { return win.localStorage?.getItem('hhr-eloisa-original') === '1' ? 'off' : undefined; } catch { return undefined; }
+      if (globalThis.HhrEloisaFeaturePolicy?.isOriginalModeInPage) {
+        return globalThis.HhrEloisaFeaturePolicy.isOriginalModeInPage(win.localStorage) ? 'off' : undefined;
+      }
+      try {
+        if (win.localStorage?.getItem('hhr-eloisa-original') === '1') return 'off';
+        const c = win.localStorage?.getItem('hhr-ficha-theme-cache-v1');
+        return c === 'compact' || c === 'balanced' || c === 'reading' ? c : 'off';
+      } catch { return 'off'; }
     };
     // React can replace main before the next presentation pass. Name standalone routes on html
     // synchronously, including back/forward and cold entry, without enabling patient features.

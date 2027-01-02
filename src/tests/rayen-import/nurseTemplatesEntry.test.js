@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { createPageStorage } from '../support/extensionAssets.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -7,6 +8,7 @@ afterEach(() => {
 });
 
 async function setup(sendMessage) {
+  vi.stubGlobal('localStorage', createPageStorage());
   const count = vi.fn();
   vi.stubGlobal('chrome', { runtime:{ sendMessage } });
   vi.stubGlobal('HhrFichaExperience', { count });
@@ -80,6 +82,7 @@ it('sin TDZ en open() al arrancar en OFF y activar ON sin recargar (DEC-191)', a
 });
 
 it('no inyecta el paquete templates al enfocar campos fuera de una ficha clínica (login o listas, DEC-220)', async () => {
+  vi.stubGlobal('localStorage', createPageStorage());
   const send = vi.fn(async () => ({ ok: true }));
   vi.stubGlobal('chrome', { runtime: { id: 'ext-1', sendMessage: send } });
   vi.stubGlobal('HhrEloisaMap', { isWorklist: path => /^\/dashboard\/encounter-list(?:-nurse)?\/?$/.test(path) });

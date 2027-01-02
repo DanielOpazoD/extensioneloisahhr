@@ -4,7 +4,7 @@ import * as runtime from 'react/jsx-runtime';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readExtensionAsset } from '../support/extensionAssets.js';
+import { createPageStorage, readExtensionAsset } from '../support/extensionAssets.js';
 import { loadWorker } from '../support/workerHarness.js';
 
 let root: Root | null = null;
@@ -92,8 +92,10 @@ describe('Blindaje zero-crash en hooks MAIN, verificación Webpack y degradacion
 
   it('withWorklistRows y HhrMedicationUnits degradan a render nativo ante excepciones o deriva de IDs Webpack', () => {
     const { events, stop } = collectDegradations();
+    vi.stubGlobal('localStorage', createPageStorage());
     try {
       history.replaceState(null, '', '/dashboard/encounter-list');
+      vi.stubGlobal('localStorage', createPageStorage());
       for (const file of [
         'contratos/eloisa-map.js',
         'listas/hhr-worklist-print-column.js',
@@ -297,6 +299,7 @@ describe('Blindaje zero-crash en hooks MAIN, verificación Webpack y degradacion
     (globalThis as unknown as { __NEXT_DATA__?: { buildId: string } }).__NEXT_DATA__ = { buildId: 'rayen_build_20261205' };
     try {
       history.replaceState(null, '', '/dashboard/encounter-list');
+      vi.stubGlobal('localStorage', createPageStorage());
       for (const file of [
         'contratos/eloisa-map.js',
         'listas/hhr-worklist-print-column.js',

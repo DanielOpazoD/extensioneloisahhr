@@ -11,6 +11,9 @@
   const STORAGE_KEY = 'hhr-eloisa-feature-policy-v1';
   const PAGE_CACHE_KEY = 'hhr-eloisa-policy-v1';
   const ORIGINAL_FLAG = 'hhr-eloisa-original';
+  const THEME_CACHE_KEY = 'hhr-ficha-theme-cache-v1';
+  const DEFAULT_THEME = 'off';
+  const ACTIVE_THEMES = Object.freeze(['compact', 'balanced', 'reading']);
   const POLICY_ENDPOINT = 'https://southamerica-west1-hhr-pruebas.cloudfunctions.net/eloisaExtensionPolicySantiago';
   const ROLE_EVENT = 'HHR_CLINICAL_ROLE_RESOLVED';
   const POLICY_EVENT = 'HHR_FEATURE_POLICY_CHANGED';
@@ -260,14 +263,25 @@
     }
   };
 
+  const isActiveTheme = value => ACTIVE_THEMES.includes(value);
+
+  const isOriginalModeInPage = (storage = null) => {
+    const area = storage || (typeof globalThis !== 'undefined' ? globalThis.localStorage : null);
+    if (!area || typeof area.getItem !== 'function') return true;
+    try {
+      if (area.getItem(ORIGINAL_FLAG) === '1') return true;
+      return !isActiveTheme(area.getItem(THEME_CACHE_KEY));
+    } catch (_error) {
+      return true;
+    }
+  };
+
   const isModuleEnabledInPage = (moduleKey, options = {}) => {
     const key = String(moduleKey || '');
     if (!MODULE_KEYS.includes(key)) return true;
     const area = options.storage || (typeof globalThis !== 'undefined' ? globalThis.localStorage : null);
     const allowInOff = options.allowInOff === true;
-    try {
-      if (!allowInOff && area?.getItem?.(ORIGINAL_FLAG) === '1') return false;
-    } catch (_error) { /* Ignore restricted storage. */ }
+    if (!allowInOff && isOriginalModeInPage(area)) return false;
     const cached = readPageCache(area);
     if (!cached || !cached.e) return true;
     const map = allowInOff ? cached.b : cached.m;
@@ -279,6 +293,9 @@
     STORAGE_KEY,
     PAGE_CACHE_KEY,
     ORIGINAL_FLAG,
+    THEME_CACHE_KEY,
+    DEFAULT_THEME,
+    ACTIVE_THEMES,
     POLICY_ENDPOINT,
     ROLE_EVENT,
     POLICY_EVENT,
@@ -290,6 +307,8 @@
     ALL_DISABLED,
     DEFAULT_POLICY,
     BUNDLE_MODULE,
+    isActiveTheme,
+    isOriginalModeInPage,
     compareVersions,
     normalizeRoleModules,
     normalizePolicy,

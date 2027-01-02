@@ -373,12 +373,12 @@
             ${ui.icons.center}
             <span class="brand-status" aria-hidden="true"></span>
           </button>
-          <button class="view-toggle hhr-ops-view-toggle" type="button" role="switch" aria-checked="true"
+          <button class="view-toggle hhr-ops-view-toggle" type="button" role="switch" aria-checked="false"
             aria-label="Modo de la extensión en Eloísa"
-            data-tip="Vista HHR · Activada"
-            data-tip-note="Apaga las modificaciones en Eloísa manteniendo solo la sincronización y esta barra, y recarga la página.">
+            data-tip="Eloísa original · OFF"
+            data-tip-note="Eloísa original activa sin interferencias (solo sincronización HHR y esta barra). Pulsa para reactivar y recargar.">
             <span class="view-toggle-track" aria-hidden="true"><span class="view-toggle-knob"></span></span>
-            <span class="view-toggle-state" aria-hidden="true">ON</span>
+            <span class="view-toggle-state" aria-hidden="true">OFF</span>
           </button>
           <span class="divider" aria-hidden="true"></span>
           <div class="account-wrap">
@@ -469,7 +469,7 @@
         const brandButton = shadow.querySelector('.brand');
         const viewToggle = shadow.querySelector('.hhr-ops-view-toggle');
         const viewToggleState = shadow.querySelector('.view-toggle-state');
-        let currentVisualTheme = fichaThemes?.cached?.() || 'compact';
+        let currentVisualTheme = fichaThemes?.cached?.() || 'off';
         let togglingVisuals = false;
         const syncVisualToggle = theme => {
           currentVisualTheme = theme === 'off' ? 'off' : (theme || 'compact');
@@ -546,8 +546,10 @@
             }).catch(() => { windowRef.open(href, '_blank', 'noopener,noreferrer'); });
           },
           onBeforeOpenAccountMenu: () => {
-            const trigger = findNativeAccountTrigger();
-            if (trigger) syncNativeAccountUi(bar, trigger);
+            if (!isOriginalMode()) {
+              const trigger = findNativeAccountTrigger();
+              if (trigger) syncNativeAccountUi(bar, trigger);
+            }
             syncPolicyVisibility(bar);
             if (typeof onEnsureAdminSession === 'function') {
               void Promise.resolve(onEnsureAdminSession()).then(() => syncPolicyVisibility(bar));

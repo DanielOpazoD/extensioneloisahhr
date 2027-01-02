@@ -33,6 +33,7 @@ const createAbortHarness = (
       origin: ORIGIN,
       pathname: '/dashboard/encounter-list',
     },
+    localStorage: { getItem: (key: string) => (key === 'hhr-ficha-theme-cache-v1' ? 'compact' : null) },
     fetch: (input: unknown, init?: { signal?: AbortSignal }) =>
       fetchHandler(String(input), init),
     addEventListener: addListener,

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
+import { createPageStorage } from '../support/extensionAssets.js';
 import '../../../extension/ficha/hhr-plan-page-size-main.js';
 import '../../../extension/ficha/hhr-plan-hours.js';
 
@@ -33,14 +34,24 @@ it('pide más horas solo a las cuatro lecturas del Plan y solo en su tamaño de 
   expect(rewrite(api + 'carePlanMedication/1?page=0&limit=7', 0, base)).toBe(api + 'carePlanMedication/1?page=0&limit=7');
 });
 
-it('lee la cantidad elegida solo en la ficha compacta y entre 8 y 14', () => {
+it('lee la cantidad elegida solo en la ficha compacta activa (default OFF sin caché) y entre 8 y 14', () => {
   const ficha = {pathname:'/dashboard/encounter-list-nurse/101'};
-  document.documentElement.dataset.hhrPlanHours = '12';
-  expect(chosen(document, ficha)).toBe(0);
-  document.documentElement.dataset.hhrFichaTheme = 'compact';
-  expect(chosen(document, ficha)).toBe(12);
-  expect(chosen(document, {pathname:'/dashboard/encounter-list'})).toBe(0);
-  for (const value of ['7', '15', 'x']) { document.documentElement.dataset.hhrPlanHours = value; expect(chosen(document, ficha)).toBe(0); }
+  const storage = createPageStorage({});
+  vi.stubGlobal('localStorage', storage);
+  try {
+    document.documentElement.dataset.hhrPlanHours = '12';
+    document.documentElement.dataset.hhrFichaTheme = 'compact';
+    expect(chosen(document, ficha)).toBe(0);
+    storage.setItem('hhr-ficha-theme-cache-v1', 'compact');
+    delete document.documentElement.dataset.hhrFichaTheme;
+    expect(chosen(document, ficha)).toBe(0);
+    document.documentElement.dataset.hhrFichaTheme = 'compact';
+    expect(chosen(document, ficha)).toBe(12);
+    expect(chosen(document, {pathname:'/dashboard/encounter-list'})).toBe(0);
+    for (const value of ['7', '15', 'x']) { document.documentElement.dataset.hhrPlanHours = value; expect(chosen(document, ficha)).toBe(0); }
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it('ajusta las horas a la ventana entre 7 y 14, o usa la elegida', () => {

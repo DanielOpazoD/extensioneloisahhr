@@ -689,6 +689,50 @@ try {
     () =>
       document.documentElement.dataset.hhrPrescriptionPrintState === "ready",
   );
+  // Fresh profile starts in OFF by default (DEC-225): standby floating bar, zero Eloísa theme, DNR preflight disabled.
+  phase("arranque por defecto en OFF");
+  const defaultOffState = await page.evaluate(() => {
+    const bar = document.querySelector("#hhr-clinical-operations-bar");
+    const toggle = bar?.shadowRoot?.querySelector(".hhr-ops-view-toggle");
+    return {
+      standby: bar?.dataset.hhrOpsStandby,
+      slot: bar?.dataset.hhrOpsSlot ?? null,
+      checked: toggle?.getAttribute("aria-checked"),
+      label: toggle?.querySelector(".view-toggle-state")?.textContent,
+      fichaTheme: document.documentElement.dataset.hhrFichaTheme ?? null,
+      worklistPage: document.documentElement.hasAttribute("data-hhr-worklist-page"),
+      originalFlag: localStorage.getItem("hhr-eloisa-original"),
+    };
+  });
+  assert.deepEqual(defaultOffState, {
+    standby: "off",
+    slot: null,
+    checked: "false",
+    label: "OFF",
+    fichaTheme: null,
+    worklistPage: false,
+    originalFlag: "1",
+  });
+  assert.deepEqual(
+    await serviceWorker.evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets()),
+    [],
+    "En instalación nueva (default OFF) el ruleset DNR eloisa-preflight debe iniciar desactivado (DEC-225)",
+  );
+  // Turn ON through the real main-bar switch (which reloads the page into Compacto + DNR enabled).
+  await Promise.all([
+    page.waitForEvent("load"),
+    page.locator("#hhr-clinical-operations-bar .hhr-ops-view-toggle").click(),
+  ]);
+  await page.waitForFunction(
+    () =>
+      document.documentElement.dataset.hhrPrescriptionPrintState === "ready" &&
+      document.documentElement.dataset.hhrFichaTheme === "compact",
+  );
+  assert.deepEqual(
+    await serviceWorker.evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets()),
+    ["eloisa-preflight"],
+    "Al activar ON el ruleset DNR eloisa-preflight debe habilitarse",
+  );
   // Leaves the installed version as the published one: the rest of the smoke runs without the notice.
   phase("aviso de versión y barra");
   await verifyReleaseNotice(page, serviceWorker, manifest.version);
@@ -739,7 +783,21 @@ try {
   phase("impresora en Fármacos");
   await verifyChartPrinter(context, new URL(fixtureUrl).origin, serviceWorker);
   phase("informes y menús");
-  await verifyDashboard(context, new URL(fixtureUrl).origin);
+  await serviceWorker.evaluate(() => {
+    const prev = self.fetch;
+    self.__dashboardPrevFetch = prev;
+    self.fetch = (input, init) => {
+      try { if (new URL(String(input)).hostname === "api.open-meteo.com") return Promise.resolve(new Response("", { status: 503 })); } catch {}
+      return prev(input, init);
+    };
+  });
+  try {
+    await verifyDashboard(context, new URL(fixtureUrl).origin);
+  } finally {
+    await serviceWorker.evaluate(() => {
+      if (self.__dashboardPrevFetch) { self.fetch = self.__dashboardPrevFetch; delete self.__dashboardPrevFetch; }
+    });
+  }
   phase("listas nativas");
   await verifyNativeWorklists(context, new URL(fixtureUrl).origin, serviceWorker);
 

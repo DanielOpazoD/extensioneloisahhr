@@ -31,7 +31,10 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
       window.chrome.runtime.getURL = () => 'about:blank';
       window.chrome.storage = {
         onChanged:{addListener(){}},
-        local:{get:async key => ({[key]:window.scalesEnabled}), set:async data => { window.scalesEnabled = data['hhr-clinical-checklists-enabled']; }},
+        local:{
+          get:async key => ({[key]:key === 'hhr-ficha-theme-v1' ? 'compact' : window.scalesEnabled}),
+          set:async data => { window.scalesEnabled = data['hhr-clinical-checklists-enabled']; },
+        },
       };
       window.scaleRequests = [];
       window.chrome.runtime.sendMessage = async ({request,encId,type}) => {

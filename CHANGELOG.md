@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.992
+
+- **Arranque en modo `OFF` («Eloísa original») por defecto y cierre de las 2 micro-brechas residuales de aislamiento (`DEC-225`; 0 permisos nuevos, 0-PHI):**
+  - **Modo `OFF` por defecto en instalaciones nuevas desde el milisegundo 0 (`contratos/eloisa-feature-policy.js`, `contratos/eloisa-feature-policy-main.js`, `ficha/hhr-ficha-themes.js`, `background.js`, `salud/health-worker-runtime.js`, `extension-status.html`, `estado/extension-status.js`, `centro/hhr-operations-bar-runtime.js`, `contenido/content-prescription-print.js`, scripts `document_start`/`document_end` MAIN e ISOLATED):** cuando no existe una preferencia previa guardada (`hhr-ficha-theme-v1` en `chrome.storage.local` ni `hhr-ficha-theme-cache-v1` activo en `localStorage`), la extensión arranca *fail-closed* en `OFF` dejando activos únicamente el relé de sincronización HHR y la barra flotante de Centro HHR + interruptor `OFF/ON` (sin tocar Webpack/Turbopack, `fetch`/`XHR` de vista, prototipos, CSS, observers ni paquetes diferidos de Eloísa). Quien ya guardó `ON` conserva su preferencia y quien la encienda desde la barra o el popup queda en `ON` (vista Compacta) de forma persistente.
+  - **Cierre de las 2 micro-brechas de aislamiento (`manifest.json`, `ficha/hhr-medication-units-main.js`, `centro/hhr-operations-bar-runtime.js`):** declara `"enabled": false` por defecto en el ruleset DNR `eloisa-preflight` (solo se habilita cuando `ON` está confirmado), agrega guarda `isOriginalOff()` en `hhr-medication-units-main.js` para pestañas secundarias no recargadas al pasar de `ON → OFF`, y evita consultar `findNativeAccountTrigger()` estando en `OFF`.
+  - **Cobertura end-to-end en Chromium MV3 (`smoke-rayen-extension-runtime.mjs`, `viewSwitch.test.js`, `idleRuntimeHygiene.test.js`, `deferredFichaBundlesWorker.test.ts`, `eloisaFeaturePolicy.test.js`, `medicationUnits.test.js`):** verifica en un perfil limpio de Chromium que la extensión parte en `OFF` con barra standby y DNR `eloisa-preflight` desactivado, y luego enciende `ON` desde el interruptor real de la barra.
+
 ## 0.48.991
 
 - **Ola 5B de dieta física al suelo real de tamaño (`DEC-224`; 0 permisos nuevos, 0-PHI, 0 cambio visual; descomprimida `6.492,7 → 6.010,9 KiB` [`-481,8 KiB` / `-7,4 %`], ZIP `2.510,4 → 2.299,7 KiB` [`-210,7 KiB` / `-8,4 %`]; acumulado desde pre-Ola 4: `-3.083,9 KiB` [`-33,9 %`] descomprimida y `-927,6 KiB` [`-28,7 %`] ZIP):**

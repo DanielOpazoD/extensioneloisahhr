@@ -21,8 +21,15 @@
     current = normalize(value);
     globalThis.document?.documentElement.toggleAttribute('data-hhr-text-comfortable', !originalOff && current === 'comfortable');
   };
-  let originalOff = false;
-  try { originalOff = globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { originalOff = false; }
+  const isActiveTheme = value => value === 'compact' || value === 'balanced' || value === 'reading';
+  let originalOff = globalThis.HhrEloisaFeaturePolicy?.isOriginalModeInPage
+    ? globalThis.HhrEloisaFeaturePolicy.isOriginalModeInPage()
+    : (() => {
+        try {
+          if (globalThis.localStorage?.getItem('hhr-eloisa-original') === '1') return true;
+          return !isActiveTheme(globalThis.localStorage?.getItem('hhr-ficha-theme-cache-v1'));
+        } catch { return true; }
+      })();
   const onChanged = (changes, area) => {
     if (!owned()) {
       try { chrome.storage.onChanged.removeListener(onChanged); } catch { /* invalidated context */ }
@@ -30,7 +37,7 @@
     }
     if (area !== 'local') return;
     if (Object.hasOwn(changes, themeKey)) {
-      originalOff = changes[themeKey].newValue === 'off';
+      originalOff = !isActiveTheme(changes[themeKey].newValue);
       if (originalOff) globalThis.document?.documentElement.removeAttribute('data-hhr-text-comfortable');
       else void load().catch(() => {});
     }

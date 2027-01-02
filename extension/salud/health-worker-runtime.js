@@ -339,7 +339,7 @@
     isTargetTab = () => true,
     isStandbyTargetTab = null,
     standbyStorageKey = 'hhr-ficha-theme-v1',
-    isStandbyValue = value => value === 'off',
+    isStandbyValue = value => value !== 'compact' && value !== 'balanced' && value !== 'reading',
     alarmName = 'hhr-health-heartbeat',
     periodMinutes = 1,
     log = (...args) => console.warn(...args),

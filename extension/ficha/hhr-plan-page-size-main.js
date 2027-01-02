@@ -12,7 +12,12 @@
   const OTHER_CARE_REQUEST = 'hhr:care-other-labels-request';
 
   const isOriginalOff = () => {
-    try { return globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { return false; }
+    if (globalThis.HhrEloisaFeaturePolicy?.isOriginalModeInPage) return globalThis.HhrEloisaFeaturePolicy.isOriginalModeInPage();
+    try {
+      if (globalThis.localStorage?.getItem('hhr-eloisa-original') === '1') return true;
+      const c = globalThis.localStorage?.getItem('hhr-ficha-theme-cache-v1');
+      return c !== 'compact' && c !== 'balanced' && c !== 'reading';
+    } catch { return true; }
   };
 
   /** The hours the compact view asks for, or 0 to leave Eloísa's request alone. */
