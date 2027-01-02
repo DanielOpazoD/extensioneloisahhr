@@ -587,14 +587,13 @@
     else globalThis.HhrFichaPrescriptionDialog?.clearAll?.();
     hadDialogPapers = papers.length > 0;
   }
-  let pending = false;
+  let pendingFrame = 0, disposed = false;
   const later = () => {
-    if (pending) return;
-    pending = true;
-    requestAnimationFrame(() => { pending = false; if (owned()) scan(); else dispose(); });
+    if (pendingFrame || disposed) return;
+    pendingFrame = requestAnimationFrame(() => { pendingFrame = 0; if (owned()) scan(); else dispose(); });
   };
   // A newer copy of the extension takes over; a copy whose extension reloaded (runtime without id) steps aside.
-  const owned = () => document.documentElement.dataset[OWNER] === token && (!globalThis.chrome?.runtime || Boolean(globalThis.chrome.runtime.id));
+  const owned = () => !disposed && document.documentElement.dataset[OWNER] === token && (!globalThis.chrome?.runtime || Boolean(globalThis.chrome.runtime.id));
   // Dialogs are portals added to the end of the body: only the body's children are watched, and each open dialog's
   // own content (a field or a button may arrive a moment later). Typing changes no node; the counter follows input.
   const CLASS_RELEVANT = '.MuiModal-root,.MuiDialog-paper,.MuiFormHelperText-root,.MuiInputBase-root,.MuiOutlinedInput-root,.Mui-error';
@@ -625,7 +624,7 @@
   const onThemeChange = records => {
     const next = document.documentElement.getAttribute('data-hhr-ficha-theme');
     if (!records.some(record => record.oldValue !== next)) return;
-    if (!next || next === 'off') { inside.disconnect(); watchedTargets = []; }
+    if (!styledSurface() && (!next || next === 'off')) { inside.disconnect(); watchedTargets = []; }
     else watchPortals();
     later();
   };
@@ -664,7 +663,7 @@
   }
   const onBodyPortals = records => {
     const theme = document.documentElement.getAttribute('data-hhr-ficha-theme');
-    if (!theme || theme === 'off') return;
+    if (!styledSurface() && (!theme || theme === 'off')) return;
     const mounting = records.some(record => listHasWatchedPortal(record.addedNodes));
     if (!mounting && !records.some(record => listHasWatchedPortal(record.removedNodes))) return;
     watchPortals();
@@ -677,6 +676,9 @@
     if (field instanceof HTMLTextAreaElement && field.closest('[data-hhr-form-dialog]')) dialogParts.syncCharCount(field);
   };
   function dispose() {
+    if (disposed) return { reviews, intents, focusReturn };
+    disposed = true;
+    if (pendingFrame) { cancelAnimationFrame(pendingFrame); pendingFrame = 0; }
     globalThis.HhrFichaVitalHistory?.sync([]);
     for (const fn of formObservers) fn([]);
     formObservers.clear();

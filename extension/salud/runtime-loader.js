@@ -133,9 +133,10 @@
     });
   };
 
-  // Base64-encode an ArrayBuffer in chunks (btoa chokes on huge apply() arg lists).
+  // Base64-encode an ArrayBuffer with native Uint8Array.prototype.toBase64 fast path.
   var bufferToBase64 = function (buffer) {
-    var bytes = new Uint8Array(buffer);
+    var bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+    if (typeof bytes.toBase64 === 'function') return bytes.toBase64();
     var binary = '';
     var chunk = 0x8000;
     for (var i = 0; i < bytes.length; i += chunk) {
@@ -149,6 +150,7 @@
     if (!text || !/^[A-Za-z0-9+/]+={0,2}$/.test(text)) {
       throw new Error('El PDF de alta recibido no es válido.');
     }
+    if (typeof Uint8Array.fromBase64 === 'function') return Uint8Array.fromBase64(text).buffer;
     var binary = atob(text);
     var bytes = new Uint8Array(binary.length);
     for (var index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);

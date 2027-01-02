@@ -276,7 +276,8 @@
 
   function create({ openFreePlan, onRefresh }) {
     let rondaRun = null;
-    onOtherCareUpdate = () => onRefresh?.();
+    const syncRefresh = () => onRefresh?.();
+    onOtherCareUpdate = syncRefresh;
     if (globalThis.window?.dispatchEvent && typeof CustomEvent === 'function') {
       globalThis.window.dispatchEvent(new CustomEvent(OTHER_CARE_REQUEST));
     }
@@ -349,6 +350,11 @@
       return btn;
     };
     const abortIfIdle = (main, activeFreePlanPapers) => {
+      if (!main) {
+        if (onOtherCareUpdate === syncRefresh) onOtherCareUpdate = null;
+      } else {
+        onOtherCareUpdate = syncRefresh;
+      }
       if (rondaRun && (!main || (!findAddCareDialog() && !activeFreePlanPapers.size))) rondaRun.aborted = true;
     };
     return { isCareScheduleCard, isStruckCell, formatOtherCareLabel, labelsForCurrentEpisode, makeButton, abortIfIdle };

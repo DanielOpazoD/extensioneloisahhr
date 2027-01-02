@@ -104,7 +104,6 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
       'ficha/hhr-ficha-loading.css',
       'ficha/hhr-ficha-chrome.css',
       'ficha/hhr-ficha-views.css',
-      'ficha/hhr-ficha-notices.css',
     ]);
     expect(Object.keys(api.bundles).sort()).toEqual([
       'care-execution', 'center', 'checklists', 'eloisa-drift', 'exam-request-print', 'ficha-care-plan',
@@ -136,7 +135,9 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
       }
     }
     // DEC-101: hojas exclusivas de ficha y presentación de listas salen de manifest.json hacia sus bundles diferidos.
-    expect(api.bundles.worklist.css).toEqual(['listas/hhr-nursing-worklist.css', 'listas/hhr-worklist-cudyr.css']);
+    expect(api.bundles.worklist.css).toEqual([
+      'listas/hhr-nursing-worklist.css', 'listas/hhr-worklist-presentation.css', 'listas/hhr-worklist-cudyr.css',
+    ]);
     expect(api.bundles['ficha-view'].css.slice(0, 2)).toEqual([
       'ficha/hhr-ficha-themes.css',
       'ficha/hhr-ficha-controls.css',

@@ -23,8 +23,8 @@
       runtimeMessages.NURSE_TEMPLATES,
       runtimeMessages.WORKLIST_CUDYR_LAST,
       runtimeMessages.CUDYR_CATEGORIES_REQUEST,
-      runtimeMessages.PABELLON_SUMMARY_REQUEST,
-      runtimeMessages.RELEASE_CHECK_REQUEST,
+      runtimeMessages.SURGICAL_PROTOCOL_REQUEST,
+      runtimeMessages.EXTENSION_RELEASE_STATUS,
       runtimeMessages.EXTENSION_DIAGNOSTIC_REQUEST,
     ].filter(Boolean));
     const longTimeoutRe = /(?:PRINT|COMBINE|EXPORT|AUDIT|BATCH|DOWNLOAD|SYNC_BUNDLE|REPORT)/i;
@@ -261,18 +261,10 @@
     items[0].focus({preventScroll:true});
   }
 
-  const decodeBase64ToBytes = base64 => {
-    const clean = String(base64 || '');
-    if (typeof Uint8Array.fromBase64 === 'function') return Uint8Array.fromBase64(clean);
-    const binary = atob(clean);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-    return bytes;
-  };
   const receivePrint = (message, sender) => {
     if (sender?.id !== chrome.runtime.id || sender.tab || location.pathname !== message.path) return false;
     try {
-      const bytes = decodeBase64ToBytes(message.base64);
+      const bytes = root.HhrSharedUtils.base64ToBytes(message.base64);
       let head = '';
       for (let i = 0, end = Math.min(bytes.length, 1024); i < end; i += 1) head += String.fromCharCode(bytes[i]);
       if (!head.includes('%PDF-')) return false;

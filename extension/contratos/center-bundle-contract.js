@@ -73,6 +73,7 @@
 
   const worklistCss = Object.freeze([
     'listas/hhr-nursing-worklist.css',
+    'listas/hhr-worklist-presentation.css',
     'listas/hhr-worklist-cudyr.css',
   ]);
 

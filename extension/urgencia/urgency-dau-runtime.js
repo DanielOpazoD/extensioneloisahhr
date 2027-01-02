@@ -128,7 +128,9 @@
     if (!result?.ok) fail(result?.code || 'READ');
     if (typeof result.base64 !== 'string' || result.base64.length > 20000000 ||
         !/^[A-Za-z0-9+/]+={0,2}$/.test(result.base64)) fail('PDF');
-    const bytes = Uint8Array.from(atob(result.base64), char => char.charCodeAt(0));
+    const bytes = root.HhrExtensionRuntime?.base64ToArrayBuffer
+      ? new Uint8Array(root.HhrExtensionRuntime.base64ToArrayBuffer(result.base64))
+      : Uint8Array.from(atob(result.base64), char => char.charCodeAt(0));
     if (String.fromCharCode(...bytes.subarray(0, 5)) !== '%PDF-') fail('PDF');
     return bytes;
   };

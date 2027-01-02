@@ -92,7 +92,7 @@ describe('deferred Ficha Médico bundles in service worker', () => {
     expect(worklist).toEqual({ ok: true, bundle: 'worklist', count: 6 });
     expect(cssCalls[2]).toEqual({
       target: { tabId: 42, frameIds: [0] },
-      files: ['listas/hhr-nursing-worklist.css', 'listas/hhr-worklist-cudyr.css'],
+      files: ['listas/hhr-nursing-worklist.css', 'listas/hhr-worklist-presentation.css', 'listas/hhr-worklist-cudyr.css'],
     });
     expect(scriptCalls[4].files).toEqual([
       'listas/hhr-worklist-drawer.js',

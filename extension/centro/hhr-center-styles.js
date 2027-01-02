@@ -51,16 +51,6 @@
   `;
 
   const centerCss = (ui, r) => `
-      #hhr-prescription-print-button, #hhr-indications-print-button {
-        appearance: none; background: transparent; border: 0; border-radius: 50%; color: ${r.muted};
-        cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
-        width: 38px; height: 38px; margin-left: 6px; padding: 7px; vertical-align: middle;
-      }
-      #hhr-prescription-print-button:hover, #hhr-indications-print-button:hover { background: ${r.actionHover}; color: ${r.inkSoft}; }
-      #hhr-prescription-print-button:focus-visible, #hhr-indications-print-button:focus-visible {
-        outline: 3px solid ${tint(r.focus, 32)}; outline-offset: 1px;
-      }
-      #hhr-prescription-print-button svg, #hhr-indications-print-button svg { width: 25px; height: 25px; fill: currentColor; }
       ${ui.tokenRule('#hhr-prescription-print-modal')}
       #hhr-prescription-print-modal {
         --hhr-teal-700: ${r.actionFillHover};

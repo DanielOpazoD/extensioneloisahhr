@@ -23,14 +23,13 @@
     const raw = /^([01]?\d|2[0-3]):[0-5]\d(?:\s*(?:h|hrs?))?$/i.exec(String(text || '').replace(/\s+/g, ' ').trim());
     return raw ? raw[1].padStart(2, '0') : '';
   };
-  const hospitalClockFmt = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Pacific/Easter', year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  });
   const hospitalNow = (now = new Date()) => {
     const clock = globalThis.HhrClinicalAssessmentClock;
     if (clock?.hospitalDateTimeNow) return clock.hospitalDateTimeNow(now);
-    const parts = Object.fromEntries(hospitalClockFmt.formatToParts(now).map(part => [part.type, part.value]));
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Pacific/Easter', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).formatToParts(now).map(part => [part.type, part.value]));
     return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
   };
   const findLeaf = (root, test) => {
@@ -275,18 +274,22 @@
   };
 
   const create = () => {
-    let marks = new Map(), hints = new Set();
-    const watchedMoreBtns = new WeakMap();
-    let silentFreeOpenDepth = 0, lastCardMore = null;
+    let marks = new Map(), hints = new Set(), silentFreeOpenDepth = 0, lastCardMore = null;
+    const watchedMoreBtns = new Map();
+    const detachWatchedMoreBtns = keep => {
+      for (const [btn, entry] of watchedMoreBtns) {
+        if (keep && keep.has(btn) && btn.isConnected) continue;
+        btn.removeEventListener('click', entry.onClick, true);
+        btn.removeEventListener('keydown', entry.onKeydown, true);
+        watchedMoreBtns.delete(btn);
+      }
+    };
     const setSilentMenu = active => {
       silentFreeOpenDepth = Math.max(0, silentFreeOpenDepth + (active ? 1 : -1));
       document.documentElement?.toggleAttribute?.('data-hhr-plan-menu-silent', silentFreeOpenDepth > 0);
     };
     const clearInjected = (selector, keep) => {
-      for (const node of document.querySelectorAll(selector)) {
-        if (keep && keep.has(node)) continue;
-        node.remove();
-      }
+      for (const node of document.querySelectorAll(selector)) if (!keep?.has(node)) node.remove();
     };
     async function clickNativeFreePlanItem(card, signal = null, silent = true) {
       const moreBtn = await waitUntil(() => findMoreButtonInCard(card), 2500, signal);
@@ -354,11 +357,12 @@
     const watchMoreButton = (moreBtn, card, uniqueBtn) => {
       const prev = watchedMoreBtns.get(moreBtn);
       if (prev) { prev.card = card; prev.uniqueBtn = uniqueBtn; return; }
-      const entry = { card, uniqueBtn };
+      const onClick = () => { if (!silentFreeOpenDepth) lastCardMore = { card: entry.card, uniqueBtn: entry.uniqueBtn, moreBtn }; };
+      const onKeydown = e => { if (e.key === 'Enter' || e.key === ' ') onClick(); };
+      const entry = { card, uniqueBtn, onClick, onKeydown };
       watchedMoreBtns.set(moreBtn, entry);
-      const record = () => { if (!silentFreeOpenDepth) lastCardMore = { card: entry.card, uniqueBtn: entry.uniqueBtn, moreBtn }; };
-      moreBtn.addEventListener('click', record, true);
-      moreBtn.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') record(); }, true);
+      moreBtn.addEventListener('click', onClick, true);
+      moreBtn.addEventListener('keydown', onKeydown, true);
     };
     // Single-attribute elements store a bare string instead of allocating a Set per slot (DEC-221).
     const set = (next, el, name, value = '') => {
@@ -769,7 +773,12 @@
       if (!found.length) ronda?.abortIfIdle(main, activeFreePlanPapers);
       clearInjected(`[${RONDA_ATTR}]`, activeRondaNodes);
       clearInjected(`[${PLAN_UI_ATTR}]`, activePlanUiNodes);
-      if (!main) { silentFreeOpenDepth = 0; document.documentElement?.removeAttribute?.('data-hhr-plan-menu-silent'); lastCardMore = null; }
+      if (!main) {
+        detachWatchedMoreBtns(null);
+        silentFreeOpenDepth = 0; document.documentElement?.removeAttribute?.('data-hhr-plan-menu-silent'); lastCardMore = null;
+      } else {
+        detachWatchedMoreBtns(new Set(activeUniqueButtons.map(b => findMoreButtonInCard(b.closest('[data-hhr-plan="card"]'))).filter(Boolean)));
+      }
       for (const card of sizedBefore) if (!sized.has(card)) card.style.removeProperty('--hhr-plan-hours');
       for (const day of sizedDaysBefore) if (!sizedDays.has(day)) day.style.removeProperty('--hhr-plan-day-hours');
       sizedBefore = sized;

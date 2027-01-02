@@ -341,6 +341,7 @@
     standbyStorageKey = 'hhr-ficha-theme-v1',
     isStandbyValue = value => value !== 'compact' && value !== 'balanced' && value !== 'reading',
     initialStandbyPromise = null,
+    initialStandbyCheckedPromise = null,
     alarmName = 'hhr-health-heartbeat',
     periodMinutes = 1,
     log = (...args) => console.warn(...args),
@@ -414,6 +415,9 @@
       return standbyState ?? resolved;
     };
     const readStandbyChecked = async () => {
+      if (initialStandbyCheckedPromise && typeof initialStandbyCheckedPromise.then === 'function') {
+        try { return Boolean(await initialStandbyCheckedPromise); } catch { return false; }
+      }
       const session = chromeApi.storage && chromeApi.storage.session;
       if (!session || typeof session.get !== 'function') return false;
       try {

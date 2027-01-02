@@ -245,10 +245,20 @@ const connectionRepairRuntime = self.HhrConnectionRepairRuntime.create({
   // Repair must probe the tabs it just opened; the 3 s cache would keep answering for the old ones.
   readHealth: targets => readExtensionHealthUncached(targets),
 });
-// Single shared storage.local read of the theme key per SW wakeup (consumed by heartbeat + originalMode · DEC-227).
-const initialThemeRead = (() => {
+// Single shared storage.local and storage.session reads per SW wakeup (DEC-227, DEC-228).
+const initialLocalRead = (() => {
   try {
-    const req = chrome.storage?.local?.get?.('hhr-ficha-theme-v1');
+    const req = chrome.storage?.local?.get?.(['hhr-ficha-theme-v1', self.HhrEloisaFeaturePolicy.STORAGE_KEY]);
+    return req && typeof req.then === 'function' ? req : null;
+  } catch {
+    return null;
+  }
+})();
+const initialSessionRead = (() => {
+  try {
+    const req = chrome.storage?.session?.get?.([
+      'hhrHeartbeatStandbyCheckedV1', 'hhr-eloisa-admin-session-v1', 'hhr-eloisa-tab-roles-v1',
+    ]);
     return req && typeof req.then === 'function' ? req : null;
   } catch {
     return null;
@@ -258,8 +268,11 @@ const healthHeartbeat = self.HhrHealthHeartbeatRuntime.create({
   chromeApi: chrome, readHealth: () => healthReportCache.read({ force: true }), invalidateHealth: healthReportCache.invalidate,
   isTargetTab: tab => self.HhrAppOrigins.matchesRelayUrl(tab.url),
   isStandbyTargetTab: tab => self.HhrAppOrigins.matchesUrl(tab.url),
-  initialStandbyPromise: initialThemeRead
-    ? initialThemeRead.then(stored => !self.HhrEloisaFeaturePolicy.isActiveTheme(stored?.['hhr-ficha-theme-v1']), () => true)
+  initialStandbyPromise: initialLocalRead
+    ? initialLocalRead.then(stored => !self.HhrEloisaFeaturePolicy.isActiveTheme(stored?.['hhr-ficha-theme-v1']), () => true)
+    : null,
+  initialStandbyCheckedPromise: initialSessionRead
+    ? initialSessionRead.then(stored => stored?.hhrHeartbeatStandbyCheckedV1 === true, () => false)
     : null,
   periodMinutes: 3,
 });
@@ -609,6 +622,7 @@ const featurePolicyRuntime = self.HhrEloisaFeaturePolicyRuntime.create({
   chromeApi: chrome, fetchImpl: (...args) => fetch(...args),
   policyContract: self.HhrEloisaFeaturePolicy, installedVersion: chrome.runtime.getManifest().version,
   isOff: () => originalModeOff, waitReady: originalModeReady,
+  initialLocalPromise: initialLocalRead, initialSessionPromise: initialSessionRead,
 });
 const syncOriginalMode = (theme, rev, { initial = false } = {}) => {
   if (rev !== undefined && rev < originalModeRev) return;
@@ -641,8 +655,8 @@ try {
     originalModeHydrated = true;
     resolveOriginalModeReady();
   };
-  if (initialThemeRead) {
-    void initialThemeRead.then(
+  if (initialLocalRead) {
+    void initialLocalRead.then(
       stored => { syncOriginalMode(stored?.['hhr-ficha-theme-v1'], startRev, { initial: true }); finishOriginalModeReady(); },
       finishOriginalModeReady
     );

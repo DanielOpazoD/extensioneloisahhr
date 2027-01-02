@@ -128,9 +128,9 @@ describe('un solo ritmo para el movimiento de la ficha y las listas (DEC-123)', 
       'ficha/hhr-ficha-transitions.css',
       'ficha/hhr-ficha-windows.css',
       'gestion-camas/gestion-camas-connection-indicator.js',
-      'listas/hhr-native-worklist-presentation.js',
       'listas/hhr-nursing-worklist.css',
       'listas/hhr-worklist-boot.css',
+      'listas/hhr-worklist-presentation.css',
     ]);
   });
 });

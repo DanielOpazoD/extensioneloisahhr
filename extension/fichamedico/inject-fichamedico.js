@@ -11,7 +11,7 @@
  */
 (() => {
   'use strict';
-  const INJECT_VERSION = '0.48.995';
+  const INJECT_VERSION = '0.48.996';
   // Install the bridge probe separately so an older, compatible MAIN reader can keep its
   // captured session when this script is re-injected after an extension update.
   const bridgeRuntime = globalThis.HhrBridgeGeneration.createMain({ version: INJECT_VERSION });
@@ -78,14 +78,23 @@
   if (globalThis.HhrConnectionRelayRecovery.reactivateMain(window, '__rayenBridgeInjected')) return;
   // React routing normally uses pushState/replaceState, which do not emit popstate. Surface a
   // DOM event so the isolated UI can invalidate any patient-bound modal before another action.
+  // Allow lazy OFF->ON MAIN modules (chart-warmup) to observe routes before locationchange fires (DEC-228).
+  const beforeLocationChange = [];
   ['pushState', 'replaceState'].forEach(method => {
     const original = history[method];
     if (typeof original !== 'function') return;
-    history[method] = function () {
+    const wrapped = function (_state, _title, url) {
       const result = original.apply(this, arguments);
+      for (const fn of beforeLocationChange) {
+        try { fn(url); } catch (_) {}
+      }
       window.dispatchEvent(new CustomEvent('hhr:fichamedico-locationchange'));
       return result;
     };
+    wrapped.__hhrAddBeforeDispatch = fn => {
+      if (typeof fn === 'function' && !beforeLocationChange.includes(fn)) beforeLocationChange.push(fn);
+    };
+    history[method] = wrapped;
   });
 
   const BACKEND_HINT = 'rayensalud.cl';
@@ -112,26 +121,17 @@
     mainCensusBridge?.clearCache();
   };
 
-  const isOriginalModeOff = () => {
-    if (globalThis.HhrEloisaFeaturePolicy?.isOriginalModeInPage) return globalThis.HhrEloisaFeaturePolicy.isOriginalModeInPage();
+  const isOriginalModeOff = () => globalThis.HhrEloisaFeaturePolicy?.isOriginalModeInPage?.() ?? (() => {
     try {
       if (window.localStorage?.getItem('hhr-eloisa-original') === '1') return true;
       const c = window.localStorage?.getItem('hhr-ficha-theme-cache-v1');
       return c !== 'compact' && c !== 'balanced' && c !== 'reading';
     } catch (_) { return true; }
-  };
-  const originalCreateObjectURL = typeof URL.createObjectURL === 'function'
-    ? URL.createObjectURL.bind(URL)
-    : null;
-  const originalWindowOpen = typeof window.open === 'function'
-    ? window.open.bind(window)
-    : null;
-  const anchorPrototype = typeof HTMLAnchorElement !== 'undefined'
-    ? HTMLAnchorElement.prototype
-    : null;
-  const originalAnchorClick = anchorPrototype && typeof anchorPrototype.click === 'function'
-    ? anchorPrototype.click
-    : null;
+  })();
+  const originalCreateObjectURL = typeof URL.createObjectURL === 'function' ? URL.createObjectURL.bind(URL) : null;
+  const originalWindowOpen = typeof window.open === 'function' ? window.open.bind(window) : null;
+  const anchorPrototype = typeof HTMLAnchorElement !== 'undefined' ? HTMLAnchorElement.prototype : null;
+  const originalAnchorClick = anchorPrototype && typeof anchorPrototype.click === 'function' ? anchorPrototype.click : null;
   const MAX_EPICRISIS_BASE64_LENGTH = 20 * 1024 * 1024;
   const publishEpicrisisCapture = (capture, value) => {
     if (!capture || !value) return;
@@ -144,20 +144,11 @@
       return;
     }
     value.arrayBuffer().then(buffer => {
-      const bytes = new Uint8Array(buffer);
-      let binary = '';
-      for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-        binary += String.fromCharCode.apply(null, bytes.subarray(offset, offset + 0x8000));
-      }
-      window.postMessage({
-        type: 'RAYEN_EPICRISIS_PDF_CAPTURE_RESULT',
-        reqId: capture.reqId,
-        pdfBase64: btoa(binary),
-      }, window.location.origin);
+      const pdfBase64 = globalThis.HhrSharedUtils.bytesToBase64(new Uint8Array(buffer));
+      window.postMessage({ type: 'RAYEN_EPICRISIS_PDF_CAPTURE_RESULT', reqId: capture.reqId, pdfBase64 }, window.location.origin);
     }).catch(error => {
       window.postMessage({
-        type: 'RAYEN_EPICRISIS_PDF_CAPTURE_RESULT',
-        reqId: capture.reqId,
+        type: 'RAYEN_EPICRISIS_PDF_CAPTURE_RESULT', reqId: capture.reqId,
         error: 'No se pudo leer el PDF oficial: ' + String((error && error.message) || error),
       }, window.location.origin);
     });
@@ -252,8 +243,10 @@
   };
 
   // --- Wrap fetch (the app uses fetch for backend calls) ---
-  const origFetch = window.fetch;
-  window.fetch = function (input, init) {
+  // Keep the sniffer outermost even when net-optimizer activates lazily on OFF->ON without reload (DEC-228).
+  let downstreamFetch = window.fetch;
+  const origFetch = function () { return downstreamFetch.apply(this, arguments); };
+  const sniffFetch = function (input, init) {
     try {
       const url = typeof input === 'string' ? input : input && input.url;
       const headers = (init && init.headers) || (input && input.headers);
@@ -262,8 +255,12 @@
       else if (headers) auth = headers['Authorization'] || headers['authorization'];
       rememberFromRequest(url, auth);
     } catch (_) {}
-    return origFetch.apply(this, arguments);
+    return downstreamFetch.apply(this, arguments);
   };
+  sniffFetch.__hhrWrapDownstream = factory => {
+    if (typeof factory === 'function') downstreamFetch = factory(downstreamFetch);
+  };
+  window.fetch = sniffFetch;
 
   // --- Wrap XHR too, for robustness ---
   const origOpen = XMLHttpRequest.prototype.open;
@@ -284,13 +281,8 @@
   // name the endpoint, and let the census reader self-heal / block the health probe. The
   // inert fallback keeps the bridge alive if the helper ever fails to load before this script.
   const resilience = globalThis.HhrFichaMedicoReadResilience || {
-    isNetworkFailure: () => false,
-    describeNetworkFailure: error => error,
-    createSelfHealingReader: ({ readOnce }) => ({
-      read: readOnce,
-      isReadBlocked: () => false,
-      getLastFailure: () => null,
-    }),
+    isNetworkFailure: () => false, describeNetworkFailure: error => error,
+    createSelfHealingReader: ({ readOnce }) => ({ read: readOnce, isReadBlocked: () => false, getLastFailure: () => null }),
     describeSessionStatus: ({ sessionReady }) => ({
       ready: sessionReady,
       message: sessionReady
@@ -365,6 +357,7 @@
 
   const AUTH_ROUTE_RE = /^\/auth(?:\/|$)/i;
   const PASSIVE_REFRESH_COOLDOWN_MS = 8_000;
+  const PASSIVE_REFRESH_UNAUTH_COOLDOWN_MS = 2_000;
   // Share session verification so concurrent readers cannot invalidate one another.
   const sessionUnavailable = (session, token, expiry) => !session || !token || (Number.isFinite(expiry) && expiry <= Date.now());
   let sessionIdentityInflight = null;
@@ -560,7 +553,8 @@
     }
     if (isOriginalModeOff()) return;
     const ts = Date.now();
-    if (capturedAuth && ts - lastPassiveRefreshAt < PASSIVE_REFRESH_COOLDOWN_MS) return;
+    const cooldown = capturedAuth ? PASSIVE_REFRESH_COOLDOWN_MS : PASSIVE_REFRESH_UNAUTH_COOLDOWN_MS;
+    if (ts - lastPassiveRefreshAt < cooldown) return;
     lastPassiveRefreshAt = ts;
     void readSafeSessionIdentity({ authoritative: false });
   };
@@ -594,12 +588,8 @@
   // Vigencia real de la sesión (Eloísa: `expirationDate`, sesiones de 24 h): HHR la muestra en
   // el monitor y bloquea el arranque si no alcanza a cubrir la corrida. Nunca se inventa.
   const describeSessionExpiry = (identity, sessionReady, now = Date.now()) => {
-    const expiresAt =
-      sessionReady && identity && Number.isFinite(identity.expiresAt) ? identity.expiresAt : null;
-    return {
-      expiresAt,
-      remainingSeconds: expiresAt ? Math.max(0, Math.floor((expiresAt - now) / 1000)) : null,
-    };
+    const expiresAt = sessionReady && identity && Number.isFinite(identity.expiresAt) ? identity.expiresAt : null;
+    return { expiresAt, remainingSeconds: expiresAt ? Math.max(0, Math.floor((expiresAt - now) / 1000)) : null };
   };
 
   // --- Bridge with the isolated content script ---

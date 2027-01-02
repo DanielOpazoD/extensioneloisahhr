@@ -3,7 +3,6 @@
   'use strict';
   const marked = 'data-hhr-compact-worklist';
   const complete = 'data-hhr-complete-worklist';
-  const styleId = 'hhr-native-worklist-styles';
   // Match the native result heading that belongs to the table. Tabs, menus and
   // drawers can be hidden or remounted independently of the underlying list.
   const headings = {
@@ -28,8 +27,6 @@
   };
   const tableSelector = '.MuiTableContainer-root > table';
   const markedSelector = `table[${marked}],table[${complete}]`;
-  // Keep the search rule local to its marked Paper without scanning every card.
-  const filters = '.MuiPaper-root:is([data-hhr-worklist-search], #search-encounter-list)';
   const drawers = '.MuiDrawer-paperAnchorLeft, .MuiDrawer-anchorLeft .MuiDrawer-paper';
   const rowScope = '[role="tabpanel"],.MuiTableContainer-root';
   const toolbarScope = '#search-encounter-list,[data-hhr-worklist-filterbar],[role="tablist"],header.MuiAppBar-root';
@@ -64,269 +61,12 @@
     return '';
   };
   const drawerItems = [
-    ['worklist', /^lista de trabajo médico$/i, 'M8 5H5v16h14V5h-3 M9 3h6v4H9z M8 12h8m-8 4h6'],
-    ['care', /^gestión de cuidados$/i, 'M12 20s-8-5-8-11a4.5 4.5 0 018-3 4.5 4.5 0 018 3c0 6-8 11-8 11z M9 12h6m-3-3v6'],
-    ['plan', /^ejecución (?:de cuidados|(?:del? )?plan de cuidados)$/i, 'M3 6l2 2 3-4m2 3h11M3 14l2 2 3-4m2 3h11'],
-    ['reports', /^informes$/i, 'M5 3h10l4 4v14H5z M14 3v5h5M8 16v-3m4 3v-6m4 6v-4'],
-    ['beds', /^gestión de camas$/i, 'M3 4v16m18-8v8M3 16h18v-4H9v4m1-8h7a4 4 0 014 4M4 9h4v3H4z'],
+    ['worklist', /^lista de trabajo médico$/i],
+    ['care', /^gestión de cuidados$/i],
+    ['plan', /^ejecución (?:de cuidados|(?:del? )?plan de cuidados)$/i],
+    ['reports', /^informes$/i],
+    ['beds', /^gestión de camas$/i],
   ];
-  const drawerIcons = drawerItems.map(([key, , path]) => {
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black"' +
-      ' stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/></svg>';
-    return `[data-hhr-menu-icon="${key}"]::before { --hhr-menu-icon:url("data:image/svg+xml,${encodeURIComponent(svg)}"); }`;
-  }).join('\n');
-  const css = `
-    @media screen {
-      .MuiBox-root:is([data-hhr-worklist-search="box"], #search-encounter-list)[data-hhr-worklist-search-state~="panel"] { row-gap:6px; }
-      ${filters}:not([data-hhr-worklist-filterbar])[data-hhr-worklist-search-state~="has-panel"] { block-size:auto; min-block-size:48px; padding-block:4px; }
-      [role="tabpanel"] [data-hhr-worklist-before~="results"] { display:none; }
-      table[${marked}] > tbody > tr > td button[data-hhr-worklist-announcement] { display:none; }
-      table[${marked}] > tbody > tr:is(:hover,:focus-within) > td,
-      table[${marked}] > tbody > tr:is(:hover,:focus-within) > th { background-color:var(--hhr-ficha-action-hover, #e8f2ef) !important; }
-      table[${marked}] tr[data-hhr-returned-row] > td:first-child,
-      table[${marked}] tr[data-hhr-returned-row] > th:first-child { box-shadow:inset 3px 0 var(--hhr-ficha-accent, #31877c); }
-      table[${marked}] tr[data-hhr-sector-start][data-hhr-returned-row] > td:first-child,
-      table[${marked}] tr[data-hhr-sector-start][data-hhr-returned-row] > th:first-child {
-        box-shadow:inset 3px 0 var(--hhr-ficha-accent, #31877c), inset 0 1px var(--hhr-ficha-button-line, #c4d8d1);
-      }
-      .hhr-location-service,.hhr-location-bed { display:block; }
-      table[${marked}] td:nth-child(2) .MuiTypography-root { overflow-wrap:anywhere; }
-      /* In medical discharges Rayen caps this cell at 150px. Keep status chips
-         in normal text flow so they wrap after the name instead of squeezing it. */
-      table[${marked}] td[data-hhr-patient-cell~="discharge"] {
-        width:clamp(12rem,18vw,17rem); min-width:12rem; max-width:none;
-        [data-hhr-patient-name-row="discharge"] {
-          position:relative; display:block; padding-inline-start:calc(var(--hhr-patient-icon-width) + var(--hhr-patient-name-gap));
-          > .hhr-patient-sex-icon { position:absolute; inset-inline-start:0; inset-block-start:0; width:var(--hhr-patient-icon-width); }
-          > :nth-child(2) { display:inline; margin-inline-end:4px; white-space:normal; overflow-wrap:break-word; word-break:normal; }
-          > .MuiChip-root { display:inline-flex; vertical-align:middle; margin-inline:0 4px !important; }
-        }
-      }
-      /* Both lists give the patient column room for a full name plus its independent «Nuevo» badge,
-         breaking between words and never mid-word. Small screens keep native widths and sideways scroll. */
-      @media (min-width:900px) {
-        table[${marked}] td[data-hhr-patient-cell~="plain"] {
-          width:clamp(16.5rem,22vw,22rem); min-width:16.5rem; max-width:none;
-        }
-      }
-      table[${marked}] td[data-hhr-patient-cell] [data-hhr-patient-name-row=""] > :nth-child(2) {
-        min-width:0; overflow-wrap:break-word; word-break:normal;
-      }
-      td[data-hhr-worklist-doctor] { width:136px; max-width:136px; --hhr-worklist-cell-size:var(--hhr-ficha-text-tag, .6875rem); }
-      td[data-hhr-worklist-doctor] select:not([data-hhr-doctor-name],[data-hhr-doctor-unassigned]),
-      td[data-hhr-worklist-doctor] [role="combobox"]:not([data-hhr-doctor-name],[data-hhr-doctor-unassigned]),
-      td[data-hhr-worklist-doctor] span:not([data-hhr-doctor-name],[data-hhr-doctor-unassigned]) {
-        font-size:var(--hhr-worklist-cell-size);
-      }
-      td[data-hhr-worklist-doctor] .MuiFormControl-root,
-      td[data-hhr-worklist-doctor] select { box-sizing:border-box; width:100%; min-width:0; max-width:136px; }
-      td[data-hhr-worklist-doctor] .MuiSelect-select { overflow:hidden; text-overflow:ellipsis; }
-      td[data-hhr-worklist-doctor] [data-hhr-doctor-name] { font-size:0; letter-spacing:0; }
-      td[data-hhr-worklist-doctor] [data-hhr-doctor-name]::after { content:attr(data-hhr-doctor-name) / ''; font-size:var(--hhr-worklist-cell-size); }
-      td[data-hhr-worklist-doctor][data-hhr-doctor-unassigned],
-      td[data-hhr-worklist-doctor] [data-hhr-doctor-unassigned]:not(select) {
-        font-size:0; letter-spacing:0;
-      }
-      td[data-hhr-worklist-doctor][data-hhr-doctor-unassigned]::after,
-      td[data-hhr-worklist-doctor] [data-hhr-doctor-unassigned]:not(select)::after {
-        content:'—' / ''; color:var(--hhr-ficha-muted, #666);
-        font-size:var(--hhr-ficha-text-body,.8125rem); font-weight:400;
-      }
-      tr:is(:hover,:focus-within) td[data-hhr-doctor-unassigned-cell] [data-hhr-doctor-unassigned]:not(select)::after,
-      tr:is(:hover,:focus-within) td[data-hhr-doctor-unassigned-cell][data-hhr-doctor-unassigned]::after {
-        color:var(--hhr-ficha-muted, #666);
-      }
-      td[data-hhr-doctor-unassigned-cell]:is(:hover,:focus-within) [data-hhr-doctor-unassigned]:not(select)::after {
-        color:var(--hhr-ficha-action,#285f59);
-      }
-      td[data-hhr-doctor-unassigned-cell] select[data-hhr-doctor-unassigned]:not(:hover,:focus) {
-        color:var(--hhr-ficha-muted, #666);
-      }
-      @media (hover:hover) and (pointer:fine) {
-        td[data-hhr-doctor-unassigned-cell] .MuiSelect-icon { opacity:0; }
-        tr:is(:hover,:focus-within) td[data-hhr-doctor-unassigned-cell] .MuiSelect-icon { opacity:.6; }
-        td[data-hhr-doctor-unassigned-cell]:is(:hover,:focus-within) .MuiSelect-icon {
-          opacity:1; color:var(--hhr-ficha-action,#285f59);
-        }
-        @media (prefers-reduced-motion:no-preference) {
-          td[data-hhr-doctor-unassigned-cell] .MuiSelect-icon {
-            transition:opacity var(--hhr-motion-fast,120ms) var(--hhr-motion-ease,cubic-bezier(.2, 0, 0, 1)),
-              color var(--hhr-motion-fast,120ms) var(--hhr-motion-ease,cubic-bezier(.2, 0, 0, 1));
-          }
-        }
-      }
-      @media (hover:none) { td[data-hhr-doctor-unassigned-cell] .MuiSelect-icon { opacity:.5; } }
-      @media (forced-colors:active) { td[data-hhr-doctor-unassigned-cell] .MuiSelect-icon { opacity:1; } }
-      table[${marked}] td .MuiChip-root[data-hhr-discharge-chip],
-      table[${marked}] td .MuiChip-root[data-hhr-new-patient-chip],
-      table[${marked}] [data-hhr-discharge-chip],
-      table[${marked}] [data-hhr-new-patient-chip] {
-        box-sizing:border-box; border:1px solid transparent; padding:0;
-        background:var(--hhr-ficha-complete-band,#e8f3ee); color:var(--hhr-ficha-complete-ink,#225a45);
-        border-radius:var(--hhr-ficha-radius-small,4px); min-block-size:var(--hhr-ficha-tag-height,18px);
-        block-size:var(--hhr-ficha-tag-height,18px); inline-size:fit-content; flex:none; white-space:nowrap;
-        font:var(--hhr-ficha-weight-strong,600) var(--hhr-ficha-text-tag,.6875rem)/1.2 var(--hhr-ficha-sans,system-ui);
-        .MuiChip-label { padding:0 var(--hhr-ficha-tag-inset,6px); text-box:trim-both cap alphabetic; }
-      }
-      [data-hhr-patient-name-row] [data-hhr-discharge-chip],
-      [data-hhr-patient-name-row] [data-hhr-new-patient-chip] { align-self:center; }
-      table[${marked}] td .MuiChip-root[data-hhr-discharge-chip],
-      table[${marked}] [data-hhr-discharge-chip] { border-color:#b9d6c8; }
-      td[data-hhr-worklist-doctor] .MuiOutlinedInput-root:not(:hover,:focus-within) fieldset { border-color:transparent; }
-      td[data-hhr-worklist-doctor] select:not(:hover,:focus) { border-color:transparent; background-color:transparent; }
-      button[data-hhr-copy-run]:is(:hover,:focus-visible) { color:var(--hhr-ficha-action, #285f59); text-decoration:underline; text-underline-offset:2px; }
-      button[data-hhr-copy-run]:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:2px; }
-      [data-hhr-patient-novelty] {
-        box-sizing:border-box; display:inline-grid; place-items:center; flex:none; margin:-3px 0;
-        width:var(--hhr-ficha-control-small, 24px); height:var(--hhr-ficha-control-small, 24px);
-        border:3px solid transparent; background-clip:padding-box; border-radius:var(--hhr-ficha-radius-pill, 999px);
-        color:var(--hhr-ficha-attention-ink, #7a4510); background:var(--hhr-ficha-attention-band, #fbeedd);
-      }
-      a[data-hhr-patient-novelty]:hover { background:color-mix(in srgb, var(--hhr-ficha-flag, #b5793f) 24%, var(--hhr-ficha-surface, #fff)); }
-      a[data-hhr-patient-novelty]:focus-visible { outline:2px solid var(--hhr-ficha-attention-ink, #7a4510); outline-offset:0; }
-      a[data-hhr-novelty-kind="indication"] { color:#0d6378; background:#e0f3f6; }
-      a[data-hhr-novelty-kind="indication"]:hover { background:#c2e7ee; }
-      a[data-hhr-novelty-kind="evolution"] { color:#65478b; background:#eee7f8; }
-      a[data-hhr-novelty-kind="evolution"]:hover { background:#dfd1f1; }
-      [data-hhr-menu-icon]::before {
-        content:""; flex:none; width:16px; height:16px; background:var(--hhr-ficha-accent, #31877c);
-        -webkit-mask:var(--hhr-menu-icon) center / contain no-repeat;
-        mask:var(--hhr-menu-icon) center / contain no-repeat;
-      }
-      @media (forced-colors:active) { [data-hhr-menu-icon]::before { forced-color-adjust:none; background:CanvasText; } }
-      ${drawerIcons}
-      .MuiBox-root:is([data-hhr-worklist-search="box"], #search-encounter-list)[data-hhr-worklist-search-state~="hosp"] {
-        row-gap:8px;
-      }
-      /* Both routes keep the filters and tab panels as siblings, including while loading. */
-      ${filters}:not([data-hhr-worklist-filterbar])[data-hhr-worklist-search-state~="has-panel"], ${filters} ~ [role="tabpanel"] {
-        box-sizing:border-box; inline-size:100%; max-inline-size:clamp(86%, calc(60% + 512px), 100%); margin-inline:auto;
-      }
-      [data-hhr-worklist-layout] {
-        --hhr-worklist-control-height:var(--hhr-ficha-control); display:flex !important; flex-flow:row wrap !important;
-        align-items:center; gap:7px 8px !important; padding-block-start:6px;
-      }
-      [data-hhr-worklist-layout] > * { flex:0 0 100%; min-width:0; }
-      [data-hhr-worklist-layout] > [role="tabpanel"] { order:1; }
-      [data-hhr-worklist-layout] > #hhr-clinical-operations-bar {
-        position:relative; inset:auto; flex:0 0 auto; margin-inline-start:auto;
-        z-index:calc(var(--hhr-layer-sticky, 3) + 1);
-      }
-      [data-hhr-worklist-layout] > [data-hhr-worklist-rail] { flex:0 1 auto; max-width:100%; margin-inline-start:clamp(0px,calc(20% - 256px),7%); }
-      [data-hhr-worklist-layout] > [data-hhr-worklist-filterbar] {
-        flex:0 1 278px; width:auto !important; height:auto !important;
-        min-height:var(--hhr-worklist-control-height); padding:0 !important; gap:5px !important; box-sizing:border-box;
-        display:flex; align-items:center; background:transparent; box-shadow:none;
-        max-inline-size:278px; margin-inline-start:auto; margin-inline-end:clamp(0px,calc(20% - 256px),7%);
-      }
-      [data-hhr-worklist-filterbar] .MuiInputBase-root legend { display:none !important; }
-    }
-    .hhr-care-source[hidden] { display:none !important; }
-    .hhr-worklist-handoff { text-align:center; }
-    .hhr-worklist-handoff button {
-      display:inline-grid; place-items:center; vertical-align:middle;
-      width:30px; height:var(--hhr-ficha-control, 28px); border:1px solid transparent; border-radius:var(--hhr-ficha-button-radius, 6px);
-      background:transparent; color:var(--hhr-ficha-action, #285f59); font-size:1.08rem; cursor:pointer;
-    }
-    .hhr-worklist-handoff button:is(:hover,:focus-visible) { background:var(--hhr-ficha-action-hover, #e8f2ef); }
-    .hhr-worklist-handoff button:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:1px; }
-    .hhr-worklist-handoff button[data-hhr-handoff-confirmed] {
-      background:var(--hhr-ficha-complete-band, #e8f3ee); border-color:var(--hhr-ficha-button-line, #c4d8d1); font-size:0; }
-    .hhr-worklist-handoff button[data-hhr-handoff-confirmed]::after { content:''; inline-size:var(--hhr-ficha-icon, 16px);
-      block-size:var(--hhr-ficha-icon, 16px); background:currentColor; mask:var(--hhr-icon-check) center / contain no-repeat; }
-    @media (forced-colors:active) { .hhr-worklist-handoff button[data-hhr-handoff-confirmed]::after { forced-color-adjust:none; background:ButtonText; } }
-    .hhr-hospitalized-panel .hhr-worklist-activity {
-      font-size:var(--hhr-ficha-text-tag, .6875rem); color:var(--hhr-ficha-ink-soft, #4a4a4a); white-space:nowrap; font-variant-numeric:tabular-nums;
-    }
-    .MuiTableContainer-root[data-hhr-worklist-container] { max-height:none !important; }
-    @media screen {
-      table[${marked}] > thead > tr > th {
-        position:sticky; inset-block-start:var(--hhr-worklist-sticky-top, 0px);
-        z-index:var(--hhr-layer-sticky, 3); background:var(--hhr-ficha-table-band, #edf3f0);
-      }
-      @media (min-width: 900px) { .MuiTableContainer-root[data-hhr-worklist-container] { overflow:visible; } }
-      @media (max-width: 899px) {
-        .MuiTableContainer-root[data-hhr-worklist-container] { max-height:72dvh !important; }
-        table[${marked}] > thead > tr > th { inset-block-start:0; }
-      }
-      @media (hover:hover) and (pointer:fine) {
-        /* Quiet but legible while the row is not pointed at (owner: they barely showed at 22 % opacity): a grey
-           at 3.7:1 on white, the green of the action under the pointer. */
-        table[${marked}] tr:not(:hover,:focus-within) .hhr-worklist-documents button:not(:disabled) { color:var(--hhr-ficha-muted, #666); }
-      }
-    }
-    table[${complete}] > tfoot[data-hhr-worklist-paginated] { display:none !important; }
-    td.hhr-worklist-documents { white-space:nowrap; text-align:center; vertical-align:middle; border-bottom:1px solid var(--hhr-ficha-line-soft, #e1e9e6); }
-    .hhr-worklist-documents button { display:inline-grid; place-items:center; width:var(--hhr-ficha-control, 28px); height:var(--hhr-ficha-control, 28px);
-      background:transparent; border:0; border-radius:var(--hhr-ficha-button-radius, 6px); color:var(--hhr-ficha-action, #285f59);
-      cursor:pointer; vertical-align:middle; }
-    .hhr-worklist-documents button:hover, .hhr-worklist-documents button:focus-visible { background:var(--hhr-ficha-action-hover, #e8f2ef); }
-    .hhr-worklist-documents button:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:1px; }
-    .hhr-worklist-documents button:disabled { opacity:.45; cursor:default; }
-    .hhr-worklist-documents svg { width:16px; height:16px; }
-    .hhr-worklist-documents [data-hhr-print-options] {
-      position:fixed; inset:auto; margin:0; padding:4px; border:1px solid var(--hhr-ficha-line, #dce5e2);
-      background:var(--hhr-ficha-surface, #fff); border-radius:var(--hhr-ficha-radius, 8px);
-      box-shadow:var(--hhr-ficha-floating-shadow, 0 12px 36px rgb(17 38 34 / 18%));
-    }
-    .hhr-worklist-documents [data-hhr-print-options] button {
-      display:block; text-align:start; width:100%; height:auto; padding:8px 12px;
-      font:var(--hhr-ficha-font-action, 600 12px/1.35 system-ui); color:var(--hhr-ficha-action, #285f59);
-    }
-    .hhr-worklist-documents button[aria-expanded="true"] { background:var(--hhr-ficha-action-hover, #e8f2ef); }
-    .hhr-novelty-preview {
-      position:fixed; inset:auto; margin:0; box-sizing:border-box; width:min(330px, calc(100vw - 16px));
-      max-height:50dvh; overflow:auto; padding:12px; border:1px solid var(--hhr-ficha-line, #dce5e2); border-radius:var(--hhr-ficha-radius, 8px);
-      background:var(--hhr-ficha-surface, #fff); color:var(--hhr-ficha-ink, #212121);
-      box-shadow:var(--hhr-ficha-floating-shadow, 0 12px 36px rgb(17 38 34 / 18%));
-      font:400 var(--hhr-ficha-text-body, .8125rem)/1.42 var(--hhr-ficha-sans, Inter, "Inter Fallback", system-ui, sans-serif);
-    }
-    .hhr-novelty-preview:popover-open { display:grid; gap:5px; overscroll-behavior:contain; overflow-wrap:anywhere; }
-    .hhr-novelty-meta { color:var(--hhr-ficha-muted, #666); font-size:var(--hhr-ficha-text-meta, .75rem); }
-    .hhr-novelty-preview p { margin:2px 0; overflow-wrap:anywhere; }
-    .hhr-novelty-preview a { color:var(--hhr-ficha-action, #285f59); font-weight:var(--hhr-ficha-weight-strong, 600); width:fit-content; }
-    .hhr-novelty-preview a:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:2px; border-radius:2px; }
-    /* A tab that was open during an extension update can retain the old injected button. */
-    [data-hhr-patient-code-action="1"] { display:none !important; }
-    table[${marked}] > :is(thead,tbody) > tr > th,
-    table[${marked}] > :is(thead,tbody) > tr > td { padding-inline:clamp(7px, .68vw, 11px) !important; }
-    @media screen {
-      table[${marked}] > tbody > tr > td.hhr-worklist-documents,
-      table[${marked}] > tbody > tr > td[data-hhr-worklist-chart-cell] {
-        width:1%; padding-inline:4px !important; white-space:nowrap; }
-    }
-    table[${marked}] > tbody > tr > th,
-    table[${marked}] > tbody > tr > td { line-height:1.15 !important; padding-block:2px !important; }
-    table[${marked}] > tbody > tr > :is(th,td) .MuiTypography-root { line-height:1.15 !important; }
-    table[${marked}] > tbody > tr > :is(th,td) .MuiStack-root { row-gap:0 !important; }
-    table[${marked}] > tbody > tr > :is(th,td) .MuiStack-root > :not(style) ~ :not(style) {
-      margin-block-start:0 !important;
-    }
-    @media screen {
-      :root {
-        table[${marked}] > tbody > tr > td:not([data-hhr-doctor-unassigned], .hhr-worklist-activity),
-        table[${marked}] > tbody > tr > td:not(.hhr-worklist-activity) p:not([data-hhr-doctor-name],[data-hhr-doctor-unassigned]),
-        table[${marked}] > tbody > tr > td:not(.hhr-worklist-activity) .MuiTypography-root:not([data-hhr-doctor-name],[data-hhr-doctor-unassigned]),
-        table[${marked}] > tbody > tr > td:not(.hhr-worklist-activity) .MuiSelect-select:not([data-hhr-doctor-name],[data-hhr-doctor-unassigned]) {
-          color:var(--hhr-ficha-ink); font-size:var(--hhr-worklist-cell-size,var(--hhr-ficha-text-body)) !important;
-        }
-        table[${marked}] > tbody > tr > td.hhr-worklist-activity,
-        table[${marked}] > tbody > tr > td.hhr-worklist-activity p,
-        table[${marked}] > tbody > tr > td.hhr-worklist-activity span,
-        table[${marked}] > tbody > tr > td.hhr-worklist-activity .MuiTypography-root {
-          color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-tag); font-variant-numeric:tabular-nums; white-space:nowrap;
-        }
-        table[${marked}] > tbody > tr > td.hhr-worklist-activity { width:1%; }
-        .hhr-location-service { font-weight:400; color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta) !important; }
-        .hhr-location-bed { color:var(--hhr-ficha-ink); font-weight:var(--hhr-ficha-weight-strong); }
-        [data-hhr-patient-name-row] > :nth-child(2) { color:var(--hhr-ficha-ink) !important; font-weight:var(--hhr-ficha-weight-strong) !important; }
-        button[data-hhr-copy-run], [data-hhr-patient-identifier] {
-          color:var(--hhr-ficha-ink-soft) !important; font-size:var(--hhr-ficha-text-meta) !important;
-        }
-        button[data-hhr-copy-run]:is(:hover,:focus-visible) { color:var(--hhr-ficha-action) !important; }
-      }
-    }
-  `;
   const createNoveltyTooltip = () => {
     const selector = '[data-hhr-novelty-help]';
     const tooltip = document.createElement('div');
@@ -513,11 +253,6 @@
       labels.end();
     };
     const noveltyTooltip = createNoveltyTooltip();
-    const style = document.createElement('style');
-    style.id = styleId;
-    style.textContent = css;
-    document.getElementById(styleId)?.remove();
-    document.head.append(style);
 
     const markPage = (hasMarkedTable = null) => {
       const root = document.documentElement;
@@ -666,7 +401,6 @@
         return;
       }
       onWorklist = true;
-      if (!style.isConnected) document.head?.append(style);
       // Phase 1 (reads): classify candidate tables and read banner/scrollport geometry before any DOM writes.
       const entries = Array.from(document.querySelectorAll(`${tableSelector},${markedSelector}`), table => {
         const container = table.parentElement;
@@ -768,7 +502,6 @@
           node.removeAttribute('data-hhr-menu-icon');
           node.removeAttribute('data-hhr-menu-active');
         });
-        style.remove();
       },
     });
   };

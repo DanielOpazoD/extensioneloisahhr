@@ -30,10 +30,17 @@
           (!el.matches(textTags) || el.matches(controls) || el.closest(unavailable)))) return;
       const walker = document.createTreeWalker(group, NodeFilter.SHOW_TEXT);
       const parts = [];
+      const seenVis = new Map();
       while (walker.nextNode()) {
         const node = walker.currentNode;
         if (!button.contains(node) && node.textContent.trim()) {
-          if (node.parentElement.checkVisibility?.({visibilityProperty:true, opacityProperty:true}) === false) return;
+          const parent = node.parentElement;
+          let vis = seenVis.get(parent);
+          if (vis === undefined) {
+            vis = parent.checkVisibility?.({visibilityProperty:true, opacityProperty:true}) !== false;
+            seenVis.set(parent, vis);
+          }
+          if (!vis) return;
           parts.push(node.textContent);
         }
       }
@@ -131,7 +138,9 @@
             continue;
           }
           if (!current.expanded && prefix && (!attempt || attempt.prefix !== prefix || attempt.suppressed)) {
-            attempt = {prefix, wasClipped:clipped(current.group, cell)};
+            // Text ending with ellipsis expands by length; only CSS-only clipping needs pre-click layout read.
+            const wasClipped = prefix === current.text ? clipped(current.group, cell) : false;
+            attempt = {prefix, wasClipped};
             // Subsequent native clicks belong to the user, including while React's commit is pending.
             attempt.onClick = event => {
               const target = event.target.closest?.('button');

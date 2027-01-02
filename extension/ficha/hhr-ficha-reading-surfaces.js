@@ -154,13 +154,20 @@
     }
   };
   const GRID_ITEM = '.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)';
-  function markStatus(title, name, next, requests, meta, statusEligible) {
+  function markStatus(title, name, next, requests, meta, statusEligible, cardDenied) {
     if (!name || name.length > 90) return;
     const expected = optionalStates.get(name) || retainedStates.get(name);
     if (title.closest('dialog,[role=dialog],[role=alert],[aria-busy=true],nav')) return;
     const card = title.closest('section,.MuiPaper-root,.MuiCard-root') || title.closest(GRID_ITEM);
     if (!card) return;
-    if (!expected && !card.textContent.toLowerCase().includes('no tiene permiso')) return;
+    if (!expected) {
+      let hasDenied = cardDenied?.get(card);
+      if (hasDenied === undefined) {
+        hasDenied = card.textContent.toLowerCase().includes('no tiene permiso');
+        cardDenied?.set(card, hasDenied);
+      }
+      if (!hasDenied) return;
+    }
     let filter = statusEligible?.get(card);
     if (filter === undefined) {
       const labels = card.querySelectorAll('label');
@@ -360,7 +367,7 @@
       let grids = 0;
       const next = new Map(), cards = new Map(), elapsed = new Map(), meta = new Map();
       const older = new Set(), sources = new Map(), requests = new Map(), labelsToShorten = new Map(), flagged = new Set();
-      const orderCells = new Map(), shared = new Map(), actions = new Set(), nursingExams = new Set(), statusEligible = new Map();
+      const orderCells = new Map(), shared = new Map(), actions = new Set(), nursingExams = new Set(), statusEligible = new Map(), cardDenied = new Map();
       if (main) {
         for (const [id,kind] of Object.entries(anchors)) {
           const el = document.getElementById(id);
@@ -370,7 +377,7 @@
           const name = label(title);
           if (!name || (title.tagName === 'P' && name.length > 90)) continue;
           if (title.closest('dialog,[role=dialog],table,nav,[role=menu],[role=tablist],main [hidden],main [inert],main [aria-hidden=true]')) continue;
-          if (compact) markStatus(title,name,next,requests,meta,statusEligible);
+          if (compact) markStatus(title,name,next,requests,meta,statusEligible,cardDenied);
           const kind = compact && name === 'órdenes de atención' ? 'care-orders'
             : compact && isPhysicalExamHeading(name) ? 'physical-exam'
             : names.get(name);

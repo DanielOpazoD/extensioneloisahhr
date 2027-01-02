@@ -186,7 +186,7 @@
     const before = normalize(stored[beforeKey]);
     return save(before === 'off' ? 'compact' : before);
   }
-  globalThis.HhrFichaThemes = Object.freeze({ choices: () => [...choices], observe, save, setOriginal, cached: readCachedTheme });
+  globalThis.HhrFichaThemes = Object.freeze({ choices: () => [...choices], observe, save, setOriginal, cached: readCachedTheme, clearActiveMarks });
 
   if (policyApi) {
     globalThis.__hhrFichaPolicyDispose?.();

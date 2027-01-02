@@ -65,8 +65,6 @@
     let worklistPresentation = createWorklistPresentation();
     let fichaView = null;
 
-    const BUTTON_ID = 'hhr-prescription-print-button';
-    const INDICATIONS_BUTTON_ID = 'hhr-indications-print-button';
     const MODAL_ID = 'hhr-prescription-print-modal';
     const NOTICE_HOST_ID = 'hhr-clinical-page-notices';
     const normalizedText = sharedUtils.plain;
@@ -464,8 +462,6 @@
       } else {
         ensureOperationsBar(encId);
       }
-      document.getElementById(BUTTON_ID)?.remove();
-      document.getElementById(INDICATIONS_BUTTON_ID)?.remove();
       document.documentElement.setAttribute('data-hhr-prescription-print-state', encId ? 'ready' : 'operations-ready');
     };
 
@@ -517,11 +513,11 @@
       const sameRoute = presentedRoute === window.location.href;
       const onWorklist = globalThis.HhrEloisaMap.isWorklist(pathname);
       const onPlan = sameRoute && !onWorklist && Boolean(document.querySelector('[data-hhr-plan="card"]'));
-      const ignorePortal = sameRoute && !onWorklist && !onPlan;
+      const ignorePortal = sameRoute && !onWorklist;
       const relevant = records.filter(record =>
         !isNoiseRecord(record) &&
         !(sameRoute && uiLifecycle.isLayerUpdate(record)) &&
-        !(ignorePortal && uiLifecycle.isNativePortalInternal?.(record))
+        !(ignorePortal && uiLifecycle.isNativePortalInternal?.(record, { onPlan }))
       );
       if (!relevant.length) return;
       globalThis.HhrFichaLoadingStage?.live?.onMutations(relevant);
@@ -646,11 +642,6 @@
       window.addEventListener('message', onWarmupSignal, { signal: modeSignal });
     };
     syncWatchMode(fichaTheme === 'off');
-    const ROOT_OFF_ATTRS = [
-      'data-hhr-ficha-theme', 'data-hhr-handoff-enabled', 'data-hhr-plan-hours', 'data-hhr-text-comfortable',
-      'data-hhr-dashboard-view', 'data-hhr-worklist-page', 'data-hhr-care-owns-view',
-      'data-hhr-ficha-loading', 'data-hhr-ficha-settling', 'data-hhr-ficha-revealing', 'data-hhr-ficha-switching',
-    ];
     const teardownCenterForOff = () => {
       cancelPendingOpen?.();
       const modal = document.getElementById(MODAL_ID);
@@ -666,7 +657,7 @@
       fichaTheme = theme;
       globalThis.HhrFichaLoadingStage?.live?.syncDashboard?.(theme);
       if (theme === 'off') {
-        for (const attr of ROOT_OFF_ATTRS) document.documentElement.removeAttribute(attr);
+        globalThis.HhrFichaThemes.clearActiveMarks?.(document.documentElement);
         teardownCenterForOff();
         worklistPresentation?.dispose(); worklistPresentation = null;
         fichaView?.patientSwitcher?.clear?.();
@@ -737,7 +728,7 @@
         () => operationsBarRuntime.dispose({ keepMarks: superseded }),
         () => modal?.__hhrDocumentPreview?.dispose(), () => modal?.__hhrPanel?.dispose(),
         () => superseded ? uiLifecycle.removeOwnBars(OPERATIONS_BAR_ID)
-          : [BUTTON_ID, INDICATIONS_BUTTON_ID, OPERATIONS_BAR_ID, MODAL_ID, NOTICE_HOST_ID]
+          : [OPERATIONS_BAR_ID, MODAL_ID, NOTICE_HOST_ID]
             .forEach(id => document.getElementById(id)?.remove()),
       ]);
       return true;

@@ -319,9 +319,7 @@
             careAuditStatus.textContent = response?.error || 'No se pudo generar la estadística de cuidados.';
             return;
           }
-          const raw = atob(response.base64);
-          const bytes = new Uint8Array(raw.length);
-          for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+          const bytes = globalThis.HhrSharedUtils.base64ToBytes(response.base64);
           const blob = new Blob([bytes], {
             type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           });

@@ -405,9 +405,10 @@
   }
 
   function previewPdf(list, identity, row, base64, current) {
-    const binary = atob(base64);
-    if (!binary.slice(0, 1024).includes('%PDF-')) throw new Error('PDF inválido');
-    const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+    const bytes = globalThis.HhrSharedUtils.base64ToBytes(base64);
+    let prefix = '';
+    for (let i = 0, end = Math.min(bytes.length, 1024); i < end; i += 1) prefix += String.fromCharCode(bytes[i]);
+    if (!prefix.includes('%PDF-')) throw new Error('PDF inválido');
     const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
     const viewer = el('dialog', '', 'hhr-labs-dialog hhr-labs-pdf');
     const kind = row.radiology ? 'radiología' : 'laboratorio';

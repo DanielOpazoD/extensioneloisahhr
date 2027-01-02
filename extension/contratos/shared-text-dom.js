@@ -221,6 +221,27 @@
     document.body.append(frame);
   });
 
+  /** Decode standard base64 string into bytes (native Uint8Array.fromBase64 fast path). */
+  const base64ToBytes = base64 => {
+    const clean = String(base64 || '');
+    if (typeof Uint8Array.fromBase64 === 'function') return Uint8Array.fromBase64(clean);
+    const binary = atob(clean);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  };
+
+  /** Encode Uint8Array / ArrayBuffer into standard base64 string (native toBase64 fast path). */
+  const bytesToBase64 = input => {
+    const bytes = input instanceof Uint8Array ? input : new Uint8Array(input || 0);
+    if (typeof bytes.toBase64 === 'function') return bytes.toBase64();
+    let binary = '';
+    for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(offset, offset + 0x8000));
+    }
+    return btoa(binary);
+  };
+
   root.HhrSharedUtils = Object.freeze({
     sendPrint, openDocument, printHtml,
     stripAccents,
@@ -228,6 +249,8 @@
     plain,
     foldLower,
     alnumUpper,
+    base64ToBytes,
+    bytesToBase64,
     el,
     copyText,
     materialIconKind,

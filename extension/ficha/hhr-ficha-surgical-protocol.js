@@ -29,12 +29,9 @@
     return isCurrent ? `${m[1]}-${m[2]}` : `${m[1]}-${m[2]}-${m[3].slice(2)}`;
   };
 
-  const base64ToPdfBlob = base64 => {
-    const binary = atob(base64);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-    return new Blob([bytes], { type: 'application/pdf' });
-  };
+  const base64ToPdfBlob = base64 => new Blob([
+    globalThis.HhrSharedUtils?.base64ToBytes?.(base64) || Uint8Array.from(atob(base64), c => c.charCodeAt(0)),
+  ], { type: 'application/pdf' });
 
   const copyToClipboard = async text => {
     if (typeof globalThis.HhrSharedUtils?.copyText === 'function') {

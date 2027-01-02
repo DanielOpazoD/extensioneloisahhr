@@ -17,7 +17,7 @@
 
   // A PDF-only study may contain scanned pages. Never present a partial extraction as the full report.
   async function readPdf(base64, valid) {
-    const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+    const bytes = globalThis.HhrSharedUtils.base64ToBytes(base64);
     globalThis.pdfjsWorker = await import(chrome.runtime.getURL('vendor/pdf.worker.min.mjs'));
     const lib = await import(chrome.runtime.getURL('vendor/pdf.min.mjs'));
     const job = lib.getDocument({ data:bytes, isEvalSupported:false, stopAtErrors:true });

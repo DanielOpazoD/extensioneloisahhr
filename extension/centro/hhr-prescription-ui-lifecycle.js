@@ -46,18 +46,31 @@
     const NATIVE_PORTALS = '.MuiModal-root,.MuiPopover-root,.MuiPopper-root,.MuiMenu-root,.MuiTooltip-popper';
     // Native MUI popups/dialogs are handled by HhrFichaDialogs and care-plan; their internal typing,
     // ripples and Autocomplete option updates must not trigger full-<main> re-presentation (DEC-221).
-    const isNativePortalInternal = record => {
+    const isNativePortalInternal = (record, { onPlan = false } = {}) => {
       const node = record.target;
       if (node.isConnected === false) return true;
       const element = node.nodeType === 1 ? node : node.parentElement;
       if (!element || element === root.document.body || element === root.document.documentElement) return false;
       const portal = element.closest(NATIVE_PORTALS);
       if (!portal || portal.closest('main')) return false;
-      if (record.type === 'childList' && portal.matches('.MuiDialog-root,.MuiModal-root')) {
-        const paper = element.closest('.MuiDialog-paper') || portal.querySelector('.MuiDialog-paper');
-        if (paper && !paper.hasAttribute('data-hhr-note-dialog')) {
-          const title = paper.querySelector('.MuiDialogTitle-root, h2')?.textContent?.trim() || '';
-          if (/^(?:evoluci[oó]n|valoraci[oó]n)$/i.test(title) && paper.querySelector('textarea')) return false;
+      if (record.type === 'childList') {
+        if (onPlan) {
+          const paper = element.closest('.MuiDialog-paper,.MuiPopover-paper,.MuiMenu-paper') ||
+            portal.querySelector('.MuiDialog-paper,.MuiPopover-paper,.MuiMenu-paper');
+          if (!paper || (!paper.hasAttribute('data-hhr-plan-dialog') && !paper.hasAttribute('data-hhr-plan-confirm') &&
+              !paper.hasAttribute('data-hhr-plan-menu'))) return false;
+          for (const added of record.addedNodes) {
+            if (added.nodeType === 1 && (added.matches?.('[role="menu"],[role="listbox"],.MuiDialog-paper,.MuiPopover-paper,.MuiMenu-paper') ||
+                added.querySelector?.('[role="menu"],[role="listbox"]'))) return false;
+          }
+          return true;
+        }
+        if (portal.matches('.MuiDialog-root,.MuiModal-root')) {
+          const paper = element.closest('.MuiDialog-paper') || portal.querySelector('.MuiDialog-paper');
+          if (paper && !paper.hasAttribute('data-hhr-note-dialog')) {
+            const title = paper.querySelector('.MuiDialogTitle-root, h2')?.textContent?.trim() || '';
+            if (/^(?:evoluci[oó]n|valoraci[oó]n)$/i.test(title) && paper.querySelector('textarea')) return false;
+          }
         }
       }
       return true;
@@ -108,7 +121,6 @@
     };
     const removeOrphans = () => {
       root.document.querySelectorAll([
-        '#hhr-prescription-print-button', '#hhr-indications-print-button',
         '#hhr-clinical-operations-bar', '#hhr-clinical-page-notices', '#hhr-history-date-navigation',
       ].join(',')).forEach(control => control.remove());
       root.__hhrPrescriptionPrintInjected = false;

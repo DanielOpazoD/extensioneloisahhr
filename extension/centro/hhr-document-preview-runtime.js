@@ -7,14 +7,7 @@
     globalThis.pdfjsWorker = await import(chrome.runtime.getURL('vendor/pdf.worker.min.mjs'));
     return import(chrome.runtime.getURL('vendor/pdf.min.mjs'));
   })().catch(error => { library = null; throw error; }));
-  const decodeBase64 = base64 => {
-    const clean = String(base64 || '');
-    if (typeof Uint8Array.fromBase64 === 'function') return Uint8Array.fromBase64(clean);
-    const binary = atob(clean);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-    return bytes;
-  };
+  const decodeBase64 = base64 => globalThis.HhrSharedUtils.base64ToBytes(base64);
   const printHtml = html => globalThis.HhrSharedUtils.printHtml(html);
   const renderFormats = ({ host, name, checkedFormat = globalThis.HhrCenterPreferences?.get().printFormat || 'standard' }) => {
     const formatTitle = document.createElement('div');

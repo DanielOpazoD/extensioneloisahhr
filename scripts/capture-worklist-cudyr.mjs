@@ -70,8 +70,10 @@ export async function captureCudyr(browser, source, directory, current) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.setContent(fixture);
-  for (const file of ['ficha/hhr-ficha-tokens.css','ficha/hhr-ficha-chrome.css','listas/hhr-nursing-worklist.css',...(current?['listas/hhr-worklist-cudyr.css']:[])]) {
-    await page.addStyleTag({content:await source(file)});
+  for (const file of ['ficha/hhr-ficha-tokens.css','ficha/hhr-ficha-chrome.css','listas/hhr-nursing-worklist.css',
+      ...(current?['listas/hhr-worklist-presentation.css','listas/hhr-worklist-cudyr.css']:[])]) {
+    const content = await source(file).catch(() => '');
+    if (content) await page.addStyleTag({content});
   }
   for (const file of ['contratos/eloisa-map.js','ficha/hhr-ficha-marks.js',...(current?['listas/hhr-worklist-cudyr.js']:[]),
     'listas/hhr-native-worklist-presentation.js']) await page.addScriptTag({content:await source(file)});

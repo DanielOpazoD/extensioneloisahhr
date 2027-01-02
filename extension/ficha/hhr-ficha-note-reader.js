@@ -24,12 +24,13 @@
       if (doReset) resetScroll = false;
       const rect = source.getBoundingClientRect?.();
       if (rect) observedSize = sizeKey(rect.width, rect.height);
+      const needsReset = doReset && source.scrollTop !== 0;
       const scrollable = Boolean(source.clientHeight && source.scrollHeight > source.clientHeight + 1);
-      return { doReset, scrollable };
+      return { needsReset, scrollable };
     }
     function applyScroll(plan) {
       if (!plan || !source) return;
-      if (plan.doReset) source.scrollTop = 0;
+      if (plan.needsReset) source.scrollTop = 0;
       if (!plan.scrollable) { clearScroll(); return; }
       source.toggleAttribute('data-hhr-note-scroll', true);
       source.parentElement?.toggleAttribute('data-hhr-note-scrollable', true);
