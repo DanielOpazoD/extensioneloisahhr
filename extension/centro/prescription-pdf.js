@@ -370,13 +370,18 @@
     }
   };
 
-  var generateProfessionalPrescriptionPdf = function (data, JsPdfOverride) {
-    var JsPDF = JsPdfOverride || (root.jspdf && root.jspdf.jsPDF);
-    if (!JsPDF) throw new Error('jsPDF no está disponible.');
+  var generateProfessionalPrescriptionPdf = async function (data, PdfLibOrCtor) {
     var medications = Array.isArray(data && data.medications) ? data.medications : [];
+    var docOpts = { orientation: 'portrait', unit: 'pt', format: 'letter', compress: true };
+    var doc;
+    if (typeof PdfLibOrCtor === 'function') {
+      doc = new PdfLibOrCtor(docOpts);
+    } else {
+      var createDoc = root.HhrPdfPrint && root.HhrPdfPrint.createDocument;
+      if (typeof createDoc !== 'function') throw new Error('pdf-lib no está disponible.');
+      doc = await createDoc(docOpts, PdfLibOrCtor);
+    }
     if (medications.length === 0) throw new Error('No hay fármacos para este profesional.');
-
-    var doc = new JsPDF({ orientation: 'portrait', unit: 'pt', format: 'letter', compress: true });
     var layout = createPrescriptionLayout(data, medications, doc);
     drawPrescriptionPatientHeader(layout, false);
     drawPrescriptionTableHeader(layout);
@@ -401,7 +406,7 @@
 
     drawPrescriptionSignature(layout);
     drawPrescriptionFooters(layout);
-    return doc.output('arraybuffer');
+    return typeof doc.saveArrayBuffer === 'function' ? doc.saveArrayBuffer() : doc.output('arraybuffer');
   };
 
   var api = {

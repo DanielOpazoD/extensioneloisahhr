@@ -121,12 +121,12 @@
 
   const create = dependencies => {
     const {
-      fetchOfficialPdf, fetchWithTimeout, pdfLib, getJsPDF, dayAnnex, historySegments,
+      fetchOfficialPdf, fetchWithTimeout, pdfLib, dayAnnex, historySegments,
       mergePdfs: injectedMergePdfs, renderAnnex: injectedRenderAnnex,
     } = dependencies || {};
     const hasMerger = typeof injectedMergePdfs === 'function' || Boolean(pdfLib && pdfLib.PDFDocument);
     const hasRenderer = typeof injectedRenderAnnex === 'function' ||
-      (typeof getJsPDF === 'function' && Boolean(dayAnnex && typeof dayAnnex.render === 'function'));
+      (Boolean(pdfLib && pdfLib.PDFDocument) && Boolean(dayAnnex && typeof dayAnnex.render === 'function'));
     if (
       typeof fetchOfficialPdf !== 'function' || typeof fetchWithTimeout !== 'function' ||
       !hasMerger || !hasRenderer ||
@@ -184,9 +184,8 @@
         if (typeof injectedRenderAnnex === 'function') {
           return { buffer: await injectedRenderAnnex({ model, patient, generatedAt: nowMs }), records };
         }
-        const JsPDF = getJsPDF();
-        if (typeof JsPDF !== 'function') return { error: 'No se pudo cargar el generador de PDF.' };
-        return { buffer: await dayAnnex.render({ JsPDF, model, patient, generatedAt: nowMs }), records };
+        if (!pdfLib || !pdfLib.PDFDocument) return { error: 'No se pudo cargar el generador de PDF.' };
+        return { buffer: await dayAnnex.render({ pdfLib, model, patient, generatedAt: nowMs }), records };
       } catch (error) {
         return { error: 'No se pudo armar el anexo: ' + String((error && error.message) || error) };
       }

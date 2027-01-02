@@ -32,7 +32,6 @@
     const xlsx = deps.XLSX || root.XLSX;
     const reportParser = deps.RayenReportParser || root.RayenReportParser;
     const pdfLib = deps.PDFLib || root.PDFLib;
-    const getJsPDF = () => deps.JsPDF || (root.jspdf && root.jspdf.jsPDF);
     const pdfPrint = deps.pdfPrint || root.HhrPdfPrint;
     const epicrisisPdf = deps.epicrisisPdf || root.HhrEpicrisisPdf;
     const prescriptionPdf = deps.prescriptionPdf || root.HhrPrescriptionPdf;
@@ -130,18 +129,20 @@
           return { base64: bytesToBase64(out) };
         }
         if (op === 'prescription-professional') {
-          const out = prescriptionPdf.generateProfessionalPrescriptionPdf(payload.options, getJsPDF());
+          const out = await prescriptionPdf.generateProfessionalPrescriptionPdf(payload.options, pdfLib);
           return { base64: bytesToBase64(out) };
         }
         if (op === 'exam-request-integrated') {
-          const out = examRequestPdf.generateIntegratedExamRequestPdf(payload.options, getJsPDF());
+          const out = await examRequestPdf.generateIntegratedExamRequestPdf(payload.options, pdfLib);
           return { base64: bytesToBase64(out) };
         }
         if (op === 'audit-day-annex') {
-          const JsPDF = getJsPDF();
-          if (typeof JsPDF !== 'function') return { error: 'No se pudo cargar el generador de PDF.' };
-          const out = dayAnnex.render({
-            JsPDF,
+          if (!pdfLib || !pdfLib.PDFDocument || !pdfPrint || typeof pdfPrint.createDocument !== 'function') {
+            return { error: 'No se pudo cargar el generador de PDF.' };
+          }
+          const out = await dayAnnex.render({
+            createDocument: pdfPrint.createDocument,
+            pdfLib,
             model: payload.model,
             patient: payload.patient,
             generatedAt: payload.generatedAt,

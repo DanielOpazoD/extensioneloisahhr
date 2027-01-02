@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.989
+
+- **Ola 4 de dieta máxima segura de tamaño y parseo (`DEC-222`; 0 permisos nuevos, 0-PHI, código fuente en `extension/` intacto y 100 % legible; total descomprimido `9.094,8 → 6.492,7 KiB` [`-28,6 %`], JS propio parseado por V8 `4.054,2 → 2.257,6 KiB` [`-44,3 %`], CSS propio `760,7 → 601,2 KiB` [`-21,0 %`], ZIP `3.227,3 → 2.510,0 KiB` [`-22,2 %`]):**
+  - **Retiro de `vendor/jspdf.umd.min.js` (`-410,4 KiB` descomprimidos; `documentos/pdf-print.js`, `centro/prescription-pdf.js`, `centro/exam-request-pdf.js`, `documentos/audit-day-annex.js`, `documentos/offscreen-document-worker.js`, `syslab-offscreen.html`, `vendor-lock.json`):** migra los únicos 3 generadores PDF de la extensión (recetas por profesional, solicitudes integradas de laboratorio y anexo diario de auditoría) a un lienzo liviano `HhrPdfPrint.createDocument()` sobre el `vendor/pdf-lib.min.js` ya cargado en offscreen, con normalización WinAnsi segura y paridad textual verificada con `pdfjs-dist`.
+  - **Dieta de assets clínicos e íconos (`forms/*`, `installation/*`, `icons/*`, `listas/hhr-nursing-worklist.css`):** re-codifica el banner crudo `14 0 obj` de `forms/encuesta-contraste.pdf` a JPEG q90 (`224 → 80 KiB`) y limpia metadatos/árboles XML sin pérdida en los 3 PDFs de formularios (`-193,9 KiB` con dimensiones y texto 100 % idénticos); redimensiona `forms/consentimiento.png` a `794×1123` (escala exacta `1:2`) y optimiza PNGs de `forms/`, `installation/`, `icons/` y el sprite base64 Moa (`-51,4 KiB` adicionales).
+  - **Minificación segura al empaquetar (`scripts/package-extension.mjs`, `package.json`):** agrega `esbuild 0.25.12` al empaquetador (con `keepNames: false` para no inyectar helpers globales entre scripts clásicos MV3, `supported: { nesting: true }` para CSS nativo y plantillas CSS de `*-styles.js`, compresión ZIP `level: 9`, huella SHA-256 sobre los bytes finales y modo `{ minify: false }` para auditoría), reduciendo el volumen parseado por Chrome sin alterar ningún archivo fuente del repositorio.
+
 ## 0.48.988
 
 - **Registros de balance hídrico para HHR, solo cuando se piden (solo lectura, 0 permisos nuevos):**
