@@ -141,7 +141,7 @@ function transformPackageAsset(name, rawBytes, { minify = true } = {}) {
   if (!minify || name.startsWith("vendor/")) return rawBytes;
   if (name.endsWith(".js") || name.endsWith(".mjs")) {
     const source = rawBytes.toString("utf8");
-    const prepared = name.endsWith("-styles.js") ? minifyCssTemplateLiterals(source) : source;
+    const prepared = minifyCssTemplateLiterals(source);
     const result = esbuild.transformSync(prepared, { ...ESBUILD_JS_OPTIONS, sourcefile: name });
     const out = Buffer.from(result.code, "utf8");
     return out.length < rawBytes.length ? out : rawBytes;
@@ -203,8 +203,8 @@ export function packageRayenExtension(root, options = {}) {
     ...(manifest.declarative_net_request?.rule_resources || []).map((ruleset) => ruleset.path),
   ]);
   if (files.has("installation.html")) {
-    files.add("installation/carpeta-extraida.png");
-    files.add("installation/chrome-extensions.png");
+    files.add("installation/carpeta-extraida.webp");
+    files.add("installation/chrome-extensions.webp");
   }
   const entries = {};
   for (const name of [...files].sort()) {

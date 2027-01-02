@@ -19,7 +19,7 @@ export function loadOffscreenDocumentStack() {
   context.window = context;
 
   for (const file of [
-    'vendor/xlsx.full.min.js',
+    'vendor/xlsx.core.min.js',
     'documentos/report-parser.js',
     'vendor/pdf-lib.min.js',
     'documentos/pdf-print.js',

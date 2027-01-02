@@ -25,7 +25,7 @@ const stays = name => /^(manifest\.json|background\.js|vendor-lock\.json|README\
 // First rule that matches wins. Exact names go before the prefixes that would also catch them.
 const RULES = [
   ['icons', /^hhr-logo\.svg$/],
-  ['vendor', /^(jspdf\.umd\.min\.js|pdf-lib\.min\.js|xlsx\.full\.min\.js|pdf\.min\.mjs|pdf\.worker\.min\.mjs)$/],
+  ['vendor', /^(jspdf\.umd\.min\.js|pdf-lib\.min\.js|xlsx\.core\.min\.js|pdf\.min\.mjs|pdf\.worker\.min\.mjs)$/],
   ['contratos', /^(message-contract|offscreen-contract|eloisa-patient-code-contract|clinical-read-error-contract|hhr-origin-policy)\.js$/],
   ['contenido', /^content-/],
   ['fichamedico', /^(fichamedico-|inject-fichamedico\.js$)/],

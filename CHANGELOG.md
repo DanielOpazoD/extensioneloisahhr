@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.991
+
+- **Ola 5B de dieta física al suelo real de tamaño (`DEC-224`; 0 permisos nuevos, 0-PHI, 0 cambio visual; descomprimida `6.492,7 → 6.010,9 KiB` [`-481,8 KiB` / `-7,4 %`], ZIP `2.510,4 → 2.299,7 KiB` [`-210,7 KiB` / `-8,4 %`]; acumulado desde pre-Ola 4: `-3.083,9 KiB` [`-33,9 %`] descomprimida y `-927,6 KiB` [`-28,7 %`] ZIP):**
+  - **SheetJS oficial `xlsx.core.min.js` (`0.20.3`, Apache-2.0; `vendor/xlsx.core.min.js`, `vendor-lock.json`, `documentos/offscreen-document-worker.js`):** reemplaza `vendor/xlsx.full.min.js` (`929,6 → 495,3 KiB`, `-434,3 KiB` descomprimidos / `-171,0 KiB` ZIP) retirando las 31 tablas de código CJK heredadas sin usar, con paridad completa verificada en lectura BIFF8 `.xls` español (acentos/ñ/guiones) y escritura `.xlsx`.
+  - **WebP sin pérdida en formularios y guía (`forms/*.webp`, `installation/*.webp`, `manifest.json`, `centro/hhr-request-forms.js`, `installation.html`, `scripts/package-extension.mjs`):** convierte los 5 PNG de `forms/` e `installation/` con `cwebp -lossless -z 9` (`-39,2 KiB` descomprimidos / `-34,2 KiB` ZIP, calidad 100 % bit-exacta en Chrome 118+).
+  - **Minificación de plantillas CSS en todos los `.js` propios e higiene (`scripts/package-extension.mjs`, `documentos/audit-day-annex.js`, `extension/README.md`):** extiende `minifyCssTemplateLiterals()` a todos los `.js` propios (`-10,6 KiB` adicionales de JS parseado por V8) manteniendo la transparencia 1:1 archivo↔ZIP (`DEC-193`) y los espejos `*-main.js` requeridos por Chromium en `document_start`, retira la rama muerta `JsPDF` en `audit-day-annex.js` y limpia entradas retiradas en `extension/README.md`.
+
 ## 0.48.990
 
 - **Ola 5A de estabilidad en turnos de 8 h, memoria offscreen y fluidez de render (`DEC-223`; 0 permisos nuevos, 0-PHI, 0 cambio visual; A/B en Chromium `bench-ficha.mjs --replace`: reemplazo completo de ficha `p50 32,7 → 29,7 ms` [`-9,2 %`], `frame p50 34,6 → 31,1 ms` [`-10,1 %`], `p95 34,0 → 30,6 ms` [`-10,0 %`], `0` Long Tasks):**

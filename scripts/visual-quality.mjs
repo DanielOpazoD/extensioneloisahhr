@@ -79,6 +79,14 @@ export async function assertQuality(page, view, assert, scope = 'main') {
 // two marks of an order (SOS, antimicrobial). A text in any other ink is a colour the view did not choose.
 export const viewInks = ['rgb(33, 33, 33)', 'rgb(74, 74, 74)', 'rgb(102, 102, 102)', 'rgb(40, 95, 89)', 'rgb(198, 40, 40)', 'rgb(152, 163, 159)', 'rgb(21, 87, 84)', 'rgb(122, 69, 16)'];
 export async function assertPalette(page, view, assert, scope = 'main', allowed = viewInks) {
+  // Let finite CSS color transitions (e.g., 120 ms tab hover/theme switch) settle before sampling painted inks.
+  await page.evaluate(s => {
+    const root = document.querySelector(s);
+    if (!root || typeof document.getAnimations !== 'function') return;
+    const transitions = document.getAnimations().filter(a =>
+      typeof CSSTransition === 'function' && a instanceof CSSTransition && root.contains(a.effect?.target));
+    return Promise.all(transitions.map(a => a.finished.catch(() => {})));
+  }, scope);
   const {palette} = await readQuality(page, scope);
   const stray = Object.entries(palette).filter(([ink]) => !allowed.includes(ink));
   assert.ok(!stray.length, `${view}: todo texto usa una tinta de la vista: ` + JSON.stringify(stray));

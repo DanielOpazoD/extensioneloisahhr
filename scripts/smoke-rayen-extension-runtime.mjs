@@ -1099,7 +1099,7 @@ try {
   const signedOutFixture = await requestHhrHealth(hhrPage, { verifySessions: true });
   assert.notEqual(signedOutFixture.report.fichaMedico.status, 'ready');
   const xlsxSandbox = {};
-  vm.runInNewContext(await readFile(path.join(extensionPath, "vendor/xlsx.full.min.js"), "utf8"), xlsxSandbox);
+  vm.runInNewContext(await readFile(path.join(extensionPath, "vendor/xlsx.core.min.js"), "utf8"), xlsxSandbox);
   const fixtureWorkbook = xlsxSandbox.XLSX.utils.book_new();
   xlsxSandbox.XLSX.utils.book_append_sheet(fixtureWorkbook, xlsxSandbox.XLSX.utils.aoa_to_sheet([
     ['N° Ident.', 'Nombre paciente', 'Destino de alta'], ['10000000-8', 'Paciente sintético', 'Domicilio'],
