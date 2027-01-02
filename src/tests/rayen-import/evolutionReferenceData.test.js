@@ -19,9 +19,39 @@ it('uses exactly 24 elapsed hours, includes the last instant and counts each act
   expect(result.rows.map(row=>row.type)).toEqual(['IN','EG']);
   expect(balance([input],end).net).toBeNull();
   expect(balance([input,{...output,outputQuantity:0}],end).net).toBe(500.5);
-  for (const bad of [{inputQuantity:55},{regDatetime:'2026-03-12T14:00'},{inputQuantity:''},{hydBalType:'?'}]) {
+  for (const bad of [{inputQuantity:55},{inputQuantity:''},{hydBalType:'?'}]) {
     expect(balance([input,output,{...input,...bad}],end)).toBeNull();
   }
+});
+
+it('reads the hour Eloísa writes without a zone on the Rapa Nui clock, in both seasons',()=>{
+  const urine = (id,regDatetime) => ({...output,id,regDatetime,hydBalName:'Diuresis '});
+  for (const [day,offset] of [['2026-01-05','-05:00'],['2026-07-10','-06:00']]) {
+    const now = Date.parse(`${day}T20:00:00${offset}`);
+    const result = balance([
+      urine(1,`${day}T19:00:33`),urine(2,`${day}T18:30:00${offset}`),{...input,id:3,regDatetime:`${day}T07:15`},
+      urine(4,`${day}T20:00:01`),
+    ],now);
+    expect(result).toMatchObject({intake:500.5,output:300,net:200.5});
+    expect(result.rows.map(row=>row.at)).toEqual(
+      ['19:00:33','18:30:00','07:15:00'].map(time=>Date.parse(`${day}T${time}${offset}`)));
+  }
+});
+it('follows the Rapa Nui clock changes: the repeated hour reads as its first pass and the skipped hour is refused',()=>{
+  const readAt = regDatetime => balance([{...input,regDatetime}],Date.parse(`${regDatetime.slice(0,10)}T23:59:59-05:00`))?.rows[0]?.at;
+  expect(readAt('2026-04-04T20:59:00')).toBe(Date.parse('2026-04-04T20:59:00-05:00'));
+  expect(readAt('2026-04-04T21:30:00')).toBe(Date.parse('2026-04-04T21:30:00-05:00'));
+  expect(readAt('2026-04-04T22:00:00')).toBe(Date.parse('2026-04-04T22:00:00-06:00'));
+  expect(readAt('2026-09-05T21:59:00')).toBe(Date.parse('2026-09-05T21:59:00-06:00'));
+  expect(readAt('2026-09-05T23:00:00')).toBe(Date.parse('2026-09-05T23:00:00-05:00'));
+  expect(balance([{...input,regDatetime:'2026-09-05T22:30:00'}],end)).toBeNull();
+});
+it.each(['2026-03-12','2026-02-30T10:00:00','2026-03-12T25:00:00','2026-02-30T10:00:00Z','','sin hora',null,undefined,20260312])(
+  'refuses a balance with an entry dated %s',regDatetime=>{
+    expect(balance([{...input,regDatetime}],end)).toBeNull();
+  });
+it('keeps requiring an explicit zone for devices',()=>{
+  expect(globalThis.HhrFichaMedicoDeviceEvidenceRuntime.instant('2026-03-12T14:00:00')).toBeNaN();
 });
 
 const sender = {tab:{url:'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse/1'}};

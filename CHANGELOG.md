@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.993
+
+- **El balance de 24 h del editor de evoluciones vuelve a leerse (solo lectura, 0 permisos nuevos):**
+  - Eloísa escribe la hora de cada ingreso y egreso sin zona, ya en hora de Rapa Nui. La extensión exigía la zona y descartaba el balance completo en cuanto había un registro. Ahora esa hora se lee en `Pacific/Easter`, con su cambio de horario y sin depender de la zona del equipo (`fichamedico/fichamedico-fluid-balance-runtime.js`).
+  - Las horas con zona se leen igual que antes. Una fecha sin hora o imposible, incluida la hora que se salta al adelantar el reloj, se sigue rechazando. La lectura de dispositivos no cambia.
+
 ## 0.48.992
 
 - **Arranque en modo `OFF` («Eloísa original») por defecto y cierre de las 2 micro-brechas residuales de aislamiento (`DEC-225`; 0 permisos nuevos, 0-PHI):**
