@@ -26,8 +26,8 @@
       if (session.error) return { error: session.error, errorCode: 'session_required' };
       // The reader event type controls access, not authorship. No author/role filter is applied.
       const eventType = /enfermer/i.test(String(session.info.role || '')) ? '2' : '1';
-      // Eloísa's date filters are wall-clock strings. Read a padded window, then classify the
-      // returned offset-bearing instants in Pacific/Easter rather than trusting server locality.
+      // Eloísa's date filters are wall-clock strings. Read a padded window; the reader of the
+      // entries places each one in Pacific/Easter rather than trusting server locality.
       const from = shiftDay(fecha, -lookbackDays);
       const query = new URLSearchParams({ dateTimeFrom: `${from}T00:00:00`,
         dateTimeTo: `${shiftDay(fecha, 1)}T23:59:59`, type: '', itemId: '' });
@@ -47,13 +47,34 @@
       }
     },
   });
+  const hospitalClock = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Pacific/Easter', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric',
+    hour: 'numeric', minute: 'numeric', second: 'numeric',
+  });
+  const hospitalOffset = at => {
+    const second = Math.floor(at / 1000) * 1000;
+    const p = Object.fromEntries(hospitalClock.formatToParts(second).map(({type,value}) => [type,Number(value)]));
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - second;
+  };
+  // Eloísa writes regDatetime without a zone, already on the Rapa Nui clock: entries saved within seconds
+  // carry a mainland server stamp exactly two hours ahead (checked 2027-01-01). Devices keep requiring a zone.
+  const entryInstant = raw => {
+    const {instant} = root.HhrFichaMedicoDeviceEvidenceRuntime;
+    const wall = instant(`${raw}Z`);
+    if (!Number.isFinite(wall)) return instant(raw);
+    // The offsets a day before and after differ only around a clock change. A repeated hour reads as its first
+    // pass, so it is never in the future; a skipped hour matches neither and is refused.
+    const fits = [-86400000,86400000].map(near => wall - hospitalOffset(wall + near))
+      .find(at => at + hospitalOffset(at) === wall);
+    return fits ?? NaN;
+  };
   // The editor asks for a rolling 24 hours, not the census shift. Keep intake and every recorded output separate.
   function balance(entries, end) {
     const start = end - 86400000, seen = new Map(), rows = [];
     let intake = null, output = null;
     for (const entry of entries) {
       if (entry.archived === true || entry.deleted === true || entry.deletedDateTime) continue;
-      const at = root.HhrFichaMedicoDeviceEvidenceRuntime.instant(entry.regDatetime);
+      const at = entryInstant(entry.regDatetime);
       if (!Number.isFinite(at)) return null;
       if (at <= start || at > end) continue;
       const id = entry.id ?? entry.guid;
