@@ -179,9 +179,8 @@
       if (!existingRoot && !closeModal()) return null;
       if (existingRoot) globalThis.HhrRequestDrafts?.checkpoint(existingRoot);
       existingRoot?.__hhrDocumentPreview?.dispose();
-      for (const styleId of ['hhr-prescription-print-styles', 'hhr-center-workspace-styles']) {
-        const sheet = document.getElementById(styleId);
-        if (sheet && sheet.disabled) sheet.disabled = false;
+      for (const id of ['hhr-prescription-print-styles', 'hhr-center-workspace-styles']) {
+        const s = document.getElementById(id); if (s?.disabled) s.disabled = false;
       }
       ensureStyles();
       const root = existingRoot || document.createElement('div');
@@ -189,23 +188,18 @@
       if (isNew) {
         root.id = modalId;
         root.addEventListener('change', event => {
-          const target = event.target;
-          if (target?.matches?.('input[type="radio"],input[type="checkbox"]')) syncCheckedHosts(root, target);
+          if (event.target?.matches?.('input[type="radio"],input[type="checkbox"]')) syncCheckedHosts(root, event.target);
         });
         root.__hhrFocusReturnTarget = focusReturnTarget;
         root.__hhrDismiss = () => runClinicalTransition(root, () => {
           globalThis.HhrRequestDrafts?.checkpoint(root);
           root.__hhrDocumentPreview?.dispose();
           root.__hhrPanel?.dispose();
-          if (typeof root.__hhrConnectionDispose === 'function') {
-            root.__hhrConnectionDispose();
-          }
+          root.__hhrConnectionDispose?.();
           root.remove();
-          if (typeof onCenterDismiss === 'function') onCenterDismiss();
+          onCenterDismiss?.();
           const target = root.__hhrFocusReturnTarget;
-          if (target && target.isConnected && typeof target.focus === 'function') {
-            window.setTimeout(() => target.focus(), 0);
-          }
+          if (target?.isConnected && typeof target.focus === 'function') window.setTimeout(() => target.focus(), 0);
         });
         root.addEventListener('keydown', event => {
           if (event.key === 'Escape') {
