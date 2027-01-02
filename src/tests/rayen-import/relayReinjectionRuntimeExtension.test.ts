@@ -374,4 +374,60 @@ describe('HhrRelayReinjectionRuntime direct unit coverage (DEC-102)', () => {
     // MAIN + ISOLATED ejecutados una sola vez (2 llamadas), nunca duplicados (4).
     expect(h2.executed).toHaveLength(2);
   });
+
+  it('cachea pestañas SysLab verificadas en storage.session (0 executeScript en Alt-Tab) y paraleliza pings de Ficha Médico en 1 RTT (DEC-221)', async () => {
+    const hSyslab = createHarness({
+      tabs: [{ id: 91, url: 'http://10.4.69.90/syslab/index.php' }],
+      sessionInitial: { [api().STORAGE_KEY]: realManifest.version },
+      executeScript: spec => (typeof spec.func === 'function' ? [{ frameId: 0, result: 'http://10.4.69.90/syslab/index.php' }] : []),
+      sendMessage: (_tabId, msg) => (msg.type === 'RAYEN_SYSLAB_STATUS' ? { ok: true, bridgeId: 'sys-1' } : {}),
+    });
+    hSyslab.runtime.start();
+    // Primera activación verifica SysLab y guarda la pestaña en storage.session.
+    hSyslab.listeners.onActivated[0]({ tabId: 91 });
+    await vi.waitFor(() => expect(hSyslab.sessionStore['hhrVerifiedRelayTabsV1']).toBeTruthy());
+    expect(hSyslab.executed).toHaveLength(1);
+
+    // Segunda activación en la misma vida del SW: 0 tabs.get y 0 executeScript.
+    const getsBefore = hSyslab.chromeApi.tabs.get.mock.calls.length;
+    hSyslab.listeners.onActivated[0]({ tabId: 91 });
+    await Promise.resolve();
+    expect(hSyslab.chromeApi.tabs.get.mock.calls.length).toBe(getsBefore);
+    expect(hSyslab.executed).toHaveLength(1);
+
+    // Tras despertar un SW nuevo (memoria limpia, misma storage.session), valida origen con 1 tabs.get y 0 executeScript.
+    const hSyslabWake = createHarness({
+      tabs: [{ id: 91, url: 'http://10.4.69.90/syslab/resultados.php' }],
+      sessionInitial: { ...hSyslab.sessionStore },
+      executeScript: spec => (typeof spec.func === 'function' ? [{ frameId: 0, result: 'http://10.4.69.90/syslab/resultados.php' }] : []),
+      sendMessage: (_tabId, msg) => (msg.type === 'RAYEN_SYSLAB_STATUS' ? { ok: true, bridgeId: 'sys-1' } : {}),
+    });
+    hSyslabWake.runtime.start();
+    hSyslabWake.listeners.onActivated[0]({ tabId: 91 });
+    await vi.waitFor(() => expect(hSyslabWake.chromeApi.tabs.get).toHaveBeenCalledWith(91));
+    await Promise.resolve();
+    expect(hSyslabWake.executed).toHaveLength(0);
+
+    // En Ficha Médico, los 3 pings de verificación se despachan en paralelo en 1 RTT (sin cascada secuencial).
+    let inFlight = 0, maxInFlight = 0;
+    const releases: Array<() => void> = [];
+    const hFicha = createHarness({
+      tabs: [{ id: 92, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/101' }],
+      sendMessage: (_tabId, msg) => new Promise(resolve => {
+        inFlight += 1;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        releases.push(() => {
+          inFlight -= 1;
+          if (msg.type === 'RAYEN_EXTENSION_RELAY_PING') resolve({ relayReady: 'fichamedico' });
+          else if (msg.type === 'RAYEN_EXTENSION_FICHA_UI_PING') resolve({ uiReady: true, uiBuildVersion: realManifest.version });
+          else resolve({ mainReady: true });
+        });
+      }),
+    });
+    const check = hFicha.runtime.repairActivatedTab(92);
+    await vi.waitFor(() => expect(releases).toHaveLength(3));
+    expect(maxInFlight).toBe(3);
+    releases.forEach(fn => fn());
+    await expect(check).resolves.toEqual({ injected: false, healthy: true });
+  });
 });

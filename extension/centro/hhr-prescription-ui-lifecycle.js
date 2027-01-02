@@ -43,6 +43,25 @@
       '[data-hhr-bar-allergy],[data-hhr-bar-dnr],[data-hhr-bar-unvalidated],' +
       '[data-hhr-allergy-backdrop],[data-hhr-allergy-chrome]';
     const isOwnInsert = node => node.nodeType === 1 && node.matches(OWN_INSERT);
+    const NATIVE_PORTALS = '.MuiModal-root,.MuiPopover-root,.MuiPopper-root,.MuiMenu-root,.MuiTooltip-popper';
+    // Native MUI popups/dialogs are handled by HhrFichaDialogs and care-plan; their internal typing,
+    // ripples and Autocomplete option updates must not trigger full-<main> re-presentation (DEC-221).
+    const isNativePortalInternal = record => {
+      const node = record.target;
+      if (node.isConnected === false) return true;
+      const element = node.nodeType === 1 ? node : node.parentElement;
+      if (!element || element === root.document.body || element === root.document.documentElement) return false;
+      const portal = element.closest(NATIVE_PORTALS);
+      if (!portal || portal.closest('main')) return false;
+      if (record.type === 'childList' && portal.matches('.MuiDialog-root,.MuiModal-root')) {
+        const paper = element.closest('.MuiDialog-paper') || portal.querySelector('.MuiDialog-paper');
+        if (paper && !paper.hasAttribute('data-hhr-note-dialog')) {
+          const title = paper.querySelector('.MuiDialogTitle-root, h2')?.textContent?.trim() || '';
+          if (/^(?:evoluci[oó]n|valoraci[oó]n)$/i.test(title) && paper.querySelector('textarea')) return false;
+        }
+      }
+      return true;
+    };
     const isLayerUpdate = record => {
       const node = record.target;
       // The connected parent reports the replacement. Ignore queued edits in the discarded subtree.
@@ -173,7 +192,8 @@
       return () => { done = true; stop(); };
     };
     return Object.freeze({
-      version, watchFicha, isLayerUpdate, canReuse, preparePrevious, waitForModalClosure, takeBar, watchSupersession, takeFicha, onFichaTakeover, takeOverview,
+      version, watchFicha, isLayerUpdate, isNativePortalInternal, canReuse, preparePrevious,
+      waitForModalClosure, takeBar, watchSupersession, takeFicha, onFichaTakeover, takeOverview,
       claim: () => { root.document.documentElement.dataset.hhrUiActiveInstance = id; },
       owns: () => root.document.documentElement.dataset.hhrUiActiveInstance === id,
       ownsBar: bar => bar?.dataset.hhrUiInstance === id,

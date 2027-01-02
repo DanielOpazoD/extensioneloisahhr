@@ -3,6 +3,10 @@
   'use strict';
 
   const STORAGE_KEY = 'hhrRelaysInjectedForSessionV1';
+  const VERIFIED_TABS_KEY = 'hhrVerifiedRelayTabsV1';
+  const originOf = url => {
+    try { return new URL(String(url || '')).origin; } catch { return ''; }
+  };
 
   const RELAYS = Object.freeze({
     'contenido/content-hhr.js': Object.freeze({
@@ -120,7 +124,7 @@
     return { requiredFiles: Object.keys(RELAYS), resolveRelay };
   };
 
-  const createOperations = ({ chromeApi, withTimeout, timeoutMs, log, onDegradation, requiredFiles, resolveRelay }) => {
+  const createOperations = ({ chromeApi, withTimeout, timeoutMs, log, onDegradation, onTabVerified, onTabFailed, requiredFiles, resolveRelay }) => {
     const inject = (injection, message) => withTimeout(
       chromeApi.scripting.executeScript(injection),
       timeoutMs,
@@ -153,35 +157,55 @@
       return response?.relayReady === relay.definition.ready;
     };
 
-    const verifyPresentation = async (tabId, requiredFile, relay) => {
+    const verifyTabHealth = async (tabId, requiredFile, relay) => {
+      if (requiredFile === 'syslab/syslab-bridge.js') {
+        return { ok: await verifyRelay(tabId, requiredFile, relay) };
+      }
+      // Dispatch independent health pings in parallel (1 RTT instead of 2-3 sequential RTTs) while
+      // preserving exact invocation order and fail-closed probe repair on tab activation (DEC-221).
       if (relay.companionEntry) {
-        const ui = await withTimeout(
-          chromeApi.tabs.sendMessage(tabId, { type: 'RAYEN_EXTENSION_FICHA_UI_PING' }),
-          timeoutMs,
-          'La interfaz de Ficha Médico no confirmó su conexión.'
-        );
-        if (ui?.uiReady !== true || ui.uiBuildVersion !== chromeApi.runtime.getManifest().version) {
-          return false;
+        const [relayRes, uiRes, mainRes] = await Promise.all([
+          withTimeout(
+            chromeApi.tabs.sendMessage(tabId, { type: 'RAYEN_EXTENSION_RELAY_PING' }),
+            timeoutMs,
+            'El relé no confirmó su receptor.'
+          ),
+          withTimeout(
+            chromeApi.tabs.sendMessage(tabId, { type: 'RAYEN_EXTENSION_FICHA_UI_PING' }),
+            timeoutMs,
+            'La interfaz de Ficha Médico no confirmó su conexión.'
+          ),
+          withTimeout(
+            chromeApi.tabs.sendMessage(tabId, { type: 'RAYEN_EXTENSION_MAIN_PING' }),
+            timeoutMs,
+            'El lector interno de Ficha Médico no confirmó su conexión.'
+          ),
+        ]);
+        if (relayRes?.relayReady !== relay.definition.ready) return { ok: false };
+        if (uiRes?.uiReady !== true || uiRes.uiBuildVersion !== chromeApi.runtime.getManifest().version) {
+          return { ok: false };
         }
-        const main = await withTimeout(
-          chromeApi.tabs.sendMessage(tabId, { type: 'RAYEN_EXTENSION_MAIN_PING' }),
-          timeoutMs,
-          'El lector interno de Ficha Médico no confirmó su conexión.'
-        );
-        if (main?.reason === 'incompatible_reader' || main?.reason === 'unverified_reader') {
-          return main.reason;
+        if (mainRes?.reason === 'incompatible_reader' || mainRes?.reason === 'unverified_reader') {
+          return { ok: false, reason: mainRes.reason };
         }
-        return main?.mainReady === true;
+        return { ok: mainRes?.mainReady === true };
       }
       if (requiredFile === 'contenido/content-gestioncamas.js') {
-        const indicator = await withTimeout(
-          chromeApi.tabs.sendMessage(tabId, { type: 'RAYEN_EXTENSION_INDICATOR_PING' }),
-          timeoutMs,
-          'El indicador de Camas no confirmó su conexión.'
-        );
-        return indicator?.indicatorReady === true;
+        const [relayRes, indicatorRes] = await Promise.all([
+          withTimeout(
+            chromeApi.tabs.sendMessage(tabId, { type: 'RAYEN_EXTENSION_RELAY_PING' }),
+            timeoutMs,
+            'El relé no confirmó su receptor.'
+          ),
+          withTimeout(
+            chromeApi.tabs.sendMessage(tabId, { type: 'RAYEN_EXTENSION_INDICATOR_PING' }),
+            timeoutMs,
+            'El indicador de Camas no confirmó su conexión.'
+          ),
+        ]);
+        return { ok: relayRes?.relayReady === relay.definition.ready && indicatorRes?.indicatorReady === true };
       }
-      return true;
+      return { ok: await verifyRelay(tabId, requiredFile, relay) };
     };
 
     const injectRelay = async (relay, tabId, requiredFile) => {
@@ -202,10 +226,8 @@
           files: relay.companionEntry.js,
         }, 'La interfaz de Ficha Médico excedió el tiempo esperado.');
       }
-      if (!await verifyRelay(tabId, requiredFile, relay)) throw new Error('relay_not_ready');
-      if (await verifyPresentation(tabId, requiredFile, relay) !== true) {
-        throw new Error('presentation_not_ready');
-      }
+      const check = await verifyTabHealth(tabId, requiredFile, relay);
+      if (!check.ok) throw new Error(check.reason || 'presentation_not_ready');
     };
 
     const isUninjectableTabError = error =>
@@ -233,8 +255,10 @@
             return { injected: false, reason: 'tab_url_mismatch' };
           }
           await injectRelay(relay, normalizedTabId, requiredFile);
+          if (requiredFile === 'syslab/syslab-bridge.js') onTabVerified?.(normalizedTabId, tab?.url);
           return { injected: true };
         } catch (error) {
+          onTabFailed?.(normalizedTabId);
           if (isUninjectableTabError(error)) {
             try { onDegradation?.('tab_uninjectable'); } catch (_) {}
             return { injected: false, reason: 'tab_uninjectable' };
@@ -253,12 +277,14 @@
       // Never race Chrome's document_start vs document_end injection on a still-loading tab (DEC-219).
       if (tab?.status === 'loading') return { injected: false, healthy: true, pendingLoad: true };
       try {
-        if (await verifyRelay(tab.id, requiredFile, relay)) {
-          const presentation = await verifyPresentation(tab.id, requiredFile, relay);
-          if (presentation === true) return { injected: false, healthy: true };
-          if (presentation === 'incompatible_reader' || presentation === 'unverified_reader') {
-            return { injected: false, healthy: false, reason: presentation };
-          }
+        const check = await verifyTabHealth(tab.id, requiredFile, relay);
+        if (check.ok) {
+          if (requiredFile === 'syslab/syslab-bridge.js') onTabVerified?.(tab.id, tab.url);
+          return { injected: false, healthy: true };
+        }
+        if (check.reason === 'incompatible_reader' || check.reason === 'unverified_reader') {
+          onTabFailed?.(tab.id);
+          return { injected: false, healthy: false, reason: check.reason };
         }
       } catch (_error) {
         // A missing/invalidated receiver is expected after an extension reload.
@@ -360,7 +386,73 @@
     log = (...args) => console.warn(...args),
   }) => {
     const { requiredFiles, resolveRelay } = createManifestResolver(chromeApi);
-    const operations = createOperations({ chromeApi, withTimeout, timeoutMs, log, onDegradation, requiredFiles, resolveRelay });
+    const currentVersion = () => String(chromeApi.runtime.getManifest().version || 'unknown');
+    // Persist verified SysLab tabs in chrome.storage.session so Alt-Tab back to SysLab avoids
+    // executeScript(allFrames: true) while Eloísa/GC still verify live probes in 1 parallel RTT (DEC-221).
+    let verifiedTabs = null;
+    let verifiedLoad = null;
+    const verifiedInSession = new Set();
+    const persistVerified = () => {
+      const session = chromeApi.storage?.session;
+      if (!session?.set || !verifiedTabs) return;
+      const obj = {};
+      for (const [id, entry] of verifiedTabs) obj[id] = entry;
+      Promise.resolve(session.set({ [VERIFIED_TABS_KEY]: obj })).catch(() => {});
+    };
+    const loadVerified = async () => {
+      if (verifiedTabs) return verifiedTabs;
+      if (verifiedLoad) return verifiedLoad;
+      verifiedLoad = (async () => {
+        const map = new Map();
+        const ver = currentVersion();
+        const session = chromeApi.storage?.session;
+        const stored = session?.get ? await session.get(VERIFIED_TABS_KEY).catch(() => ({})) : {};
+        const raw = stored?.[VERIFIED_TABS_KEY];
+        if (raw && typeof raw === 'object') {
+          for (const [k, entry] of Object.entries(raw)) {
+            const id = Number(k);
+            if (Number.isInteger(id) && entry?.v === ver && typeof entry.o === 'string' && entry.o) {
+              map.set(id, { v: ver, o: entry.o });
+            }
+          }
+        }
+        verifiedTabs = map;
+        return map;
+      })().finally(() => { verifiedLoad = null; });
+      return verifiedLoad;
+    };
+    const markTabVerified = (tabId, url) => {
+      const origin = originOf(url);
+      if (!Number.isInteger(tabId) || !origin) return;
+      verifiedInSession.add(tabId);
+      const apply = map => {
+        if (map.size >= 64 && !map.has(tabId)) map.delete(map.keys().next().value);
+        map.set(tabId, { v: currentVersion(), o: origin });
+        persistVerified();
+      };
+      if (verifiedTabs) apply(verifiedTabs);
+      else void loadVerified().then(apply);
+    };
+    const clearVerifiedTab = tabId => {
+      if (tabId == null) {
+        verifiedInSession.clear();
+        verifiedTabs = new Map();
+        persistVerified();
+        return;
+      }
+      verifiedInSession.delete(tabId);
+      if (verifiedTabs) {
+        if (verifiedTabs.delete(tabId)) persistVerified();
+      } else if (chromeApi.storage?.session?.get) {
+        void loadVerified().then(map => { if (map.delete(tabId)) persistVerified(); });
+      }
+    };
+    const operations = createOperations({
+      chromeApi, withTimeout, timeoutMs, log, onDegradation,
+      onTabVerified: markTabVerified,
+      onTabFailed: clearVerifiedTab,
+      requiredFiles, resolveRelay,
+    });
 
     const notify = count => {
       if (typeof onReinjected !== 'function') return;
@@ -420,6 +512,7 @@
             return { ...checked, skipped: checked.injectedTabs === 0 && checked.complete };
           }
         }
+        if (force) clearVerifiedTab(null);
         const result = await reinjectRelays();
         if (session) await saveSession(session, result.complete ? version : { attempted: version });
         return { ...result, skipped: false };
@@ -443,11 +536,31 @@
       knownIrrelevantTabs.add(tabId);
     };
     const pendingTabs = new Map();
-    const repairActivatedTab = tabId => {
+    const repairActivatedTab = (tabId, { allowVerifiedCache = false } = {}) => {
       if (knownIrrelevantTabs.has(tabId)) return Promise.resolve({ injected: false, healthy: true });
+      if (allowVerifiedCache && verifiedInSession.has(tabId)) {
+        return Promise.resolve({ injected: false, healthy: true });
+      }
       if (pendingTabs.has(tabId)) return pendingTabs.get(tabId);
       const task = (async () => {
         await whenIdle();
+        if (allowVerifiedCache) {
+          const map = await loadVerified();
+          const entry = map.get(tabId);
+          if (entry && entry.v === currentVersion()) {
+            try {
+              const tab = await withTimeout(chromeApi.tabs.get(tabId), timeoutMs, 'No se pudo revalidar la pestaña activa.');
+              if (tab && !tab.discarded && tab.status !== 'loading' && originOf(tab.url) === entry.o) {
+                verifiedInSession.add(tabId);
+                return { injected: false, healthy: true };
+              }
+            } catch (_error) {
+              clearVerifiedTab(tabId);
+              return { injected: false, reason: 'tab_unavailable' };
+            }
+            clearVerifiedTab(tabId);
+          }
+        }
         const result = await operations.repairActivatedTab(tabId);
         if (result.injected) notify(1);
         else if (result.healthy && result.matched === false) markIrrelevantTab(tabId);
@@ -464,30 +577,47 @@
           log(`[HHR] No se pudo verificar las pestañas al ${reason}:`, error)
         );
       };
-      chromeApi.runtime.onInstalled.addListener(() => verifyOpenTabs('actualizar', { force: true }));
+      chromeApi.runtime.onInstalled.addListener(() => {
+        clearVerifiedTab(null);
+        verifyOpenTabs('actualizar', { force: true });
+      });
       // Restored tabs may appear after onStartup; tab listeners repair them on load completion.
       chromeApi.runtime.onStartup?.addListener(() => verifyOpenTabs('iniciar Chrome'));
       chromeApi.tabs?.onActivated?.addListener(({ tabId }) => {
-        if (knownIrrelevantTabs.has(tabId)) return;
-        void repairActivatedTab(tabId).catch(error =>
+        if (knownIrrelevantTabs.has(tabId) || verifiedInSession.has(tabId)) return;
+        void repairActivatedTab(tabId, { allowVerifiedCache: true }).catch(error =>
           log('[HHR] No se pudo verificar la pestaña activa:', error)
         );
       });
-      chromeApi.tabs?.onRemoved?.addListener(tabId => { knownIrrelevantTabs.delete(tabId); });
+      chromeApi.tabs?.onRemoved?.addListener(tabId => {
+        knownIrrelevantTabs.delete(tabId);
+        clearVerifiedTab(tabId);
+      });
       chromeApi.tabs?.onUpdated?.addListener((tabId, changeInfo, tab) => {
+        if (changeInfo?.status === 'loading') {
+          clearVerifiedTab(tabId);
+          return;
+        }
         const hasUrlChange = Boolean(changeInfo?.url);
         const isComplete = changeInfo?.status === 'complete';
         if (!hasUrlChange && !isComplete) return;
         const candidateUrl = changeInfo?.url || tab?.url;
+        if (hasUrlChange) {
+          const nextOrigin = originOf(candidateUrl);
+          const prevOrigin = verifiedTabs?.get(tabId)?.o;
+          if (!nextOrigin || (prevOrigin && prevOrigin !== nextOrigin)) clearVerifiedTab(tabId);
+        }
         if (candidateUrl) {
           if (allRelayPatterns.some(pattern => matchesPattern(candidateUrl, pattern))) {
             knownIrrelevantTabs.delete(tabId);
           } else {
             markIrrelevantTab(tabId);
+            clearVerifiedTab(tabId);
           }
         }
         if (!isComplete ||
             !restoredPatterns.some(pattern => matchesPattern(candidateUrl, pattern))) return;
+        clearVerifiedTab(tabId);
         void repairActivatedTab(tabId).catch(error =>
           log('[HHR] No se pudo verificar la pestaña restaurada:', error)
         );
@@ -507,5 +637,5 @@
     };
   };
 
-  root.HhrRelayReinjectionRuntime = Object.freeze({ create, STORAGE_KEY, RELAYS });
+  root.HhrRelayReinjectionRuntime = Object.freeze({ create, STORAGE_KEY, VERIFIED_TABS_KEY, RELAYS });
 })(typeof self !== 'undefined' ? self : globalThis);

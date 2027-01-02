@@ -536,4 +536,15 @@ describe('health heartbeat runtime (extension)', () => {
     );
     expect(readHealth).not.toHaveBeenCalled();
   });
+
+  it('omite tabs.query al despertar el worker en ON cuando la alarma del latido ya existe con el período vigente (DEC-221)', async () => {
+    const { runtime, chromeApi } = createFixture();
+    chromeApi.alarms.get.mockResolvedValue({ name: 'hhr-health-heartbeat', periodInMinutes: 1 } as never);
+
+    expect(runtime.start()).toBe(true);
+    await vi.waitFor(() => expect(chromeApi.alarms.get).toHaveBeenCalledWith('hhr-health-heartbeat'));
+    await Promise.resolve();
+    expect(chromeApi.tabs.query).not.toHaveBeenCalled();
+    expect(chromeApi.alarms.create).not.toHaveBeenCalled();
+  });
 });

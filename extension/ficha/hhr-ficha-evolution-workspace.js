@@ -441,10 +441,10 @@
         });
       }
       active.tools?.remove(); active.unwatch?.(); active.surgical?.unmount?.();
-      const { rail, root, observer, restoreScroll, restoreHints } = active;
+      const { rail, root, observer, restoreScroll, restoreHints, cancelPlace } = active;
+      cancelPlace?.();
       restoreHints?.(); active = null; close();
       observer?.disconnect(); restoreScroll?.();
-      window.removeEventListener('resize', place);
       root.removeEventListener('keydown', escape);
       root.style.removeProperty('--hhr-write-text');
       marks.clear();
@@ -456,8 +456,17 @@
       const root = paper.parentElement, rail = document.createElement('aside');
       rail.id = 'hhr-evolution-reference';
       rail.setAttribute('aria-label', 'Evoluciones, balance, dispositivos, laboratorio, signos vitales, TAC y protocolo operatorio');
-      const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
-      active = { anchor, root, paper, rail, observer };
+      let placeFrame = 0;
+      const schedulePlace = () => {
+        if (placeFrame) return;
+        placeFrame = requestAnimationFrame(() => { placeFrame = 0; place(); });
+      };
+      const cancelPlace = () => {
+        if (placeFrame) { cancelAnimationFrame(placeFrame); placeFrame = 0; }
+        window.removeEventListener('resize', schedulePlace);
+      };
+      const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(schedulePlace) : null;
+      active = { anchor, root, paper, rail, observer, cancelPlace };
       active.signs = vitalPanel(options, episode, () => card, current, resume, activeField);
       active.scans = options.radiology();
       if (options.reference) rail.append(globalThis.HhrFichaEvolutionReferences.shortcuts(options));
@@ -470,7 +479,7 @@
       }
       void active.signs.load();
       root.addEventListener('keydown', escape);
-      window.addEventListener('resize', place);
+      window.addEventListener('resize', schedulePlace);
     }
     function sync(papers) {
       if (!current() || !papers.length || document.documentElement.dataset.hhrFichaTheme !== 'compact') return release();

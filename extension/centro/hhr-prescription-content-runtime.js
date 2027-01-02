@@ -143,16 +143,26 @@
   };
   // Moving across the tab strip is cheap. Only dwell prefetches a view, while focus
   // and pointerdown keep the existing instant path, including touch and keyboard.
-  const bindTabPreload = ({ document, signal, bundleFor, load, selector = '[role="tab"]' }) => {
-    let pending, timer;
+  // Self-detach all capture listeners once target bundles are loaded (DEC-221).
+  const bindTabPreload = ({ document, signal, bundleFor, load, selector = '[role="tab"]', isDone = null }) => {
+    let pending, timer, detached = false;
     const cancel = () => {
       clearTimeout(timer);
       pending?.removeEventListener('pointerleave', cancel);
       pending = null;
     };
+    const detach = () => {
+      if (detached) return;
+      detached = true;
+      cancel();
+      for (const type of ['pointerover', 'pointerdown', 'focusin']) {
+        document.removeEventListener(type, onTab, true);
+      }
+    };
     const available = tab => tab?.isConnected && !document.hidden &&
       !tab.closest('[hidden],[inert],[aria-hidden="true"],[disabled],[aria-disabled="true"]');
     const onTab = event => {
+      if (isDone?.()) { detach(); return; }
       const tab = event.target?.closest?.(selector);
       if (!available(tab)) return;
       const hover = event.type === 'pointerover';
@@ -165,10 +175,11 @@
       tab.addEventListener('pointerleave', cancel, { once:true });
       timer = setTimeout(() => {
         cancel();
+        if (isDone?.()) { detach(); return; }
         if (available(tab) && bundleFor(tab) === name) void load(name);
       }, 80);
     };
-    signal.addEventListener('abort', cancel, { once:true });
+    signal.addEventListener('abort', detach, { once:true });
     for (const type of ['pointerover', 'pointerdown', 'focusin']) {
       document.addEventListener(type, onTab, { capture:true, passive:true, signal });
     }
