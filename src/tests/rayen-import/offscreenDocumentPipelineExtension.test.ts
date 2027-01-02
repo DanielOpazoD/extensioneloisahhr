@@ -144,4 +144,50 @@ describe('Pipeline offscreen de Excel y PDFs (Ola 2)', () => {
     });
     await expect(coordinator.ensure()).resolves.toMatchObject({ documentId: 'doc-1', contextId: 'top-doc' });
   });
+
+  it('carga vendor/xlsx y vendor/pdf-lib bajo demanda en offscreen-document-worker sin cruzar librerías (DEC-223)', async () => {
+    const vm = await import('node:vm');
+    const { readFileSync } = await import('node:fs');
+    const path = await import('node:path');
+    const loadedSrcs: string[] = [];
+    const context = vm.createContext({
+      console, atob, btoa, Uint8Array, ArrayBuffer, Promise, Map, Error, String, Array, Number, Object,
+      document: {
+        head: {
+          appendChild: (node: { src: string; onload?: () => void }) => {
+            loadedSrcs.push(node.src);
+            if (node.src.includes('xlsx')) context.XLSX = stack.XLSX;
+            if (node.src.includes('pdf-lib')) context.PDFLib = stack.PDFLib;
+            queueMicrotask(() => node.onload?.());
+          },
+        },
+        createElement: () => ({ src: '', async: false, onload: null, onerror: null }),
+      },
+      RayenReportParser: stack.RayenReportParser,
+      HhrPdfPrint: stack.HhrPdfPrint,
+    });
+    context.self = context;
+    context.globalThis = context;
+    vm.runInContext(
+      readFileSync(path.resolve('extension/documentos/offscreen-document-worker.js'), 'utf8'),
+      context,
+      { filename: 'documentos/offscreen-document-worker.js' }
+    );
+    const handlers = context.HhrOffscreenDocumentWorker.createHandlers();
+    expect(loadedSrcs).toEqual([]);
+
+    const out = await handlers.spreadsheet({
+      op: 'write-workbook',
+      sheets: [{ name: 'Hoja', rows: [['A'], [1]] }],
+    });
+    expect(out.base64).toBeTruthy();
+    expect(loadedSrcs).toEqual(['vendor/xlsx.full.min.js']);
+
+    const doc = await stack.PDFLib.PDFDocument.create();
+    doc.addPage();
+    const pdfBase64 = Buffer.from(await doc.save()).toString('base64');
+    const counted = await handlers.pdf({ op: 'pdf-count-pages', base64: pdfBase64 });
+    expect(counted).toEqual({ pageCount: 1 });
+    expect(loadedSrcs).toEqual(['vendor/xlsx.full.min.js', 'vendor/pdf-lib.min.js']);
+  });
 });

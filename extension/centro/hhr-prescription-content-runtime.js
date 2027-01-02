@@ -726,7 +726,7 @@
   /** Single-flight hydration and live revocation sync for session-only admin privilege (DEC-211). */
   const createAdminSessionSync = ({
     chromeApi, runtimeMessages, sendMessage, isOwned, isOff,
-    operationsBarId, modalId, getOperationsBarRuntime, getCenterBundle, currentRouteEncounterId,
+    operationsBarId, modalId, getOperationsBarRuntime, getCenterBundle, currentRouteEncounterId, onAdminChange,
   }) => {
     const isAdminSession = () => Boolean(globalThis.HhrFichaPolicy?.isAdminSession?.());
     let hydrated = false, pending = null;
@@ -752,6 +752,7 @@
     };
     const stop = globalThis.HhrFichaPolicy?.observeAdminSession?.(isAdmin => {
       if (!isOwned()) return;
+      onAdminChange?.(isAdmin);
       const bar = document.getElementById(operationsBarId);
       const opsBar = getOperationsBarRuntime?.();
       if (bar && opsBar) {

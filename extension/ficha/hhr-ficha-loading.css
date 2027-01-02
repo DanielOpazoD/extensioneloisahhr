@@ -58,17 +58,17 @@
      icon that prints the orders. Until the round is recognized, and the row has its byline, none is
      drawn where Eloísa puts it, from where it would be seen to jump or to vanish. The wait ends by
      itself: if what it waits for never comes, each is drawn where Eloísa put it, with its controls. */
-  html[data-hhr-ficha-theme="compact"]:not([data-hhr-worklist-page]) main .MuiGrid-container
+  html[data-hhr-ficha-theme="compact"]:not([data-hhr-worklist-page]) main:not([data-hhr-round-page]) .MuiGrid-container
     > div:is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)):first-child:has(> .MuiStack-root > form):is(
       :has(> .MuiSkeleton-root),
       .MuiGrid-container:not([data-hhr-round]) > :has(
         ~ :is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)) .MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child)),
-  html[data-hhr-ficha-theme="compact"]:not([data-hhr-worklist-page]) main
+  html[data-hhr-ficha-theme="compact"]:not([data-hhr-worklist-page]) main:not([data-hhr-round-page])
     div:is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)):has(> .MuiGrid-container:only-child):has(
       + .MuiGrid-container:not([data-hhr-round]) > :is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container))
         .MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child),
   /* The icon that prints the orders rides beside the title of Fármacos. Alone on its line, it waits for that card. */
-  html[data-hhr-ficha-theme="compact"]:not([data-hhr-worklist-page]) main .MuiGrid-container:not([data-hhr-round])
+  html[data-hhr-ficha-theme="compact"]:not([data-hhr-worklist-page]) main:not([data-hhr-round-page]) .MuiGrid-container:not([data-hhr-round])
     > div:is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)):has(> button.MuiIconButton-root:only-child):has(
       + :is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)) > .MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child) {
     animation:hhr-ficha-arrival 1.2s step-end;

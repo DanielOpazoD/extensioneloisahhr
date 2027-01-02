@@ -726,7 +726,9 @@
     });
     page.addEventListener?.('storage', event => {
       if (!event?.key || event.key === ORIGINAL_FLAG) {
-        activeInstance?.setEnabled?.(localRef?.getItem?.(ORIGINAL_FLAG) !== '1');
+        const enabled = localRef?.getItem?.(ORIGINAL_FLAG) !== '1';
+        activeInstance?.setEnabled?.(enabled);
+        if (!enabled) activeInstance?.clear();
       }
     });
     if (String(page.location?.hostname || '') === FRONT_HOST && activeInstance.stats().enabled) {

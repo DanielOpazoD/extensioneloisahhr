@@ -169,13 +169,17 @@
       const store = sessionStore();
       if (!store || typeof store.set !== 'function') return;
       try {
-        Promise.resolve(store.set({ [SOURCE_TABS_KEY]: [...relevantTabUrls.keys()] })).catch(() => {});
+        const ids = Array.from(new Set([...(primedPersistedIds || []), ...relevantTabUrls.keys()]));
+        Promise.resolve(store.set({ [SOURCE_TABS_KEY]: ids })).catch(() => {});
       } catch { /* Non-fatal persistence of active source tab IDs. */ }
     };
     const wasPersistedSourceTab = async tabId => {
       if (primePromise) await primePromise;
       if (primedPersistedIds instanceof Set) {
-        if (primedPersistedIds.delete(tabId)) return true;
+        if (primedPersistedIds.delete(tabId)) {
+          persistSourceTabs();
+          return true;
+        }
         return false;
       }
       const ids = await readPersistedSourceTabs();
@@ -191,12 +195,14 @@
       if (tabId == null) return false;
       const nextUrl = String(url || '');
       const relevant = matchesSourceUrl(nextUrl);
-      const had = relevantTabUrls.has(tabId);
+      const had = relevantTabUrls.has(tabId) || Boolean(primedPersistedIds?.has(tabId));
       if (relevant) {
         knownNonRelevantTabs.delete(tabId);
         relevantTabUrls.set(tabId, nextUrl);
+        primedPersistedIds?.add(tabId);
       } else {
         relevantTabUrls.delete(tabId);
+        primedPersistedIds?.delete(tabId);
         if (nextUrl) {
           if (knownNonRelevantTabs.size >= 500) knownNonRelevantTabs.clear();
           knownNonRelevantTabs.add(tabId);
@@ -208,15 +214,19 @@
 
     const prime = async () => {
       try {
-        const persistedRead = readPersistedSourceTabs();
+        const store = sessionStore();
+        if (store && typeof store.get === 'function') {
+          const persisted = await readPersistedSourceTabs();
+          if (Array.isArray(persisted)) {
+            // Reuse persisted source tab IDs on routine MV3 wakeups without scanning tabs (DEC-223).
+            primedPersistedIds = new Set(persisted);
+            return;
+          }
+        }
         const tabs = await chromeApi.tabs.query({ url: sourceMatchPatterns });
         tabs.forEach(tab => rememberTab(tab.id, tab.url, { persist: false }));
-        const persisted = await persistedRead;
-        if (Array.isArray(persisted)) primedPersistedIds = new Set(persisted);
-        const currentIds = [...relevantTabUrls.keys()];
-        const changed = !Array.isArray(persisted) || persisted.length !== currentIds.length ||
-          currentIds.some(id => !primedPersistedIds?.has(id));
-        if (changed) persistSourceTabs();
+        primedPersistedIds = new Set(relevantTabUrls.keys());
+        persistSourceTabs();
       } catch (error) {
         log('[HHR] No se pudieron registrar las pestañas Eloísa abiertas:', error);
       }
@@ -234,7 +244,7 @@
           return;
         }
         const prevUrl = relevantTabUrls.get(tabId);
-        const wasRelevant = prevUrl !== undefined;
+        const wasRelevant = prevUrl !== undefined || Boolean(primedPersistedIds?.has(tabId));
         const nextUrl = changeInfo.url || tab.url || '';
         const relevant = rememberTab(tabId, nextUrl);
         if (wasRelevant !== relevant) {
@@ -269,6 +279,7 @@
         const wasKnownUnrelated = knownNonRelevantTabs.delete(tabId);
         const wasRelevant = relevantTabUrls.delete(tabId);
         if (wasRelevant) {
+          primedPersistedIds?.delete(tabId);
           persistSourceTabs();
           schedulePush('source-tab-removed');
           return;

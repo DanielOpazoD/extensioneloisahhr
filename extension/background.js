@@ -28,7 +28,7 @@ importScripts(
   'salud/runtime-generation.js', 'salud/connection-repair-runtime.js', 'salud/health-request-runtime.js',
   'salud/health-push-ordering-runtime.js', 'salud/health-worker-runtime.js', 'salud/relay-reinjection-runtime.js',
   'clinico/clinical-assessment-clock.js', 'clinico/clinical-checklist-note-format.js', 'clinico/clinical-checklist-braden-templates.js',
-  'clinico/clinical-checklist-braden.js', 'clinico/clinical-braden-notes.js', 'clinico/clinical-checklist-falls.js', 'clinico/clinical-scale-history.js',
+  'clinico/clinical-checklist-braden.js', 'clinico/clinical-braden-notes.js', 'clinico/clinical-checklist-falls.js',
   'clinico/clinical-panel-runtime.js', 'ficha/ficha-evolution-notes.js', 'clinico/clinical-antecedents-model.js',
   'plantillas/nurse-templates-model.js', 'plantillas/nurse-templates-clinical.js', 'ficha/hhr-ficha-free-plan-presets.js',
   'plantillas/nurse-templates-firebase.js', 'plantillas/nurse-templates-runtime.js',
@@ -255,7 +255,7 @@ const healthHeartbeat = self.HhrHealthHeartbeatRuntime.create({
 });
 healthHeartbeat.start();
 self.HhrHealthTabEventsRuntime.create({ chromeApi: chrome, pushHealth: healthHeartbeat.pushNow }).start();
-const offscreenCoordinator = self.HhrOffscreenCoordinator.create({ chrome });
+const offscreenCoordinator = self.HhrOffscreenCoordinator.create({ chrome, idleTimeoutMinutes: 5 });
 let eloisaDriftReporter = null;
 const extensionDiagnosticTracker = self.HhrExtensionDiagnosticSnapshot.createTracker({
   chromeApi: chrome, protocolVersion: EXTENSION_PROTOCOL_VERSION,

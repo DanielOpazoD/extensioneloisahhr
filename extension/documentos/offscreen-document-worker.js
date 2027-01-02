@@ -27,11 +27,41 @@
     bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
 
   const safeError = error => String((error && error.message) || error || 'Error procesando documento.');
+  const XLSX_VENDOR_SCRIPT = 'vendor/xlsx.full.min.js';
+  const PDF_LIB_VENDOR_SCRIPT = 'vendor/pdf-lib.min.js';
+  const scriptLoads = new Map();
+  const loadVendorScript = src => {
+    if (scriptLoads.has(src)) return scriptLoads.get(src);
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+      return Promise.resolve();
+    }
+    const pending = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = src;
+      script.async = false;
+      script.onload = () => resolve();
+      script.onerror = () => {
+        scriptLoads.delete(src);
+        reject(new Error(`No se pudo cargar la librería ${src}.`));
+      };
+      (document.head || document.documentElement).appendChild(script);
+    });
+    scriptLoads.set(src, pending);
+    return pending;
+  };
 
   const createHandlers = (deps = {}) => {
-    const xlsx = deps.XLSX || root.XLSX;
+    const resolveXlsx = async () => {
+      if (deps.XLSX || root.XLSX) return deps.XLSX || root.XLSX;
+      await loadVendorScript(XLSX_VENDOR_SCRIPT);
+      return root.XLSX;
+    };
+    const resolvePdfLib = async () => {
+      if (deps.PDFLib || root.PDFLib) return deps.PDFLib || root.PDFLib;
+      await loadVendorScript(PDF_LIB_VENDOR_SCRIPT);
+      return root.PDFLib;
+    };
     const reportParser = deps.RayenReportParser || root.RayenReportParser;
-    const pdfLib = deps.PDFLib || root.PDFLib;
     const pdfPrint = deps.pdfPrint || root.HhrPdfPrint;
     const epicrisisPdf = deps.epicrisisPdf || root.HhrEpicrisisPdf;
     const prescriptionPdf = deps.prescriptionPdf || root.HhrPrescriptionPdf;
@@ -39,7 +69,7 @@
     const imagingPrint = deps.imagingPrint || root.HhrImagingPrint;
     const dayAnnex = deps.dayAnnex || root.HhrAuditDayAnnex;
 
-    const writeWorkbook = sheets => {
+    const writeWorkbook = (xlsx, sheets) => {
       if (!xlsx || !xlsx.utils || typeof xlsx.write !== 'function') {
         return { error: 'El generador de planillas Excel no está disponible.' };
       }
@@ -67,7 +97,8 @@
 
     const spreadsheet = async payload => {
       try {
-        if (payload && payload.op === 'write-workbook') return writeWorkbook(payload.sheets);
+        const xlsx = await resolveXlsx();
+        if (payload && payload.op === 'write-workbook') return writeWorkbook(xlsx, payload.sheets);
         if (!xlsx || !reportParser || typeof reportParser.parseWorkbook !== 'function') {
           return { error: 'El lector de planillas XLS no está disponible.' };
         }
@@ -78,7 +109,7 @@
       }
     };
 
-    const mergeBase64Pdfs = async (buffersBase64, ignoreEncryption = true) => {
+    const mergeBase64Pdfs = async (pdfLib, buffersBase64, ignoreEncryption = true) => {
       if (!pdfLib || !pdfLib.PDFDocument) throw new Error('pdf-lib no está disponible.');
       const merged = await pdfLib.PDFDocument.create();
       for (const encoded of buffersBase64) {
@@ -91,6 +122,7 @@
 
     const pdf = async payload => {
       try {
+        const pdfLib = await resolvePdfLib();
         const op = String(payload && payload.op || '');
         if (op === 'pdf-autoprint') {
           const out = await pdfPrint.preparePdfForBrowserPrint(base64ToBytes(payload.base64), pdfLib, payload.title);
@@ -103,7 +135,7 @@
         }
         if (op === 'pdf-merge-raw') {
           const list = Array.isArray(payload.buffersBase64) ? payload.buffersBase64 : [];
-          return await mergeBase64Pdfs(list, payload.ignoreEncryption !== false);
+          return await mergeBase64Pdfs(pdfLib, list, payload.ignoreEncryption !== false);
         }
         if (op === 'pdf-count-pages') {
           if (!pdfLib || !pdfLib.PDFDocument) throw new Error('pdf-lib no está disponible.');

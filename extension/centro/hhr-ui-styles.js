@@ -183,7 +183,6 @@
     :host(.is-collapsed) .account-wrap,
     :host(.is-collapsed) .session,
     :host(.is-collapsed) .logout,
-    :host(.is-collapsed) .collapse,
     :host(.is-collapsed) .account-menu,
     :host(.is-collapsed) .logout-confirm {
       display:none;
@@ -221,24 +220,8 @@
       display:block;
     }
     .divider{width:1px;height:18px;flex:0 0 auto;background:${r.line}}
-    .collapse {
-      display:inline-flex; align-items:center; justify-content:center; gap:4px; width:28px; height:28px; padding:0; border-radius:6px;
-      color:${r.action}; cursor:pointer; font-size:${r.textBody}; font-weight:${r.strong}; white-space:nowrap;
-      transition-property:background-color,color,transform,box-shadow;
-      transition-duration:var(--hhr-motion-fast, 120ms);
-      transition-timing-function:var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1));
-    }
-    .collapse:hover {
-      background:${r.surface}; color:${r.action}; box-shadow:0 1px 4px rgba(17,38,34,.12);
-    }
-    .collapse:active {
-      transform:none;
-    }
     .session.is-active {
       background:${r.surface}; color:${r.action}; box-shadow:inset 0 -2px ${r.accent},0 1px 5px rgba(17,38,34,.09);
-    }
-    .collapse svg {
-      width:18px; height:18px; flex:0 0 auto;
     }
     .view-toggle {
       display:inline-flex; align-items:center; gap:5px; height:28px; padding:0 7px 0 6px;
@@ -278,12 +261,6 @@
     .view-toggle-state {
       min-width:19px; text-align:left; font-size:${r.textTag}; font-weight:${r.strong};
       letter-spacing:.02em; line-height:1; color:inherit;
-    }
-    .collapse {
-      width:28px; padding:0;
-    }
-    .collapse svg {
-      width:16px; height:16px;
     }
     .session {
       display:flex; align-items:center; gap:5px; height:28px; padding:2px 4px; border-radius:6px; cursor:pointer; text-align:left;
@@ -583,7 +560,7 @@
     }
     @media(max-width:340px) {
       :host { gap:2px; padding:2px 3px; }
-      .divider,.collapse { display:none; }
+      .divider { display:none; }
       .brand,.logout { width:24px; }
       .view-toggle { padding:0 3px; }
     }
@@ -599,7 +576,7 @@
       }
     }
     @media(prefers-reduced-motion:reduce) {
-      :host,.brand,.update,.view-toggle,.view-toggle-track,.view-toggle-knob,.collapse,.session,.session-caret,.logout,.account-item,.logout-btn,.tip {
+      :host,.brand,.update,.view-toggle,.view-toggle-track,.view-toggle-knob,.session,.session-caret,.logout,.account-item,.logout-btn,.tip {
         animation:none; transition:none;
       }
     }

@@ -277,7 +277,7 @@
               injectVersion: probe.injectVersion,
               bridgeProtocolVersion: probe.bridgeProtocolVersion,
               bridgeGeneration: probe.bridgeGeneration,
-              requestedRuntimeGeneration: probe.requestedRuntimeGeneration,
+              requestedRuntimeGeneration: status.requestedRuntimeGeneration,
               replyReceived: true,
               message: 'Eloísa tardó demasiado en responder al verificar la sesión clínica.',
             }));

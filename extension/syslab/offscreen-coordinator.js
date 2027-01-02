@@ -9,6 +9,8 @@
     const clearTimer = dependencies.clearTimeout || root.clearTimeout.bind(root);
     const uuid = dependencies.randomUUID || (() => root.crypto.randomUUID());
     const now = dependencies.now || Date.now;
+    const idleTimeoutMinutes = Number(dependencies.idleTimeoutMinutes) > 0 ? Number(dependencies.idleTimeoutMinutes) : 0;
+    const idleAlarmName = String(dependencies.idleAlarmName || 'hhr-offscreen-idle-close');
     const pending = new Map();
     const counters = { completed: 0, failed: 0, cancelled: 0, timedOut: 0 };
     let generation = 0;
@@ -16,6 +18,21 @@
     let ensuring = null;
     let closing = null;
     let lifecycle = Promise.resolve();
+    const scheduleIdleClose = () => {
+      if (!idleTimeoutMinutes || pending.size > 0 || closing) return;
+      try { chrome?.alarms?.create?.(idleAlarmName, { delayInMinutes: idleTimeoutMinutes }); } catch {}
+    };
+    const clearIdleClose = () => {
+      if (!idleTimeoutMinutes) return;
+      try { void chrome?.alarms?.clear?.(idleAlarmName)?.catch?.(() => {}); } catch {}
+    };
+    if (idleTimeoutMinutes && chrome?.alarms?.onAlarm?.addListener) {
+      chrome.alarms.onAlarm.addListener(alarm => {
+        if (!alarm || alarm.name !== idleAlarmName) return;
+        if (pending.size > 0 || ensuring || closing) return;
+        void close().catch(() => {});
+      });
+    }
     const error = (code, message = code) => Object.assign(new Error(message), { code });
     const envelope = (action, requestId, extra = {}) => ({
       target: contract.target, version: contract.version, action, requestId, ...extra,
@@ -119,6 +136,7 @@
           invalidate();
         }
         document = { documentId, contextId: context.contextId, generation };
+        scheduleIdleClose();
         return { ...document };
       });
       ensuring = operation.catch(cause => {
@@ -155,7 +173,9 @@
             counters.completed += 1;
             resolve(result);
           }
+          if (pending.size === 0) scheduleIdleClose();
         }
+        clearIdleClose();
         pending.set(id, entry); // Admission precedes ensure, including its asynchronous creation.
         timer = setTimer(() => finish(error('OFFSCREEN_TIMEOUT'), undefined, true), timeoutMs);
         signal?.addEventListener('abort', aborted, { once: true });
@@ -193,6 +213,7 @@
     function close({ force = false } = {}) {
       if (closing) return closing;
       if (pending.size && !force) return Promise.reject(error('OFFSCREEN_ACTIVE_REQUESTS'));
+      clearIdleClose();
       if (force) {
         for (const entry of pending.values()) entry.finish(error('OFFSCREEN_CLOSED'), undefined, true);
       }

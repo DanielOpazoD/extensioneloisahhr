@@ -246,4 +246,35 @@ describe('HhrOffscreenCoordinator direct unit coverage (DEC-102)', () => {
     expect(second.contextId).toBe('ctx-b');
     expect(second.generation).toBe(1);
   });
+
+  it('cierra automáticamente el documento offscreen tras inactividad vía alarma MV3 sin interrumpir solicitudes en curso (DEC-223)', async () => {
+    const alarmListeners: Array<(alarm: { name: string }) => void> = [];
+    const createdAlarms: Array<{ name: string; info: Record<string, unknown> }> = [];
+    const clearedAlarms: string[] = [];
+    const { chrome } = createMockChrome({
+      initialContexts: [{ contextId: 'ctx-idle', documentUrl: DOC_URL, frameId: 0 }],
+      onSendMessage: msg => ({
+        version: contract().version,
+        requestId: msg.requestId,
+        documentId: 'doc-idle',
+        ok: true,
+        result: msg.action === 'probe' ? { ready: true } : { done: true },
+      }),
+    });
+    (chrome as Record<string, unknown>).alarms = {
+      create: vi.fn((name: string, info: Record<string, unknown>) => createdAlarms.push({ name, info })),
+      clear: vi.fn(async (name: string) => { clearedAlarms.push(name); return true; }),
+      onAlarm: { addListener: vi.fn((fn: (alarm: { name: string }) => void) => alarmListeners.push(fn)) },
+    };
+
+    const coord = coordinatorApi().create({ chrome, idleTimeoutMinutes: 5 });
+    await expect(coord.request('pdf', { op: 'pdf-count-pages' })).resolves.toEqual({ done: true });
+    expect(createdAlarms.at(-1)).toEqual({ name: 'hhr-offscreen-idle-close', info: { delayInMinutes: 5 } });
+
+    // Disparar la alarma ociosa cierra el documento offscreen y limpia el estado.
+    alarmListeners.forEach(fn => fn({ name: 'hhr-offscreen-idle-close' }));
+    await vi.waitFor(() => expect(chrome.offscreen.closeDocument).toHaveBeenCalledTimes(1));
+    expect(clearedAlarms).toContain('hhr-offscreen-idle-close');
+    expect(coord.getDiagnostics().ready).toBe(false);
+  });
 });
