@@ -329,31 +329,17 @@
       }
       return '';
     };
+    const isWorklistPath = pathname => globalThis.HhrEloisaMap.isWorklist(pathname);
     const operationsBarRuntime = operationsBarOwner.create({
-      documentRef: document,
-      windowRef: window,
-      chromeApi: chrome,
-      ui,
-      uiLifecycle,
-      operationsBarId: OPERATIONS_BAR_ID,
-      runtimeMessages,
-      sendMessage,
-      openCenterModule,
-      refreshOperationsConnectionBadge,
-      getLatestHealthPushReport: () => latestHealthPushReport,
-      isActive: () => active,
-      isWorklistPath: pathname => globalThis.HhrEloisaMap.isWorklist(pathname),
+      documentRef: document, windowRef: window, chromeApi: chrome, ui, uiLifecycle,
+      operationsBarId: OPERATIONS_BAR_ID, runtimeMessages, sendMessage, openCenterModule,
+      refreshOperationsConnectionBadge, getLatestHealthPushReport: () => latestHealthPushReport,
+      isActive: () => active, isWorklistPath,
       isLabAvailable: () => Boolean(globalThis.HhrLabViewer || runtimeMessages.LOAD_CENTER_BUNDLE),
-      isHeaderReplacementEnabled: () => fichaTheme !== 'off',
-      isModuleEnabled: isMod,
-      isBarModuleEnabled: isBarMod,
-      isAdminSession,
-      onEnsureAdminSession: ensureAdminSession,
-      fichaThemes: globalThis.HhrFichaThemes,
-      isOriginalMode: () => fichaTheme === 'off',
-      canToggleView,
-      shortName: globalThis.HhrConnectionLabels.shortName,
-      initials: globalThis.HhrConnectionLabels.initials,
+      isHeaderReplacementEnabled: () => fichaTheme !== 'off', isModuleEnabled: isMod, isBarModuleEnabled: isBarMod,
+      isAdminSession, onEnsureAdminSession: ensureAdminSession, fichaThemes: globalThis.HhrFichaThemes,
+      isOriginalMode: () => fichaTheme === 'off', canToggleView,
+      shortName: globalThis.HhrConnectionLabels.shortName, initials: globalThis.HhrConnectionLabels.initials,
       onAccountActionError: message => showPageNotice(message, { title: 'Cuenta Eloísa', error: true }),
     });
     const { ensureOperationsBar, updateOperationsBarPosition } = operationsBarRuntime;
@@ -422,13 +408,24 @@
       careExecution?.refresh(page, { pathname: window.location.pathname, compact: fichaTheme === 'compact' && isMod('treatment') });
       resized = false;
     };
+    let presentMicro = false;
     const schedulePresentation = () => {
       stale = true;
-      if (presenting || document.hidden) return;
-      presenting = requestAnimationFrame(() => {
-        presenting = 0;
-        if (active && stale && document.body && uiLifecycle.owns()) present();
-      });
+      if (document.hidden) return;
+      // Chromium pauses rAF during startViewTransition; use microtask while switching tabs to avoid the 80 ms stall (DEC-226).
+      if (document.documentElement.hasAttribute('data-hhr-ficha-switching')) {
+        if (presentMicro) return;
+        presentMicro = true;
+        queueMicrotask(() => {
+          presentMicro = false;
+          if (!active || !stale || !document.body || !uiLifecycle.owns()) return;
+          if (presenting) { cancelAnimationFrame(presenting); presenting = 0; }
+          present();
+        });
+        return;
+      }
+      if (presenting) return;
+      presenting = requestAnimationFrame(() => { presenting = 0; if (active && stale && document.body && uiLifecycle.owns()) present(); });
     };
 
     const AUTH_ROUTE_RE = /^\/auth(?:\/|$)/i;
@@ -444,40 +441,31 @@
         return;
       }
       const encId = helper.resolveEncounterId(window.location.href);
-      const existing = document.getElementById(BUTTON_ID);
-      const existingIndications = document.getElementById(INDICATIONS_BUTTON_ID);
-      const expectedEncounterId = encId || '';
       const modal = document.getElementById(MODAL_ID);
       globalThis.HhrPrescriptionContentRuntime.reconcileModalForRoute({
-        modal, expectedEncounterId, getClinicalGuard, showPageNotice, closeModal,
+        modal, expectedEncounterId: encId || '', getClinicalGuard, showPageNotice, closeModal,
       });
       if (modal?.isConnected) globalThis.HhrCenterPatientContext?.refreshRoute(modal, encId);
-      if (fichaTheme === 'off') {
+      if (fichaTheme !== 'off') {
+        if (stale) present();
         ensureOperationsBar(encId);
-        existing?.remove();
-        existingIndications?.remove();
-        document.documentElement.setAttribute('data-hhr-prescription-print-state', encId ? 'ready' : 'operations-ready');
-        return;
-      }
-      const hasOpenMenu = Boolean(document.querySelector('[role="menu"],.MuiMenu-list,[class*="MuiMenu-paper"],[class*="MuiPopover-paper"]'));
-      if (stale) present();
-      ensureOperationsBar(encId);
-      if (hasOpenMenu && isMod('documents')) {
-        if (!globalThis.HhrDischargeActionsRuntime || !globalThis.HhrMedicationActionsRuntime) {
-          void ensureMenuActionsBundle();
-        } else {
-          const nursingContext = helper.isNursingRouteUrl(window.location.href) || ensureMedicationActions().hasVisibleNursingRole();
-          const actions = ensureDischargeActions();
-          actions.ensureCorrectedDischargePrintItems();
-          actions.ensureNursingMedicalEpicrisisPrintItem(nursingContext);
-          actions.ensureNursingIndicationsPrintItem(true);
+        if (isMod('documents') && document.querySelector('[role="menu"],.MuiMenu-list,[class*="MuiMenu-paper"],[class*="MuiPopover-paper"]')) {
+          if (!globalThis.HhrDischargeActionsRuntime || !globalThis.HhrMedicationActionsRuntime) {
+            void ensureMenuActionsBundle();
+          } else {
+            const nursingContext = helper.isNursingRouteUrl(window.location.href) || ensureMedicationActions().hasVisibleNursingRole();
+            const actions = ensureDischargeActions();
+            actions.ensureCorrectedDischargePrintItems();
+            actions.ensureNursingMedicalEpicrisisPrintItem(nursingContext);
+            actions.ensureNursingIndicationsPrintItem(true);
+          }
         }
+      } else {
+        ensureOperationsBar(encId);
       }
-      existing?.remove();
-      existingIndications?.remove();
-      document.documentElement.setAttribute(
-        'data-hhr-prescription-print-state', encId ? 'ready' : 'operations-ready'
-      );
+      document.getElementById(BUTTON_ID)?.remove();
+      document.getElementById(INDICATIONS_BUTTON_ID)?.remove();
+      document.documentElement.setAttribute('data-hhr-prescription-print-state', encId ? 'ready' : 'operations-ready');
     };
 
     let scheduled = 0;
@@ -613,9 +601,12 @@
       fullEvents = new AbortController();
       const modeSignal = fullEvents.signal;
       const rememberRowRun = event => {
-        if (adapters.hasDischargeActions()) return;
+        if (adapters.hasDischargeActions() || !globalThis.HhrEloisaMap.isWorklist(window.location.pathname)) return;
         const row = event.target?.closest?.('tr,[role="row"]');
-        const match = row && String(row.textContent || '').match(/RUN\s*:?\s*([0-9.\-Kk]+)/i);
+        if (!row) return;
+        const copyRun = row.querySelector('[data-hhr-copy-run]')?.dataset.hhrCopyRun;
+        if (copyRun) { adapters.setInitialDischargeRun(copyRun); return; }
+        const match = String(row.textContent || '').match(/RUN\s*:?\s*([0-9.\-Kk]+)/i);
         if (match) adapters.setInitialDischargeRun(match[1].trim());
       };
       document.addEventListener('click', rememberRowRun, { capture: true, passive: true, signal: modeSignal });

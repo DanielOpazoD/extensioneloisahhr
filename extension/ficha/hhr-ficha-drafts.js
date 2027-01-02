@@ -459,7 +459,9 @@
     scanDischarge();
     scanInline();
   };
-  const IGNORED_BODY_CHILD = '.MuiTooltip-popper, [role="tooltip"], .MuiTouchRipple-root, .hhr-signature-result, #hhr-rx-reopen-veil';
+  const IGNORED_BODY_CHILD =
+    'main, .MuiTooltip-popper, [role="tooltip"], .MuiTouchRipple-root, .hhr-signature-result, #hhr-rx-reopen-veil, ' +
+    '#hhr-loading-stage-host, #hhr-clinical-operations-bar, #hhr-daily-reports, #hhr-daily-reports-menu, #hhr-summary-new-evolution';
   const isRelevantBodyNode = node => node?.nodeType === 1 && !node.matches(IGNORED_BODY_CHILD);
   const OWNER = 'hhrDraftsOwner';
   const token = String(Date.now()) + '-' + Math.random().toString(36).slice(2, 8);

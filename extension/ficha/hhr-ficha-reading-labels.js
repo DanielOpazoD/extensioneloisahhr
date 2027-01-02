@@ -138,17 +138,12 @@
   }
 
   function createEntry(row, field, action, entry, arriving) {
-    const opener = document.createElement('button');
-    opener.type = 'button';
+    const opener = Object.assign(document.createElement('button'), { type: 'button', textContent: entry.open });
     opener.setAttribute('data-hhr-entry-open', '');
-    opener.textContent = entry.open;
     const generatedId = 'hhr-' + entry.id + '-editor';
-    let createdId = false;
-    // Native autofocus on arrival should not open a blank editor. Keep focus on a returning editor.
-    let wanted = !arriving && row.contains(document.activeElement);
+    let createdId = false, wanted = !arriving && row.contains(document.activeElement), born = performance.now();
     const form = field.form;
     const visitControl = () => entry.id === 'alertEntrySection' && form?.querySelector(visitSelector);
-    let born = performance.now();
     const update = () => {
       const inside = row.contains(document.activeElement);
       if (!inside) wanted = false;
@@ -156,8 +151,6 @@
       row.toggleAttribute('data-hhr-entry-folded', folded);
       if (folded && inside) {
         document.activeElement.blur();
-        // The page followed that focus, far down Eloísa's own layout, and would stay there once the
-        // summary is laid out. Nobody has scrolled, pressed or typed yet: the summary opens at its top.
         if (lastInput < born && !(Number(document.documentElement.getAttribute('data-hhr-keep-scroll')) > Date.now())) {
           const scroller = pageScroller(row);
           if (scroller?.scrollTop) scroller.scrollTop = 0;
@@ -165,27 +158,17 @@
       }
       const expanded = String(!folded);
       if (opener.getAttribute('aria-expanded') !== expanded) opener.setAttribute('aria-expanded', expanded);
-      // Rayen may restore a draft into the editor while its opener has keyboard focus.
       if (!folded && opener === document.activeElement) field.focus({preventScroll:true});
     };
     const afterBlur = () => queueMicrotask(() => { if (opener.isConnected) update(); });
-    const enter = () => {
-      if (!row.hasAttribute('data-hhr-entry-folded')) wanted = true;
-      update();
-    };
-    // Eloísa sets a value without an input event: an input event is someone typing.
-    const typed = () => {
-      if (row.contains(document.activeElement)) wanted = true;
-      update();
-    };
+    const enter = () => { if (!row.hasAttribute('data-hhr-entry-folded')) wanted = true; update(); };
+    const typed = () => { if (row.contains(document.activeElement)) wanted = true; update(); };
     function open(event) {
       event.preventDefault(); event.stopPropagation();
       wanted = true; row.removeAttribute('data-hhr-entry-folded'); field.focus(); update();
     }
     opener.addEventListener('click', open);
-    row.addEventListener('focusin', enter);
-    row.addEventListener('focusout', afterBlur);
-    row.addEventListener('input', typed);
+    row.addEventListener('focusin', enter); row.addEventListener('focusout', afterBlur); row.addEventListener('input', typed);
     function refresh() {
       if (!row.id && !document.getElementById(generatedId)) { row.id = generatedId; createdId = true; }
       if (row.id && opener.getAttribute('aria-controls') !== row.id) opener.setAttribute('aria-controls', row.id);
@@ -194,9 +177,7 @@
     }
     function clear(restoreFocus) {
       opener.removeEventListener('click', open);
-      row.removeEventListener('focusin', enter);
-      row.removeEventListener('focusout', afterBlur);
-      row.removeEventListener('input', typed);
+      row.removeEventListener('focusin', enter); row.removeEventListener('focusout', afterBlur); row.removeEventListener('input', typed);
       row.removeAttribute('data-hhr-entry-folded');
       if (createdId && row.id === generatedId) row.removeAttribute('id');
       if (restoreFocus && opener === document.activeElement && field.isConnected) field.focus();
@@ -444,8 +425,26 @@
         if (button.closest(TABLE_DISCLOSURE) && !source(button, 'title')) label(button, 'title', disclosureKind === 'more' ? 'Ver más' : 'Ver menos');
       }
     };
-    // Scoped refresh for handoff/alert sections so typing or toggling never rescans all of <main> (DEC-221).
-    const refreshEntries = (main, encounter) => {
+    const blurArrivalField = (field, checkFirst = true) => {
+      if (checkFirst) { const first = !seenFields.has(field); seenFields.add(field); if (!first) return false; }
+      if (lastInput >= Math.max(openedAt, summaryReturn) || field.value) return false;
+      field.blur();
+      if (!(Number(document.documentElement.getAttribute('data-hhr-keep-scroll')) > Date.now())) {
+        const scroller = pageScroller(field);
+        if (scroller?.scrollTop) scroller.scrollTop = 0;
+      }
+      return true;
+    };
+    // Clear native arrival autofocus on blank handoff/alert fields BEFORE Phase 2 writes dirty styles (DEC-226).
+    const prepareArrival = (main, encounter) => {
+      if (!main) return null;
+      if (episode !== encounter) { arrived = new Set(); openedAt = performance.now(); seenFields = new WeakSet(); }
+      const active = document.activeElement;
+      if (!active?.matches?.('textarea,input:not([type="checkbox"])')) return null;
+      if (!entrySections.some(e => entryHost(main, e)?.contains(active))) return null;
+      return { checked: active, blurred: blurArrivalField(active) };
+    };
+    const refreshEntries = (main, encounter, preArrival = null) => {
       queued = null;
       const desktop = main && globalThis.matchMedia?.('(min-width:1100px)').matches;
       if (!desktop && sectionWatches.size) clearSectionWatches();
@@ -524,16 +523,14 @@
         }
         editor.clear(!main || episode === encounter); editors.delete(row);
       }
-      if (episode !== encounter) { arrived = new Set(); openedAt = performance.now(); seenFields = new WeakSet(); }
+      if (!preArrival && episode !== encounter) { arrived = new Set(); openedAt = performance.now(); seenFields = new WeakSet(); }
       const focusSecs = main ? entrySections.map(e => entryHost(main, e)).filter(Boolean) : [];
-      for (const field of focusSecs.flatMap(s => [...s.querySelectorAll('textarea,input:not([type="checkbox"])')])) {
-        const first = !seenFields.has(field); seenFields.add(field);
-        if (!first || field !== document.activeElement || lastInput >= Math.max(openedAt, summaryReturn) || field.value) continue;
-        field.blur();
-        if (Number(document.documentElement.getAttribute('data-hhr-keep-scroll')) > Date.now()) continue;
-        const scroller = pageScroller(field);
-        if (scroller?.scrollTop) scroller.scrollTop = 0;
+      const active = document.activeElement;
+      if (focusSecs.length && active && active !== preArrival?.checked &&
+          active.matches?.('textarea,input:not([type="checkbox"])') && focusSecs.some(sec => sec.contains(active))) {
+        blurArrivalField(active);
       }
+      for (const sec of focusSecs) for (const field of sec.querySelectorAll('textarea,input:not([type="checkbox"])')) seenFields.add(field);
       for (const [row, {field, action, entry}] of nextEditors) {
         if (!editors.has(row)) editors.set(row, createEntry(row, field, action, entry, !arrived.has(entry.id)));
         arrived.add(entry.id); editors.get(row).refresh();
@@ -548,10 +545,11 @@
       const observeFallback = el => { const o = new MutationObserver(onSectionMutation); o.observe(el, opts); return () => o.disconnect(); };
       for (const s of nextSections) if (!sectionWatches.has(s)) sectionWatches.set(s, watch ? watch(s, onSectionMutation, opts) : observeFallback(s));
     };
-    const refresh = (main, encounter, currentCard, visible) => {
+    const refresh = (main, encounter, currentCard, visible, preArrival) => {
       queued = null;
       if (main) { setClickTracking(true); setInputTracking(true); } else setInputTracking(false);
-      // Pre-measure visibility BEFORE marks.begin() so callers omitting `visible` never cause mid-write FSL (DEC-221).
+      // Pre-measure visibility and clear arrival autofocus BEFORE marks.begin() so writes never trigger FSL (DEC-221, DEC-226).
+      const arrivalHandled = preArrival === undefined ? prepareArrival(main, encounter) : preArrival;
       const noteCard = main ? (currentCard === undefined ? globalThis.HhrEloisaMap.evolutionCardOf(main) : currentCard) : null;
       const resolvedVisible = visible || (main ? globalThis.HhrFichaSummaryDensity?.measureLabels?.(main, noteCard) : null);
       let nextFold = null;
@@ -563,13 +561,9 @@
       globalThis.HhrFichaMarks?.run(main);
       for (const button of opened.keys()) if (!button.isConnected || !main) opened.delete(button);
       if (main) {
-        const checkboxLabels = new Set();
         for (const box of main.querySelectorAll('label input[type="checkbox"]')) {
           const control = box.closest('label');
-          if (control && main.contains(control)) checkboxLabels.add(control);
-        }
-        for (const control of checkboxLabels) {
-          if (control.closest('dialog,[role=dialog],#hhr-prescription-print-modal')) continue;
+          if (!control || !main.contains(control) || control.closest('dialog,[role=dialog],#hhr-prescription-print-modal')) continue;
           const name = control.textContent.trim();
           if (!/^mostrar suspendidos$/i.test(name)) continue;
           label(control, 'data-hhr-reading-toggle', 'suspended');
@@ -725,16 +719,15 @@
           const dayHeading = relDay === 'hoy' ? 'Hoy · ' + exactDate : relDay === 'ayer' ? 'Ayer · ' + exactDate : exactDate;
           const nursing = heading.nursing || Boolean(globalThis.HhrEloisaMap?.isNursingFicha?.(location));
           const [dayEl, headEl] = nativeEvoHead.children, [roleEl, whenEl] = headEl.children;
-          const setText = (el, val) => { if (el.textContent !== val) el.textContent = val; };
-          setText(dayEl, dayHeading);
-          setText(roleEl, evoRoleLabel(noteStamp.role, nursing));
-          setText(whenEl, [noteStamp.time, noteStamp.author].filter(Boolean).join(' · '));
+          if (dayEl.textContent !== dayHeading) dayEl.textContent = dayHeading;
+          const nextRole = evoRoleLabel(noteStamp.role, nursing);
+          if (roleEl.textContent !== nextRole) roleEl.textContent = nextRole;
+          const nextWhen = [noteStamp.time, noteStamp.author].filter(Boolean).join(' · ');
+          if (whenEl.textContent !== nextWhen) whenEl.textContent = nextWhen;
           const fullStamp = exactDate + ' ' + noteStamp.time;
           if (whenEl.title !== fullStamp) whenEl.title = fullStamp;
           if (nativeEvoHead.nextElementSibling !== noteContent) noteContent.before(nativeEvoHead);
-        } else {
-          clearNativeEvoHead();
-        }
+        } else clearNativeEvoHead();
         // Read all boxes together. Marking even one adjacent label can invalidate layout.
         const adjacent = validators.filter(({validate}) => resolvedVisible?.get(validate) ?? validate.getClientRects().length);
         const noteMovedVisible = Boolean(daily && note && shown(noteCard) &&
@@ -779,7 +772,7 @@
       if (!main) clearNativeEvoHead();
       if (fold && fold.stack !== nextFold?.stack) { fold.clear(); fold = null; }
       if (nextFold) { fold ||= createFold(nextFold.stack); fold.refresh(nextFold.sentence); }
-      refreshEntries(main, encounter);
+      refreshEntries(main, encounter, arrivalHandled);
       episode = encounter;
       if (watchedMain !== main) {
         watchedMain?.removeEventListener('change', togglesChanged);
@@ -789,11 +782,8 @@
         main?.addEventListener('hhr:handoff-archived', onSectionMutation);
       }
     };
-    const clear = () => {
-      refresh(null);
-      setClickTracking(false);
-    };
-    return { refresh, refreshDisclosure, clear };
+    const clear = () => { refresh(null); setClickTracking(false); };
+    return { refresh, refreshDisclosure, prepareArrival, clear };
   }
   globalThis.HhrFichaReadingLabels = Object.freeze({ create, stamp, readStamp, age, dayWord });
 })();

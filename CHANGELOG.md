@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.994
+
+- **Ola 6A de fluidez del hilo principal en Ficha/Listados, continuidad SPA y activación viva `OFF → ON` (`DEC-226`; 0 permisos nuevos, 0-PHI, 0 cambio visual; A/B en Chromium `bench-ficha.mjs --replace --compare`: apertura fría `-61,7 ms` [`ReadingLabels 50,3 → 19,3 ms`, `RoundLayout 32,7 → 10,0 ms`, `ReadingSurfaces 34,2 → 26,2 ms`], reemplazo completo `comparison ON layoutMs p50 23,7 → 21,2 ms` / `p95 25,8 → 23,2 ms`, `summary-css` determinístico `97.786 / 150.000`):**
+  - **Un solo pase Lectura/Escritura y cero ecos iniciales de `ResizeObserver` (`ficha/hhr-ficha-round-layout.js`, `ficha/hhr-ficha-note-reader.js`, `ficha/hhr-native-ficha-presentation.js`, `ficha/hhr-ficha-reading-labels.js`, `ficha/hhr-ficha-instruments.js`, `ficha/hhr-ficha-drafts.js`):** separa `measurePack()`/`applyPack()` unificando lecturas y escrituras dentro de `HhrNativeFichaPresentation.update()` (difiriendo el reajuste por `--hhr-round-floor` a `schedule()`), filtra ecos redundantes de `ResizeObserver` por `borderBoxSize`, despeja el autofoco nativo de llegada en Fase 1 (`prepareArrival()`), monta `historyAccess`/`authors` dentro de `prepareColumns` antes de `watchContent`/`measurePack` e ignora hijos no-diálogo del `body` en `hhr-ficha-drafts.js`.
+  - **Transiciones sin bloqueo `startViewTransition` y arranque rápido de módulos MAIN (`contenido/content-prescription-print.js`, `ficha/hhr-medication-units-main.js`, `listas/hhr-continuous-worklist-main.js`):** despacha `schedulePresentation()` vía `queueMicrotask` coalescido mientras `data-hhr-ficha-switching` pausa `rAF`, acota `rememberRowRun` a listados con ruta O(1) `[data-hhr-copy-run]` y evita llamadas repetidas a `Function.prototype.toString` sobre fábricas de `node_modules`/grandes con cortocircuito al resolver roles activos.
+  - **Precalentamiento efectivo de Plan de tratamiento/Listados y activación en vivo desde default `OFF` (`salud/hhr-summary-read-main.js`, `salud/hhr-eloisa-chart-warmup-main.js`, `salud/hhr-eloisa-net-optimizer-main.js`, `ficha/hhr-plan-page-size-main.js`):** habilita `showAll` y filtros seguros de listados (`serviceId`, `departmentId`, `encounterEventTypeId`), alinea el `limit` calentado de `carePlan` con `HhrPlanPageSize.chosen()` y activa perezosamente los scripts MAIN ante `HHR_ORIGINAL_MODE_CHANGED { off: false }` sin recargar ni romper el aislamiento de 0 wrappers en `OFF`.
+
 ## 0.48.993
 
 - **El balance de 24 h del editor de evoluciones vuelve a leerse (solo lectura, 0 permisos nuevos):**

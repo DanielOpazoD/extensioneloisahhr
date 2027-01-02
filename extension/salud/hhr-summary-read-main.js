@@ -538,13 +538,14 @@
   const SAFE_WORKLIST_QUERY_KEYS = new Set([
     'facilityId', 'facId', 'hcpId', 'healthCarePractitionerId', 'roleId',
     'healthCarePractitionerRoleId', 'healthCarePractitionerTid', 'tid',
-    'filterType', 'nurseStationId', 'page', 'pageSize', 'limit', 'size', 'status', 'type', 'active',
+    'filterType', 'nurseStationId', 'encounterEventTypeId', 'serviceId', 'departmentId',
+    'showAll', 'page', 'pageSize', 'limit', 'size', 'status', 'type', 'active',
   ]);
   const SAFE_WORKLIST_VAL_RE = /^[A-Za-z0-9_-]{0,32}$/;
   const SAFE_TEMPLATE_QUERY_KEYS = new Set([
     'encId', 'facId', 'facilityId', 'hcpId', 'healthCarePractitionerId',
     'roleId', 'healthCarePractitionerRoleId', 'healthCarePractitionerTid',
-    'isSuspended', 'days', 'limit', 'page', 'pageSize', 'size', 'status', 'type', 'active',
+    'isSuspended', 'showAll', 'days', 'limit', 'page', 'pageSize', 'size', 'status', 'type', 'active',
   ]);
 
   function extractTemplate(url, encId) {

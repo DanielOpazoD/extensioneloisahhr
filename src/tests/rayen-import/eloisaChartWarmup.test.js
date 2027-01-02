@@ -889,4 +889,53 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
     expect(requested.some(u => u.includes('/entrySummary/'))).toBe(false);
     warmup.stop();
   });
+
+  it('acepta showAll=false y filtros seguros de listados y alinea limit de Plan de tratamiento a HhrPlanPageSize (DEC-226)', async () => {
+    expect(warmupApi.extractTemplate(
+      new URL(`${BACK}/api/carePlanMedication/555?isSuspended=false&limit=14&page=1&showAll=false`),
+      '555'
+    )).toMatchObject({
+      bucket: 'carePlan',
+      template: `${BACK}/api/carePlanMedication/{encId}?isSuspended=false&limit=14&page=1&showAll=false`,
+    });
+    expect(warmupApi.extractWorklistTemplate(
+      new URL(`${BACK}/api/encounter/list/filter?facilityId=10&serviceId=4&departmentId=2&encounterEventTypeId=1&showAll=false`),
+      '/dashboard/encounter-list'
+    )).toMatchObject({
+      kind: 'medical',
+      url: `${BACK}/api/encounter/list/filter?facilityId=10&serviceId=4&departmentId=2&encounterEventTypeId=1&showAll=false`,
+    });
+
+    let pathname = '/dashboard/encounter-list/555';
+    const authHeaders = { Authorization: 'HSP tok-dec226-plan' };
+    const requested = [];
+    const nativeFetch = vi.fn(url => {
+      requested.push(String(url));
+      return Promise.resolve(jsonResponse({ ok: true }));
+    });
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname }),
+    });
+    const warmup = warmupApi.createWarmup({
+      optimizer: opt,
+      eloisaMap,
+      getLocation: () => ({ origin: FRONT, pathname }),
+    });
+    const prevPlanSize = globalThis.HhrPlanPageSize;
+    try {
+      await opt.fetch(`${BACK}/api/carePlanMedication/555?isSuspended=false&limit=14&page=1&showAll=false`, { headers: authHeaders });
+      globalThis.HhrPlanPageSize = { chosen: () => 24 };
+      requested.length = 0;
+      pathname = '/dashboard/encounter-list/777';
+      expect(warmup.warmCarePlan('777')).toBe(1);
+      expect(requested).toEqual([
+        `${BACK}/api/carePlanMedication/777?isSuspended=false&limit=24&page=1&showAll=false`,
+      ]);
+    } finally {
+      warmup.stop();
+      if (prevPlanSize === undefined) delete globalThis.HhrPlanPageSize;
+      else globalThis.HhrPlanPageSize = prevPlanSize;
+    }
+  });
 });

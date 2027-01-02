@@ -738,4 +738,57 @@ describe('higiene de runtime ocioso (DEC-112)', () => {
     delete globalThis.HhrFichaDrafts;
     delete globalThis.HhrDomObserverHub;
   });
+
+  it('activa el optimizador MAIN en vivo al pasar de default OFF a ON vía HHR_ORIGINAL_MODE_CHANGED sin recargar (DEC-226)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const path = await import('node:path');
+    const readExt = rel => readFileSync(path.resolve('extension', rel), 'utf8');
+    const store = new Map();
+    const memStorage = {
+      getItem: k => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => { store.set(String(k), String(v)); },
+      removeItem: k => { store.delete(k); },
+      clear: () => { store.clear(); },
+    };
+    vi.stubGlobal('localStorage', memStorage);
+    const prevFetch = window.fetch;
+    const prevXhrOpen = XMLHttpRequest.prototype.open;
+    const fakeFetch = vi.fn(async () => new Response('{}', { status: 200 }));
+    window.fetch = fakeFetch;
+    delete globalThis.HhrEloisaNetOptimizer;
+    delete globalThis.HhrEloisaChartWarmup;
+    delete globalThis.HhrPlanPageSize;
+    try {
+      window.history.replaceState(null, '', '/dashboard/encounter-list/141121');
+      for (const file of [
+        'salud/hhr-summary-read-main.js',
+        'salud/hhr-eloisa-net-optimizer-main.js',
+        'salud/hhr-eloisa-chart-warmup-main.js',
+        'ficha/hhr-plan-page-size-main.js',
+      ]) {
+        Function(readExt(file))();
+      }
+      // Fresh default OFF: zero wrappers installed.
+      expect(window.fetch).toBe(fakeFetch);
+      expect(XMLHttpRequest.prototype.open).toBe(prevXhrOpen);
+      expect(globalThis.HhrEloisaNetOptimizer.isEnabled()).toBe(false);
+
+      // User toggles ON from popup/bar -> localStorage cache updates and page receives HHR_ORIGINAL_MODE_CHANGED { off: false }.
+      memStorage.removeItem('hhr-eloisa-original');
+      memStorage.setItem('hhr-ficha-theme-cache-v1', 'compact');
+      window.dispatchEvent(new MessageEvent('message', {
+        source: window,
+        origin: window.location.origin,
+        data: { type: 'HHR_ORIGINAL_MODE_CHANGED', off: false },
+      }));
+      expect(globalThis.HhrEloisaNetOptimizer.isEnabled()).toBe(true);
+      expect(window.fetch).not.toBe(fakeFetch);
+    } finally {
+      window.fetch = prevFetch;
+      XMLHttpRequest.prototype.open = prevXhrOpen;
+      delete globalThis.HhrEloisaNetOptimizer;
+      delete globalThis.HhrEloisaChartWarmup;
+      delete globalThis.HhrPlanPageSize;
+    }
+  });
 });

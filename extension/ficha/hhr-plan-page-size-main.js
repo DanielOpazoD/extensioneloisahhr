@@ -170,40 +170,56 @@
     return automatic ? observed : result;
   }
 
-  const originalOff = isOriginalOff();
-  if (!originalOff && page?.addEventListener) {
-    page.addEventListener(OTHER_CARE_REQUEST, () => { if (!isOriginalOff()) emitOtherCares(); });
-    page.addEventListener('message', event => {
-      if (event.source === page && event.origin === page.location.origin &&
-          event.data?.type === 'HHR_ORIGINAL_MODE_CHANGED' && event.data.off === true) {
-        latestOtherCares = null;
-      }
-    });
-  }
-  if (!originalOff && page?.fetch && page.XMLHttpRequest) {
-    const fetchBefore = page.fetch;
-    page.fetch = function (input, init) {
-      const method = init?.method || (input instanceof page.Request ? input.method : 'GET');
-      if (!/^GET$/i.test(method)) return fetchBefore.call(this, input, init);
-      const hours = chosen();
-      let requestUrl = typeof input === 'string' || input instanceof URL ? String(input) : (input?.url || '');
-      if (hours) {
-        if (typeof input === 'string' || input instanceof URL) {
-          input = rewrite(input, hours, page.location.href);
-          requestUrl = String(input);
-        } else if (input instanceof page.Request) {
-          const next = rewrite(input.url, hours, page.location.href);
-          if (next !== input.url) input = new page.Request(next, input);
-          requestUrl = next;
+  let planHooksInstalled = false;
+  const activatePlanPageSize = () => {
+    if (planHooksInstalled || isOriginalOff()) return;
+    planHooksInstalled = true;
+    if (page?.addEventListener) {
+      page.addEventListener(OTHER_CARE_REQUEST, () => { if (!isOriginalOff()) emitOtherCares(); });
+      page.addEventListener('message', event => {
+        if (event.source === page && event.origin === page.location.origin &&
+            event.data?.type === 'HHR_ORIGINAL_MODE_CHANGED' && event.data.off === true) {
+          latestOtherCares = null;
         }
+      });
+    }
+    if (page?.fetch && page.XMLHttpRequest) {
+      const fetchBefore = page.fetch;
+      page.fetch = function (input, init) {
+        const method = init?.method || (input instanceof page.Request ? input.method : 'GET');
+        if (!/^GET$/i.test(method)) return fetchBefore.call(this, input, init);
+        const hours = chosen();
+        let requestUrl = typeof input === 'string' || input instanceof URL ? String(input) : (input?.url || '');
+        if (hours) {
+          if (typeof input === 'string' || input instanceof URL) {
+            input = rewrite(input, hours, page.location.href);
+            requestUrl = String(input);
+          } else if (input instanceof page.Request) {
+            const next = rewrite(input.url, hours, page.location.href);
+            if (next !== input.url) input = new page.Request(next, input);
+            requestUrl = next;
+          }
+        }
+        const result = fetchBefore.call(this, input, init);
+        return observeAssignedCare(requestUrl, input, init, result, fetchBefore);
+      };
+      const openBefore = page.XMLHttpRequest.prototype.open;
+      page.XMLHttpRequest.prototype.open = function (method, url, ...rest) {
+        return openBefore.call(this, method, /^GET$/i.test(method) ? rewrite(url, chosen(), page.location.href) : url, ...rest);
+      };
+    }
+  };
+  if (!isOriginalOff()) {
+    activatePlanPageSize();
+  } else if (page?.addEventListener) {
+    const onEarlyEnable = event => {
+      if (event.source === page && event.origin === page.location.origin &&
+          event.data?.type === 'HHR_ORIGINAL_MODE_CHANGED' && event.data.off === false) {
+        page.removeEventListener('message', onEarlyEnable);
+        activatePlanPageSize();
       }
-      const result = fetchBefore.call(this, input, init);
-      return observeAssignedCare(requestUrl, input, init, result, fetchBefore);
     };
-    const openBefore = page.XMLHttpRequest.prototype.open;
-    page.XMLHttpRequest.prototype.open = function (method, url, ...rest) {
-      return openBefore.call(this, method, /^GET$/i.test(method) ? rewrite(url, chosen(), page.location.href) : url, ...rest);
-    };
+    page.addEventListener('message', onEarlyEnable);
   }
   globalThis.HhrPlanPageSize = Object.freeze({ chosen, rewrite, extractOtherCareLabels });
 })();

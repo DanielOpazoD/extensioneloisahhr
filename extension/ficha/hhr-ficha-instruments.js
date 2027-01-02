@@ -699,13 +699,20 @@
         isolate(instruments, () => instruments?.refresh(theme && theme !== 'off' ? encounter : null, main));
         // Read author toolbar geometry once right before nativePresentation's read phase (DEC-186).
         const authorSnapshot = evoCompact ? isolate(authors, () => authors?.measure?.(evoCompact)) : null;
-        // Mark the desktop layout once the note is identified, before measuring
-        // the columns. Keep the actual note read after authors and vitals.
+        // Mount header controls before round.refresh() attaches watchContent/ResizeObserver and runs measurePack (DEC-226).
         let prepared;
-        isolate(stack, () => layoutSummary?.(() => { prepared = stack?.prepareColumns(evoCompact); }));
+        let mountedInColumns = false;
+        isolate(stack, () => layoutSummary?.(() => {
+          prepared = stack?.prepareColumns(evoCompact);
+          mountedInColumns = true;
+          isolate(historyAccess, () => historyAccess.refresh(compact, main));
+          isolate(authors, () => authors?.refresh(evoCompact, authorSnapshot));
+        }));
         isolate(vitalsRescue, () => vitalsRescue?.refresh(theme && theme !== 'off' ? encounter : null, main));
-        isolate(historyAccess, () => historyAccess.refresh(compact, main));
-        isolate(authors, () => authors?.refresh(evoCompact, authorSnapshot));
+        if (!mountedInColumns) {
+          isolate(historyAccess, () => historyAccess.refresh(compact, main));
+          isolate(authors, () => authors?.refresh(evoCompact, authorSnapshot));
+        }
         const surgicalHost = evoCompact && (stack?.otherSlot?.() || globalThis.HhrEloisaMap?.evolutionCardOf?.(main));
         isolate(surgical, () => surgical?.refresh(evoCompact, main, surgicalHost));
         isolate(stack, () => stack?.refresh(evoCompact, prepared));
