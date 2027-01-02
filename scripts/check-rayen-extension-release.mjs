@@ -282,7 +282,7 @@ const mandatoryHtmlScripts = new Map([
 const offscreenWorkerPath = path.join(extensionDir, "documentos/offscreen-document-worker.js");
 if (isRegularFile(offscreenWorkerPath)) {
   const offscreenWorkerSrc = readFileSync(offscreenWorkerPath, "utf8");
-  for (const vendorFile of ["vendor/xlsx.full.min.js", "vendor/pdf-lib.min.js"]) {
+  for (const vendorFile of ["vendor/xlsx.core.min.js", "vendor/pdf-lib.min.js"]) {
     if (!offscreenWorkerSrc.includes(`'${vendorFile}'`)) {
       fail(`extension/documentos/offscreen-document-worker.js debe cargar perezosamente ${vendorFile}.`);
     }

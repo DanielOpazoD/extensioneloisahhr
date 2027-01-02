@@ -235,15 +235,9 @@
     .replace(/…/g, '...').replace(/•/g, '-').replace(/≥/g, '>=').replace(/≤/g, '<=')
     .replace(/[^\n\x20-\x7e\xa0-\xff]/g, '?');
 
-  const render = async ({ createDocument, pdfLib, PDFLib, JsPDF, model, patient, generatedAt }) => {
-    const docOpts = { unit: 'mm', format: 'a4' };
-    let doc;
-    if (typeof JsPDF === 'function') {
-      doc = new JsPDF(docOpts);
-    } else {
-      if (typeof createDocument !== 'function') throw new Error('pdf-lib no está disponible.');
-      doc = await createDocument(docOpts, pdfLib || PDFLib);
-    }
+  const render = async ({ createDocument, pdfLib, PDFLib, model, patient, generatedAt }) => {
+    if (typeof createDocument !== 'function') throw new Error('pdf-lib no está disponible.');
+    const doc = await createDocument({ unit: 'mm', format: 'a4' }, pdfLib || PDFLib);
     const width = 180;
     const left = 15;
     let y = 18;

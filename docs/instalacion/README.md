@@ -34,13 +34,13 @@ Cada publicación oficial incluye actualizadores verificados por huella criptogr
 1. [Descarga la extensión (.zip) desde GitHub](https://github.com/DanielOpazoD/extensioneloisahhr/releases/latest/download/eloisa-hhr.zip).
 2. **Extrae el ZIP.** En Windows, haz clic derecho y elige **Extraer todo**. En macOS, haz doble clic. Deja la carpeta extraída en un lugar fijo (`Documentos/Extensión HHR Hospitalizados`).
 
-   ![Del archivo eloisa-hhr.zip se obtiene la carpeta eloisa-hhr. Dentro se encuentra manifest.json.](../../extension/installation/carpeta-extraida.png)
+   ![Del archivo eloisa-hhr.zip se obtiene la carpeta eloisa-hhr. Dentro se encuentra manifest.json.](../../extension/installation/carpeta-extraida.webp)
 
 3. **Abre Extensiones de Chrome.** Escribe `chrome://extensions` en la barra de direcciones y pulsa **Enter**.
 4. Activa **Modo Desarrollador** en la esquina superior derecha.
 5. Pulsa **Cargar descomprimida**, arriba a la izquierda.
 
-   ![Pantalla Extensiones de Chrome en español. Modo Desarrollador está activado arriba a la derecha y Cargar descomprimida aparece debajo a la izquierda.](../../extension/installation/chrome-extensions.png)
+   ![Pantalla Extensiones de Chrome en español. Modo Desarrollador está activado arriba a la derecha y Cargar descomprimida aparece debajo a la izquierda.](../../extension/installation/chrome-extensions.webp)
 
 6. **Selecciona la carpeta extraída** que contiene directamente `manifest.json` y confirma. Fija **Rayen → HHR** con la chincheta en la barra de Chrome.
 

@@ -9,11 +9,11 @@
       "sha256": "0f9a5cad07941f0826586c94e089d89b918c46e5c17cf2d5a3c6f666e3bc694f"
     },
     {
-      "file": "vendor/xlsx.full.min.js",
+      "file": "vendor/xlsx.core.min.js",
       "package": "xlsx",
       "version": "0.20.3",
       "license": "Apache-2.0",
-      "sha256": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
+      "sha256": "197255b0c278588117e45c14c1b25398562864cd9ffa9752c4b4d29f6d9bfd27"
     },
     {
       "file": "vendor/pdf.min.mjs",

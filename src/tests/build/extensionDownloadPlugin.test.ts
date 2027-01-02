@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { fingerprint, packageRayenExtension } from "../../../scripts/package-extension.mjs";
 
 describe("extension distribution artifact", () => {
-  it("packages the complete runtime minified by default with valid JS/CSS, untouched binaries and exact fingerprint (DEC-222)", () => {
+  it("packages the complete runtime minified by default with valid JS/CSS, untouched binaries and exact fingerprint (DEC-222, DEC-224)", () => {
     const artifact = packageRayenExtension(process.cwd());
     const rawArtifact = packageRayenExtension(process.cwd(), { minify: false });
     const entries = unzipSync(artifact.zip);
@@ -39,6 +39,7 @@ describe("extension distribution artifact", () => {
       "hhr-vitals-center.js",
       "hhr-vitals.js",
       "vendor/jspdf.umd.min.js",
+      "vendor/xlsx.full.min.js",
     ]) {
       expect(entries[removed], removed).toBeUndefined();
     }

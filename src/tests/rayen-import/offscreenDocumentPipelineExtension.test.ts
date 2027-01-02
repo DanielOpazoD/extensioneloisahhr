@@ -42,8 +42,8 @@ describe('Pipeline offscreen de Excel y PDFs (Ola 2)', () => {
     stack.XLSX.utils.book_append_sheet(
       wb,
       stack.XLSX.utils.aoa_to_sheet([
-        ['N° Ident.', 'Nombre paciente', 'Destino de alta'],
-        ['10000000-8', 'Paciente Sintético', 'Domicilio'],
+        ['N° Ident.', 'Nombre paciente', 'Destino de alta', 'Diagnóstico Principal'],
+        ['10000000-8', 'José Ñúñez Peña', 'Domicilio', 'Neumonía — crónica'],
       ]),
       'Altas'
     );
@@ -55,7 +55,12 @@ describe('Pipeline offscreen de Excel y PDFs (Ola 2)', () => {
       expect.any(Object)
     );
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ run: '10000000-8', destino: 'Domicilio' });
+    expect(rows[0]).toMatchObject({
+      run: '10000000-8',
+      patientName: 'José Ñúñez Peña',
+      destino: 'Domicilio',
+      diagnostico: 'Neumonía — crónica',
+    });
 
     const outBase64 = await client.buildWorkbook([
       { name: 'Ranking', rows: [['ID', 'Nombre'], [3, 'Aseo Bucal']], cols: [8, 30], autofilter: true },
@@ -181,13 +186,13 @@ describe('Pipeline offscreen de Excel y PDFs (Ola 2)', () => {
       sheets: [{ name: 'Hoja', rows: [['A'], [1]] }],
     });
     expect(out.base64).toBeTruthy();
-    expect(loadedSrcs).toEqual(['vendor/xlsx.full.min.js']);
+    expect(loadedSrcs).toEqual(['vendor/xlsx.core.min.js']);
 
     const doc = await stack.PDFLib.PDFDocument.create();
     doc.addPage();
     const pdfBase64 = Buffer.from(await doc.save()).toString('base64');
     const counted = await handlers.pdf({ op: 'pdf-count-pages', base64: pdfBase64 });
     expect(counted).toEqual({ pageCount: 1 });
-    expect(loadedSrcs).toEqual(['vendor/xlsx.full.min.js', 'vendor/pdf-lib.min.js']);
+    expect(loadedSrcs).toEqual(['vendor/xlsx.core.min.js', 'vendor/pdf-lib.min.js']);
   });
 });

@@ -27,7 +27,7 @@
     bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
 
   const safeError = error => String((error && error.message) || error || 'Error procesando documento.');
-  const XLSX_VENDOR_SCRIPT = 'vendor/xlsx.full.min.js';
+  const XLSX_VENDOR_SCRIPT = 'vendor/xlsx.core.min.js';
   const PDF_LIB_VENDOR_SCRIPT = 'vendor/pdf-lib.min.js';
   const scriptLoads = new Map();
   const loadVendorScript = src => {

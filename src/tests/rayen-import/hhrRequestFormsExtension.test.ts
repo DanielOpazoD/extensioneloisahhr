@@ -4,7 +4,7 @@
  * and the printable laboratory request HTML (selection marks + escaping).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readPngDimensions } from '../support/extensionAssets.js';
+import { readImageDimensions } from '../support/extensionAssets.js';
 
 import '../../../extension/centro/hhr-request-forms.js';
 
@@ -115,12 +115,12 @@ describe('extension request forms · imaging documents', () => {
       'consentimiento',
     ]);
     for (const doc of Object.values(forms.IMAGING_DOCUMENTS)) {
-      expect(doc.image).toMatch(/^forms\/.+\.png$/);
+      expect(doc.image).toMatch(/^forms\/.+\.webp$/);
       expect(doc.pdf).toMatch(/^forms\/.+\.pdf$/);
       expect(doc.aspectRatio).toMatch(/^\d+ \/ \d+$/);
       const [width, height] = doc.aspectRatio.split('/').map(Number);
-      const png = readPngDimensions(doc.image);
-      expect(width / height).toBeCloseTo(png.width / png.height, 5);
+      const img = readImageDimensions(doc.image);
+      expect(width / height).toBeCloseTo(img.width / img.height, 5);
     }
   });
 

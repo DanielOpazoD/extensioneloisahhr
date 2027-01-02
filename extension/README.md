@@ -257,9 +257,8 @@ Cada archivo está en la carpeta de su tema (`ficha/`, `centro/`, `salud/`…); 
 | `centro/hhr-ui-styles.js` | Papeles de la ficha (`roles`: cada color y tamaño lee su token de `ficha/hhr-ficha-tokens.css`, con el valor del token como respaldo), los nombres `--hhr-*` que leen las otras hojas de Centro, iconos de trazo y hoja Shadow DOM de la barra operativa consumidos por `centro/hhr-ui.js` |
 | `centro/hhr-ui.js` | Design system de la extensión: tooltips, foco por teclado y controlador de la barra operativa (reexporta `centro/hhr-ui-styles.js`) |
 | `centro/hhr-center-styles.js` | Estilos light-DOM del Centro HHR y sus avisos; reutiliza los tokens de `centro/hhr-ui.js` |
-| `hhr-vitals.js` | Parser de formularios `VITAL_SIGNS` de Ficha Médico + umbrales de alerta (port de HHR) para el módulo de signos vitales |
 | `centro/hhr-request-forms.js` | Formularios de solicitud (imágenes: overlays % + coordenadas PDF; laboratorio: catálogo de exámenes y HTML imprimible), port de HHR |
-| `forms/` | PDF de impresión y PNG de vista previa de los tres formularios de Imágenes. Para actualizar el consentimiento, editar su [original en Word](../docs/formularios/consentimiento.docx), exportarlo directamente a `forms/consentimiento.pdf` en A4 y generar `forms/consentimiento.png` desde ese PDF. Revisar las posiciones de los datos y las marcas si se mueve algún campo. |
+| `forms/` | PDF de impresión y WebP sin pérdida de vista previa de los tres formularios de Imágenes. Para actualizar el consentimiento, editar su [original en Word](../docs/formularios/consentimiento.docx), exportarlo directamente a `forms/consentimiento.pdf` en A4 y generar `forms/consentimiento.webp` desde ese PDF. Revisar las posiciones de los datos y las marcas si se mueve algún campo. |
 | `centro/prescription-print.js` | Reglas puras para episodio y agrupación de fármacos por profesional |
 | `centro/prescription-pdf.js` | Genera recetas con RUN del prescriptor y fecha/hora de emisión; la compacta total conserva el folio oficial |
 | `documentos/pdf-print.js`, `print-pdf.*` | Lienzo PDF sobre `pdf-lib` para recetas, solicitudes integradas y anexos; además abre la receta en el visor PDF de Chrome y activa el diálogo nativo de impresión |
@@ -267,7 +266,6 @@ Cada archivo está en la carpeta de su tema (`ficha/`, `centro/`, `salud/`…); 
 | `vendor-lock.json` | Versiones, licencias y SHA-256 de las librerías vendorizadas del paquete |
 | `centro/hhr-prescription-center.js` | Superficie de Recetas del Centro HHR: paciente actual, hospitalizados, selección e impresión repetible |
 | `centro/hhr-hospitalized-documents-center.js` | Superficie hospitalizada de Indicaciones |
-| `hhr-scores-presentation.js` | Modelo puro de presentación de Scores: normaliza historiales y deriva valores, etiquetas y estados de acción |
 | `centro/hhr-lab-center.js` | Superficies de Laboratorio: consulta y análisis Syslab, solicitud imprimible y navegación entre ambos flujos |
 | `salud/hhr-connection-center-runtime.js` | Ciclo de vida del panel de conexiones y su badge: solicitudes vigentes, sondeo cancelable e invalidación al cerrar o cambiar de módulo |
 | `salud/hhr-connection-action-model.js` | Deriva una única acción contextual compartida por Ficha Médico y Gestión de Camas, sin duplicar el motor de reparación |

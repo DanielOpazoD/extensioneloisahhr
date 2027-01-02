@@ -30,7 +30,7 @@ const requestForms = {
     solicitud: {
       id: 'solicitud',
       title: 'Solicitud',
-      image: 'forms/solicitud_imagenologia.png',
+      image: 'forms/solicitud_imagenologia.webp',
       aspectRatio: '1 / 1.4',
       overlays: (patient: { name: string }, physician: string) => [
         { text: patient.name, left: '10%', top: '12%', bold: true },
@@ -40,14 +40,14 @@ const requestForms = {
     encuesta: {
       id: 'encuesta',
       title: 'Encuesta',
-      image: 'forms/encuesta_imagenologia.png',
+      image: 'forms/encuesta_imagenologia.webp',
       aspectRatio: '1 / 1.4',
       overlays: () => [],
     },
     consentimiento: {
       id: 'consentimiento',
       title: 'Consentimiento',
-      image: 'forms/consentimiento.png',
+      image: 'forms/consentimiento.webp',
       aspectRatio: '1 / 1.4',
       overlays: () => [],
     },
@@ -144,7 +144,7 @@ describe('Centro HHR imaging runtime', () => {
     expect(print.disabled).toBe(false);
     expect(root.querySelector('.hhr-imaging-overlay')?.textContent).toBe('Ana Riroroko');
     expect(root.querySelector<HTMLImageElement>('.hhr-imaging-image')?.src).toContain(
-      'forms/solicitud_imagenologia.png'
+      'forms/solicitud_imagenologia.webp'
     );
 
     vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
@@ -334,7 +334,7 @@ describe('Centro HHR imaging runtime', () => {
         solicitud: {
           id: 'solicitud',
           title: 'Solicitud',
-          image: 'forms/solicitud_imagenologia.png',
+          image: 'forms/solicitud_imagenologia.webp',
           aspectRatio: '1 / 1.4',
           overlays: (patient: { name?: string; diagnostico?: string }) => [
             { text: patient.name, left: '10%', top: '12%' },
@@ -344,7 +344,7 @@ describe('Centro HHR imaging runtime', () => {
         encuesta: {
           id: 'encuesta',
           title: 'Encuesta',
-          image: 'forms/encuesta_imagenologia.png',
+          image: 'forms/encuesta_imagenologia.webp',
           aspectRatio: '1 / 1.4',
           overlays: (patient: { diagnostico?: string }) => [
             { text: patient.diagnostico, left: '18%', top: '37%', bold: true },
@@ -353,7 +353,7 @@ describe('Centro HHR imaging runtime', () => {
         consentimiento: {
           id: 'consentimiento',
           title: 'Consentimiento',
-          image: 'forms/consentimiento.png',
+          image: 'forms/consentimiento.webp',
           aspectRatio: '1 / 1.4',
           overlays: (patient: { diagnostico?: string }) => [
             { text: patient.diagnostico, left: '23%', top: '27%', bold: true },
