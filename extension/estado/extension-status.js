@@ -14,6 +14,8 @@
 
   const THEME_KEY = 'hhr-ficha-theme-v1';
   const BEFORE_KEY = 'hhr-ficha-theme-before-original-v1';
+  const ACTIVE_THEMES = new Set(['compact', 'balanced', 'reading']);
+  const normalizeTheme = value => (ACTIVE_THEMES.has(value) ? value : 'off');
   const modeToggle = document.getElementById('eloisa-mode-toggle');
   const modeState = document.getElementById('eloisa-mode-state');
   const modeNote = document.getElementById('eloisa-mode-note');
@@ -32,14 +34,14 @@
   const storage = globalThis.chrome?.storage;
   if (modeToggle && storage?.local) {
     let busy = false;
-    let currentTheme = 'compact';
+    let currentTheme = 'off';
     void storage.local.get(THEME_KEY).then(stored => {
-      currentTheme = stored?.[THEME_KEY] === 'off' ? 'off' : (stored?.[THEME_KEY] || 'compact');
+      currentTheme = normalizeTheme(stored?.[THEME_KEY]);
       paintMode(currentTheme);
-    }).catch(() => paintMode('compact'));
+    }).catch(() => paintMode('off'));
     storage.onChanged?.addListener?.((changes, area) => {
       if (area !== 'local' || !Object.hasOwn(changes, THEME_KEY)) return;
-      currentTheme = changes[THEME_KEY].newValue === 'off' ? 'off' : (changes[THEME_KEY].newValue || 'compact');
+      currentTheme = normalizeTheme(changes[THEME_KEY].newValue);
       paintMode(currentTheme);
     });
     modeToggle.addEventListener('click', async () => {
@@ -48,13 +50,12 @@
       modeToggle.disabled = true;
       try {
         const stored = await storage.local.get([THEME_KEY, BEFORE_KEY]);
-        const nowOff = stored?.[THEME_KEY] === 'off';
-        if (!nowOff) {
-          const prev = stored?.[THEME_KEY] || 'compact';
-          await storage.local.set({ [BEFORE_KEY]: prev, [THEME_KEY]: 'off' });
+        const current = normalizeTheme(stored?.[THEME_KEY]);
+        if (current !== 'off') {
+          await storage.local.set({ [BEFORE_KEY]: current, [THEME_KEY]: 'off' });
           currentTheme = 'off';
         } else {
-          const restored = stored?.[BEFORE_KEY] && stored[BEFORE_KEY] !== 'off' ? stored[BEFORE_KEY] : 'compact';
+          const restored = ACTIVE_THEMES.has(stored?.[BEFORE_KEY]) ? stored[BEFORE_KEY] : 'compact';
           await storage.local.set({ [THEME_KEY]: restored });
           currentTheme = restored;
         }

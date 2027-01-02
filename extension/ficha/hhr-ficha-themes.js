@@ -8,7 +8,7 @@
     ['balanced', 'Modo 2 · Equilibrado'],
     ['reading', 'Modo 3 · Lectura'],
   ]);
-  const normalize = value => choices.has(value) ? value : 'compact';
+  const normalize = value => choices.has(value) ? value : 'off';
   // «Eloísa original» from the ON/OFF switch in the main bar (centro/hhr-operations-bar-runtime.js): the view it leaves is kept here to
   // come back to. The page's own localStorage says it too, for the script that runs in the page before Eloísa
   // (listas/hhr-continuous-worklist-main.js), which cannot read the extension's storage.
@@ -50,8 +50,8 @@
     try {
       if (globalThis.localStorage?.getItem(ORIGINAL_FLAG) === '1') return 'off';
       const cached = globalThis.localStorage?.getItem(THEME_CACHE);
-      return cached && choices.has(cached) ? cached : 'compact';
-    } catch (_error) { return 'compact'; }
+      return cached && choices.has(cached) ? cached : 'off';
+    } catch (_error) { return 'off'; }
   };
 
   // A slow storage read must never undo a newer choice in the page cache or on the next navigation.

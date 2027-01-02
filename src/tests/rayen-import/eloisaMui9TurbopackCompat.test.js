@@ -297,7 +297,7 @@ describe('DEC-135 — Soporte Next.js 16 Turbopack en mundo MAIN', () => {
         querySelectorAll: () => [],
       },
       window: { dispatchEvent: () => {}, addEventListener: () => {} },
-      localStorage: { getItem: () => null, setItem: () => {} },
+      localStorage: { getItem: key => (key === 'hhr-ficha-theme-cache-v1' ? 'compact' : null), setItem: () => {} },
       addEventListener: () => {},
     };
     sandbox.globalThis = sandbox;

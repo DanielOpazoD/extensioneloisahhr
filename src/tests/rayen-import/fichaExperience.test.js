@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import '../../../extension/ficha/hhr-ficha-experience.js';
 
+globalThis.HhrFichaExperienceLifecycle.setActive(true);
 const { create } = globalThis.HhrFichaExperience;
 
 it('separa la respuesta de firma de la transición, descarta datos ajenos y termina una sola vez', () => {

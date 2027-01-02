@@ -423,8 +423,15 @@
   const page = globalThis.window;
   const optimizer = globalThis.HhrEloisaNetOptimizer;
   const eloisaMap = globalThis.HhrEloisaMap;
-  let originalOff = false;
-  try { originalOff = page?.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { originalOff = false; }
+  const originalOff = globalThis.HhrEloisaFeaturePolicy?.isOriginalModeInPage
+    ? globalThis.HhrEloisaFeaturePolicy.isOriginalModeInPage(page?.localStorage)
+    : (() => {
+        try {
+          if (page?.localStorage?.getItem('hhr-eloisa-original') === '1') return true;
+          const c = page?.localStorage?.getItem('hhr-ficha-theme-cache-v1');
+          return c !== 'compact' && c !== 'balanced' && c !== 'reading';
+        } catch { return true; }
+      })();
 
   if (!originalOff && page && optimizer && eloisaMap && String(page.location?.hostname || '') === FRONT_HOST) {
     activeController = createWarmup({

@@ -4,10 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { fichaSender, loadWorker } from '../support/workerHarness.js';
 
 describe('deferred Ficha Médico bundles in service worker', () => {
-  const createTrackedWorker = (failFirstStyle = false) => {
+  const createTrackedWorker = (failFirstStyle = false, initialTheme = 'compact') => {
     const cssCalls: Array<Record<string, unknown>> = [];
     const scriptCalls: Array<Record<string, unknown>> = [];
-    const worker = loadWorker();
+    const worker = loadWorker(initialTheme ? { answers: { 'chrome.storage.local.get': { 'hhr-ficha-theme-v1': initialTheme } } } : undefined);
     const baseChrome = worker.context.chrome;
     worker.context.chrome = new Proxy(baseChrome, {
       get(target, prop) {
@@ -206,7 +206,7 @@ describe('deferred Ficha Médico bundles in service worker', () => {
   });
 
   it('inyecta CSS y JS en paralelo y omite prerequisitos ya cargados cuando skipPrereqs es true (DEC-085)', async () => {
-    const worker = loadWorker();
+    const worker = loadWorker({ answers: { 'chrome.storage.local.get': { 'hhr-ficha-theme-v1': 'compact' } } });
     const baseChrome = worker.context.chrome;
     let resolveCss!: () => void;
     const cssPending = new Promise<void>(resolve => { resolveCss = resolve; });
@@ -321,5 +321,15 @@ describe('deferred Ficha Médico bundles in service worker', () => {
     expect(updateEnabledRulesets).toHaveBeenLastCalledWith({ enableRulesetIds: ['eloisa-preflight'] });
     const view = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-view' }, sender);
     expect(view).toMatchObject({ ok: true, bundle: 'ficha-view' });
+  });
+
+  it('arranca en OFF por defecto cuando no hay preferencia guardada (DEC-225)', async () => {
+    const { worker, scriptCalls } = createTrackedWorker(false, '');
+    const sender = fichaSender('141336', 88);
+    const blocked = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-view' }, sender);
+    expect(blocked).toMatchObject({ ok: false, reason: 'original_mode_off' });
+    const center = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'center' }, sender);
+    expect(center).toMatchObject({ ok: true, bundle: 'center' });
+    expect(scriptCalls).toHaveLength(1);
   });
 });

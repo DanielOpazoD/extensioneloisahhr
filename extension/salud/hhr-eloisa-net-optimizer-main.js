@@ -706,27 +706,42 @@
     });
   }
 
+  const THEME_CACHE_KEY = 'hhr-ficha-theme-cache-v1';
+  const isPageOff = storage => {
+    if (globalThis.HhrEloisaFeaturePolicy?.isOriginalModeInPage) {
+      return globalThis.HhrEloisaFeaturePolicy.isOriginalModeInPage(storage);
+    }
+    try {
+      if (storage?.getItem?.(ORIGINAL_FLAG) === '1') return true;
+      const c = storage?.getItem?.(THEME_CACHE_KEY);
+      return c !== 'compact' && c !== 'balanced' && c !== 'reading';
+    } catch { return true; }
+  };
+
   let activeInstance = null;
   const page = globalThis.window;
   const localRef = (() => { try { return page?.localStorage || null; } catch { return null; } })();
-  if (localRef?.getItem?.(ORIGINAL_FLAG) !== '1' && page && typeof page.fetch === 'function' &&
+  if (!isPageOff(localRef) && page && typeof page.fetch === 'function' &&
       RAYEN_HOST_RE.test(String(page.location?.hostname || ''))) {
+    let manualOff = false;
     activeInstance = createOptimizer({
       nativeFetch: page.fetch.bind(page), getLocation: () => page.location, localStorageRef: localRef,
       sessionStorageRef: (() => { try { return page.sessionStorage; } catch { return null; } })(),
       ResponseCtor: page.Response, RequestCtor: page.Request, AbortControllerCtor: page.AbortController,
+      isDisabled: () => manualOff || isPageOff(localRef),
     });
     page.fetch = activeInstance.fetch;
     page.addEventListener?.('message', event => {
       if (event.source === page && event.origin === page.location.origin &&
           event.data?.type === 'HHR_ORIGINAL_MODE_CHANGED') {
-        activeInstance?.setEnabled?.(event.data.off !== true);
-        if (event.data.off === true) activeInstance?.clear();
+        manualOff = event.data.off === true;
+        activeInstance?.setEnabled?.(!manualOff && !isPageOff(localRef));
+        if (manualOff) activeInstance?.clear();
       }
     });
     page.addEventListener?.('storage', event => {
-      if (!event?.key || event.key === ORIGINAL_FLAG) {
-        const enabled = localRef?.getItem?.(ORIGINAL_FLAG) !== '1';
+      if (!event?.key || event.key === ORIGINAL_FLAG || event.key === THEME_CACHE_KEY) {
+        const enabled = !manualOff && !isPageOff(localRef);
         activeInstance?.setEnabled?.(enabled);
         if (!enabled) activeInstance?.clear();
       }

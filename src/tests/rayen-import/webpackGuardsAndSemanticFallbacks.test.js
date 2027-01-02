@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createPageStorage } from '../support/extensionAssets.js';
 
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/contratos/shared-text-dom.js';
@@ -44,6 +45,7 @@ describe('guardas estructurales de Webpack y respaldos semánticos de DOM (DEC-1
     const onDrift = event => drifts.push(event.detail);
     window.addEventListener('hhr-eloisa-drift', onDrift);
     try {
+      vi.stubGlobal('localStorage', createPageStorage());
       self.webpackChunk_N_E = [];
       await import('../../../extension/listas/hhr-continuous-worklist-main.js?dec159=' + Date.now());
       const hook = self.webpackChunk_N_E.at(-1)[2];

@@ -11,7 +11,7 @@
  */
 (() => {
   'use strict';
-  const INJECT_VERSION = '0.48.991';
+  const INJECT_VERSION = '0.48.992';
   // Install the bridge probe separately so an older, compatible MAIN reader can keep its
   // captured session when this script is re-injected after an extension update.
   const bridgeRuntime = globalThis.HhrBridgeGeneration.createMain({ version: INJECT_VERSION });
@@ -113,7 +113,12 @@
   };
 
   const isOriginalModeOff = () => {
-    try { return window.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch (_) { return false; }
+    if (globalThis.HhrEloisaFeaturePolicy?.isOriginalModeInPage) return globalThis.HhrEloisaFeaturePolicy.isOriginalModeInPage();
+    try {
+      if (window.localStorage?.getItem('hhr-eloisa-original') === '1') return true;
+      const c = window.localStorage?.getItem('hhr-ficha-theme-cache-v1');
+      return c !== 'compact' && c !== 'balanced' && c !== 'reading';
+    } catch (_) { return true; }
   };
   const originalCreateObjectURL = typeof URL.createObjectURL === 'function'
     ? URL.createObjectURL.bind(URL)

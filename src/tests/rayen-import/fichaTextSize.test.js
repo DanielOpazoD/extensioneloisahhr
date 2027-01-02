@@ -1,6 +1,7 @@
 // «Tamaño de letra de la ficha» in Centro HHR · Ajustes: «Compacta» or «Cómoda», one mark on the root of the page.
 import { expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { createPageStorage } from '../support/extensionAssets.js';
 import '../../../extension/centro/hhr-eloisa-speed.js';
 import '../../../extension/centro/hhr-eloisa-speed-panel.js';
 
@@ -12,9 +13,13 @@ it('llega en Compacta, guarda Cómoda desde Ajustes, marca la página y sigue el
   document.body.append(root);
   const key = 'hhr-ficha-text-size-v1';
   let changed;
-  const saved = {};
-  const storage = { get:vi.fn(async () => ({ [key]:saved[key] })),
+  const saved = { 'hhr-ficha-theme-v1': 'compact' };
+  const storage = { get:vi.fn(async keys => {
+    const list = Array.isArray(keys) ? keys : [keys];
+    return Object.fromEntries(list.map(k => [k, saved[k]]));
+  }),
     set:vi.fn(async values => { Object.assign(saved, values); changed({ [key]:{ newValue:values[key] } }, 'local'); }) };
+  vi.stubGlobal('localStorage', createPageStorage());
   vi.stubGlobal('chrome', { storage:{ local:storage, onChanged:{ addListener:cb => { changed = cb; } } } });
   vi.stubGlobal('HhrCenterPreferences', { get:() => ({}), load:async () => {} });
   vi.stubGlobal('HhrFavoriteLinks', { create:() => document.createElement('div') });

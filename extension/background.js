@@ -585,7 +585,7 @@ const getCareUsageAuditRuntime = lazy(() => self.HhrCareUsageAuditRuntime.create
   egresoLookup: self.HhrGestionCamasEgresoLookup,
 }));
 const careUsageAuditRuntime = lazyApi(getCareUsageAuditRuntime);
-let originalModeOff = false;
+let originalModeOff = true;
 let originalModeRev = 0;
 let originalModeHydrated = false;
 let lastEnabledPreflight = null;
@@ -598,7 +598,7 @@ const featurePolicyRuntime = self.HhrEloisaFeaturePolicyRuntime.create({
 });
 const syncOriginalMode = (theme, rev, { initial = false } = {}) => {
   if (rev !== undefined && rev < originalModeRev) return;
-  const nextOff = theme === 'off';
+  const nextOff = !self.HhrEloisaFeaturePolicy.isActiveTheme(theme);
   const changed = nextOff !== originalModeOff;
   originalModeOff = nextOff;
   if (!initial && changed) featurePolicyRuntime.onOriginalModeChanged(originalModeOff);

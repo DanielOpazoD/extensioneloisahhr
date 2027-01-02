@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
-import { expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import React from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { createPageStorage } from '../support/extensionAssets.js';
 import '../../../extension/ficha/hhr-medication-units-main.js';
+
+beforeEach(() => { vi.stubGlobal('localStorage', createPageStorage()); });
+afterEach(() => { vi.unstubAllGlobals(); });
 
 // Both renderers use the same React and JSX runtime as on the host page.
 const bridge = globalThis.HhrMedicationUnits;
@@ -53,4 +57,18 @@ it('tolerates an extra column and reordered dose, but skips ambiguous rows (DEC-
     const ambiguous = [...cells,extra];
     expect(render(ambiguous)).toEqual(ambiguous);
   }
+});
+
+it('deja de envolver dosis inmediatamente cuando cambia a OFF sin recargar la pestaña (DEC-225)', () => {
+  const { jsx } = jsxRuntime;
+  const cell = children => jsx('td', { children });
+  const name = cell(jsx('div', { children: [jsx('span', { variant: 'caption', children: 'Paracetamol 500 mg' }, 'x')] }));
+  const dose = cell(jsx('div', { text: '1 g cada 8 h', requiresValidation: false }));
+  const rows = renderer(39741);
+  const cells = [cell(''), name, dose, cell(''), cell(''), cell('')];
+  expect(rows.jsxs('tr', { hover: true, children: cells }).props.children[1]).not.toBe(name);
+
+  localStorage.setItem('hhr-eloisa-original', '1');
+  localStorage.removeItem('hhr-ficha-theme-cache-v1');
+  expect(rows.jsxs('tr', { hover: true, children: cells }).props.children[1]).toBe(name);
 });

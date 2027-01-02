@@ -95,9 +95,16 @@
     });
   }
 
-  let originalOff = false;
-  try { originalOff = globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { originalOff = false; }
   const policyApi = globalThis.HhrEloisaFeaturePolicy || null;
+  const originalOff = policyApi?.isOriginalModeInPage
+    ? policyApi.isOriginalModeInPage()
+    : (() => {
+        try {
+          if (globalThis.localStorage?.getItem('hhr-eloisa-original') === '1') return true;
+          const c = globalThis.localStorage?.getItem('hhr-ficha-theme-cache-v1');
+          return c !== 'compact' && c !== 'balanced' && c !== 'reading';
+        } catch { return true; }
+      })();
   const allowCaretGuard = !originalOff &&
     (!policyApi || policyApi.isModuleEnabledInPage('chart') || policyApi.isModuleEnabledInPage('evolution'));
   if (allowCaretGuard) {

@@ -32,3 +32,13 @@ export const readImageDimensions = relativePath => {
 };
 
 export const readPngDimensions = readImageDimensions;
+
+export const createPageStorage = (initial = { 'hhr-ficha-theme-cache-v1': 'compact' }) => {
+  const map = new Map(Object.entries(initial || {}));
+  return {
+    getItem: key => (map.has(String(key)) ? map.get(String(key)) : null),
+    setItem: (key, value) => { map.set(String(key), String(value)); },
+    removeItem: key => { map.delete(String(key)); },
+    clear: () => { map.clear(); },
+  };
+};

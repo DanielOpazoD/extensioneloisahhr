@@ -88,7 +88,16 @@
   globalThis.HhrFichaExperienceLifecycle = Object.freeze({ setActive });
   let theme = globalThis.HhrFichaThemes?.cached?.();
   if (!theme) {
-    try { if (globalThis.localStorage?.getItem('hhr-eloisa-original') === '1') theme = 'off'; } catch { /* No page storage. */ }
+    const isOff = globalThis.HhrEloisaFeaturePolicy?.isOriginalModeInPage
+      ? globalThis.HhrEloisaFeaturePolicy.isOriginalModeInPage()
+      : (() => {
+          try {
+            if (globalThis.localStorage?.getItem('hhr-eloisa-original') === '1') return true;
+            const c = globalThis.localStorage?.getItem('hhr-ficha-theme-cache-v1');
+            return c !== 'compact' && c !== 'balanced' && c !== 'reading';
+          } catch { return true; }
+        })();
+    theme = isOff ? 'off' : 'compact';
   }
   setActive(theme !== 'off');
 })();

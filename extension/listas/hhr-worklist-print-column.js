@@ -159,8 +159,15 @@
     const read = () => { try { return globalThis.localStorage?.getItem(ORDER_KEY) === 'stay' ? 'stay' : 'bed'; } catch { return 'bed'; } };
     let value = read();
     const tell = () => listeners.forEach(listener => listener());
-    let originalOff = false;
-    try { originalOff = globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { /* ignore */ }
+    const originalOff = globalThis.HhrEloisaFeaturePolicy?.isOriginalModeInPage
+      ? globalThis.HhrEloisaFeaturePolicy.isOriginalModeInPage()
+      : (() => {
+          try {
+            if (globalThis.localStorage?.getItem('hhr-eloisa-original') === '1') return true;
+            const c = globalThis.localStorage?.getItem('hhr-ficha-theme-cache-v1');
+            return c !== 'compact' && c !== 'balanced' && c !== 'reading';
+          } catch { return true; }
+        })();
     if (!originalOff) {
       globalThis.addEventListener?.('storage', event => { if (event.key === ORDER_KEY) { value = read(); tell(); } });
     }

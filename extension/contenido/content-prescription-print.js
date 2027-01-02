@@ -39,7 +39,7 @@
     let active = true;
     const events = new AbortController();
     const { signal } = events;
-    let fichaTheme = globalThis.HhrFichaThemes?.cached?.() || null;
+    let fichaTheme = globalThis.HhrFichaThemes?.cached?.() || 'off';
     const isMod = key => (fichaTheme === 'off' ? false : globalThis.HhrFichaPolicy ? globalThis.HhrFichaPolicy.enabled(key) : true);
     const isBarMod = key => (globalThis.HhrFichaPolicy ? globalThis.HhrFichaPolicy.enabled(key, { allowInOff: true }) : true);
     const isOwned = () => active && uiLifecycle.owns();

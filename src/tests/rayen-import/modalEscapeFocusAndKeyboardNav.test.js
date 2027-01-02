@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createPageStorage } from '../support/extensionAssets.js';
 
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/contratos/message-contract.js';
@@ -175,8 +176,9 @@ describe('Escape jerárquico, foco, cierre por ruta y navegación por teclado (D
     expect(css).toContain(':focus-visible');
   });
 
-  it('Recordatorios añade ARIA, flechas en radiogroup, restaura foco y cierra al cambiar de paciente', () => {
+  it('Recordatorios añade ARIA, flechas en radiogroup, restaura foco y cierra al cambiar de paciente', async () => {
     window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+    vi.stubGlobal('localStorage', createPageStorage());
     document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
     const trigger = document.createElement('button');
     trigger.textContent = 'Recordatorio';
@@ -184,6 +186,9 @@ describe('Escape jerárquico, foco, cierre por ruta y navegación por teclado (D
     trigger.focus();
 
     vi.stubGlobal('chrome', { runtime: { lastError: null, sendMessage: (_m, cb) => cb({ ok: true, reminders: [] }) } });
+    globalThis.HhrFichaReminders?.dispose?.();
+    delete globalThis.HhrFichaReminders;
+    await import('../../../extension/ficha/hhr-ficha-reminders.js?dec158=' + Math.random());
     const origShowModal = HTMLDialogElement.prototype.showModal;
     const origClose = HTMLDialogElement.prototype.close;
     HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
@@ -219,6 +224,7 @@ describe('Escape jerárquico, foco, cierre por ruta y navegación por teclado (D
       window.dispatchEvent(new Event('hhr:fichamedico-locationchange'));
       expect(dialog2.isConnected).toBe(false);
     } finally {
+      globalThis.HhrFichaReminders?.dispose?.();
       HTMLDialogElement.prototype.showModal = origShowModal;
       HTMLDialogElement.prototype.close = origClose;
     }
@@ -335,6 +341,7 @@ describe('Escape jerárquico, foco, cierre por ruta y navegación por teclado (D
   });
 
   it('clinical-checklist-dialog restaura foco al cerrar y responde a hhr:fichamedico-locationchange', async () => {
+    vi.stubGlobal('localStorage', createPageStorage());
     let activeEpisode = '101';
     const origResolve = globalThis.HhrClinicalFormatters.resolveEncounterId;
     globalThis.HhrClinicalFormatters = { ...globalThis.HhrClinicalFormatters, resolveEncounterId: () => activeEpisode };

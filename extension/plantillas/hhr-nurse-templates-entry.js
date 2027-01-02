@@ -36,8 +36,13 @@
   let off = false;
 
   const isOriginalOff = () => {
-    if (globalThis.HhrFichaThemes?.cached?.() === 'off') return true;
-    try { return globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { return false; }
+    if (globalThis.HhrFichaThemes?.cached) return globalThis.HhrFichaThemes.cached() === 'off';
+    if (globalThis.HhrEloisaFeaturePolicy?.isOriginalModeInPage) return globalThis.HhrEloisaFeaturePolicy.isOriginalModeInPage();
+    try {
+      if (globalThis.localStorage?.getItem('hhr-eloisa-original') === '1') return true;
+      const c = globalThis.localStorage?.getItem('hhr-ficha-theme-cache-v1');
+      return c !== 'compact' && c !== 'balanced' && c !== 'reading';
+    } catch { return true; }
   };
   const isNursingAllowed = () => (globalThis.HhrFichaPolicy
     ? globalThis.HhrFichaPolicy.enabled('nursing')

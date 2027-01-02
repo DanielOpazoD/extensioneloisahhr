@@ -4,7 +4,7 @@ import * as runtime from 'react/jsx-runtime';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { runInNewContext } from 'node:vm';
-import { readExtensionAsset } from '../support/extensionAssets.js';
+import { createPageStorage, readExtensionAsset } from '../support/extensionAssets.js';
 
 const path = '/dashboard/encounter-list-nurse';
 let root;
@@ -19,6 +19,7 @@ afterEach(async () => {
 
 it('combina las tres fuentes por episodio, filtra, conserva acciones y abre Egresos desde enlaces anteriores', async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  vi.stubGlobal('localStorage', createPageStorage());
   document.documentElement.setAttribute('data-hhr-handoff-enabled', '');
   history.replaceState(null, '', path + '?tab=2');
   for (const file of ['listas/hhr-worklist-print-column.js','listas/hhr-nursing-novelty.js','listas/hhr-nursing-worklist.js','listas/hhr-continuous-worklist-main.js']) {
@@ -228,7 +229,10 @@ it('combina las tres fuentes por episodio, filtra, conserva acciones y abre Egre
 });
 
 it.each(['missing', 'changed'])('mantiene los imports nativos cuando la tabla interna de Rayen está %s', (kind) => {
-  const context = { location:{ pathname:path } };
+  const context = {
+    location:{ pathname:path },
+    localStorage: { getItem: key => (key === 'hhr-ficha-theme-cache-v1' ? 'compact' : null) },
+  };
   context.self = context;
   for (const file of ['listas/hhr-worklist-print-column.js','listas/hhr-nursing-worklist.js','listas/hhr-continuous-worklist-main.js']) {
     runInNewContext(readExtensionAsset(file), context);
@@ -405,6 +409,7 @@ it('no lanza TypeError cuando la lista médica con Estadía renderiza cargando o
   const kept = new Map();
   vi.stubGlobal('localStorage', { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, String(value)) });
   history.replaceState(null, '', '/dashboard/encounter-list');
+  vi.stubGlobal('localStorage', createPageStorage());
   for (const file of ['contratos/eloisa-map.js', 'listas/hhr-worklist-print-column.js', 'listas/hhr-continuous-worklist-main.js']) {
     Function(readExtensionAsset(file))();
   }

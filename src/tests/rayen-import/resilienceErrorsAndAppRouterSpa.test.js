@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // SW cold-start retries, ExaLab relay reinjection, visible retry/error UX, and Next.js App Router SPA nav (DEC-154).
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createPageStorage } from '../support/extensionAssets.js';
 import '../../../extension/contratos/shared-text-dom.js';
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/contratos/message-contract.js';
@@ -106,6 +107,7 @@ describe('resiliencia de red, errores visibles y navegación SPA en App Router (
 
   it('recordatorios muestra estado de error con Reintentar en lugar de «Sin recordatorios» cuando falla la lectura', async () => {
     window.history.replaceState(null, '', '/dashboard/encounter-list-nurse');
+    vi.stubGlobal('localStorage', createPageStorage());
     let fail = true;
     vi.stubGlobal('chrome', {
       runtime: {

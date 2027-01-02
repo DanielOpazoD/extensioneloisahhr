@@ -103,6 +103,43 @@ afterEach(() => {
 });
 
 describe('modo Eloísa original e interruptor único en barra principal (DEC-151)', () => {
+  it('arranca en OFF por defecto en instalaciones nuevas y activa Compacto al encender (DEC-225)', async () => {
+    const chrome = fakeChrome({});
+    const themes = loadThemes(chrome);
+    expect(themes.cached()).toBe('off');
+    const seen = [];
+    const stop = themes.observe(theme => seen.push(theme));
+    await flush();
+    expect(seen).toEqual(['off']);
+    expect(localStorage.getItem('hhr-eloisa-original')).toBe('1');
+    expect(localStorage.getItem('hhr-ficha-theme-cache-v1')).toBeNull();
+    await themes.setOriginal(false);
+    expect(chrome.data['hhr-ficha-theme-v1']).toBe('compact');
+    expect(localStorage.getItem('hhr-eloisa-original')).toBeNull();
+    expect(localStorage.getItem('hhr-ficha-theme-cache-v1')).toBe('compact');
+    stop();
+  });
+
+  it('el popup extension-status.html arranca en OFF por defecto sin preferencia guardada (DEC-225)', async () => {
+    const html = readFileSync(path.resolve('extension/extension-status.html'), 'utf8');
+    const js = readFileSync(path.resolve('extension/estado/extension-status.js'), 'utf8');
+    document.body.innerHTML = html.match(/<body[^>]*>([\s\S]*)<\/body>/i)[1];
+    const chrome = fakeChrome({});
+    chrome.runtime.getManifest = () => ({ version: '0.48.992' });
+    globalThis.chrome = chrome;
+    new Function(js)();
+    await flush();
+    const btn = document.getElementById('eloisa-mode-toggle');
+    expect(btn.getAttribute('aria-checked')).toBe('false');
+    expect(document.getElementById('eloisa-mode-state')?.textContent).toBe('OFF');
+    btn.click();
+    await flush();
+    await flush();
+    expect(chrome.data['hhr-ficha-theme-v1']).toBe('compact');
+    expect(btn.getAttribute('aria-checked')).toBe('true');
+    expect(document.getElementById('eloisa-mode-state')?.textContent).toBe('ON');
+  });
+
   it('apagar recuerda la vista y encender la devuelve', async () => {
     const chrome = fakeChrome({ 'hhr-ficha-theme-v1': 'reading' });
     const themes = loadThemes(chrome);
@@ -279,7 +316,7 @@ describe('modo Eloísa original e interruptor único en barra principal (DEC-151
       await flush();
       expect(reloadPage).not.toHaveBeenCalled();
       expect(notice).toHaveBeenCalledWith(expect.stringContaining(during ? 'Vista guardada' : 'Sin conexión'));
-      expect(chrome.data['hhr-ficha-theme-v1']).toBe(during ? 'off' : undefined);
+      expect(chrome.data['hhr-ficha-theme-v1']).toBe(during ? 'compact' : undefined);
       expect(toggle.disabled).toBe(false);
       online.mockReturnValue(true);
       window.dispatchEvent(new Event('online'));
@@ -348,11 +385,15 @@ describe('script de las listas en la página', () => {
   const source = readFileSync(path.resolve('extension/listas/hhr-continuous-worklist-main.js'), 'utf8');
   afterEach(() => { delete globalThis.webpackChunk_N_E; });
 
-  it('con Eloísa original no se instala; sin la marca, sí', () => {
+  it('sin preferencia (default OFF) ni en Eloísa original se instala; con tema activo sí (DEC-225)', () => {
+    localStorage.clear();
+    new Function(source)();
+    expect(globalThis.webpackChunk_N_E).toBeUndefined();
     localStorage.setItem('hhr-eloisa-original', '1');
     new Function(source)();
     expect(globalThis.webpackChunk_N_E).toBeUndefined();
     localStorage.removeItem('hhr-eloisa-original');
+    localStorage.setItem('hhr-ficha-theme-cache-v1', 'compact');
     new Function(source)();
     expect(globalThis.webpackChunk_N_E).toHaveLength(1);
   });

@@ -29,8 +29,15 @@
 
   const themeKey = 'hhr-ficha-theme-v1';
   const storage = globalThis.chrome?.storage;
-  let originalOff = false;
-  try { originalOff = globalThis.localStorage?.getItem('hhr-eloisa-original') === '1'; } catch { originalOff = false; }
+  const isActiveTheme = value => value === 'compact' || value === 'balanced' || value === 'reading';
+  let originalOff = globalThis.HhrEloisaFeaturePolicy?.isOriginalModeInPage
+    ? globalThis.HhrEloisaFeaturePolicy.isOriginalModeInPage()
+    : (() => {
+        try {
+          if (globalThis.localStorage?.getItem('hhr-eloisa-original') === '1') return true;
+          return !isActiveTheme(globalThis.localStorage?.getItem('hhr-ficha-theme-cache-v1'));
+        } catch { return true; }
+      })();
   const isTreatmentAllowed = () => !originalOff &&
     (globalThis.HhrFichaPolicy ? globalThis.HhrFichaPolicy.enabled('treatment')
       : globalThis.HhrEloisaFeaturePolicy?.isModuleEnabledInPage('treatment') !== false);
@@ -62,7 +69,7 @@
     if (!owned()) { cleanup(); return; }
     if (area !== 'local') return;
     if (Object.hasOwn(changes, themeKey)) {
-      originalOff = changes[themeKey].newValue === 'off';
+      originalOff = !isActiveTheme(changes[themeKey].newValue);
       syncActiveState();
     }
     if (Object.hasOwn(changes, key)) { choice = normalize(changes[key].newValue); if (isTreatmentAllowed()) apply(); }

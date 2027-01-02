@@ -104,7 +104,12 @@
   };
 
   const isOriginalOff = () => {
-    try { return localStorage.getItem('hhr-eloisa-original') === '1'; } catch { return false; }
+    if (globalThis.HhrEloisaFeaturePolicy?.isOriginalModeInPage) return globalThis.HhrEloisaFeaturePolicy.isOriginalModeInPage();
+    try {
+      if (localStorage.getItem('hhr-eloisa-original') === '1') return true;
+      const cached = localStorage.getItem('hhr-ficha-theme-cache-v1');
+      return cached !== 'compact' && cached !== 'balanced' && cached !== 'reading';
+    } catch { return true; }
   };
 
   const withWorklistRows = (jsx, route, nurse, react) => (type, props, ...rest) => {
@@ -272,8 +277,8 @@
     };
   }
 
-  // «Eloísa original» (the switch on the page, ficha/hhr-ficha-themes.js): the lists load as Eloísa draws them.
-  try { if (localStorage.getItem('hhr-eloisa-original') === '1') return; } catch (_error) { /* Install as usual. */ }
+  // «Eloísa original» (default OFF; the switch on the page, ficha/hhr-ficha-themes.js): the lists load as Eloísa draws them.
+  if (isOriginalOff()) return;
   const policyApi = globalThis.HhrEloisaFeaturePolicy || null;
   const worklistsOn = !policyApi || policyApi.isModuleEnabledInPage('worklists');
   const treatmentOn = !policyApi || policyApi.isModuleEnabledInPage('treatment');

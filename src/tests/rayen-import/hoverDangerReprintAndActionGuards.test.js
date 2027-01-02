@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createPageStorage } from '../support/extensionAssets.js';
 
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/salud/runtime-loader.js';
@@ -329,6 +330,7 @@ describe('contraste en hover/peligro, reimpresión de indicaciones y guardas de 
 
   it('muestra error en recordatorios cuando falla Quitar y bloquea doble envío mientras está en vuelo', async () => {
     window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+    vi.stubGlobal('localStorage', createPageStorage());
     document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
     const doneReply = deferred();
     const calls = [];

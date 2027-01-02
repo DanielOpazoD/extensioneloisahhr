@@ -75,6 +75,17 @@ export async function fichaAssets(revision) {
  * A promise in `window.fichaNotes` holds a reply until the test releases it.
  */
 export async function mountFicha(page, assets, {encounter = '1', theme = 'compact', sans = '', notes = null, beforeMount} = {}) {
+  await page.evaluate(mode => {
+    try {
+      if (mode === 'off') {
+        localStorage.setItem('hhr-eloisa-original', '1');
+        localStorage.removeItem('hhr-ficha-theme-cache-v1');
+      } else {
+        localStorage.removeItem('hhr-eloisa-original');
+        localStorage.setItem('hhr-ficha-theme-cache-v1', mode);
+      }
+    } catch {}
+  }, theme);
   for (const name of assets.styles) await page.addStyleTag({content:await assets.source(name)});
   if (sans) await page.addStyleTag({content:`html[data-hhr-ficha-theme]{--hhr-ficha-sans:${sans}}`});
   for (const name of assets.scripts) await page.addScriptTag({content:await assets.source(name)});
@@ -136,7 +147,19 @@ export async function mountFicha(page, assets, {encounter = '1', theme = 'compac
       openInstruments(next) { instrumentEpisode = next; refreshInstruments(); },
     };
     document.addEventListener('fixture-refresh', () => refresh());
-    document.addEventListener('fixture-theme', event => { view = event.detail; refresh(); });
+    document.addEventListener('fixture-theme', event => {
+      view = event.detail;
+      try {
+        if (view === 'off') {
+          localStorage.setItem('hhr-eloisa-original', '1');
+          localStorage.removeItem('hhr-ficha-theme-cache-v1');
+        } else {
+          localStorage.removeItem('hhr-eloisa-original');
+          localStorage.setItem('hhr-ficha-theme-cache-v1', view);
+        }
+      } catch {}
+      refresh();
+    });
     refresh();
   }, {encounter, theme, notes});
   await settle(page);

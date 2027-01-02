@@ -36,7 +36,8 @@ function scenario({ now = '2026-12-18T02:00:00Z', first = block(16, 12), next = 
   class Clock extends Date {
     constructor(...args) { super(...(args.length ? args : [now])); }
   }
-  runInNewContext(source, { window, document, location, URL, AbortSignal, Date: Clock, HhrEloisaMap: globalThis.HhrEloisaMap });
+  const localStorage = { getItem: key => (key === 'hhr-ficha-theme-cache-v1' ? 'compact' : null) };
+  runInNewContext(source, { window, document, location, localStorage, URL, AbortSignal, Date: Clock, HhrEloisaMap: globalThis.HhrEloisaMap });
   return { window, dataset, send, original, replacement };
 }
 

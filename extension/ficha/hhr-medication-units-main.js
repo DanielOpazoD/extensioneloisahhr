@@ -53,8 +53,18 @@
     } catch { /* Non-DOM contexts ignore event dispatch. */ }
   };
 
+  const isOriginalOff = () => {
+    if (globalThis.HhrEloisaFeaturePolicy?.isOriginalModeInPage) return globalThis.HhrEloisaFeaturePolicy.isOriginalModeInPage();
+    try {
+      if (globalThis.localStorage?.getItem('hhr-eloisa-original') === '1') return true;
+      const c = globalThis.localStorage?.getItem('hhr-ficha-theme-cache-v1');
+      return c !== 'compact' && c !== 'balanced' && c !== 'reading';
+    } catch { return true; }
+  };
+
   function runtime(role, native, require) {
     return { ...native, jsxs(type, props, ...rest) {
+      if (isOriginalOff()) return native.jsxs(type, props, ...rest);
       try {
         const cells = props?.children;
         if (!Array.isArray(cells)) return native.jsxs(type, props, ...rest);
